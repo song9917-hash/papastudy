@@ -1,0 +1,1881 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>막대그래프 · 4학년 수학 · 우리 집 공부방</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+</style></head><body><div id="app"></div>
+<script>
+// 공개용 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, 공개용 빌드가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function add(grade, name) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name) {
+    var a = list();
+    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
+  function need() {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+  return { list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/["“”'‘’]/g, '').replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => /[가-힣0-9]/.test(s));
+  }
+
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, parts = toSentences(html), voice = pick();
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i]);
+      u.lang = 'ko-KR';
+      if (voice) u.voice = voice;
+      u.rate = 0.92; u.pitch = 1.05;                           // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), 220);     // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  return {
+    can, say, stop, list, pick, toSentences,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+})();
+
+// 4학년 (4학년) · 막대그래프: 표를 막대로, 막대를 수로
+(function () {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const f1 = v => Math.round(v * 10) / 10;
+  const pts = a => a.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
+  const cap = (html, text) => `<figure>${html}<figcaption>${text}</figcaption></figure>`;
+  // 받침에 따라 조사 고르기
+  // 숫자로 끝나면 읽는 소리로 (0 십·백, 1 일, 3 삼, 6 육, 7 칠, 8 팔 → 받침 있음)
+  const has = w => { const s = String(w), ch = s[s.length - 1], c = s.charCodeAt(s.length - 1); return /\d/.test(ch) ? '013678'.includes(ch) : c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 > 0; };
+  const jo = (w, a, b) => w + (has(w) ? a : b);
+  const eun = w => jo(w, '은', '는'), eul = w => jo(w, '을', '를'), iga = w => jo(w, '이', '가'), bye = w => `<b>${w}</b>` + (has(w) ? '이에요' : '예요');
+  const RED = '#e2574c', BLUE = '#1565c0', ORANGE = '#f08a24', GREEN = '#2e9e5b', GOLD = '#f5b301';
+  const SCALES = [1, 2, 5, 10];
+
+  const TH = [
+    { c: '과일', v: '좋아하는', items: [['🍎', '사과'], ['🍌', '바나나'], ['🍇', '포도'], ['🍓', '딸기'], ['🍊', '귤'], ['🍉', '수박']] },
+    { c: '운동', v: '좋아하는', items: [['⚽', '축구'], ['⚾', '야구'], ['🏀', '농구'], ['🏊', '수영'], ['🏃', '달리기'], ['🏐', '배구']] },
+    { c: '동물', v: '기르고 싶은', items: [['🐶', '강아지'], ['🐱', '고양이'], ['🐹', '햄스터'], ['🐰', '토끼'], ['🐢', '거북'], ['🐠', '물고기']] },
+    { c: '계절', v: '좋아하는', items: [['🌸', '봄'], ['🌊', '여름'], ['🍁', '가을'], ['⛄', '겨울']] }
+  ];
+  const title = th => `${th.v} ${th.c}별 학생 수`;
+  const pickTheme = n => { const th = R.pick(TH.filter(t => t.items.length >= n)); return Object.assign({}, th, { items: R.shuffle(th.items).slice(0, n) }); };
+  const themeOf = (k, names) => { const th = TH[k]; return Object.assign({}, th, { items: names.map(nm => th.items.find(it => it[1] === nm)) }); };
+  const distinct = (n, lo, hi) => { const a = []; for (let k = lo; k <= hi; k++) a.push(k); return R.shuffle(a).slice(0, n); };
+  const fits = (vals, s) => vals.every(v => v % s === 0 && v / s <= 10);
+  // 세로 눈금 10칸에 알맞은 한 칸의 크기가 S 하나뿐인 수들
+  function genFit(S, n) {
+    for (let guard = 0; guard < 5000; guard++) {
+      const vals = Array.from({ length: n }, () => S * R.int(1, 10));
+      if (new Set(vals).size < n) continue;
+      if (SCALES.filter(s => fits(vals, s)).join() === String(S)) return vals;
+    }
+    return S === 1 ? [3, 7, 5, 9].slice(0, n) : S === 2 ? [14, 8, 18, 6].slice(0, n) : S === 5 ? [35, 20, 45, 15].slice(0, n) : [70, 40, 90, 30].slice(0, n);
+  }
+
+  const stage = el => {
+    el.innerHTML = '<div style="animation:none;display:flex;justify-content:center;align-items:center;gap:24px;flex-wrap:wrap"></div>';
+    return el.firstChild;
+  };
+  function tween(el, from, to, ms, drawFn) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function f(t) {
+        if (!el.isConnected) return res(false);
+        const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        drawFn(from + (to - from) * e);
+        k < 1 ? requestAnimationFrame(f) : res(true);
+      })(t0);
+    });
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const frames = (list, ms = 1700) => async el => {
+    const box = stage(el);
+    for (let i = 0; i < list.length; i++) {
+      if (!el.isConnected) return;
+      box.innerHTML = list[i];
+      if (i < list.length - 1) await wait(ms);
+    }
+  };
+
+  // ── 막대그래프 그리기 ──
+  // 칸 좌표 (c: 몇 번째 막대 자리, v: 눈금 몇 칸) → 화면 좌표. t=0 세로 막대, t=1 가로 막대(사이 값은 눕는 중)
+  function geo(o) {
+    const n = o.items.length, N = o.cells, t = o.t != null ? o.t : (o.horiz ? 1 : 0);
+    const cpV = o.cp || 26, cpH = o.cph || 30, sV = o.slot || 92, sH = o.hslot || 56, top = o.title ? 50 : 30;
+    const V = { ML: 60, MT: top, w: 60 + n * sV + 24, h: top + N * cpV + 62 };
+    const H = { ML: 112, MT: top - 6, w: 112 + N * cpH + 40, h: top - 6 + n * sH + 54 };
+    const L = (a, b) => a + (b - a) * t;
+    const PV = (c, v) => [V.ML + c * sV, V.MT + (N - v) * cpV];
+    const PH = (c, v) => [H.ML + v * cpH, H.MT + c * sH];
+    const P = (c, v) => { const a = PV(c, v), b = PH(c, v); return [L(a[0], b[0]), L(a[1], b[1])]; };
+    const inv = (x, y) => t >= .5 ? [(y - H.MT) / sH, (x - H.ML) / cpH] : [(x - V.ML) / sV, N - (y - V.MT) / cpV];
+    return { n, N, t, L, P, PV, PH, V, H, W: L(V.w, H.w), Ht: L(V.h, H.h), inv };
+  }
+  const T = (p, s, size, col, anchor, ex) => `<text x="${f1(p[0])}" y="${f1(p[1])}" font-size="${size}" font-weight="800" fill="${col}" text-anchor="${anchor || 'middle'}"${ex || ''}>${s}</text>`;
+  const ln = (p, q, col, w, ex) => `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}" stroke-width="${w}"${ex || ''}/>`;
+  const add = (p, d) => [p[0] + d[0], p[1] + d[1]];
+  const band = (g, v0, v1, fill, op) => `<polygon points="${pts([g.P(0, v0), g.P(g.n, v0), g.P(g.n, v1), g.P(0, v1)])}" fill="${fill}" fill-opacity="${op || 1}"/>`;
+
+  // o: { items, vals, scale, cells, every, t|horiz, title, colors, nameCol, ok, grip, showv, over, stick, fade, grid, ticks, unit, under(g), extra(g), zoom }
+  function barSvg(o) {
+    const g = geo(o), { n, N, P, L, t } = g, S = o.scale || 1, every = o.every || 1, vert = t < .5;
+    const vals = o.vals || o.items.map(() => 0), fade = o.fade == null ? 1 : o.fade;
+    const mix = (p, q) => [L(p[0], q[0]), L(p[1], q[1])];
+    let s = o.under ? o.under(g) : '';
+    if (o.title) s += T([g.W / 2, 26], o.title, 17, '#5b4d38');
+    let gr = '';
+    if (o.grid !== false) for (let k = 1; k <= N; k++) gr += ln(P(0, k), P(n, k), k % every ? '#eee6d8' : '#d6c8b0', k % every ? 1.2 : 1.8);
+    if (o.ticks !== false) {
+      for (let k = 0; k <= N; k += every) gr += T(mix(add(g.PV(0, k), [-10, 5]), add(g.PH(n, k), [0, 22])), f1(k * S), 14, '#6b5d48', vert ? 'end' : 'middle');
+      if (o.unit !== false) gr += T(mix([g.V.ML - 10, g.V.MT - 16], add(g.PH(n, N), [16, 44])), '(명)', 14, '#6b5d48', 'end');
+    }
+    s += `<g opacity="${fade}">${gr}</g>`;
+    const a = L(.22, .2);
+    let bs = '';
+    vals.forEach((v, i) => {
+      const c = v / S;
+      if (!(c > 0)) return;
+      const over = c > N + 1e-9, h = over ? (o.over ? N + .55 : N) : c, poly = [P(i + a, 0), P(i + 1 - a, 0)];
+      if (over && o.over) for (let j = 0; j <= 4; j++) poly.push(P(i + 1 - a - j * (1 - 2 * a) / 4, h - (j % 2 ? .3 : 0)));
+      else poly.push(P(i + 1 - a, h), P(i + a, h));
+      const col = over && o.over ? RED : (o.colors && o.colors[i]) || 'var(--accent)';
+      bs += `<polygon points="${pts(poly)}" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>`;
+    });
+    s += `<g opacity="${fade}">${bs}</g>`;
+    if (o.stick) {
+      let st = '';
+      o.stick.forEach((k, i) => {
+        for (let j = 0; j < k; j++) {
+          const p = P(i + .25, j + .94), q = P(i + .75, j + .06), x = Math.min(p[0], q[0]), y = Math.min(p[1], q[1]), w = Math.abs(q[0] - p[0]), hh = Math.abs(q[1] - p[1]);
+          st += `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(hh)}" rx="6" fill="#fff" stroke="#d8cdb9" stroke-width="2"/>` + T([x + w / 2, y + hh * .78], o.items[i][0], f1(hh * .7), '#000');
+        }
+      });
+      s += `<g opacity="${o.fade == null ? 1 : 1 - fade}">${st}</g>`;
+    }
+    s += ln(mix(g.PV(0, 0), g.PH(n, 0)), mix(g.PV(0, N + (o.over ? .9 : 0)), g.PH(n, N + (o.over ? .9 : 0))), '#5b4d38', 2.5) + ln(P(0, 0), P(n, 0), '#5b4d38', 2.5);
+    o.items.forEach((it, i) => {
+      const py = g.PH(i + .5, 0)[1];
+      s += T(mix(add(g.PV(i + .5, 0), [0, 26]), [g.H.ML - 88, py + 8]), it[0], 21, '#000');
+      s += T(mix(add(g.PV(i + .5, 0), [0, 49]), [g.H.ML - 40, py + 6]), it[1], 15, (o.nameCol && o.nameCol[i]) || '#333');
+    });
+    vals.forEach((v, i) => {
+      const c = Math.min(Math.max(v / S, 0), N), e = P(i + .5, c);
+      if (o.grip) s += `<circle cx="${f1(e[0])}" cy="${f1(e[1])}" r="10" fill="#fff" stroke="#5b4d38" stroke-width="3"/>`;
+      if (o.showv && v > 0) s += T(add(e, vert ? [0, -16] : [18, 5]), v, 15, '#333', vert ? 'middle' : 'start');
+      if (o.ok && o.ok[i]) s += T(add(e, vert ? [0, o.grip || o.showv ? -16 : -7] : [o.grip || o.showv ? 40 : 10, 6]), '✓', 19, GREEN, vert ? 'middle' : 'start');
+    });
+    if (o.extra) s += o.extra(g);
+    const z = o.zoom || 1;
+    return `<svg width="${f1(g.W * z)}" height="${f1(g.Ht * z)}" viewBox="0 0 ${f1(g.W)} ${f1(g.Ht)}" style="overflow:visible">${s}</svg>`;
+  }
+
+  // 두 막대의 차이를 보여 주는 표시 (짧은 막대 끝에서 점선, 긴 막대 옆에 화살표와 "○칸")
+  function gapMark(g, iL, cL, iS, cS, label, col) {
+    const dir = iS > iL ? 1 : -1, edge = iL + .5 + dir * .38, P = g.P, c = col || '#333', k = g.t < .5 ? [6, 0] : [0, 6], nk = [-k[0], -k[1]];
+    const m = P(edge, (cL + cS) / 2), off = P(edge + dir * .25, (cL + cS) / 2);
+    return ln(P(iS + .5, cS), P(edge, cS), c, 2.5, ' stroke-dasharray="6 5"') +
+      ln(P(edge, cS), P(edge, cL), c, 3) + ln(add(P(edge, cL), nk), add(P(edge, cL), k), c, 3) + ln(add(P(edge, cS), nk), add(P(edge, cS), k), c, 3) +
+      T(add(off, [0, 5]), label, 15, c, 'middle', ' stroke="#fff" stroke-width="4" paint-order="stroke"');
+  }
+  // 막대 옆에 뛰어 센 수를 칸마다 적기 (2, 4, 6 …)
+  function countMark(g, i, c, S, upto) {
+    let s = '';
+    const top = Math.min(upto == null ? Math.floor(c) : upto, Math.floor(c));
+    for (let j = 1; j <= top; j++) s += T(add(g.P(i + .86, j), [g.t < .5 ? 4 : 0, g.t < .5 ? 5 : -10]), j * S, 12, '#a8720a', g.t < .5 ? 'start' : 'middle', ' stroke="#fff" stroke-width="3" paint-order="stroke"');
+    return s;
+  }
+
+  // 끌어서(또는 눌러서) 막대 길이를 정하는 판. o: barSvg 옵션 + { mode: 'set'|'pick', cells0, step, onChange(B, i), onPick(i), deco(B) }
+  function barBoard(host, o) {
+    const B = { cells: (o.cells0 || o.items.map(() => 0)).slice(), t: o.horiz ? 1 : 0, locked: false, busy: false, o };
+    let active = -1;
+    host.classList.add('drag');
+    B.show = () => {
+      host.innerHTML = barSvg(Object.assign({}, o, { vals: B.cells.map(c => c * o.scale), t: B.t, horiz: undefined, grip: o.mode === 'set' && !B.locked }, o.deco ? o.deco(B) : {}));
+    };
+    const at = e => {
+      const svg = host.querySelector('svg');
+      if (!svg) return null;
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+      return geo(Object.assign({}, o, { t: B.t })).inv((e.clientX - r.left) * vb.width / r.width, (e.clientY - r.top) * vb.height / r.height);
+    };
+    const setV = v => {
+      const st = o.step || 1, nv = clamp(Math.round(v / st) * st, 0, o.cells);
+      if (nv !== B.cells[active]) { B.cells[active] = nv; B.show(); if (o.onChange) o.onChange(B, active); }
+    };
+    host.onpointerdown = e => {
+      if (B.locked || B.busy) return;
+      const q = at(e);
+      if (!q) return;
+      const i = Math.floor(q[0]);
+      if (i < 0 || i >= o.items.length) return;
+      if (o.mode === 'pick') { if (q[1] > -3 && o.onPick) o.onPick(i); return; }
+      if (q[1] < -.6) return;          // 이름표를 누른 것은 막대를 바꾸지 않는다
+      active = i; setV(q[1]);
+      try { host.setPointerCapture(e.pointerId); } catch (x) {}
+    };
+    host.onpointermove = e => { if (active < 0 || B.locked) return; const q = at(e); if (q) setV(q[1]); };
+    host.onpointerup = host.onpointercancel = () => { active = -1; };
+    B.flip = async () => {
+      B.busy = true;
+      const from = B.t, to = from < .5 ? 1 : 0;
+      await tween(host, from, to, 1100, v => { B.t = v; B.show(); });
+      B.t = to; B.show(); B.busy = false;
+    };
+    B.lock = () => { B.locked = true; B.show(); };
+    B.show();
+    return B;
+  }
+
+  function tableHtml(items, vals, th, o = {}) {
+    const c = 'border:2px solid #d8cdb9;padding:5px 9px;text-align:center;white-space:nowrap', hd = c + ';background:#f6f1e8';
+    const sum = vals.reduce((x, y) => x + y, 0), okc = i => o.ok && o.ok[i] ? ';background:#e6f7ec;color:#17683a' : '';
+    const tb = `<table style="border-collapse:collapse;font-size:18px;font-weight:700;background:#fff;margin:0 auto">`;
+    if (o.vert) {
+      return tb + `<tr><th style="${hd}">${th.c}</th><th style="${hd}">학생 수(명)</th></tr>` +
+        items.map((it, i) => `<tr><td style="${c}">${it[0]} ${it[1]}</td><td style="${c}${okc(i)}">${vals[i]}</td></tr>`).join('') +
+        (o.total ? `<tr><td style="${hd}">합계</td><td style="${c}${o.hlTotal ? ';background:#fff1c9' : ''}">${sum}</td></tr>` : '') + `</table>`;
+    }
+    return `<div style="overflow-x:auto;max-width:100%">` + tb +
+      `<tr><th style="${hd}">${th.c}</th>` + items.map((it, i) => `<th style="${hd}">${it[0]} ${it[1]}</th>`).join('') + (o.total ? `<th style="${hd}">합계</th>` : '') + `</tr>` +
+      `<tr><td style="${c}">학생 수(명)</td>` + vals.map((v, i) => `<td style="${c}${okc(i)}">${v}${o.ok && o.ok[i] ? ' ✓' : ''}</td>`).join('') +
+      (o.total ? `<td style="${c}${o.hlTotal ? ';background:#fff1c9' : ''}">${sum}</td>` : '') + `</tr></table></div>`;
+  }
+
+  // ── 장면에 쓰는 자료 ──
+  const SC1 = { th: themeOf(0, ['사과', '바나나', '포도', '딸기']), vals: [5, 3, 7, 4] };
+  const SC2 = { th: themeOf(1, ['축구', '야구', '수영', '달리기']), vals: [14, 8, 20, 12] };
+  const SC3 = { th: themeOf(2, ['강아지', '고양이', '햄스터', '토끼']), vals: [35, 20, 45, 15] };
+  const SC4 = { th: themeOf(3, ['봄', '여름', '가을', '겨울']), vals: [6, 9, 4, 7] };
+  const SC5 = { th: themeOf(0, ['사과', '바나나', '포도', '딸기', '귤']), vals: [12, 6, 16, 8, 10] };
+  const base = (sc, more) => Object.assign({ items: sc.th.items, vals: sc.vals, cells: 10, scale: 1, title: title(sc.th) }, more || {});
+  const mark = (g, x, y, w, h) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="10" fill="#fff1c9" stroke="${GOLD}" stroke-width="2.5"/>`;
+
+  const scenes = [
+    { say: '친구들이 좋아하는 과일에 붙임딱지를 한 장씩 붙였어요.<br>붙임딱지를 세어 <b>표</b>로 정리하면 몇 명인지 정확히 알 수 있어요.',
+      init: async el => {
+        const box = stage(el), it = SC1.th.items;
+        const draw = (cnt, done) => {
+          box.innerHTML = cap(barSvg({ items: it, cells: 8, cp: 30, grid: false, ticks: false, stick: cnt }), done ? '모두 붙였어요!' : '한 명씩 붙임딱지를 붙여요') +
+            (done ? cap(tableHtml(it, SC1.vals, SC1.th, { vert: true, total: true }), '세어서 표로 정리했어요') : '');
+        };
+        while (el.isConnected) {
+          const cnt = [0, 0, 0, 0], order = R.shuffle([].concat(...SC1.vals.map((v, i) => Array(v).fill(i))));
+          draw(cnt); await wait(700);
+          for (const i of order) { if (!el.isConnected) return; cnt[i]++; draw(cnt); await wait(230); }
+          draw(cnt, true); await wait(5000);
+        }
+      } },
+    { say: '붙임딱지 하나를 <b>한 칸</b>으로 바꾸어 쌓으면 <b>막대</b>가 돼요.<br>이렇게 조사한 수를 막대의 길이로 나타낸 그래프를 <b>막대그래프</b>라고 해요.',
+      check: { q: '막대그래프에서 몇 명인지 알려 주는 것은 무엇일까요?', a: ['막대의 길이', '막대의 굵기', '막대의 색깔'],
+        hint: '붙임딱지를 한 칸씩 쌓아서 막대를 만들었어요. 사람이 많을수록 막대가 어떻게 되었나요?' },
+      init: async el => {
+        const box = stage(el);
+        const draw = k => { box.innerHTML = cap(barSvg(base(SC1, { cells: 8, cp: 30, stick: SC1.vals, fade: k })), k > .99 ? '붙임딱지 한 장 = 한 칸 = 1명' : '붙임딱지가 막대로 바뀌어요'); };
+        while (el.isConnected) {
+          draw(0); await wait(1300);
+          if (!await tween(el, 0, 1, 2200, draw)) return;
+          await wait(3500);
+        }
+      } },
+    { say: '<b>제목</b>은 무엇을 조사했는지, <b>세로</b>는 학생 수, <b>가로</b>는 과일을 알려 줘요.<br>세로를 똑같은 간격으로 나누어 수를 적은 금이 <b>눈금</b>이에요.',
+      init: (() => {
+        const o = base(SC1, { cells: 8 }), g = geo(o);
+        const f = (under, txt) => cap(barSvg(Object.assign({}, o, { under })), txt);
+        return frames([
+          f(g => mark(g, g.W / 2 - 120, 6, 240, 30), '① <b>제목</b>: 무엇을 조사했나요?'),
+          f(g => mark(g, 8, g.V.MT - 34, g.V.ML - 6, 8 * 26 + 46), '② <b>세로</b>: 학생 수 (명)'),
+          f(g => mark(g, g.V.ML, g.V.MT + 8 * 26 + 6, 4 * 92, 54), '③ <b>가로</b>: 과일'),
+          f(g => band(g, 0, 1, GOLD, .55) + band(g, 1, 2, '#fff1c9', 1), '④ <b>눈금 한 칸</b>이 1명을 나타내요')], 1900);
+      })() },
+    { say: '이번에는 더 많은 친구에게 좋아하는 운동을 물었어요.<br>눈금 한 칸이 1명이면 막대가 너무 길어져서 <b>넘쳐요</b>!',
+      init: async el => {
+        const box = stage(el);
+        const draw = k => { box.innerHTML = cap(barSvg(base(SC2, { vals: SC2.vals.map(v => v * k), over: true })), k > .99 ? '앗, 막대 세 개가 넘쳤어요!' : '한 칸 = 1명으로 그리면…'); };
+        while (el.isConnected) {
+          draw(0); await wait(900);
+          if (!await tween(el, 0, 1, 2600, draw)) return;
+          await wait(3200);
+        }
+      } },
+    { say: '그래서 눈금 <b>한 칸이 2명</b>을 나타내게 정할 수 있어요.<br>학생 수는 그대로인데 막대가 반으로 줄어 쏙 들어가요.',
+      init: async el => {
+        const box = stage(el);
+        const draw = k => { box.innerHTML = cap(barSvg(base(SC2, { scale: 1 + k, over: true, ticks: k < .01 || k > .99 })), k > .99 ? '한 칸 = 2명 → 모두 쏙 들어가요!' : k < .01 ? '한 칸 = 1명' : '한 칸을 2명으로 바꾸는 중…'); };
+        while (el.isConnected) {
+          draw(0); await wait(1500);
+          if (!await tween(el, 0, 1, 2000, draw)) return;
+          await wait(3500);
+        }
+      } },
+    { say: '한 칸이 2명이면 칸을 셀 때 <b>2씩 뛰어 세요</b>.<br>축구 막대는 7칸이니까 2, 4, 6, … 하고 세면 14명이에요.',
+      init: async el => {
+        const box = stage(el), cols = [ORANGE, null, null, null];
+        const draw = j => { box.innerHTML = cap(barSvg(base(SC2, { scale: 2, colors: cols, nameCol: ['#c25e00'], extra: g => countMark(g, 0, 7, 2, j) })), j ? `${Array.from({ length: j }, (_, k) => (k + 1) * 2).join(', ')}${j === 7 ? ' → <b>14명</b>' : ''}` : '한 칸에 2명씩 들어 있어요'); };
+        while (el.isConnected) {
+          for (let j = 0; j <= 7; j++) { if (!el.isConnected) return; draw(j); await wait(j ? 650 : 1200); }
+          await wait(3200);
+        }
+      } },
+    { say: '세로에 수가 몇 칸마다 하나씩만 적혀 있을 때도 있어요.<br>적힌 수까지 <b>몇 칸</b>인지 세면 한 칸의 크기를 알 수 있어요.',
+      check: { q: '0에서 10까지 5칸이에요. 눈금 한 칸은 몇 명일까요?', a: ['2명', '10명', '5명'], hint: '10명을 5칸이 똑같이 나누어 가져요. 한 칸에 몇 명씩일까요?' },
+      init: (() => {
+        const o = base(SC2, { scale: 2, every: 5 });
+        const nums = g => [1, 2, 3, 4, 5].map(k => T(add(g.P(g.n, k - .5), [10, 5]), k, 13, '#a8720a', 'start')).join('');
+        const stripes = g => [0, 1, 2, 3, 4].map(k => band(g, k, k + 1, k % 2 ? '#ffe0a3' : '#fff1c9')).join('');
+        return frames([
+          cap(barSvg(o), '세로에 0, 10, 20만 적혀 있어요'),
+          cap(barSvg(Object.assign({}, o, { under: g => band(g, 0, 5, '#fff1c9') })), '0에서 10까지 몇 칸일까요?'),
+          cap(barSvg(Object.assign({}, o, { under: stripes, extra: nums })), '1, 2, 3, 4, 5칸이 10명'),
+          cap(barSvg(Object.assign({}, o, { under: stripes, extra: nums })), '5칸이 10명 → <b>한 칸은 2명</b>')], 1900);
+      })() },
+    { say: '표를 막대그래프로 그릴 때는 먼저 <b>눈금 한 칸의 크기</b>를 정해요.<br><b>가장 큰 수가 칸 안에 들어가고</b>, 막대 끝이 <b>눈금에 딱 맞는</b> 크기가 좋아요.',
+      init: (() => {
+        const tb = tableHtml(SC3.th.items, SC3.vals, SC3.th, { vert: true });
+        const f = (s, txt) => tb + cap(barSvg(base(SC3, { scale: s, over: true })), txt);
+        return frames([
+          f(1, '한 칸 = 1명 → ❌ 넘쳐요'),
+          f(10, '한 칸 = 10명 → ❌ 막대 끝이 칸 사이에 걸려요'),
+          f(5, '한 칸 = 5명 → ⭕ 모두 들어가고 눈금에 딱 맞아요')], 2300);
+      })() },
+    { say: '막대그래프는 이렇게 그려요.<br>가로와 세로에 무엇을 나타낼지 정하고 → 눈금 한 칸의 크기를 정하고 → 막대를 그리고 → 제목을 붙여요.',
+      init: (() => {
+        const o = base(SC3, { scale: 5 });
+        return frames([
+          cap(barSvg(Object.assign({}, o, { vals: null, title: '', grid: false, ticks: false })), '① 가로에는 동물, 세로에는 학생 수'),
+          cap(barSvg(Object.assign({}, o, { vals: null, title: '' })), '② 눈금 한 칸 = 5명, 수를 적어요'),
+          cap(barSvg(Object.assign({}, o, { title: '' })), '③ 표의 수만큼 막대를 그려요'),
+          cap(barSvg(o), '④ 알맞은 제목을 붙여요')], 1900);
+      })() },
+    { say: '막대를 옆으로 <b>눕혀서</b> 그린 것을 <b>가로 막대그래프</b>라고 해요.<br>눕혀도 막대의 길이는 그대로라서 나타내는 수도 같아요.',
+      init: async el => {
+        const box = stage(el);
+        const draw = t => { box.innerHTML = cap(barSvg(base(SC4, { t, showv: true })), t > .99 ? '가로 막대그래프: 막대가 옆으로 누웠어요' : t < .01 ? '세로 막대그래프' : '눕히는 중…'); };
+        while (el.isConnected) {
+          draw(0); await wait(1600);
+          if (!await tween(el, 0, 1, 1800, draw)) return;
+          await wait(2600);
+          if (!await tween(el, 1, 0, 1800, draw)) return;
+        }
+      } },
+    { say: '가로 막대그래프에서는 수가 <b>가로</b>에 적혀 있어요.<br>막대 끝에서 <b>아래로</b> 내려가 눈금을 읽어요.',
+      check: { q: '가로 막대그래프에서 학생 수는 어디에서 읽을까요?', a: ['가로에 적힌 눈금', '세로에 적힌 계절 이름', '막대의 굵기'], hint: '막대 끝에서 아래로 내려가면 무엇이 적혀 있었나요?' },
+      init: (() => {
+        const f = i => {
+          const cols = SC4.vals.map((_, k) => k === i ? ORANGE : null), nm = SC4.vals.map((_, k) => k === i ? '#c25e00' : null);
+          return cap(barSvg(base(SC4, { horiz: true, colors: cols, nameCol: nm,
+            extra: g => ln(g.P(i + .5, SC4.vals[i]), g.P(g.n, SC4.vals[i]), ORANGE, 3, ' stroke-dasharray="7 5"') + `<circle cx="${f1(g.P(g.n, SC4.vals[i])[0])}" cy="${f1(g.P(g.n, SC4.vals[i])[1] + 17)}" r="14" fill="none" stroke="${ORANGE}" stroke-width="3"/>` })),
+          `${SC4.th.items[i][1]}: 막대 끝에서 아래로 → <b>${SC4.vals[i]}명</b>`);
+        };
+        return frames([f(1), f(2), f(0)], 2200);
+      })() },
+    { say: '막대그래프는 크기를 <b>한눈에</b> 견줄 수 있어요.<br><b>가장 긴 막대</b>가 가장 많은 것, <b>가장 짧은 막대</b>가 가장 적은 것이에요.',
+      init: (() => {
+        const o = base(SC5, { scale: 2 });
+        return frames([
+          cap(barSvg(o), '어느 과일을 가장 많이 좋아할까요?'),
+          cap(barSvg(Object.assign({}, o, { colors: [null, null, GOLD] })), '가장 긴 막대 → 가장 많아요: <b>포도</b>'),
+          cap(barSvg(Object.assign({}, o, { colors: [null, BLUE, GOLD] })), '가장 짧은 막대 → 가장 적어요: <b>바나나</b>')], 2000);
+      })() },
+    { say: '두 막대가 얼마나 차이 나는지도 알 수 있어요.<br>막대 끝의 <b>차이가 몇 칸</b>인지 세고, 한 칸의 크기만큼 뛰어 세요.',
+      check: { q: '한 칸이 2명인 그래프에서 두 막대가 3칸 차이 나요. 몇 명 차이일까요?', a: ['6명', '3명', '5명'], hint: '차이 나는 칸 하나하나에 2명씩 들어 있어요.' },
+      init: (() => {
+        const o = base(SC5, { scale: 2, colors: [null, null, ORANGE, null, BLUE] });
+        return frames([
+          cap(barSvg(o), '포도는 귤보다 몇 명 더 많을까요?'),
+          cap(barSvg(Object.assign({}, o, { extra: g => gapMark(g, 2, 8, 4, 5, '3칸') })), '막대 끝의 차이: 3칸'),
+          cap(barSvg(Object.assign({}, o, { extra: g => gapMark(g, 2, 8, 4, 5, '3칸') })), '한 칸이 2명 → 2, 4, 6 → <b>6명</b> 더 많아요')], 2100);
+      })() },
+    { say: '표와 막대그래프는 잘하는 것이 달라요.<br><b>표</b>는 <b>합계</b>를 바로 알 수 있고, <b>막대그래프</b>는 크기를 <b>한눈에 비교</b>하기 좋아요.',
+      check: { q: '조사한 학생이 모두 몇 명인지 바로 알고 싶어요. 무엇을 보면 될까요?', a: ['합계가 있는 표', '막대그래프', '그래프의 제목'], hint: '모든 수를 더한 값이 적힌 곳을 찾아봐요.' },
+      init: (() => {
+        const o = base(SC5, { scale: 2, slot: 74, zoom: .92 }), t = x => tableHtml(SC5.th.items, SC5.vals, SC5.th, { vert: true, total: true, hlTotal: x });
+        return frames([
+          cap(t(false), '표') + cap(barSvg(o), '막대그래프'),
+          cap(t(true), '표: 합계가 바로 보여요') + cap(barSvg(o), '막대그래프'),
+          cap(t(false), '표') + cap(barSvg(Object.assign({}, o, { colors: [null, null, GOLD] })), '막대그래프: 가장 많은 것이 한눈에!')], 2100);
+      })() }
+  ];
+
+  // ── 활동 ──
+  const scaleBtns = (list, id) => `<div class="ctrl" id="${id}">${list.map(s => `<button class="ghost small" data-s="${s}" style="min-height:44px">한 칸 = ${s}명</button>`).join('')}</div>`;
+  const markBtn = (box, s) => box.querySelectorAll('[data-s]').forEach(b => { const on = +b.dataset.s === s; b.style.background = on ? 'var(--soft)' : '#fff'; b.style.borderColor = on ? 'var(--accent)' : ''; });
+
+  // 활동 1: 표의 수만큼 막대 끌어 올리기 (한 칸 = 1명)
+  function playMatch(el, update) {
+    el.innerHTML = `<div id="mt"></div><div id="mb" style="margin-top:8px"></div><div class="readout" id="mr" style="min-height:40px;font-size:20px"></div>` +
+      `<div class="center"><button class="ghost small" id="mn" style="min-height:44px">🔄 새로 조사하기</button></div>` +
+      `<p class="tip">막대를 위로 끌어 올려요. 칸을 눌러도 돼요. 눈금에 자석처럼 딱 붙어요.</p>`;
+    const F = { matched: 0, all: 0, rounds: 0 };
+    const start = () => {
+      const th = pickTheme(4), items = th.items, vals = items.map(() => R.int(2, 9));
+      let counted = false;
+      $('#mt', el).innerHTML = tableHtml(items, vals, th);
+      $('#mr', el).innerHTML = '<span style="color:#998">표의 수만큼 막대를 올려 봐요.</span>';
+      barBoard($('#mb', el), { items, scale: 1, cells: 10, title: title(th), mode: 'set',
+        deco: B => ({ ok: B.cells.map((c, i) => c === vals[i]) }),
+        onChange: (B, i) => {
+          const ok = B.cells.map((c, k) => c === vals[k]), m = ok.filter(Boolean).length;
+          $('#mt', el).innerHTML = tableHtml(items, vals, th, { ok });
+          F.matched = Math.max(F.matched, m);
+          if (m === items.length) {
+            F.all = 1;
+            if (!counted) { counted = true; F.rounds++; }
+            $('#mr', el).innerHTML = '🎉 표와 똑같은 막대그래프가 됐어요!';
+          } else {
+            const c = B.cells[i];
+            $('#mr', el).innerHTML = `${items[i][0]} ${items[i][1]}: <b>${c}칸</b> → ${c}명 ${ok[i] ? '<span style="color:#17683a">✓ 표와 같아요</span>' : ''}`;
+          }
+          update(F);
+        } });
+    };
+    $('#mn', el).onclick = start;
+    start();
+  }
+
+  // 활동 2: 눈금 한 칸의 크기를 바꾸면 막대는?
+  function playScale(el, update) {
+    const items = SC2.th.items, vals = SC2.vals, F = {};
+    let S = 1, sel = -1;
+    el.innerHTML = scaleBtns([1, 2, 5], 'sb') + `<div id="sg"></div><div class="readout" id="sr" style="min-height:72px;font-size:21px"></div>` +
+      `<p class="tip">위의 단추로 눈금 한 칸의 크기를 바꿔 봐요. 막대를 누르면 몇 명인지 읽어 줘요.</p>`;
+    const msgAll = () => {
+      const over = vals.filter(v => v / S > 10).length, half = vals.some(v => v % S);
+      return over ? `<span style="color:${RED}">막대 ${over}개가 넘쳤어요!</span>` : half ? '모두 들어갔지만, 막대 끝이 <b>칸 사이에 걸린</b> 것이 있어요.' : '<span style="color:#17683a">모두 쏙 들어가고 눈금에 딱 맞아요!</span>';
+    };
+    const read = () => {
+      if (sel < 0) return msgAll();
+      const c = vals[sel] / S, nm = `${items[sel][0]} <b>${items[sel][1]}</b>`;
+      if (c > 10) return `${nm} 막대는 넘쳐서 끝을 읽을 수 없어요! 😵`;
+      if (c % 1) return `${nm} 막대 끝이 칸 사이에 걸렸어요. 정확히 읽기 어려워요.`;
+      return `${nm}: 한 칸에 ${S}명씩 <b>${c}칸</b> → <span class="num" style="font-size:34px">${vals[sel]}명</span>`;
+    };
+    const B = barBoard($('#sg', el), { items, scale: 1, cells: 10, mode: 'pick', over: true, title: title(SC2.th), cells0: vals,
+      deco: () => ({ colors: items.map((_, i) => i === sel ? ORANGE : null) }),
+      onPick: i => {
+        sel = i; B.show(); $('#sr', el).innerHTML = read();
+        if (S === 2) F.read2 = 1;
+        update(F);
+      } });
+    el.querySelectorAll('[data-s]').forEach(b => {
+      b.onclick = () => {
+        S = +b.dataset.s; B.o.scale = S; B.cells = vals.map(v => v / S); B.show(); markBtn(el, S);
+        $('#sr', el).innerHTML = read();
+        if (vals.every(v => v / S <= 10)) F.fit = 1;
+        if (S === 5) F.s5 = 1;
+        update(F);
+      };
+    });
+    markBtn(el, 1);
+    $('#sr', el).innerHTML = msgAll();
+  }
+
+  // 활동 3: 알맞은 눈금을 골라 막대그래프 그리기
+  function playDraw(el, update) {
+    el.innerHTML = `<div id="dt"></div>` + scaleBtns(SCALES, 'db') + `<div id="dg"></div><div class="readout" id="dr" style="min-height:64px;font-size:20px"></div>` +
+      `<div class="center"><button class="ghost small" id="dn" style="min-height:44px">🔄 새 표로 해 보기</button></div>` +
+      `<p class="tip">먼저 눈금 한 칸의 크기를 고르고, 막대를 끌어 올려 그래프를 그려요.</p>`;
+    const F = { tried: 0, fit: 0, all: 0, rounds: 0 }, tried = new Set();
+    let th, items, vals, S = 1, counted = false;
+    const status = () => {
+      const max = Math.max(...vals), bad = vals.find(v => v % S);
+      return max / S > 10 ? `한 칸이 ${S}명이면 가장 큰 수 <b>${max}명</b>까지 올라갈 수 없어요. 칸이 모자라요!`
+        : bad ? `한 칸이 ${S}명이면 <b>${bad}명</b>은 막대 끝이 칸 사이에 걸려요.`
+          : `<span style="color:#17683a">한 칸이 ${S}명이면 모든 수를 그릴 수 있어요. 막대를 그려 봐요!</span>`;
+    };
+    const build = () => {
+      barBoard($('#dg', el), { items, scale: S, cells: 10, mode: 'set', title: title(th),
+        deco: B => ({ ok: B.cells.map((c, i) => c * S === vals[i]) }),
+        onChange: B => {
+          const ok = B.cells.map((c, i) => c * S === vals[i]);
+          $('#dt', el).innerHTML = tableHtml(items, vals, th, { ok });
+          if (ok.every(Boolean)) {
+            F.all = 1;
+            if (!counted) { counted = true; F.rounds++; }
+            $('#dr', el).innerHTML = '🎉 표와 똑같은 막대그래프를 그렸어요!';
+          } else $('#dr', el).innerHTML = status();
+          update(F);
+        } });
+    };
+    const setS = s => {
+      S = s; tried.add(s); F.tried = tried.size;
+      if (fits(vals, s)) F.fit = 1;
+      markBtn(el, s); build();
+      $('#dt', el).innerHTML = tableHtml(items, vals, th);
+      $('#dr', el).innerHTML = status();
+    };
+    el.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => { setS(+b.dataset.s); update(F); }; });
+    const start = () => { th = pickTheme(4); items = th.items; vals = genFit(R.pick([2, 5, 10]), 4); counted = false; setS(1); };
+    $('#dn', el).onclick = start;
+    start();
+  }
+
+  // 활동 4: 눕혀 보고 다시 세워 보기
+  function playFlip(el, update) {
+    const items = SC4.th.items, F = {};
+    el.innerHTML = `<div class="center"><button class="big" id="ff">↻ 눕히기</button></div><div id="fg"></div>` +
+      `<div class="readout" id="fr" style="min-height:40px;font-size:19px"></div>` +
+      `<p class="tip">단추를 누르면 그래프가 눕거나 일어서요. 막대 끝을 끌어 길이도 바꿔 봐요.</p>`;
+    const show = B => { $('#fr', el).innerHTML = items.map((it, i) => `${it[0]} ${it[1]} <b>${B.cells[i]}명</b>`).join(' · '); };
+    const B = barBoard($('#fg', el), { items, scale: 1, cells: 10, mode: 'set', cells0: SC4.vals, title: title(SC4.th), showv: true,
+      onChange: B => { if (B.t > .5) F.dragH = 1; show(B); update(F); } });
+    show(B);
+    $('#ff', el).onclick = async () => {
+      if (B.busy) return;
+      await B.flip();
+      const h = B.t > .5;
+      $('#ff', el).textContent = h ? '↺ 다시 세우기' : '↻ 눕히기';
+      if (h) F.h = 1; else if (F.dragH) F.back = 1;
+      show(B); update(F);
+    };
+  }
+
+  // 활동 5: 두 막대의 차이 재기, 표로 바꿔 보기
+  function playCompare(el, update) {
+    const items = SC5.th.items, vals = SC5.vals, S = 2, F = { pairs: 0 }, cells = vals.map(v => v / S);
+    const maxI = vals.indexOf(Math.max(...vals)), minI = vals.indexOf(Math.min(...vals));
+    let sel = [], table = false;
+    el.innerHTML = `<div class="center"><button class="ghost small" id="cv" style="min-height:44px">📋 표로 보기</button></div>` +
+      `<div id="cg"></div><div id="ct" style="display:none;margin:20px 0"></div><div class="readout" id="cr" style="min-height:72px;font-size:20px"></div>` +
+      `<p class="tip">막대 두 개를 차례로 눌러 봐요. 얼마나 차이 나는지 재 줘요.</p>`;
+    $('#ct', el).innerHTML = tableHtml(items, vals, SC5.th, { total: true, hlTotal: true });
+    $('#cr', el).innerHTML = '<span style="color:#998">먼저 막대 하나를 눌러요.</span>';
+    const B = barBoard($('#cg', el), { items, scale: S, cells: 10, mode: 'pick', cells0: cells, title: title(SC5.th),
+      deco: () => {
+        const cols = items.map((_, i) => i === sel[0] ? ORANGE : i === sel[1] ? BLUE : null);
+        if (sel.length < 2) return { colors: cols };
+        const [p, q] = sel, L = cells[p] >= cells[q] ? p : q, Sm = L === p ? q : p;
+        return { colors: cols, extra: g => gapMark(g, L, cells[L], Sm, cells[Sm], (cells[L] - cells[Sm]) + '칸') };
+      },
+      onPick: i => {
+        if (sel.length >= 2) sel = [i];
+        else if (sel[0] === i) return;
+        else sel.push(i);
+        B.show();
+        if (sel.length < 2) { $('#cr', el).innerHTML = `${items[i][0]} <b>${eul(items[i][1])}</b> 골랐어요. 견줄 막대를 하나 더 눌러요.`; update(F); return; }
+        const [p, q] = sel, L = cells[p] >= cells[q] ? p : q, Sm = L === p ? q : p, d = cells[L] - cells[Sm];
+        $('#cr', el).innerHTML = `<b>${eun(items[L][1])}</b> <b>${items[Sm][1]}</b>보다 <b>${d}칸</b> 더 길어요.<br>한 칸이 ${S}명이니까 → <span class="num" style="font-size:32px">${d * S}명</span> 더 많아요`;
+        F.pairs++;
+        if ((L === maxI && Sm === minI)) F.maxmin = 1;
+        update(F);
+      } });
+    $('#cv', el).onclick = () => {
+      table = !table;
+      $('#cg', el).style.display = table ? 'none' : '';
+      $('#ct', el).style.display = table ? '' : 'none';
+      $('#cv', el).textContent = table ? '📊 그래프로 보기' : '📋 표로 보기';
+      $('#cr', el).innerHTML = table ? `표에서는 <b>합계</b>를 바로 알 수 있어요: 모두 <b>${vals.reduce((x, y) => x + y, 0)}명</b>` : '<span style="color:#998">막대 두 개를 눌러 견주어 봐요.</span>';
+      if (table) F.table = 1;
+      update(F);
+    };
+  }
+
+  const activities = [
+    { title: '표의 수만큼 막대를 끌어 올려 막대그래프를 만들어요', play: playMatch,
+      missions: [
+        { text: '막대 하나를 표의 수에 맞추기', test: s => s.matched >= 1 },
+        { text: '네 막대를 모두 표와 똑같이 맞추기', test: s => s.all },
+        { text: '새로 조사한 표로 한 번 더 그리기', test: s => s.rounds >= 2 }
+      ] },
+    { title: '눈금 한 칸의 크기를 바꿔 봐요. 학생 수는 그대로인데 막대는 어떻게 될까요?', play: playScale,
+      missions: [
+        { text: '막대가 모두 칸 안에 들어가게 눈금 바꾸기', test: s => s.fit },
+        { text: '한 칸이 2명일 때 막대를 눌러 몇 명인지 읽기', test: s => s.read2 },
+        { text: '한 칸이 5명이면 막대 끝이 어떻게 되는지 보기', test: s => s.s5 }
+      ] },
+    { title: '알맞은 눈금 한 칸의 크기를 골라 막대그래프를 그려요', play: playDraw,
+      missions: [
+        { text: '눈금 한 칸의 크기를 바꿔 보기', test: s => s.tried >= 2 },
+        { text: '모든 수가 들어가고 눈금에 딱 맞는 크기 찾기', test: s => s.fit },
+        { text: '표와 똑같은 막대그래프 완성하기', test: s => s.all },
+        { text: '새 표로 한 번 더 그리기', test: s => s.rounds >= 2 }
+      ] },
+    { title: '막대그래프를 눕혀 봐요. 수가 달라질까요?', play: playFlip,
+      missions: [
+        { text: '가로 막대그래프로 눕혀 보기', test: s => s.h },
+        { text: '누운 막대의 끝을 끌어 길이 바꾸기', test: s => s.dragH },
+        { text: '다시 세워서 수가 그대로인지 보기', test: s => s.back }
+      ] },
+    { title: '두 막대를 눌러 얼마나 차이 나는지 재 봐요', play: playCompare,
+      missions: [
+        { text: '두 막대를 눌러 차이 재기', test: s => s.pairs >= 1 },
+        { text: '가장 많은 것과 가장 적은 것의 차이 재기', test: s => s.maxmin },
+        { text: '표로 바꿔서 합계 찾아보기', test: s => s.table }
+      ] }
+  ];
+
+  // ── 문제 ──
+  function numAsk(el, submit, judge) {
+    el.innerHTML = `<div class="center" style="margin-top:14px"><input class="numin" id="in" type="number" inputmode="numeric" placeholder="?" style="width:130px;margin-right:4px">` +
+      `<b style="font-size:26px;margin-right:12px">명</b><button class="big" id="ok">확인</button></div>`;
+    const inp = $('#in', el);
+    const go = () => { if (inp.value === '') { inp.focus(); return; } const r = judge(+inp.value); submit(r[0], r[1], r[2]); };
+    $('#ok', el).onclick = go;
+    inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+    return { lock() { inp.disabled = true; $('#ok', el).disabled = true; } };
+  }
+  const okBtn = '<div class="center" style="margin-top:8px"><button class="big" id="ok">확인</button></div>';
+  const axisWord = horiz => horiz ? '가로' : '세로';
+  const howRead = (S, every) => every > 1 ? `0에서 ${every * S}까지 ${every}칸이니까 눈금 한 칸은 <b>${S}명</b>이에요.` : `눈금 한 칸은 <b>${S}명</b>이에요.`;
+  const cellWord = c => c % 1 ? `${Math.floor(c)}칸 반` : `${c}칸`;
+
+  // 표(또는 세로 막대그래프)를 보고 막대를 끌어 그리는 문제
+  function drawQ(type, lv) {
+    const horiz = type === 'hbar';
+    let n = 4, S, every = 1, N = 10, cph, srcS = 0, srcN = 10, srcEvery = 1;
+    if (!horiz) {
+      if (lv === 1) { S = 1; n = R.pick([3, 4]); }
+      else if (lv === 2) S = 2;
+      else { S = R.pick([5, 10]); every = 2; n = R.pick([4, 5]); }
+    } else if (lv === 1) S = 1;
+    else if (lv === 2) { S = 2; srcS = 2; }
+    else { S = 5; N = 16; every = 2; cph = 24; srcS = 10; srcN = 8; srcEvery = 2; }
+    const th = pickTheme(n), items = th.items;
+    const cells = horiz && lv === 3 ? distinct(n, 1, 8).map(c => c * 2) : distinct(n, 1, lv === 1 ? 9 : N);
+    const vals = cells.map(c => c * S), srcCells = srcS ? vals.map(v => v / srcS) : null;
+    const from = srcS ? '세로 막대그래프' : '표';
+    const opt = { items, scale: S, cells: N, every, horiz, cph, title: title(th) };
+    const judge = got => {
+      if (got.every((c, i) => c === cells[i])) return [true];
+      const wrong = got.map((c, i) => c !== cells[i]);
+      if (got.slice().sort((x, y) => x - y).join() === cells.slice().sort((x, y) => x - y).join())
+        return [false, 'swap', `막대 길이는 맞는데 <b>자리</b>가 바뀌었어요. ${axisWord(!horiz)}에 적힌 이름을 ${from}와 하나씩 견주어 봐요.`];
+      if (S !== 1 && got.some((c, i) => wrong[i] && c === vals[i]))
+        return [false, 'cells', `${srcS ? '읽은 수' : '표의 수'}만큼 <b>칸</b>을 올린 막대가 있어요. 그런데 이 그래프는 눈금 한 칸이 <b>1명이 아니에요</b>. 눈금에 적힌 수를 따라가며 다시 맞춰 봐요.`];
+      if (srcCells && got.some((c, i) => wrong[i] && c === srcCells[i]))
+        return [false, 'copy', '세로 막대그래프의 <b>칸 수</b>를 그대로 옮긴 막대가 있어요. 두 그래프는 눈금 한 칸의 크기가 달라요. 먼저 몇 명인지 읽고, 그 수에 맞게 그려요.'];
+      const bad = wrong.map((w, i) => w ? i : -1).filter(i => i >= 0);
+      if (bad.length === 1) return [false, 'one', `<b>${items[bad[0]][1]}</b> 막대를 다시 봐요. 막대 끝의 눈금이 ${from}의 수와 같은지 확인해요.`];
+      return [false, 'many', `${from}의 수와 막대 끝의 눈금을 하나씩 견주어 봐요.${S !== 1 ? ' 눈금 한 칸이 몇 명인지도 확인해요.' : ''}`];
+    };
+    const src = srcS ? cap(barSvg({ items, vals, scale: srcS, cells: srcN, every: srcEvery, title: title(th), zoom: .85 }), '세로 막대그래프') : tableHtml(items, vals, th);
+    return {
+      type,
+      prompt: (srcS ? '세로 막대그래프를 보고, 같은 수를 나타내는 <b>가로 막대그래프</b>를 그려요.' : `표를 보고 막대를 끌어 ${horiz ? '<b>가로 막대그래프</b>' : '막대그래프'}를 완성해요.`) +
+        (lv === 2 ? `<br><small>그릴 그래프의 눈금 한 칸은 <b>${S}명</b>이에요.</small>` : ''),
+      visual: src,
+      solution: `${howRead(S, every)} ${S === 1 ? '학생 수만큼 칸을 올려요.' : `${S}씩 뛰어 세어 학생 수에 닿는 곳까지 막대를 그려요.`}<br>` +
+        items.map((it, i) => `${it[1]} ${vals[i]}명 → ${cells[i]}칸`).join(' · ') + `<div class="vis">${barSvg(Object.assign({}, opt, { vals, zoom: .85 }))}</div>`,
+      custom(el, submit) {
+        el.innerHTML = `<div id="bb"></div><p class="tip">막대 끝을 끌거나 칸을 눌러요. 눈금에 딱딱 붙어요.</p>` + okBtn;
+        const B = barBoard($('#bb', el), Object.assign({}, opt, { mode: 'set' }));
+        $('#ok', el).onclick = () => {
+          if (B.cells.every(c => c === 0)) return;
+          const r = judge(B.cells);
+          submit(r[0], r[1], r[2]);
+        };
+        return { lock() { B.lock(); $('#ok', el).disabled = true; } };
+      }
+    };
+  }
+
+  // 그래프 하나 (문제용): 4~5개의 막대, k 번째를 강조
+  const qGraph = (th, cells, S, every, horiz, hl, extra) => barSvg({ items: th.items, vals: cells.map(c => c * S), scale: S, cells: 10, every, horiz, title: title(th),
+    colors: th.items.map((_, i) => hl && hl[i] || null), nameCol: th.items.map((_, i) => hl && hl[i] ? '#c25e00' : null), extra });
+
+  function make(type, lv) {
+    lv = lv || 2;
+    switch (type) {
+      case 'drag': case 'hbar': return drawQ(type, lv);
+
+      case 'scale': {
+        let S, every;
+        if (lv === 1) { S = R.pick([2, 5, 10]); every = 1; }
+        else if (lv === 2) { S = R.pick([1, 2]); every = 5; }
+        else[S, every] = R.pick([[5, 2], [10, 5], [10, 2], [2, 5]]);
+        const th = pickTheme(4), cells = distinct(4, 1, 10), step = S * every;
+        const judge = x => x === S ? [true]
+          : every > 1 && x === step ? [false, 'step', `<b>${step}</b>${eun(step).slice(String(step).length)} 한 칸이 아니라 여러 칸마다 적힌 수예요. 0에서 ${step}까지 칸이 몇 개인지 세어 봐요. 그 칸들이 ${step}명을 똑같이 나누어 가져요.`]
+            : every > 1 && x === every ? [false, 'cnt', `칸의 <b>수</b>를 썼군요. 묻는 것은 한 칸이 나타내는 <b>학생 수</b>예요. ${step}명을 그 칸들이 똑같이 나누어 가지면 한 칸은 몇 명일까요?`]
+              : x === 1 ? [false, 'one', '눈금 한 칸이 언제나 1명은 아니에요. 세로에 적힌 수가 얼마씩 커지는지 봐요.']
+                : [false, 'gen', `0에서 처음 적힌 수 ${step}까지 몇 칸인지 세고, ${eul(step)} 그 칸 수로 똑같이 나누어 봐요.`];
+        const stripes = g => Array.from({ length: every }, (_, k) => band(g, k, k + 1, k % 2 ? '#ffe0a3' : '#fff1c9')).join('');
+        return {
+          type,
+          prompt: '세로 눈금 <b>한 칸</b>은 몇 명을 나타낼까요?',
+          visual: qGraph(th, cells, S, every, false),
+          solution: `${every > 1 ? `0에서 <b>${step}</b>까지 <b>${every}칸</b>이에요. ${step}명을 ${every}칸이 똑같이 나누어 가지니까` : `0 바로 위 눈금에 <b>${S}</b>${iga(S).slice(String(S).length)} 적혀 있으니까`} 눈금 한 칸은 <b>${S}명</b>이에요.` +
+            `<div class="vis">${barSvg({ items: th.items, vals: cells.map(c => c * S), scale: S, cells: 10, every, title: title(th), under: stripes, zoom: .8 })}</div>`,
+          custom: (el, submit) => numAsk(el, submit, judge)
+        };
+      }
+
+      case 'cellRead': {
+        const th = pickTheme(4);
+        let S, every, horiz = false, cells, k;
+        if (lv === 1) { S = R.pick([2, 5]); every = 1; cells = distinct(4, 2, 10); k = R.int(0, 3); }
+        else if (lv === 2) { S = R.pick([2, 5, 10]); every = 5; cells = distinct(4, 1, 10); k = R.pick([0, 1, 2, 3].filter(i => cells[i] % 5)); }
+        else {
+          S = R.pick([2, 10]); every = R.pick([2, 5]); horiz = Math.random() < .5;
+          cells = distinct(4, 1, 9); k = R.int(0, 3); cells[k] += .5;
+        }
+        const c = cells[k], v = c * S, it = th.items[k][1], hl = []; hl[k] = ORANGE;
+        const lo = Math.floor(c / every) * every * S, hi = Math.ceil(c / every) * every * S;
+        const judge = x => x === v ? [true]
+          : S !== 1 && (x === c || x === Math.floor(c) || x === Math.ceil(c)) ? [false, 'cells', `막대의 <b>칸 수</b>를 센 것 같아요. 그런데 눈금 한 칸은 1명이 아니에요. 한 칸이 몇 명인지 먼저 알아봐요.`]
+            : c % 1 && (x === Math.floor(c) * S || x === Math.ceil(c) * S) ? [false, 'half', '막대 끝이 칸의 <b>한가운데</b>에서 멈췄어요. 칸의 반은 몇 명일까요?']
+              : every > 1 && (x === lo || x === hi) ? [false, 'label', `막대 끝이 적힌 수 <b>${x}</b>에 딱 닿지 않아요. 한 칸이 몇 명인지 알아본 뒤, 가까운 적힌 수에서부터 한 칸씩 뛰어 세어 봐요.`]
+                : Math.abs(x - v) === S ? [false, 'off', `거의 다 왔어요! 막대 끝에서 ${axisWord(horiz)} 눈금까지 줄을 따라가 다시 세어 봐요. 한 칸을 더 세거나 덜 셌을 수 있어요.`]
+                  : [false, 'gen', `막대 끝에서 ${horiz ? '아래로' : '옆으로'} 줄을 따라가 눈금을 읽어요. 눈금 한 칸이 몇 명인지도 확인해요.`];
+        return {
+          type,
+          prompt: `<b>${eul(it)}</b> ${th.v} 학생은 몇 명일까요?`,
+          visual: qGraph(th, cells, S, every, horiz, hl),
+          solution: `${howRead(S, every)} ${it} 막대는 <b>${cellWord(c)}</b>이에요.` +
+            (c % 1 ? ` ${S}씩 ${Math.floor(c)}칸이면 ${Math.floor(c) * S}명, 반 칸은 ${S / 2}명이니까 <b>${v}명</b>이에요.` : ` ${S}씩 뛰어 세면 <b>${v}명</b>이에요.`) +
+            `<div class="vis">${barSvg({ items: th.items, vals: cells.map(x => x * S), scale: S, cells: 10, every, horiz, title: title(th), colors: hl, extra: g => countMark(g, k, c, S), zoom: .8 })}</div>`,
+          custom: (el, submit) => numAsk(el, submit, judge)
+        };
+      }
+
+      case 'compare2': {
+        const pairs = lv === 1 ? [[1, 2], [2, 1]] : lv === 2 ? [[1, 2], [2, 1], [2, 5], [5, 2], [1, 5], [5, 1]] : [[1, 2], [2, 1], [2, 5], [5, 2], [5, 10], [10, 5], [1, 5]];
+        const [S1, S2] = R.pick(pairs), r = Math.random();
+        const mode = lv === 1 ? (r < .75 ? 'trick' : 'plain') : r < .5 ? 'trick' : r < .7 ? 'plain' : lv === 3 && r < .85 ? 'same' : 'eqlen';
+        let c1, c2, v1, v2;
+        for (let guard = 0; guard < 3000; guard++) {
+          c1 = R.int(2, 10); c2 = R.int(2, 10); v1 = c1 * S1; v2 = c2 * S2;
+          if (mode === 'trick' && ((c1 > c2 && v1 < v2) || (c2 > c1 && v2 < v1))) break;
+          if (mode === 'plain' && ((c1 > c2 && v1 > v2) || (c2 > c1 && v2 > v1))) break;
+          if (mode === 'same' && v1 === v2 && c1 !== c2) break;
+          if (mode === 'eqlen' && c1 === c2) break;
+        }
+        const th = pickTheme(3), k = R.int(0, 2), it = th.items[k][1];
+        const other = () => th.items.map(() => R.int(2, 10));
+        const o1 = other(), o2 = other(); o1[k] = c1; o2[k] = c2;
+        const hl = []; hl[k] = ORANGE;
+        const mini = (cls, cs, S) => cap(barSvg({ items: th.items, vals: cs.map(c => c * S), scale: S, cells: 10, cp: 17, slot: 66, colors: hl, nameCol: hl.map(x => x && '#c25e00') }), cls);
+        const ans = v1 > v2 ? 0 : v2 > v1 ? 1 : 2, longer = c1 > c2 ? 0 : c2 > c1 ? 1 : -1;
+        const msgFor = i => i === longer ? '막대가 더 <b>길다</b>고 더 많은 것은 아니에요. 두 그래프는 <b>눈금 한 칸의 크기</b>가 달라요. 각각 몇 명인지 읽어서 견주어 봐요.'
+          : i === 2 && longer === -1 ? '막대 길이가 같아도 <b>눈금 한 칸의 크기</b>가 다르면 나타내는 수가 달라요. 각각 몇 명인지 읽어 봐요.'
+            : '두 그래프의 눈금 한 칸이 각각 몇 명인지 보고, 두 막대가 나타내는 수를 읽어서 견주어 봐요.';
+        return {
+          type, layout: 'row', noShuffle: true,
+          prompt: `두 반의 친구들에게 물었어요.<br><b>${eul(it)}</b> ${th.v} 학생은 어느 반이 더 많을까요?`,
+          visual: mini('1반', o1, S1) + mini('2반', o2, S2),
+          choices: ['1반', '2반', '두 반이 같아요'].map((html, i) => i === ans ? { html, ok: 1 } : { html, msg: msgFor(i) }),
+          solution: `1반은 눈금 한 칸이 ${S1}명이고 ${it} 막대가 ${c1}칸 → <b>${v1}명</b>.<br>2반은 눈금 한 칸이 ${S2}명이고 ${it} 막대가 ${c2}칸 → <b>${v2}명</b>.<br>` +
+            (ans === 2 ? '그래서 두 반이 <b>같아요</b>.' : `그래서 <b>${ans + 1}반</b>이 더 많아요.`) + (longer >= 0 && longer !== ans ? ' 막대가 길어도 한 칸의 크기가 작으면 수가 적을 수 있어요.' : '')
+        };
+      }
+
+      case 'fitScale': {
+        const S = lv === 1 ? R.pick([1, 2]) : lv === 2 ? R.pick([2, 5]) : R.pick([5, 10]), n = lv === 3 ? 5 : 4;
+        const th = pickTheme(n), vals = genFit(S, n), max = Math.max(...vals);
+        const why = s => max / s > 10 ? `한 칸을 ${s}명으로 하면 10칸을 다 올라가도 ${s * 10}명이라서, 가장 큰 수 ${max}명을 나타낼 수 없어요. 막대가 넘쳐요!`
+          : `한 칸을 ${s}명으로 하면 ${vals.find(v => v % s)}명은 막대 끝이 <b>칸 사이에</b> 걸려서 정확히 그리기 어려워요.`;
+        return {
+          type, layout: 'row', noShuffle: true,
+          prompt: '이 표를 세로 눈금이 <b>10칸</b>인 막대그래프로 그리려고 해요.<br>눈금 한 칸을 몇 명으로 하면 가장 알맞을까요?',
+          visual: tableHtml(th.items, vals, th),
+          choices: SCALES.map(s => s === S ? { html: s + '명', ok: 1 } : { html: s + '명', msg: why(s) }),
+          solution: SCALES.filter(s => s !== S).map(s => '• ' + why(s)).join('<br>') + `<br>• 한 칸을 <b>${S}명</b>으로 하면 모두 칸 안에 들어가고 눈금에 딱 맞아요.` +
+            `<div class="vis">${barSvg({ items: th.items, vals, scale: S, cells: 10, title: title(th), zoom: .8 })}</div>`
+        };
+      }
+
+      case 'tap': {
+        const n = lv === 1 ? 4 : 5, th = pickTheme(n);
+        let S = 1, every = 1, horiz = false, kind, cells, ans, decoy = -1, b = -1, V = 0, D = 0;
+        if (lv === 1) kind = R.pick(['most', 'least']);
+        else if (lv === 2) { kind = R.pick(['val', 'val', 'most', 'least']); S = R.pick([2, 5]); every = R.pick([1, 5]); horiz = kind !== 'val' && Math.random() < .5; }
+        else { kind = R.pick(['more', 'val']); S = R.pick([2, 5, 10]); every = R.pick([2, 5]); horiz = Math.random() < .5; }
+        if (kind === 'more' && S === 10) S = 5;
+        for (let guard = 0; guard < 3000; guard++) {
+          cells = distinct(n, 1, 10); decoy = -1;
+          if (kind === 'most') { ans = cells.indexOf(Math.max(...cells)); break; }
+          if (kind === 'least') { ans = cells.indexOf(Math.min(...cells)); break; }
+          if (kind === 'val') {
+            ans = R.int(0, n - 1); V = cells[ans] * S;
+            if (V <= 10 && !cells.includes(V)) { const e = R.pick(cells.map((_, i) => i).filter(i => i !== ans)); cells[e] = V; decoy = e; }
+            break;
+          }
+          b = R.int(0, n - 1); ans = R.int(0, n - 1);
+          if (ans === b || cells[ans] <= cells[b]) continue;
+          D = (cells[ans] - cells[b]) * S;
+          const dc = cells[b] + D;
+          if (dc <= 10 && !cells.includes(dc)) { const e = R.pick(cells.map((_, i) => i).filter(i => i !== ans && i !== b)); cells[e] = dc; decoy = e; }
+          break;
+        }
+        const nm = i => th.items[i][1], least = cells.indexOf(Math.min(...cells)), most = cells.indexOf(Math.max(...cells));
+        const long = horiz ? '멀리 뻗은' : '높이 올라간';
+        const judge = i => {
+          if (i === ans) return [true];
+          if (kind === 'most') return i === least ? [false, 'rev', '가장 <b>적은</b> 것을 골랐어요. 학생이 많을수록 막대가 길어요.'] : [false, 'most', `막대 끝이 가장 ${long} 것을 찾아봐요. 막대 끝을 서로 견주어요.`];
+          if (kind === 'least') return i === most ? [false, 'rev', '가장 <b>많은</b> 것을 골랐어요. 학생이 적을수록 막대가 짧아요.'] : [false, 'least', '막대 끝을 서로 견주어 가장 짧은 막대를 찾아봐요.'];
+          if (i === decoy) return [false, 'cells', kind === 'val' ? `고른 막대는 <b>${V}칸</b>이에요. 그런데 눈금 한 칸은 1명이 아니에요. 한 칸이 몇 명인지 먼저 보고 다시 찾아봐요.`
+            : `${nm(b)}보다 <b>${D}칸</b> 더 긴 막대를 골랐어요. 그런데 눈금 한 칸은 1명이 아니에요. ${D}명은 몇 칸만큼일지 생각해 봐요.`];
+          if (kind === 'more' && i === b) return [false, 'self', `${nm(b)} 자신을 골랐어요. ${nm(b)}보다 <b>더 많은</b> 것을 찾아요.`];
+          return [false, 'val', '고른 막대가 몇 명인지 눈금을 따라 읽어 봐요. 눈금 한 칸이 몇 명인지도 확인해요.'];
+        };
+        const ask = kind === 'most' ? '가장 <b>많은</b> 것은 무엇일까요?' : kind === 'least' ? '가장 <b>적은</b> 것은 무엇일까요?'
+          : kind === 'val' ? `학생 수가 <b>${V}명</b>인 것은 무엇일까요?` : `<b>${nm(b)}</b>보다 <b>${D}명</b> 더 많은 것은 무엇일까요?`;
+        const hl = []; hl[ans] = GREEN;
+        const opt = { items: th.items, scale: S, cells: 10, every, horiz, title: title(th) };
+        return {
+          type,
+          prompt: ask + ' 막대를 눌러 골라요.',
+          solution: (kind === 'most' ? `가장 긴 막대는 ${bye(nm(ans))}. 막대가 길수록 학생이 많아요.`
+            : kind === 'least' ? `가장 짧은 막대는 ${bye(nm(ans))}. 막대가 짧을수록 학생이 적어요.`
+              : kind === 'val' ? `${howRead(S, every)} ${V}명은 ${S}씩 ${cells[ans]}칸이니까 ${bye(nm(ans))}.`
+                : `${howRead(S, every)} ${eun(nm(b))} ${cells[b] * S}명이고, ${D}명 더 많으면 ${cells[b] * S + D}명 → ${bye(nm(ans))}.`) +
+            `<div class="vis">${barSvg(Object.assign({}, opt, { vals: cells.map(c => c * S), colors: hl, zoom: .8 }))}</div>`,
+          custom(el, submit) {
+            let sel = -1;
+            el.innerHTML = `<div id="tb"></div><p class="tip">막대를 누르면 골라져요. 다른 막대를 누르면 바뀌어요.</p>` + okBtn;
+            const B = barBoard($('#tb', el), Object.assign({}, opt, { mode: 'pick', cells0: cells,
+              deco: () => ({ colors: cells.map((_, i) => i === sel ? ORANGE : null), nameCol: cells.map((_, i) => i === sel ? '#c25e00' : null) }),
+              onPick: i => { sel = i; B.show(); } }));
+            $('#ok', el).onclick = () => { if (sel < 0) return; const r = judge(sel); submit(r[0], r[1], r[2]); };
+            return { lock() { B.lock(); $('#ok', el).disabled = true; } };
+          }
+        };
+      }
+
+      case 'diff': {
+        const n = R.pick([4, 5]), th = pickTheme(n);
+        let S = 1, every = 1, horiz = false;
+        if (lv === 2) { S = R.pick([2, 5]); every = R.pick([1, 5]); }
+        if (lv === 3) { S = R.pick([2, 5, 10]); every = R.pick([2, 5]); horiz = Math.random() < .5; }
+        let cells, A, Bi;
+        do { cells = distinct(n, 1, 10); A = R.int(0, n - 1); Bi = R.int(0, n - 1); } while (cells[A] - cells[Bi] < 2);
+        const less = lv === 3 && Math.random() < .4, dc = cells[A] - cells[Bi], ans = dc * S, va = cells[A] * S, vb = cells[Bi] * S;
+        const a = th.items[A][1], b = th.items[Bi][1], hl = []; hl[A] = ORANGE; hl[Bi] = BLUE;
+        const judge = x => x === ans ? [true]
+          : S > 1 && x === dc ? [false, 'cells', '차이 나는 <b>칸 수</b>를 쓴 것 같아요. 그런데 눈금 한 칸은 1명이 아니에요. 한 칸이 몇 명인지 보고 뛰어 세어 봐요.']
+            : x === va || x === vb ? [false, 'one', '한 막대의 수만 읽은 것 같아요. 묻는 것은 두 수의 <b>차이</b>예요. 두 막대 끝이 몇 칸 차이 나는지 봐요.']
+              : x === va + vb ? [false, 'sum', `두 수를 더했군요. "몇 명 더 ${less ? '적은지' : '많은지'}"는 두 수의 <b>차이</b>를 묻는 거예요.`]
+                : Math.abs(x - ans) === S ? [false, 'off', '거의 다 왔어요! 두 막대 끝의 눈금을 다시 읽어 봐요. 한 칸을 더 세거나 덜 셌을 수 있어요.']
+                  : [false, 'gen', '두 막대가 각각 몇 명인지 눈금을 따라 읽고, 큰 수에서 작은 수를 빼 봐요.'];
+        return {
+          type,
+          prompt: less ? `<b>${eun(b)}</b> <b>${a}</b>보다 몇 명 더 적을까요?` : `<b>${eun(a)}</b> <b>${b}</b>보다 몇 명 더 많을까요?`,
+          visual: qGraph(th, cells, S, every, horiz, hl),
+          solution: `${howRead(S, every)} ${a} ${va}명, ${b} ${vb}명 → ${va} − ${vb} = <b>${ans}명</b>` +
+            (S > 1 ? `<br>(막대 끝이 ${dc}칸 차이 나고, 한 칸이 ${S}명이니까 ${S}씩 ${dc}번 → ${ans}명)` : '') +
+            `<div class="vis">${barSvg({ items: th.items, vals: cells.map(c => c * S), scale: S, cells: 10, every, horiz, title: title(th), colors: hl, extra: g => gapMark(g, A, cells[A], Bi, cells[Bi], dc + '칸'), zoom: .8 })}</div>`,
+          custom: (el, submit) => numAsk(el, submit, judge)
+        };
+      }
+
+      case 'tableVs': {
+        const T1 = ['조사한 학생이 <b>모두 몇 명</b>인지 바로 알고 싶어요.', '모든 수를 <b>더한 값</b>을 바로 알고 싶어요.'];
+        const G1 = ['어느 것을 <b>가장 많이</b> 좋아하는지 한눈에 알고 싶어요.', '어느 것을 <b>가장 적게</b> 좋아하는지 한눈에 알고 싶어요.'];
+        const G3 = ['많은 것부터 적은 것까지 <b>크기를 한눈에 비교</b>하고 싶어요.', '<b>두 번째로 많은</b> 것을 한눈에 찾고 싶어요.'];
+        const isT = Math.random() < .45, sit = R.pick(isT ? T1 : lv === 1 ? G1 : lv === 3 ? G3 : G1.concat(G3));
+        const th = pickTheme(4), vals = distinct(4, 2, 9);
+        return {
+          type, layout: 'row', noShuffle: true,
+          prompt: `이럴 때는 표와 막대그래프 중 무엇을 보면 더 편할까요?<br>"${sit}"`,
+          visual: tableHtml(th.items, vals, th, { vert: true, total: true }) + barSvg({ items: th.items, vals, scale: 1, cells: 10, title: title(th), cp: 18, slot: 70, zoom: .9 }),
+          choices: [
+            isT ? { html: '📋 표', ok: 1 } : { html: '📋 표', msg: '표에서는 수를 하나하나 읽고 견주어야 해요. <b>길이</b>만 보고 바로 견줄 수 있는 것은 무엇일까요?' },
+            isT ? { html: '📊 막대그래프', msg: '막대그래프에는 모든 수를 <b>더한 값</b>이 적혀 있지 않아요. 합계가 적힌 곳을 찾아봐요.' } : { html: '📊 막대그래프', ok: 1 }],
+          solution: isT ? '표에는 <b>합계</b> 칸이 있어서 모두 몇 명인지 바로 알 수 있어요. 막대그래프에서는 수를 모두 읽어서 더해야 해요.'
+            : '막대그래프는 막대의 <b>길이</b>를 견주면 되니까 크기를 한눈에 비교할 수 있어요. 표에서는 수를 하나하나 읽어 견주어야 해요.'
+        };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: 'g4_' + 'bar', child: (window.CHILD && window.CHILD.name) || window.CHILD.name, title: '막대그래프: 그리고 읽기', subject: '수학',
+    color: false ? '#f08a24' : '#1f9d8f', soft: false ? '#ffe9cf' : '#d6f3ef',
+    levels: true,
+    concepts: [
+      { title: '막대 길이가 수를 나타내요', scenes: [0, 1, 2], activity: 0, types: ['drag'],
+        sum: '조사한 수를 <b>막대의 길이</b>로 나타낸 그래프가 <b>막대그래프</b>예요. 막대가 길수록 수가 많아요.',
+        why: { q: '막대의 높이를 보면 왜 몇 명인지 알 수 있을까요?',
+          a: ['한 명마다 한 칸씩 쌓아서, 칸 수가 사람 수와 같으니까', '막대가 굵을수록 사람이 많아서, 굵기를 보면 되니까', '색깔이 진할수록 사람이 많아서, 색을 보면 되니까'],
+          hint: '붙임딱지를 한 장씩 한 칸으로 쌓아 막대를 만든 장면을 떠올려요.', say: '한 칸이 한 명이라서 막대가 높을수록 많아요.' },
+        promise: { what: '옆으로 누운 방향을 <b>가로</b>, 위아래로 선 방향을 <b>세로</b>라고 불러요.',
+          tip: '"<b>세</b>로"는 기둥을 <b>세</b>워요 ↕<br>"<b>가</b>로"는 침대에 <b>가</b>로누워요 ↔',
+          q: '막대그래프에서 위아래 방향을 무엇이라고 할까요?', a: ['세로', '가로', '눈금'], hint: '기둥을 "세워요" ↕' } },
+      { title: '눈금 한 칸이 몇인지 먼저 봐요', scenes: [3, 4, 5, 6], activity: 1, types: ['scale', 'cellRead'],
+        sum: '막대를 읽기 전에 <b>눈금 한 칸이 몇 명인지</b> 먼저 봐요. 한 칸이 2명이면 <b>2씩 뛰어 세요</b>.',
+        why: { q: '눈금 한 칸이 2명일 때, 왜 4칸짜리 막대는 4명이 아니라 <b>8명</b>일까요?',
+          a: ['한 칸에 2명씩 들어 있어서, 2씩 4번 뛰어 세면 8이니까', '막대가 길면 칸 수를 언제나 두 배로 읽기로 해서', '세로에 적힌 가장 큰 수가 8이라서, 그 수를 읽으니까'],
+          hint: '활동에서 한 칸을 2명으로 바꾸었을 때 막대가 몇 칸이 되었고, 몇 명이라고 읽어 주었나요?', say: '한 칸에 2명씩이니까 2씩 뛰어 세요.' } },
+      { title: '알맞은 눈금으로 그려요', scenes: [7, 8], activity: 2, types: ['fitScale'],
+        sum: '그릴 때는 <b>가장 큰 수가 들어가고</b>, 막대 끝이 <b>눈금에 딱 맞게</b> 한 칸의 크기를 정해요.',
+        why: { q: '가장 큰 수가 45명이고 눈금이 10칸일 때, 왜 한 칸을 <b>5명</b>으로 하면 좋을까요?',
+          a: ['45명까지 10칸 안에 들어가고, 막대 끝이 눈금에 딱 맞으니까', '5는 1보다 커서, 한 칸이 클수록 언제나 더 좋으니까', '막대가 짧을수록 그래프가 예뻐서, 칸을 적게 쓰니까'],
+          hint: '한 칸을 1명으로 했을 때와 10명으로 했을 때 막대가 어떻게 되었나요?', say: '가장 큰 수가 들어가고 눈금에 딱 맞게 정해요.' } },
+      { title: '눕혀도 같아요: 가로 막대그래프', scenes: [9, 10], activity: 3, types: ['hbar'], quiz: 1,
+        sum: '막대를 눕힌 <b>가로 막대그래프</b>도 읽는 법은 같아요. 수는 <b>가로 눈금</b>에서 읽어요.',
+        why: { q: '세로 막대그래프를 가로로 눕혀도 왜 나타내는 수는 같을까요?',
+          a: ['눕혀도 막대의 길이(칸 수)와 한 칸의 크기가 그대로니까', '가로가 세로보다 길어서, 막대가 더 길게 그려지니까', '눕히면 막대가 짧아지지만, 수는 같다고 그냥 정해서'],
+          hint: '눕혔다가 다시 세웠을 때 막대 옆의 수가 바뀌었나요?', say: '눕혀도 막대의 길이가 그대로라서 수가 같아요.' } },
+      { title: '한눈에 비교해요', scenes: [11, 12, 13], activity: 4, types: ['tap', 'diff'],
+        sum: '<b>가장 긴 막대</b>가 가장 많아요. 차이는 <b>차이 나는 칸 수</b>를 한 칸의 크기만큼 뛰어 세요. 합계는 <b>표</b>, 비교는 <b>막대그래프</b>가 편해요.',
+        why: { q: '가장 많은 것을 찾을 때 왜 표보다 막대그래프가 빠를까요?',
+          a: ['막대 길이만 견주면 되어서, 수를 하나하나 읽지 않아도 되니까', '막대그래프에는 수가 더 많이 적혀 있어서, 찾기 쉬우니까', '막대그래프가 표보다 색깔이 예뻐서, 눈에 잘 띄니까'],
+          hint: '표로 볼 때와 그래프로 볼 때, 가장 많은 것을 찾으려면 각각 무엇을 해야 했나요?', say: '막대 길이를 견주면 한눈에 보여요.' } }
+    ],
+    scenes, activities, make,
+    practice: ['drag', 'scale', 'cellRead', 'compare2', 'fitScale', 'drag', 'hbar', 'tap', 'diff', 'tableVs', 'cellRead'],
+    test: ['cellRead', 'scale', 'drag', 'fitScale', 'compare2', 'hbar', 'tap', 'diff', 'tableVs', 'diff'],
+    typeNames: {
+      drag: '표를 보고 막대 그리기', hbar: '가로 막대그래프 그리기', scale: '눈금 한 칸의 크기 알아내기',
+      cellRead: '막대가 나타내는 수 읽기', compare2: '눈금이 다른 두 그래프 견주기', fitScale: '알맞은 눈금 한 칸 정하기',
+      tap: '조건에 맞는 막대 찾기', diff: '두 막대의 차이 읽기', tableVs: '표와 막대그래프 중 알맞은 것 고르기'
+    }
+  };
+})();
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || L.id.split('_')[0];
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><div><div class="who">${L.child}의 ${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    if (canSpeak) $('#tts').onclick = () => speak(sc.speak || sc.say);   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul></div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    const lis = main.querySelectorAll('.missions li');
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}"${i > S.cdone ? ' disabled' : ''}>${i < S.cdone ? '✓ ' : ''}${x.title}</button>`).join('')}</div>`;
+    const bind = () => main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; });
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, 이유를 찾기보다 <b>외우면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && !isWhy ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      let tries = 0;
+      if ($('#tts')) $('#tts').onclick = () => speak(d.what + '. ' + d.tip);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      const kinds = [...new Set(wrong)].map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${L.child}의 기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns"><button class="ghost small" id="clr">기록 지우기</button><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+    $('#clr').onclick = () => {
+      if (!confirm('이 단원의 기록을 모두 지울까요?')) return;
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      location.reload();
+    };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (L.review) $('#stars').hidden = true; else showStars();
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>

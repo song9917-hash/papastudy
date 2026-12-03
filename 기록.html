@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공부 기록 · 우리 집 공부방</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+</style></head><body><div id="app"></div>
+<script>
+// 공개용 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, 공개용 빌드가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function add(grade, name) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name) {
+    var a = list();
+    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
+  function need() {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+  return { list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+var __ALL = [{"id": "g3_addsub", "grade": 3, "subject": "수학", "label": "덧셈과 뺄셈", "out": "g3_addsub.html"}, {"id": "g3_frac1", "grade": 3, "subject": "수학", "label": "분수 ①", "out": "g3_frac1.html"}, {"id": "g3_frac2", "grade": 3, "subject": "수학", "label": "분수 ②", "out": "g3_frac2.html"}, {"id": "g3_frac3", "grade": 3, "subject": "수학", "label": "분수 ③", "out": "g3_frac3.html"}, {"id": "g3_frac4", "grade": 3, "subject": "수학", "label": "분수 ④", "out": "g3_frac4.html"}, {"id": "g3_decimal", "grade": 3, "subject": "수학", "label": "소수", "out": "g3_decimal.html"}, {"id": "g3_mul1", "grade": 3, "subject": "수학", "label": "곱셈 ①", "out": "g3_mul1.html"}, {"id": "g3_mul2", "grade": 3, "subject": "수학", "label": "곱셈 ②", "out": "g3_mul2.html"}, {"id": "g3_div1", "grade": 3, "subject": "수학", "label": "나눗셈 ①", "out": "g3_div1.html"}, {"id": "g3_div2", "grade": 3, "subject": "수학", "label": "나눗셈 ②", "out": "g3_div2.html"}, {"id": "g3_plane", "grade": 3, "subject": "수학", "label": "평면도형", "out": "g3_plane.html"}, {"id": "g3_circle", "grade": 3, "subject": "수학", "label": "원", "out": "g3_circle.html"}, {"id": "g3_length", "grade": 3, "subject": "수학", "label": "길이", "out": "g3_length.html"}, {"id": "g3_time", "grade": 3, "subject": "수학", "label": "시간", "out": "g3_time.html"}, {"id": "g3_volweight", "grade": 3, "subject": "수학", "label": "들이와 무게", "out": "g3_volweight.html"}, {"id": "g3_graph", "grade": 3, "subject": "수학", "label": "그림그래프", "out": "g3_graph.html"}, {"id": "g4_bignum", "grade": 4, "subject": "수학", "label": "큰 수", "out": "g4_bignum.html"}, {"id": "g4_angle1", "grade": 4, "subject": "수학", "label": "각도 ①", "out": "g4_angle1.html"}, {"id": "g4_angle2", "grade": 4, "subject": "수학", "label": "각도 ②", "out": "g4_angle2.html"}, {"id": "g4_move", "grade": 4, "subject": "수학", "label": "도형의 이동", "out": "g4_move.html"}, {"id": "g4_tri1", "grade": 4, "subject": "수학", "label": "삼각형", "out": "g4_tri1.html"}, {"id": "g4_perp", "grade": 4, "subject": "수학", "label": "수직과 평행", "out": "g4_perp.html"}, {"id": "g4_quad1", "grade": 4, "subject": "수학", "label": "사각형", "out": "g4_quad1.html"}, {"id": "g4_polygon", "grade": 4, "subject": "수학", "label": "다각형", "out": "g4_polygon.html"}, {"id": "g4_mul1", "grade": 4, "subject": "수학", "label": "곱셈 ①", "out": "g4_mul1.html"}, {"id": "g4_mul2", "grade": 4, "subject": "수학", "label": "곱셈 ②", "out": "g4_mul2.html"}, {"id": "g4_div1", "grade": 4, "subject": "수학", "label": "나눗셈 ①", "out": "g4_div1.html"}, {"id": "g4_fracadd", "grade": 4, "subject": "수학", "label": "분수의 덧셈과 뺄셈", "out": "g4_fracadd.html"}, {"id": "g4_decimal", "grade": 4, "subject": "수학", "label": "소수", "out": "g4_decimal.html"}, {"id": "g4_decimal2", "grade": 4, "subject": "수학", "label": "소수 ②", "out": "g4_decimal2.html"}, {"id": "g4_bar", "grade": 4, "subject": "수학", "label": "막대그래프", "out": "g4_bar.html"}, {"id": "g4_line", "grade": 4, "subject": "수학", "label": "꺾은선그래프", "out": "g4_line.html"}, {"id": "g4_pattern", "grade": 4, "subject": "수학", "label": "규칙 찾기", "out": "g4_pattern.html"}, {"id": "g5_mixed", "grade": 5, "subject": "수학", "label": "혼합 계산", "out": "g5_mixed.html"}, {"id": "g5_factor", "grade": 5, "subject": "수학", "label": "약수와 배수", "out": "g5_factor.html"}, {"id": "g5_corr", "grade": 5, "subject": "수학", "label": "규칙과 대응", "out": "g5_corr.html"}, {"id": "g5_reduce", "grade": 5, "subject": "수학", "label": "약분과 통분", "out": "g5_reduce.html"}, {"id": "g5_fracadd", "grade": 5, "subject": "수학", "label": "분수의 덧셈과 뺄셈", "out": "g5_fracadd.html"}, {"id": "g5_area", "grade": 5, "subject": "수학", "label": "다각형의 둘레와 넓이", "out": "g5_area.html"}, {"id": "k_hanja1", "grade": 0, "subject": "한자", "label": "한자 ①", "out": "k_hanja1.html"}, {"id": "k_hanja2", "grade": 0, "subject": "한자", "label": "한자 ②", "out": "k_hanja2.html"}, {"id": "k_hanja3", "grade": 0, "subject": "한자", "label": "한자 ③", "out": "k_hanja3.html"}, {"id": "k_hanja4", "grade": 0, "subject": "한자", "label": "한자 ④", "out": "k_hanja4.html"}, {"id": "k_hanja5", "grade": 0, "subject": "한자", "label": "한자 ⑤", "out": "k_hanja5.html"}, {"id": "k_hanja6", "grade": 0, "subject": "한자", "label": "한자 ⑥", "out": "k_hanja6.html"}, {"id": "k_hanja7", "grade": 0, "subject": "한자", "label": "한자 ⑦", "out": "k_hanja7.html"}, {"id": "k_korean1", "grade": 0, "subject": "국어", "label": "국어 ①", "out": "k_korean1.html"}, {"id": "k_korean2", "grade": 0, "subject": "국어", "label": "국어 ②", "out": "k_korean2.html"}, {"id": "k_korean3", "grade": 0, "subject": "국어", "label": "국어 ③", "out": "k_korean3.html"}, {"id": "k_korean4", "grade": 0, "subject": "국어", "label": "국어 ④", "out": "k_korean4.html"}, {"id": "k_korean5", "grade": 0, "subject": "국어", "label": "국어 ⑤", "out": "k_korean5.html"}, {"id": "k_korean6", "grade": 0, "subject": "국어", "label": "국어 ⑥", "out": "k_korean6.html"}, {"id": "k_korean7", "grade": 0, "subject": "국어", "label": "국어 ⑦", "out": "k_korean7.html"}, {"id": "k_korean8", "grade": 0, "subject": "국어", "label": "국어 ⑧", "out": "k_korean8.html"}, {"id": "k_korean9", "grade": 0, "subject": "국어", "label": "국어 ⑨", "out": "k_korean9.html"}, {"id": "k_korean10", "grade": 0, "subject": "국어", "label": "국어 ⑩", "out": "k_korean10.html"}, {"id": "k_sangsik1", "grade": 0, "subject": "상식", "label": "상식 ①", "out": "k_sangsik1.html"}, {"id": "k_sangsik2", "grade": 0, "subject": "상식", "label": "상식 ②", "out": "k_sangsik2.html"}, {"id": "k_sangsik3", "grade": 0, "subject": "상식", "label": "상식 ③", "out": "k_sangsik3.html"}, {"id": "k_sangsik4", "grade": 0, "subject": "상식", "label": "상식 ④", "out": "k_sangsik4.html"}, {"id": "k_sangsik5", "grade": 0, "subject": "상식", "label": "상식 ⑤", "out": "k_sangsik5.html"}, {"id": "k_sangsik6", "grade": 0, "subject": "상식", "label": "상식 ⑥", "out": "k_sangsik6.html"}, {"id": "k_sangsik7", "grade": 0, "subject": "상식", "label": "상식 ⑦", "out": "k_sangsik7.html"}, {"id": "k_sangsik8", "grade": 0, "subject": "상식", "label": "상식 ⑧", "out": "k_sangsik8.html"}, {"id": "k_sangsik9", "grade": 0, "subject": "상식", "label": "상식 ⑨", "out": "k_sangsik9.html"}, {"id": "k_sangsik10", "grade": 0, "subject": "상식", "label": "상식 ⑩", "out": "k_sangsik10.html"}];
+window.LESSONS = __ALL.filter(function (l) { return l.grade === __P.grade || l.grade === 0; }).map(function (l) { return { id: l.id, childId: 'k', child: Papa.label(__P), subject: l.subject, label: l.label, out: l.out }; });
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/["“”'‘’]/g, '').replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => /[가-힣0-9]/.test(s));
+  }
+
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, parts = toSentences(html), voice = pick();
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i]);
+      u.lang = 'ko-KR';
+      if (voice) u.voice = voice;
+      u.rate = 0.92; u.pitch = 1.05;                           // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), 220);     // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  return {
+    can, say, stop, list, pick, toSentences,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+})();
+
+// 부모용 기록 화면. window.LESSONS = [{id, childId, child, subject, label, out}] 는 build.py 가 넣는다.
+(function () {
+  const app = document.getElementById('app'), DAY = 86400000;
+  const kids = [...new Map(LESSONS.map(l => [l.childId, l.child])).entries()];
+  let kid = (location.hash || '').slice(1) || kids[0][0];
+  const state = id => { try { return JSON.parse(localStorage.getItem('jayul_' + id)) || null; } catch (e) { return null; } };
+  const day = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  const dayKey = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const mins = ms => ms < 60000 ? '1분 미만' : Math.round(ms / 60000) + '분';
+  const STAGES = ['설명 보는 중', '활동 하는 중', '문제 푸는 중', '시험 보는 중'];
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const lessonOf = id => LESSONS.find(l => l.id === id);
+  const typeName = (l, ty) => { const s = state(l); return (s && s.meta && s.meta.types && s.meta.types[ty]) || ty; };
+
+  function render(note) {
+    const ev = Study.all().filter(e => e.c === kid), mine = LESSONS.filter(l => l.childId === kid);
+    // 날짜별: 한 일의 시간(장면에 머문 시간 + 문제 푼 시간, 한 번에 5분까지만 셈)과 푼 문제 수
+    const days = {};
+    ev.forEach(e => {
+      const d = days[dayKey(e.t)] = days[dayKey(e.t)] || { ms: 0, ans: 0, ok: 0 };
+      if (e.ms) d.ms += Math.min(e.ms, 300000);
+      if (e.k === 'ans') { d.ans++; if (e.ok && e.n === 1) d.ok++; }
+    });
+    const today = dayKey(Date.now()), last14 = Array.from({ length: 14 }, (_, i) => today - (13 - i) * DAY);
+    const maxMs = Math.max(60000, ...last14.map(t => (days[t] || {}).ms || 0));
+    const bars = last14.map(t => {
+      const d = days[t] || { ms: 0, ans: 0 };
+      return `<div class="pd"><div class="pb"><i style="height:${Math.round(d.ms / maxMs * 100)}%"></i></div>` +
+        `<small>${day(t)}</small><small>${d.ms ? mins(d.ms) : '-'}</small><small>${d.ans ? d.ans + '문제' : ''}</small></div>`;
+    }).join('');
+
+    const rows = mine.map(l => {
+      const s = state(l.id);
+      const st = !s ? '<span class="pg">아직 안 함</span>' : s.done ? '✅ 통과' : '▶ ' + (s.meta && s.meta.stages ? s.meta.stages[s.stage || 0].slice(2) + ' 중' : STAGES[s.stage || 0]);
+      const lastT = s && s.tests && s.tests.length ? s.tests[s.tests.length - 1] : null;
+      // 이유까지 아는 개념: "왜 그럴까?"를 처음에 바로 맞힌 개념 수 / 외운 약속: 약속 카드의 확인을 처음에 바로 맞힌 수
+      const k = (s && s.know) || {}, m = (s && s.meta) || {};
+      const cnt = pre => Object.keys(k).filter(x => x.startsWith(pre) && k[x] === 1).length;
+      const seen = pre => Object.keys(k).filter(x => x.startsWith(pre)).length;
+      const whyTd = m.nWhy ? `${cnt('w')} / ${m.nWhy}${seen('w') > cnt('w') ? ` <span class="pg">(헷갈림 ${seen('w') - cnt('w')})</span>` : ''}` : '-';
+      const memoTd = m.nMemo ? `${cnt('m')} / ${m.nMemo}` : '-';
+      return `<tr><td>${esc(l.subject)}</td><td><a href="${l.out}">${esc(l.label)}</a></td><td>${st}</td>` +
+        `<td>${whyTd}</td><td>${memoTd}</td>` +
+        `<td>${lastT ? `${lastT.score} / ${lastT.n} (${s.tests.length}번 봄)` : '-'}</td></tr>`;
+    }).join('');
+
+    const weak = {};
+    ev.filter(e => e.k === 'ans').forEach(e => {
+      const w = weak[e.l + '|' + e.ty] = weak[e.l + '|' + e.ty] || { l: e.l, ty: e.ty, tries: 0, wrong: 0, last: 0 };
+      if (e.n === 1) w.tries++;
+      if (!e.ok && e.n === 1) { w.wrong++; w.last = e.t; }
+    });
+    const weakRows = Object.values(weak).filter(w => w.wrong).sort((a, b) => b.wrong - a.wrong || b.last - a.last).slice(0, 15).map(w => {
+      const l = lessonOf(w.l);
+      return `<tr><td>${l ? esc(l.label) : esc(w.l)}</td><td>${esc(typeName(w.l, w.ty))}</td><td>${w.tries}문제 중 ${w.wrong}번</td><td>${day(w.last)}</td></tr>`;
+    }).join('');
+
+    const what = e => {
+      const l = lessonOf(e.l), name = l ? l.label : e.l;
+      if (e.k === 'ans') return `${name} · ${typeName(e.l, e.ty)} · ${e.ok ? (e.n === 1 ? '맞음' : e.n + '번째에 맞음') : '틀림'}${e.m === 't' ? ' (시험)' : e.m === 'c' ? ' (배우는 중)' : ''}`;
+      if (e.k === 'why') return `${name} · 왜 그럴까? ${e.ok ? (e.n === 1 ? '바로 맞음' : '다시 생각해 맞음') : '틀림'}`;
+      if (e.k === 'memo') return `${name} · 약속 외우기 ${e.ok ? '맞음' : '틀림'}`;
+      if (e.k === 'concept') return `${name} · "${e.title}" 이해함`;
+      if (e.k === 'test') return `${name} · 시험 ${e.score} / ${e.n}`;
+      if (e.k === 'mission') return `${name} · 활동 ${e.a + 1}의 미션 해냄`;
+      if (e.k === 'check') return `${name} · 잠깐 퀴즈 ${e.ok ? '맞음' : '틀림'}`;
+      if (e.k === 'open') return `${name} · ${e.name ? e.name.slice(2) : ['설명', '활동', '풀기', '시험'][e.stage]} 시작`;
+      return null;
+    };
+    const recent = ev.slice().reverse().map(e => [e, what(e)]).filter(x => x[1]).slice(0, 20)
+      .map(([e, w]) => `<tr><td>${day(e.t)} ${String(new Date(e.t).getHours()).padStart(2, '0')}:${String(new Date(e.t).getMinutes()).padStart(2, '0')}</td><td>${esc(w)}</td></tr>`).join('');
+
+    app.innerHTML =
+      `<style>.pk{display:flex;gap:8px;margin:12px 0}.pk button{font-size:20px;padding:8px 22px}` +
+      `.pc{background:#fff;border-radius:20px;padding:20px 24px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}` +
+      `.pc h2{margin:0 0 10px;font-size:22px}.pc table{width:100%;border-collapse:collapse;font-size:17px}` +
+      `.pc td,.pc th{border-bottom:1px solid #eee;padding:7px 6px;text-align:left}.pg{color:#aaa}` +
+      `.pdays{display:flex;gap:6px;align-items:flex-end}.pd{flex:1;text-align:center;display:flex;flex-direction:column;font-size:12px;color:#665}` +
+      `.pb{height:110px;display:flex;align-items:flex-end;justify-content:center}.pb i{display:block;width:70%;min-height:2px;background:var(--accent);border-radius:6px 6px 0 0}` +
+      `label.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700}.pnote{background:#e6f7ec;color:#17683a;border-radius:12px;padding:10px 14px;font-weight:700}</style>` +
+      `<header><div><div class="who">부모님 화면</div><h1>공부 기록</h1></div><a class="ghost small" href="index.html" style="text-decoration:none;display:inline-block">◀ 첫 화면</a></header>` +
+      `${Study.ok() ? '' : '<div class="fb hint">⚠️ 이 브라우저에서는 기록을 저장할 수 없어요.</div>'}` +
+      `<div class="pk">${kids.map(([id, name]) => `<button class="${id === kid ? 'big' : 'ghost'}" data-kid="${id}">${esc(name)}</button>`).join('')}</div>` +
+      `${note ? `<div class="pnote">${esc(note)}</div>` : ''}` +
+      `<div class="pc"><h2>최근 14일</h2>${ev.length ? `<div class="pdays">${bars}</div>` : '<p class="pg">아직 기록이 없어요. 단원을 하나 시작하면 여기에 쌓여요.</p>'}</div>` +
+      `<div class="pc"><h2>단원별 진도</h2><table><tr><th>과목</th><th>단원</th><th>상태</th><th>이유까지 앎</th><th>외운 약속</th><th>마지막 확인</th></tr>${rows}</table></div>` +
+      `<div class="pc"><h2>자주 틀리는 부분</h2>${weakRows ? `<table><tr><th>단원</th><th>유형</th><th>처음에 틀린 횟수</th><th>마지막</th></tr>${weakRows}</table>` : '<p class="pg">아직 틀린 문제가 없어요.</p>'}</div>` +
+      `<div class="pc"><h2>최근에 한 일</h2>${recent ? `<table>${recent}</table>` : '<p class="pg">아직 기록이 없어요.</p>'}</div>` +
+      `<div class="pc"><h2>기록 보관</h2><p style="font-size:17px">기록은 이 브라우저 안에만 있어요. 가끔 파일로 내보내 두면 안전해요. 다른 PC나 브라우저로 옮길 때도 써요.</p>` +
+      `<div class="btns" style="justify-content:flex-start"><button class="big" id="ex">기록 내보내기</button>` +
+      `<label class="ghost" style="cursor:pointer">기록 불러오기<input type="file" id="im" accept=".json,application/json" hidden></label></div>` +
+      `<p style="font-size:15px;color:#887">전체 기록 ${Study.all().length}줄</p></div>` +
+      `<div class="pc"><h2>읽어 주는 목소리</h2><div id="vz"></div></div>`;
+    voices();
+
+    app.querySelectorAll('[data-kid]').forEach(b => { b.onclick = () => { kid = b.dataset.kid; location.hash = kid; render(); }; });
+    $('#ex').onclick = () => {
+      const d = new Date(), name = `공부방-기록-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([Study.exportText()], { type: 'application/json' }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    $('#im').onchange = e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const res = Study.importText(String(r.result));
+        render(res.added ? `새 기록 ${res.added}줄을 더했어요.` : res.skipped ? '이미 모두 들어 있는 기록이에요.' : '기록 파일이 아니에요. 내보내기로 만든 파일을 골라 주세요.');
+      };
+      r.readAsText(f);
+    };
+  }
+  function voices() {
+    const box = $('#vz');
+    if (!box) return;
+    const vs = Voice.list(), cur = Voice.pick();
+    if (!Voice.can || !vs.length) {
+      box.innerHTML = '<p style="font-size:17px">읽어 주는 목소리는 이 기기에 들어 있는 음성(TTS)을 씁니다. 그래서 기기와 브라우저에 따라 음성 품질이 다를 수 있습니다. 이 기기에는 한국어 음성이 없어서 지금은 읽어 주기를 쓸 수 없어요.</p>';
+      return;
+    }
+    box.innerHTML = `<p style="font-size:17px">읽어 주는 목소리는 이 기기에 들어 있는 음성(TTS)을 씁니다. 그래서 기기와 브라우저에 따라 음성 품질이 다를 수 있습니다. 들어 보고 가장 자연스러운 것을 골라 주세요.</p>` +
+      `<div class="btns" style="justify-content:flex-start;align-items:center"><select id="vs" style="font-size:18px;padding:8px;border-radius:10px">` +
+      vs.map(v => `<option${cur && v.name === cur.name ? ' selected' : ''}>${esc(v.name)}</option>`).join('') +
+      `</select><button class="ghost" id="vt">🔊 들어 보기</button></div>` +
+      `<p style="font-size:15px;color:#887">더 자연스러운 목소리: 맥·아이패드는 설정 → 손쉬운 사용 → 읽기 및 말하기(말하기 콘텐츠) → 시스템 음성에서 "유나(프리미엄)"을 내려받으면 여기에 나타나요. 윈도우는 Edge 브라우저로 열면 "Natural" 목소리를 쓸 수 있어요.</p>`;
+    $('#vs').onchange = e => Voice.choose(e.target.value);
+    $('#vt').onclick = () => { Voice.choose($('#vs').value); Voice.say('안녕! 나는 공부를 도와주는 목소리야. 피자를 똑같이 4조각으로 나누면, 한 조각은 4분의 1이에요.'); };
+  }
+  if (Voice.can) try { speechSynthesis.addEventListener('voiceschanged', voices); } catch (e) {}
+  document.documentElement.style.setProperty('--accent', '#5b6fd6');
+  document.documentElement.style.setProperty('--soft', '#e4e8fb');
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>

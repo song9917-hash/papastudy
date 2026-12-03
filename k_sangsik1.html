@@ -1,0 +1,2305 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>상식 ① · 상식 · 우리 집 공부방</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+</style></head><body><div id="app"></div>
+<script>
+// 공개용 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, 공개용 빌드가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function add(grade, name) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name) {
+    var a = list();
+    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
+  function need() {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+  return { list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/["“”'‘’]/g, '').replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => /[가-힣0-9]/.test(s));
+  }
+
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, parts = toSentences(html), voice = pick();
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i]);
+      u.lang = 'ko-KR';
+      if (voice) u.voice = voice;
+      u.rate = 0.92; u.pitch = 1.05;                           // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), 220);     // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  return {
+    can, say, stop, list, pick, toSentences,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+})();
+
+// 상식 ① 낮과 밤, 계절은 왜 생길까 (아이별로 따로 빌드: window.CHILD)
+(function () {
+  const C = window.CHILD;
+
+  // ===== 작은 도구 =====
+  const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+  const norm = a => ((a % 360) + 360) % 360;
+  const adiff = (a, b) => Math.abs(norm(a - b + 180) - 180);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const f1 = v => (+v).toFixed(1);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // k: 0→1 로 부드럽게. el 이 화면에서 사라지면 false
+  function tween(el, ms, fn) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function f(t) {
+        if (!el.isConnected) return res(false);
+        const k = Math.min(1, Math.max(0, (t - t0) / ms));
+        fn(k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+        k < 1 ? requestAnimationFrame(f) : res(true);
+      })(t0);
+    });
+  }
+  // 받침에 따라 조사 고르기: jo('여름', '이', '가')
+  const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  // 끌기: box 안의 svg 좌표로 down/move/up 을 알려 준다
+  function dragSvg(box, W, H, h) {
+    box.classList.add('drag');
+    let on = false;
+    const at = e => { const r = box.querySelector('svg').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    box.onpointerdown = e => {
+      if (h.locked && h.locked()) return;
+      const p = at(e);
+      if (h.down && h.down(p) === false) return;
+      on = true; e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (x) {}
+      h.move(p);
+    };
+    box.onpointermove = e => { if (on) h.move(at(e)); };
+    box.onpointerup = box.onpointercancel = () => { if (on) { on = false; if (h.up) h.up(); } };
+  }
+
+  const STYLE = '<style>' +
+    '.sk-row{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;animation:none}' +
+    '.sk-row>*{animation:none}' +
+    '.sk-note{text-align:center;color:#998;font-size:15px;margin:2px 0}' +
+    '.ss-t{border-collapse:collapse;margin:8px auto 0;font-size:18px;min-width:440px}' +
+    '.ss-t td,.ss-t th{border-bottom:1px solid #e8e0d2;padding:5px 10px;text-align:center}' +
+    '.ss-t th{color:#665;font-size:17px}.ss-t td:first-child{color:#887;font-weight:700}' +
+    '.ss-t b{color:var(--accent)}' +
+    '.sw{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:800;cursor:pointer;background:#f6f1e8;border-radius:999px;padding:8px 18px;border:0;color:#444}' +
+    '.sw i{width:46px;height:26px;border-radius:13px;background:#ccc;position:relative;transition:.2s}' +
+    '.sw i:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}' +
+    '.sw.on i{background:var(--accent)}.sw.on i:after{left:23px}' +
+    '.pick2{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}' +
+    '.pick2 figure{background:#faf7f1;border-radius:14px;padding:6px}' +
+    '.bright{display:inline-block;width:160px;height:16px;border-radius:8px;background:#eee;vertical-align:middle;overflow:hidden}' +
+    '.bright i{display:block;height:100%;background:linear-gradient(90deg,#ffd84d,#ff9f1c)}' +
+    '</style>';
+  const NOTE = '<p class="sk-note">※ 그림 속 해와 지구의 크기, 거리는 실제 비율과 달라요.</p>';
+
+  // ===== 시각 =====
+  const hourOf = a => norm(a) / 15;          // 우리나라 위치 각 → 시각 (180° = 낮 12시)
+  function timeText(h) {
+    h = Math.round(h) % 24;
+    if (h === 0) return '밤 12시';
+    if (h < 5) return `새벽 ${h}시`;
+    if (h < 12) return `오전 ${h}시`;
+    if (h === 12) return '낮 12시';
+    if (h < 18) return `오후 ${h - 12}시`;
+    if (h < 21) return `저녁 ${h - 12}시`;
+    return `밤 ${h - 12}시`;
+  }
+  function partOf(h) {
+    h = Math.round(h) % 24;
+    if (h >= 5 && h <= 7) return '해 뜰 무렵 🌅';
+    if (h > 7 && h < 11) return '오전 ☀️';
+    if (h >= 11 && h <= 13) return '한낮 ☀️';
+    if (h > 13 && h < 17) return '오후 ☀️';
+    if (h >= 17 && h <= 19) return '해 질 무렵 🌇';
+    return '밤 🌙';
+  }
+  const isDay = h => { h = Math.round(h) % 24; return h >= 6 && h < 18; };
+
+  // ===== 그림: 북극 위에서 내려다본 지구 (해는 왼쪽) =====
+  const EW = 560, EH = 300, ECX = 340, ECY = 150, ER = 100;
+  const STARS = [[20, 20], [130, 30], [240, 16], [470, 24], [530, 70], [520, 250], [450, 284], [200, 280], [100, 268], [16, 200], [260, 250], [540, 160]];
+  function sunLeft(cx, cy, r, glow) {
+    let s = `<circle cx="${cx}" cy="${cy}" r="${r + 16 + (glow || 0)}" fill="#ffd84d" opacity=".25"/>`;
+    for (let i = 0; i < 12; i++) {
+      const t = i * 30, a = [cx + (r + 4) * Math.cos(rad(t)), cy + (r + 4) * Math.sin(rad(t))], b = [cx + (r + 14) * Math.cos(rad(t)), cy + (r + 14) * Math.sin(rad(t))];
+      s += `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="#ffd84d" stroke-width="4" stroke-linecap="round"/>`;
+    }
+    return s + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc83d" stroke="#ff9f1c" stroke-width="3"/>`;
+  }
+  function rays(x1, x2, ys, color) {
+    return ys.map(y => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color || '#ffd84d'}" stroke-width="3" stroke-dasharray="10 7" opacity=".8"/>` +
+      `<path d="M${x2} ${y - 6}L${x2 + 10} ${y}L${x2} ${y + 6}Z" fill="${color || '#ffd84d'}" opacity=".8"/>`).join('');
+  }
+  function earthTop(a, o = {}) {
+    const P = (t, r) => [f1(ECX + r * Math.cos(rad(t))), f1(ECY - r * Math.sin(rad(t)))];
+    let s = `<rect width="${EW}" height="${EH}" rx="18" fill="#0f1a3a"/>`;
+    s += STARS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff" opacity=".7"/>`).join('');
+    s += sunLeft(48, ECY, 40, o.glow) + `<text x="48" y="${ECY + 76}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffd84d">해</text>`;
+    s += rays(104, 214, [70, 110, 150, 190, 230]);
+    // 도는 땅 (우리나라는 0° 자리, 반대편은 180° 자리에 붙어 있다)
+    s += `<g transform="rotate(${f1(-a)} ${ECX} ${ECY})">` +
+      `<circle cx="${ECX}" cy="${ECY}" r="${ER}" fill="#3f86d6"/>` +
+      `<path d="M${ECX + 52} ${ECY - 56} q30 -8 40 18 q8 26 -6 44 q-10 12 -26 2 q-16 -10 -18 -30 q-2 -26 10 -34Z" fill="#5fb26a"/>` +
+      `<path d="M${ECX - 30} ${ECY + 40} q22 -6 30 14 q4 18 -12 30 q-20 6 -26 -10 q-4 -20 8 -34Z" fill="#5fb26a"/>` +
+      `<path d="M${ECX - 96} ${ECY - 22} q20 -8 30 10 q6 22 -6 40 q-14 12 -22 -2Z" fill="#5fb26a"/>` +
+      `<path d="M${ECX - 20} ${ECY - 80} q26 -4 34 12 q-6 16 -30 14 q-14 -6 -4 -26Z" fill="#5fb26a"/>` +
+      `<circle cx="${ECX + ER * .82}" cy="${ECY}" r="9" fill="#e2574c" stroke="#fff" stroke-width="3"/>` +
+      (o.opp ? `<circle cx="${ECX - ER * .82}" cy="${ECY}" r="8" fill="#ffb000" stroke="#fff" stroke-width="3"/>` : '') +
+      `</g>`;
+    // 밤 쪽 (해를 등진 오른쪽 반)
+    s += `<path d="M${ECX} ${ECY - ER}A${ER} ${ER} 0 0 1 ${ECX} ${ECY + ER}Z" fill="#06102e" opacity=".62"/>`;
+    s += `<circle cx="${ECX}" cy="${ECY}" r="${ER}" fill="none" stroke="#9cc3f0" stroke-width="2"/>`;
+    s += `<circle cx="${ECX}" cy="${ECY}" r="4" fill="#fff"/><text x="${ECX + 8}" y="${ECY - 6}" font-size="13" fill="#fff" opacity=".85">북극</text>`;
+    // 도는 방향 화살표 (시계 반대 방향)
+    const r2 = ER + 16, A1 = P(25, r2), A2 = P(70, r2), tip = P(78, r2);
+    s += `<path d="M${A1[0]} ${A1[1]}A${r2} ${r2} 0 0 0 ${A2[0]} ${A2[1]}" fill="none" stroke="#9fe3b0" stroke-width="4"/>` +
+      `<path d="M${tip[0]} ${tip[1]}L${f1(+A2[0] + 4)} ${f1(+A2[1] - 9)}L${f1(+A2[0] + 9)} ${f1(+A2[1] + 6)}Z" fill="#9fe3b0"/>` +
+      `<text x="${f1(+A1[0] + 14)}" y="${f1(+A1[1] - 8)}" font-size="14" font-weight="700" fill="#9fe3b0">도는 방향</text>`;
+    s += `<text x="${ECX - 125}" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#ffe680">☀️ 낮 쪽</text>` +
+      `<text x="${ECX + 125}" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#aab8e8">🌙 밤 쪽</text>`;
+    // 이름표 (돌지 않게 따로)
+    const lab = (t, r, text, color) => {
+      const p = P(t, r);
+      return `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="${color}" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${text}</text>`;
+    };
+    const kr = o.time ? `우리나라 ${timeText(hourOf(a))}` : '우리나라';
+    s += lab(a, ER + (o.time ? 34 : 28), kr, '#ffb3ab');
+    if (o.opp) s += lab(a + 180, ER + (o.time ? 34 : 28), o.opp === '?' ? '반대편 ?' : o.time ? `반대편 ${timeText(hourOf(a + 180))}` : '지구 반대편', '#ffd36b');
+    return `<svg viewBox="0 0 ${EW} ${EH}" width="${o.w || EW}">${s}</svg>`;
+  }
+
+  // 우리나라에서 본 하늘 (남쪽을 보고 서 있다: 왼쪽 동, 오른쪽 서)
+  function skySvg(h, o = {}) {
+    const W = 230, H = 190, G = 140;
+    let top, bot;
+    if (h < 5 || h >= 19.5) [top, bot] = ['#06102e', '#1d2b5c'];
+    else if (h < 7) [top, bot] = ['#5a6fb0', '#ffb36b'];
+    else if (h < 17) [top, bot] = ['#4fa3f0', '#c4e6ff'];
+    else [top, bot] = ['#6a5fa8', '#ff9a5c'];
+    const id = 'sg' + Math.round(h * 10) + (o.id || '');
+    let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs>` +
+      `<rect width="${W}" height="${G}" fill="url(#${id})"/>`;
+    if (!isDay(h)) s += [[30, 30], [80, 18], [140, 40], [196, 22], [110, 70], [60, 90], [180, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`).join('');
+    if (h >= 5.6 && h <= 18.4) {
+      const t = (h - 6) / 12, x = 22 + t * 186, y = G - Math.sin(Math.PI * clamp(t, 0, 1)) * 100 - 4;
+      s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="22" fill="#ffd84d" opacity=".35"/><circle cx="${f1(x)}" cy="${f1(y)}" r="15" fill="#ffc83d"/>`;
+    }
+    s += `<rect y="${G}" width="${W}" height="${H - G}" fill="${isDay(h) ? '#6fbf73' : '#2c4a3a'}"/>` +
+      `<path d="M90 ${G}l0 -22l18 -16l18 16l0 22Z" fill="${isDay(h) ? '#f4e2c4' : '#6c6352'}"/>` +
+      `<rect x="102" y="${G - 14}" width="10" height="10" fill="${isDay(h) ? '#9cc3f0' : '#ffd36b'}"/>` +
+      `<text x="12" y="${G + 20}" font-size="14" font-weight="800" fill="#fff">동</text><text x="${W - 12}" y="${G + 20}" text-anchor="end" font-size="14" font-weight="800" fill="#fff">서</text>` +
+      `<text x="${W / 2}" y="${H - 10}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${timeText(h)} · ${partOf(h)}</text>`;
+    return `<div style="text-align:center"><div style="font-size:16px;font-weight:800;color:#665">우리나라 하늘</div>` +
+      `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}" style="border-radius:14px">${s}</svg></div>`;
+  }
+
+  // ===== 그림: 해 둘레를 도는 지구 (조금 위에서 비스듬히 본 모습) =====
+  const TILT = 23.4;
+  // 공 하나에 햇빛 받은 쪽 칠하기. sx: 해가 화면 오른쪽에 있는 정도, sz: 해가 보는 사람 쪽에 있는 정도 (sx²+sz²=1)
+  function litDisk(cx, cy, r, sx, sz, dark, lit) {
+    let s = `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${r}" fill="${dark}"/>`;
+    if (sz <= -0.995) return s;
+    if (sz >= 0.995) return s + `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${r}" fill="${lit}"/>`;
+    const right = sx >= 0, rx = f1(r * Math.abs(sz)), s1 = right ? 1 : 0, s2 = right ? (sz > 0 ? 1 : 0) : (sz > 0 ? 0 : 1);
+    return s + `<path d="M${f1(cx)} ${f1(cy - r)}A${r} ${r} 0 0 ${s1} ${f1(cx)} ${f1(cy + r)}A${rx} ${r} 0 0 ${s2} ${f1(cx)} ${f1(cy - r)}Z" fill="${lit}"/>`;
+  }
+  const OW = 520, OH = 270, OCX = 260, OCY = 128, ORX = 205, ORY = 80;
+  const orbitPos = th => [OCX + ORX * Math.cos(rad(th)), OCY - ORY * Math.sin(rad(th))];
+  const monthOf = th => (Math.round(12 + norm(th) / 30) % 12) || 12;
+  const SEASON_N = m => m >= 3 && m <= 5 ? '봄' : m >= 6 && m <= 8 ? '여름' : m >= 9 && m <= 11 ? '가을' : '겨울';
+  const OPP = { 봄: '가을', 여름: '겨울', 가을: '봄', 겨울: '여름' };
+  const EMO = { 봄: '🌸', 여름: '☀️', 가을: '🍁', 겨울: '❄️' };
+  function orbitSvg(th, o = {}) {
+    const tilt = o.tilt !== false, er = o.er || 26;
+    let s = `<rect width="${OW}" height="${OH}" rx="18" fill="#0f1a3a"/>` +
+      STARS.map(([x, y]) => `<circle cx="${x * .93}" cy="${y * .9}" r="1.5" fill="#fff" opacity=".6"/>`).join('') +
+      `<ellipse cx="${OCX}" cy="${OCY}" rx="${ORX}" ry="${ORY}" fill="none" stroke="#7d8fc9" stroke-width="2" stroke-dasharray="6 6"/>`;
+    // 공전 방향 화살표 (앞쪽)
+    s += `<path d="M${OCX - 40} ${OCY + ORY + 2}l-14 -6l0 12Z" fill="#7d8fc9"/>`;
+    if (o.months !== false) {
+      const ML = [[0, '12월', 34, 0], [90, '3월', 0, -18], [180, '6월', -32, 0], [270, '9월', 0, 22]];
+      s += ML.map(([t, txt, dx, dy]) => { const p = orbitPos(t); return `<text x="${f1(p[0] + dx)}" y="${f1(p[1] + dy)}" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="800" fill="#c9d3f5">${txt}</text>`; }).join('');
+    }
+    const p = orbitPos(th), back = Math.sin(rad(th)) > 0;
+    const sunG = sunLeft(OCX, OCY, 32) + `<text x="${OCX}" y="${OCY + 5}" text-anchor="middle" font-size="15" font-weight="800" fill="#a35b00">해</text>`;
+    // 지구: 해를 향한 쪽이 밝다
+    const sx = -Math.cos(rad(th)), sz = Math.sin(rad(th));
+    let e = `<g>`;
+    if (o.grab) e += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${er + 10}" fill="#fff" opacity=".18"/>`;
+    e += litDisk(p[0], p[1], er, sx, sz, '#1d2d5a', '#4a90e2');
+    const ax = tilt ? TILT : 0, ux = Math.sin(rad(ax)), uy = -Math.cos(rad(ax)), L = er + 14;
+    e += `<line x1="${f1(p[0] - ux * L)}" y1="${f1(p[1] - uy * L)}" x2="${f1(p[0] + ux * L)}" y2="${f1(p[1] + uy * L)}" stroke="#fff" stroke-width="2.5"/>` +
+      `<text x="${f1(p[0] + ux * (L + 9))}" y="${f1(p[1] + uy * (L + 9))}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="800" fill="#fff">N</text>`;
+    // 적도선과 우리나라 (위쪽 반)
+    const ex = Math.cos(rad(ax)), ey = Math.sin(rad(ax));
+    e += `<line x1="${f1(p[0] - ex * er)}" y1="${f1(p[1] - ey * er)}" x2="${f1(p[0] + ex * er)}" y2="${f1(p[1] + ey * er)}" stroke="#fff" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
+    if (o.kr) e += `<circle cx="${f1(p[0] + ux * er * .55)}" cy="${f1(p[1] + uy * er * .55)}" r="4.5" fill="#e2574c" stroke="#fff" stroke-width="1.5"/>`;
+    if (o.au) e += `<circle cx="${f1(p[0] - ux * er * .5)}" cy="${f1(p[1] - uy * er * .5)}" r="4.5" fill="#ffb000" stroke="#fff" stroke-width="1.5"/>`;
+    e += `</g>`;
+    let lab = '';
+    if (o.label && o.labelBottom) lab += `<text x="${OCX}" y="${OH - 14}" text-anchor="middle" font-size="18" font-weight="800" fill="#ffe680">${o.label}</text>`;
+    else if (o.label) lab += `<text x="${f1(p[0])}" y="${f1(p[1] + er + 26)}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${o.label}</text>`;
+    s += (back ? e + sunG : sunG + e) + lab;
+    if (o.extra) s += o.extra;
+    return `<svg viewBox="0 0 ${OW} ${OH}" width="${o.w || OW}">${s}</svg>`;
+  }
+
+  // 한 곳의 한낮 해 높이와 낮의 길이 (적위 dec, 위도 lat)
+  function placeInfo(lat, dec) {
+    const x = clamp(-Math.tan(rad(lat)) * Math.tan(rad(dec)), -1, 1);
+    return { day: 2 * deg(Math.acos(x)) / 15, alt: 90 - Math.abs(lat - dec) };
+  }
+  const KR = 37, AU = -34;
+  const hoursText = h => { const v = Math.round(h * 2) / 2; return `약 ${Math.floor(v)}시간${v % 1 ? ' 반' : ''}`; };
+  const lightText = alt => alt >= 65 ? '거의 곧게 ⬇️' : alt >= 42 ? '조금 비스듬히 ↘️' : '많이 비스듬히 ↘️';
+
+  // 옆에서 본 지구 (햇빛은 왼쪽에서). dec > 0 이면 북극이 해 쪽으로 기울었다
+  function closeSvg(dec, o = {}) {
+    const W = 330, H = 270, cx = 196, cy = 136, r = 92;
+    const n = [-Math.sin(rad(dec)), -Math.cos(rad(dec))], e = [-Math.cos(rad(dec)), Math.sin(rad(dec))];
+    const pt = (u, v) => [cx + r * (u * e[0] + v * n[0]), cy + r * (u * e[1] + v * n[1])];
+    let s = `<rect width="${W}" height="${H}" rx="18" fill="#0f1a3a"/>` + rays(8, 84, [60, 98, 136, 174, 212]) +
+      `<text x="12" y="34" font-size="14" font-weight="800" fill="#ffe680">햇빛 →</text>`;
+    s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#3f86d6"/>` +
+      `<path d="M${cx} ${cy - r}A${r} ${r} 0 0 1 ${cx} ${cy + r}Z" fill="#06102e" opacity=".62"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#9cc3f0" stroke-width="2"/>`;
+    const A = pt(0, -1.25), B = pt(0, 1.25), Nt = pt(0, 1.38);
+    s += `<line x1="${f1(A[0])}" y1="${f1(A[1])}" x2="${f1(B[0])}" y2="${f1(B[1])}" stroke="#fff" stroke-width="2.5"/>` +
+      `<text x="${f1(Nt[0])}" y="${f1(Nt[1])}" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="800" fill="#fff">북극</text>`;
+    const q1 = pt(1, 0), q2 = pt(-1, 0);
+    s += `<line x1="${f1(q1[0])}" y1="${f1(q1[1])}" x2="${f1(q2[0])}" y2="${f1(q2[1])}" stroke="#fff" stroke-width="1.2" stroke-dasharray="4 4" opacity=".6"/>`;
+    const chord = (lat, name, color) => {
+      const c = Math.cos(rad(lat)), sn = Math.sin(rad(lat)), Pn = pt(c, sn), Pm = pt(-c, sn);
+      const t = clamp((cx - Pn[0]) / (Pm[0] - Pn[0]), 0, 1), X = [Pn[0] + (Pm[0] - Pn[0]) * t, Pn[1] + (Pm[1] - Pn[1]) * t];
+      return `<line x1="${f1(Pn[0])}" y1="${f1(Pn[1])}" x2="${f1(X[0])}" y2="${f1(X[1])}" stroke="#ffd84d" stroke-width="6" stroke-linecap="round"/>` +
+        `<line x1="${f1(X[0])}" y1="${f1(X[1])}" x2="${f1(Pm[0])}" y2="${f1(Pm[1])}" stroke="#8d97c4" stroke-width="6" stroke-linecap="round"/>` +
+        `<circle cx="${f1(Pn[0])}" cy="${f1(Pn[1])}" r="6" fill="${color}" stroke="#fff" stroke-width="2"/>` +
+        `<text x="${f1(Math.min(Pm[0] + 8, W - 6 - name.length * 15))}" y="${f1(Pm[1] - (Pm[0] + 8 > W - 6 - name.length * 15 ? 12 : 0))}" dominant-baseline="middle" font-size="15" font-weight="800" fill="${color}" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${name}</text>`;
+    };
+    if (o.kr !== false) s += chord(KR, '우리나라', '#ff8a80');
+    if (o.au) s += chord(AU, '호주', '#ffcc66');
+    s += `<text x="${W - 10}" y="${H - 10}" text-anchor="end" font-size="13" fill="#c9d3f5">노란 줄: 낮 · 회색 줄: 밤</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`;
+  }
+
+  // 손전등 그림. a: 땅과 빛이 이루는 각도(20~90)
+  function flashSvg(a, o = {}) {
+    const W = 420, H = 250, G = 210, x0 = 210, D = 150, w = 56;
+    const u = [Math.cos(rad(a)), Math.sin(rad(a))], pp = [-u[1], u[0]], L = [x0 - D * u[0], G - D * u[1]];
+    const S1 = [L[0] + pp[0] * w / 2, L[1] + pp[1] * w / 2], S2 = [L[0] - pp[0] * w / 2, L[1] - pp[1] * w / 2];
+    const hit = S => { const t = (G - S[1]) / u[1]; return [S[0] + u[0] * t, G]; };
+    const E1 = hit(S1), E2 = hit(S2), lo = Math.min(E1[0], E2[0]), hi = Math.max(E1[0], E2[0]);
+    const pw = Math.sin(rad(a));
+    let s = `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/>`;
+    s += `<path d="M${f1(S1[0])} ${f1(S1[1])}L${f1(E1[0])} ${f1(E1[1])}L${f1(E2[0])} ${f1(E2[1])}L${f1(S2[0])} ${f1(S2[1])}Z" fill="#ffe680" opacity=".35"/>`;
+    s += `<rect x="10" y="${G}" width="${W - 20}" height="30" fill="#7a5c3e"/>`;
+    let n = 0;
+    for (let x = 10; x < W - 10; x += 20) {
+      const cov = Math.max(0, Math.min(x + 20, hi) - Math.max(x, lo)) / 20;
+      if (cov > .5) n++;
+      s += `<rect x="${x + 1}" y="${G + 1}" width="18" height="16" rx="3" fill="${cov > .05 ? '#ffd84d' : '#9b7a56'}" opacity="${cov > .05 ? f1(.25 + .75 * pw * Math.min(1, cov * 1.3)) : 1}"/>`;
+    }
+    s += `<g transform="translate(${f1(L[0])} ${f1(L[1])}) rotate(${f1(a)})">` +
+      `<rect x="-62" y="${-w / 2 + 6}" width="50" height="${w - 12}" rx="8" fill="#5c6bc0"/>` +
+      `<path d="M-14 ${-w / 2 + 6}L0 ${-w / 2}L0 ${w / 2}L-14 ${w / 2 - 6}Z" fill="#8c9eff"/>` +
+      `<rect x="-1" y="${-w / 2}" width="4" height="${w}" fill="#fff59d"/></g>`;
+    if (o.grab) s += `<circle cx="${f1(L[0] - u[0] * 40)}" cy="${f1(L[1] - u[1] * 40)}" r="30" fill="#fff" opacity=".12"/>`;
+    if (o.label) s += `<text x="16" y="28" font-size="22" font-weight="900" fill="#fff">${o.label}</text>`;
+    if (o.count !== false) s += `<text x="${W - 14}" y="28" text-anchor="end" font-size="16" font-weight="800" fill="#ffe680">빛이 닿은 칸: ${n}칸</text>`;
+    return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, n, power: pw };
+  }
+
+  // ===== 조작판 =====
+  // 지구 돌리기판
+  function spinBoard(host, o) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="sk-e"></div>${o.sky === false ? '' : '<div class="sk-s"></div>'}</div>` +
+      `<p class="tip">지구를 잡고 빙글 돌려 봐요. (빨간 점 = 우리나라)</p>`;
+    const eb = $('.sk-e', host), sb = $('.sk-s', host);
+    let a = o.a, last = 0, locked = false, turned = 0, moved = false;
+    const draw = () => {
+      eb.innerHTML = earthTop(a, { opp: o.opp, time: o.time });
+      if (sb) sb.innerHTML = skySvg(hourOf(a));
+    };
+    const angOf = p => deg(Math.atan2(ECY - p[1], p[0] - ECX));
+    dragSvg(eb, EW, EH, {
+      locked: () => locked,
+      down(p) { const d = Math.hypot(p[0] - ECX, p[1] - ECY); if (d > ER + 45 || d < 12) return false; last = angOf(p); },
+      move(p) {
+        const g = angOf(p), d = norm(g - last + 180) - 180;
+        last = g; if (!d) return;
+        a += d; if (d > 0) turned += d; moved = true;
+        draw();
+        if (o.onChange) o.onChange({ a, h: Math.round(hourOf(a)) % 24, turned, moved });
+      }
+    });
+    draw();
+    return { get h() { return Math.round(hourOf(a)) % 24; }, get moved() { return moved; }, lock() { locked = true; } };
+  }
+
+  // 해 둘레 궤도 위 지구 옮기기판
+  function seasonBoard(host, o) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="sb-o"></div>${o.close === false ? '' : '<div class="sb-c"></div>'}</div>` +
+      (o.toggle ? `<div class="center" style="margin:8px 0"><button class="sw on" id="tg"><i></i><span>지구 기울기 켜짐</span></button></div>` : '') +
+      `<div class="sb-r"></div><p class="tip">${o.tipText || '지구를 잡고 궤도를 따라 옮겨 봐요. 3월·6월·9월·12월 자리에서는 딱 붙어요.'}</p>` + NOTE;
+    const ob = $('.sb-o', host), cb = $('.sb-c', host), rb = $('.sb-r', host);
+    let th = o.th, tilt = true, locked = false, moved = false;
+    const info = () => {
+      const m = monthOf(th), dec = tilt ? -TILT * Math.cos(rad(th)) : 0;
+      return { th, m, dec, tilt, n: SEASON_N(m), s: OPP[SEASON_N(m)], kr: placeInfo(KR, dec), au: placeInfo(AU, dec), moved };
+    };
+    const draw = () => {
+      const I = info();
+      ob.innerHTML = orbitSvg(th, { tilt, grab: !locked, kr: true, au: o.read !== false && !o.dist, label: o.read === false ? '' : `${I.m}월쯤`, months: o.months, w: o.close === false ? OW : 500 });
+      if (cb) cb.innerHTML = closeSvg(I.dec, { au: true, w: 300 });
+      if (o.read === false) { rb.innerHTML = ''; return; }
+      if (o.dist) {         // 해와의 거리와 우리나라 계절만 보여 준다 (여름은 가까워서? 를 직접 알아보기)
+        const far = I.m === 1 ? '<b>가장 가까워요</b> (1월 초)' : I.m === 7 ? '<b>가장 멀어요</b> (7월 초)' : '그 사이예요';
+        const fun = I.m === 1 ? '😮 해와 가장 가까운데… 우리나라는 꽁꽁 겨울이에요!' : I.m === 7 ? '🤔 해와 가장 먼데… 우리나라는 쨍쨍 여름이에요!' : '';
+        rb.innerHTML = `<table class="ss-t"><tr><th></th><th>🔴 우리나라</th></tr>` +
+          `<tr><td>지금</td><td>${I.m}월쯤</td></tr><tr><td>계절</td><td><b>${EMO[I.n]} ${I.n}</b></td></tr>` +
+          `<tr><td>해와의 거리</td><td>${far}</td></tr></table><div class="readout" style="min-height:34px;font-size:19px">${fun}</div>`;
+        return;
+      }
+      const row = (nm, f) => `<tr><td>${nm}</td><td>${f(I.kr, I.n)}</td><td>${f(I.au, I.s)}</td></tr>`;
+      rb.innerHTML = `<table class="ss-t"><tr><th></th><th>🔴 우리나라 (북쪽)</th><th>🟠 호주 (남쪽)</th></tr>` +
+        row('계절', (p, se) => tilt ? `<b>${EMO[se]} ${se}</b>` : '<b>계절 차이 없음</b>') +
+        row('햇빛', p => lightText(p.alt)) +
+        row('낮의 길이', p => hoursText(p.day)) + `</table>`;
+    };
+    dragSvg(ob, OW, OH, {
+      locked: () => locked,
+      down(p) { if (Math.hypot(p[0] - OCX, p[1] - OCY) < 30) return false; },
+      move(p) {
+        let t = norm(deg(Math.atan2(-(p[1] - OCY) / ORY, (p[0] - OCX) / ORX)));
+        const near = norm(Math.round(t / 90) * 90);
+        if (o.snapAll || adiff(t, near) < 9) t = near;
+        if (t === th) return;
+        th = t; moved = true; draw();
+        if (o.onChange) o.onChange(info());
+      }
+    });
+    if (o.toggle) {
+      const tg = $('#tg', host);
+      tg.onclick = () => {
+        if (locked) return;
+        tilt = !tilt; tg.classList.toggle('on', tilt);
+        $('span', tg).textContent = tilt ? '지구 기울기 켜짐' : '지구 기울기 꺼짐 (곧게 서서 돌아요)';
+        draw();
+        if (o.onChange) o.onChange(Object.assign(info(), { toggled: true }));
+      };
+    }
+    draw();
+    return { info, lock() { locked = true; draw(); } };
+  }
+
+  // 손전등 돌리기판
+  function flashBoard(host, o) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="fb-s"></div></div><div class="readout fb-r" style="font-size:20px;min-height:60px"></div>` +
+      `<p class="tip">손전등을 잡고 위아래로 돌려 봐요.</p>`;
+    const sb = $('.fb-s', host), rb = $('.fb-r', host);
+    let a = o.a, locked = false;
+    const draw = () => {
+      const F = flashSvg(a, { grab: !locked });
+      sb.innerHTML = F.svg;
+      rb.innerHTML = `${a >= 80 ? '곧게 비춰요' : a <= 40 ? '많이 비스듬히 비춰요' : '조금 비스듬히 비춰요'} · 빛이 <b>${F.n}칸</b>에 퍼졌어요<br>` +
+        `<small>한 칸이 받는 빛</small> <span class="bright"><i style="width:${Math.round(F.power * 100)}%"></i></span>`;
+      return F;
+    };
+    dragSvg(sb, 420, 250, {
+      locked: () => locked,
+      move(p) {
+        let v = deg(Math.atan2(210 - p[1], 210 - p[0]));
+        if (p[0] >= 210) v = p[1] < 210 ? 90 : 20;
+        v = Math.round(clamp(v, 20, 90));
+        if (v > 85) v = 90;
+        if (v === a) return;
+        a = v;
+        const F = draw();
+        if (o.onChange) o.onChange({ a, n: F.n });
+      }
+    });
+    draw();
+    return { get a() { return a; }, lock() { locked = true; draw(); } };
+  }
+
+  // ===== 손으로 하는 문제의 조작판 (보강) =====
+  // 우리나라 하늘에 해 놓기 (남쪽을 보고 서 있다: 왼쪽 동, 오른쪽 서). slots: 해를 놓을 수 있는 시각
+  const SKW = 400, SKH = 250, SKG = 196;
+  const skyXY = h => { const t = (h - 6) / 12; return [44 + t * 312, SKG - Math.sin(Math.PI * t) * 150 - 8]; };
+  function skyPic(h, slots, o = {}) {
+    let s = `<defs><linearGradient id="skb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa3f0"/><stop offset="1" stop-color="#c4e6ff"/></linearGradient></defs>` +
+      `<rect width="${SKW}" height="${SKG}" fill="url(#skb)"/>`;
+    let d = '';
+    for (let x = 6; x <= 18.001; x += .5) { const p = skyXY(x); d += (d ? 'L' : 'M') + f1(p[0]) + ' ' + f1(p[1]); }
+    s += `<path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" opacity=".9"/>` +
+      slots.map(x => { const p = skyXY(x); return `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="7" fill="#fff" opacity=".85"/>`; }).join('');
+    s += `<rect y="${SKG}" width="${SKW}" height="${SKH - SKG}" fill="#6fbf73"/>` +
+      `<path d="M178 ${SKG}l0 -24l22 -18l22 18l0 24Z" fill="#f4e2c4"/><rect x="193" y="${SKG - 16}" width="12" height="12" fill="#9cc3f0"/>` +
+      `<text x="12" y="${SKG + 24}" font-size="17" font-weight="800" fill="#fff">⬅ 동쪽</text><text x="${SKW - 12}" y="${SKG + 24}" text-anchor="end" font-size="17" font-weight="800" fill="#fff">서쪽 ➡</text>` +
+      `<text x="${SKW / 2}" y="${SKH - 8}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">남쪽 하늘을 보고 서 있어요</text>`;
+    if (h !== null && h !== undefined) {
+      const p = skyXY(h);
+      s += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="30" fill="#ffd84d" opacity=".35"/><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="20" fill="#ffc83d" stroke="#ff9f1c" stroke-width="3"/>`;
+    } else s += `<text x="${SKW / 2}" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#fff" stroke="#2b6cb0" stroke-width="4" paint-order="stroke">하늘을 눌러 해를 놓아요 ☀️</text>`;
+    return `<svg viewBox="0 0 ${SKW} ${SKH}" width="${o.w || SKW}" style="border-radius:16px">${s}</svg>`;
+  }
+  function skyBoard(host, o) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="sy-b"></div></div><p class="tip">해를 잡고 점선 길 위의 알맞은 자리에 놓아요.</p>`;
+    const b = $('.sy-b', host);
+    let h = null, locked = false;
+    const draw = () => { b.innerHTML = skyPic(h, o.slots); };
+    dragSvg(b, SKW, SKH, {
+      locked: () => locked,
+      move(p) {
+        let best = null, bd = 1e9;
+        o.slots.forEach(x => { const q = skyXY(x), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = x; } });
+        if (best === h) return;
+        h = best; draw();
+      }
+    });
+    draw();
+    return { get h() { return h; }, lock() { locked = true; } };
+  }
+
+  // 위에서 내려다본 지구 위의 점을 눌러 낮인 곳·밤인 곳 고르기
+  const DW = 440, DH = 300, DCX = 220, DCY = 150, DR = 112;
+  const LETTERS = ['가', '나', '다', '라', '마', '바'];
+  function dayPic(D, sel, o = {}) {
+    // D: { sun: 해 쪽 방향(°, 0 = 오른쪽) 또는 null, shade, kr: { t, txt } 또는 null, marks: [{ t }] }
+    const P = (t, r) => [DCX + r * Math.cos(rad(t)), DCY - r * Math.sin(rad(t))];
+    let s = `<rect width="${DW}" height="${DH}" rx="18" fill="#0f1a3a"/>` + STARS.map(([x, y]) => `<circle cx="${f1(x * .78)}" cy="${y}" r="1.5" fill="#fff" opacity=".6"/>`).join('');
+    if (D.sun !== null) {
+      const c = P(D.sun, 180);
+      s += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="36" fill="#ffd84d" opacity=".3"/><circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="26" fill="#ffc83d" stroke="#ff9f1c" stroke-width="3"/>` +
+        `<text x="${f1(c[0])}" y="${f1(c[1] + 6)}" text-anchor="middle" font-size="16" font-weight="900" fill="#a35b00">해</text>`;
+    }
+    s += `<circle cx="${DCX}" cy="${DCY}" r="${DR}" fill="#3f86d6"/>`;
+    if (D.shade && D.sun !== null) {
+      const a = P(D.sun + 90, DR), b = P(D.sun + 270, DR);
+      s += `<path d="M${f1(a[0])} ${f1(a[1])}A${DR} ${DR} 0 0 0 ${f1(b[0])} ${f1(b[1])}Z" fill="#06102e" opacity=".62"/>`;
+    }
+    s += `<circle cx="${DCX}" cy="${DCY}" r="${DR}" fill="none" stroke="#9cc3f0" stroke-width="2"/><circle cx="${DCX}" cy="${DCY}" r="4" fill="#fff"/>` +
+      `<text x="${DCX + 8}" y="${DCY - 6}" font-size="13" fill="#fff" opacity=".85">북극</text>`;
+    if (D.kr) {
+      const k = P(D.kr.t, DR * .72), l = P(D.kr.t, DR + 24);
+      s += `<circle cx="${f1(k[0])}" cy="${f1(k[1])}" r="11" fill="#e2574c" stroke="#fff" stroke-width="3"/>` +
+        `<text x="${f1(l[0])}" y="${f1(l[1])}" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="800" fill="#ffb3ab" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">우리나라 ${D.kr.txt}</text>`;
+    }
+    s += D.marks.map((m, i) => {
+      const p = P(m.t, DR * .72), on = sel.includes(i);
+      return `<g data-i="${i}" style="cursor:pointer"><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="26" fill="#fff" opacity="0"/>` +
+        `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="19" fill="${on ? '#ffe680' : '#fff'}" stroke="${on ? '#ff9f1c' : '#9cc3f0'}" stroke-width="${on ? 5 : 3}"/>` +
+        `<text x="${f1(p[0])}" y="${f1(p[1] + 6)}" text-anchor="middle" font-size="17" font-weight="900" fill="#1d2d5a">${LETTERS[i]}</text></g>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${DW} ${DH}" width="${o.w || DW}">${s}</svg>`;
+  }
+  function dayBoard(host, D) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="dy-b"></div></div><p class="tip">동그라미를 눌러 골라요. 한 번 더 누르면 풀려요.</p>`;
+    const b = $('.dy-b', host), sel = [];
+    let locked = false;
+    const draw = () => { b.innerHTML = dayPic(D, sel); };
+    b.onclick = e => {
+      if (locked) return;
+      const g = e.target.closest && e.target.closest('[data-i]');
+      if (!g) return;
+      const i = +g.getAttribute('data-i'), k = sel.indexOf(i);
+      if (k >= 0) sel.splice(k, 1); else sel.push(i);
+      draw();
+    };
+    draw();
+    return { get sel() { return sel.slice(); }, lock() { locked = true; } };
+  }
+
+  // 한낮의 해 높이와 막대 그림자 (옆에서 본 모습, 해는 오른쪽 = 남쪽 하늘)
+  const AW = 420, AH = 260, AX = 130, AY = 214, AR = 180, STK = 64;
+  const altXY = a => [AX + AR * Math.cos(rad(a)), AY - AR * Math.sin(rad(a))];
+  function altPic(alt, slots, o = {}) {
+    let s = `<defs><linearGradient id="alb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa3f0"/><stop offset="1" stop-color="#d7ecff"/></linearGradient></defs>` +
+      `<rect width="${AW}" height="${AY}" fill="url(#alb)"/><rect y="${AY}" width="${AW}" height="${AH - AY}" fill="#c8a675"/>`;
+    const a0 = altXY(8), a1 = altXY(90);
+    s += `<path d="M${f1(a0[0])} ${f1(a0[1])}A${AR} ${AR} 0 0 0 ${f1(a1[0])} ${f1(a1[1])}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7"/>` +
+      slots.map(x => { const p = altXY(x); return `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="7" fill="#fff" opacity=".9"/>`; }).join('');
+    if (alt !== null && alt !== undefined) {
+      const p = altXY(alt), L = alt >= 89.5 ? 0 : STK / Math.tan(rad(alt)), tip = AX - L;
+      s += `<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(tip)}" y2="${AY}" stroke="#ffb000" stroke-width="2.5" stroke-dasharray="6 6"/>` +
+        `<line x1="${AX}" y1="${AY + 2}" x2="${f1(tip)}" y2="${AY + 2}" stroke="#3b2a1a" stroke-width="8" stroke-linecap="round" opacity=".75"/>` +
+        `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="30" fill="#ffd84d" opacity=".35"/><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="20" fill="#ffc83d" stroke="#ff9f1c" stroke-width="3"/>` +
+        `<text x="14" y="28" font-size="17" font-weight="800" fill="#1d4f8f">막대 그림자: ${alt >= 89.5 ? '거의 없어요' : alt >= 70 ? '짧아요' : alt >= 45 ? '중간이에요' : '길어요'}</text>`;
+    } else s += `<text x="14" y="28" font-size="17" font-weight="800" fill="#1d4f8f">해를 잡고 점선 길에 놓아요 ☀️</text>`;
+    s += `<line x1="${AX}" y1="${AY}" x2="${AX}" y2="${AY - STK}" stroke="#8d6e63" stroke-width="7" stroke-linecap="round"/>` +
+      `<text x="${AX}" y="${AY + 32}" text-anchor="middle" font-size="15" font-weight="800" fill="#5a3e22">막대</text>` +
+      `<text x="${AW - 12}" y="${AY + 32}" text-anchor="end" font-size="15" font-weight="800" fill="#5a3e22">남쪽 →</text>`;
+    return `<svg viewBox="0 0 ${AW} ${AH}" width="${o.w || AW}" style="border-radius:16px">${s}</svg>`;
+  }
+  function altBoard(host, o) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="al-b"></div></div><p class="tip">해를 잡고 점선 길을 따라 올리거나 내려요.</p>`;
+    const b = $('.al-b', host);
+    let alt = null, locked = false;
+    const draw = () => { b.innerHTML = altPic(alt, o.slots); };
+    dragSvg(b, AW, AH, {
+      locked: () => locked,
+      move(p) {
+        const v = p[0] <= AX ? 90 : clamp(deg(Math.atan2(AY - p[1], p[0] - AX)), 0, 90);
+        let best = null;
+        o.slots.forEach(x => { if (best === null || Math.abs(x - v) < Math.abs(best - v)) best = x; });
+        if (best === alt) return;
+        alt = best; draw();
+      }
+    });
+    draw();
+    return { get alt() { return alt; }, lock() { locked = true; } };
+  }
+
+  // 해 둘레 궤도에서 지구를 한 달(30°)씩 옮기기. 한 바퀴를 넘어도 옮긴 만큼 이어서 센다
+  function orbitBoard(host, o) {
+    host.innerHTML = STYLE + `<div class="sk-row"><div class="ob-o"></div></div><p class="tip">지구를 잡고 궤도를 따라 옮겨요. 한 칸이 한 달이에요.</p>` + NOTE;
+    const ob = $('.ob-o', host);
+    let th = o.th, cont = o.th, last = 0, locked = false, moved = false;
+    const pa = p => deg(Math.atan2(-(p[1] - OCY) / ORY, (p[0] - OCX) / ORX));
+    const ticks = Array.from({ length: 12 }, (_, i) => { const q = orbitPos(i * 30); return `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="3" fill="#c9d3f5" opacity=".8"/>`; }).join('');
+    const draw = () => { ob.innerHTML = orbitSvg(norm(th), { grab: !locked, kr: true, label: `${monthOf(norm(th))}월`, extra: ticks, w: 500 }); };
+    dragSvg(ob, OW, OH, {
+      locked: () => locked,
+      down(p) { const e = orbitPos(norm(th)); if (Math.hypot(p[0] - e[0], p[1] - e[1]) > 52) return false; last = pa(p); cont = th; },
+      move(p) {
+        const a = pa(p);
+        cont += norm(a - last + 180) - 180; last = a;
+        const t = Math.round(cont / 30) * 30;
+        if (t === th) return;
+        th = t; moved = true; draw();
+      }
+    });
+    draw();
+    return { get months() { return Math.round((th - o.th) / 30); }, get moved() { return moved; }, lock() { locked = true; draw(); } };
+  }
+
+  // ===== ① 이해하기: 장면 =====
+  // 개념마다: 아는 것에서 묻는 장면 → 직접 해 보기 → 바로 확인. 이름(자전·공전)은 직접 해 본 뒤 다음 개념 첫 장면에서 붙인다.
+  const box = el => { el.innerHTML = STYLE + '<div class="sk-row"></div>'; return el.lastChild; };
+  const scenes = [
+    // --- 개념 1: 지구가 팽이처럼 돌아요
+    { say: '아침에 해가 <b>동쪽</b>에서 떠서, 저녁에 <b>서쪽</b>으로 져요.<br>정말 <b>해가 움직이는</b> 걸까요? 🤔',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 7000, k => { b.innerHTML = skySvg(5 + k * 15, { w: 320 }); })) return;
+          await wait(1200);
+        }
+      } },
+    { say: '기차를 타면 창밖 나무가 <b>뒤로 달려가는 것처럼</b> 보여요.<br>정말 움직이는 것은 나무일까요, 내가 탄 기차일까요?',
+      check: { q: '기차 창밖 나무가 뒤로 가는 것처럼 보일 때, 정말 움직이는 것은?', a: ['내가 탄 기차', '창밖 나무', '둘 다 가만히 있어요'], hint: '나무는 땅에 뿌리를 내리고 있어요. 앞으로 달리는 것은 무엇일까요?' },
+      init: async el => {
+        const b = box(el);
+        const draw = (k, msg) => {
+          let s = `<rect width="460" height="230" rx="20" fill="#8d6e63"/><rect x="24" y="24" width="412" height="150" rx="14" fill="#bfe3ff"/>` +
+            `<rect x="24" y="130" width="412" height="44" fill="#7cc576"/>`;
+          let t = '';
+          for (let i = 0; i < 6; i++) {
+            const x = ((i * 90 - k * 540) % 540 + 540) % 540 - 40;
+            t += `<g transform="translate(${f1(x)} 0)"><rect x="-5" y="104" width="10" height="34" fill="#8d6e63"/><circle cx="0" cy="92" r="24" fill="#3f9a4a"/></g>`;
+          }
+          s += `<svg x="24" y="24" width="412" height="150" viewBox="24 24 412 150" overflow="hidden">${t}</svg>`;
+          s += `<rect x="224" y="24" width="12" height="150" fill="#8d6e63"/>` +
+            `<text x="230" y="208" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${msg}</text>`;
+          b.innerHTML = `<svg viewBox="0 0 460 230" width="460">${s}</svg>`;
+        };
+        while (el.isConnected) {
+          if (!await tween(el, 4000, k => draw(k, '🌳 나무가 뒤로 가요?'))) return;
+          if (!await tween(el, 4000, k => draw(1 + k, '🚆 아니요, 기차가 앞으로 가요!'))) return;
+        }
+      } },
+    // --- 개념 2: 해를 향한 쪽이 낮이에요
+    { say: '방금 직접 돌려 봤죠? 해가 도는 게 아니라 <b>지구가 팽이처럼 스스로 돌아요</b>(<b>자전</b>).<br>지구는 <b>하루에 한 바퀴</b> 돌아요. 그래서 낮과 밤이 번갈아 와요.',
+      check: { q: '해가 뜨고 지는 것처럼 보이는 까닭은?', a: ['지구가 스스로 돌기 때문', '해가 지구 둘레를 돌기 때문', '해가 아침마다 새로 생기기 때문'], hint: '기차 창밖 나무를 떠올려요. 움직이는 것은 나무가 아니라 내가 탄 기차였어요.' },
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div><div></div>';
+        const [e1, e2] = b.children;
+        while (el.isConnected) {
+          if (!await tween(el, 14000, k => { const a = 60 + k * 360; e1.innerHTML = earthTop(a, { time: true, w: 500 }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); })) return;
+        }
+      } },
+    { say: '지구는 공 모양이라 햇빛은 <b>해를 향한 쪽</b>에만 닿아요.<br>해를 향한 쪽이 <b>낮</b>, 해를 등진 쪽이 <b>밤</b>이에요.',
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div><div></div>';
+        const [e1, e2] = b.children;
+        const show = a => { e1.innerHTML = earthTop(a, { time: true, w: 500 }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); };
+        while (el.isConnected) {
+          show(180); await wait(2200); if (!el.isConnected) return;
+          if (!await tween(el, 3000, k => show(180 + k * 180))) return;
+          await wait(2200); if (!el.isConnected) return;
+          if (!await tween(el, 3000, k => show(360 + k * 180))) return;
+        }
+      } },
+    { say: '그럼 우리나라가 <b>밤</b>일 때 해는 꺼진 걸까요?<br>지구 <b>반대편</b>(노란 점)은 그때 어떨지 직접 돌려서 알아봐요!',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 1600, k => { b.innerHTML = earthTop(0, { opp: '?', time: true, glow: 10 * Math.sin(Math.PI * k) }); })) return;
+        }
+      } },
+    // --- 개념 3: 곧게 비추면 더 따뜻해요
+    { say: '손전등으로 바닥을 비춰요. <b>곧게</b> 비출 때와 <b>비스듬히</b> 비출 때를 견줘 봐요.<br>어느 쪽 땅이 한 칸 한 칸 더 따뜻해질까요?',
+      init: async el => {
+        const b = box(el);
+        const show = a => { const F = flashSvg(Math.round(a)); b.innerHTML = F.svg; };
+        while (el.isConnected) {
+          show(90); await wait(1800); if (!el.isConnected) return;
+          if (!await tween(el, 2500, k => show(90 - 65 * k))) return;
+          await wait(1800); if (!el.isConnected) return;
+          if (!await tween(el, 2500, k => show(25 + 65 * k))) return;
+        }
+      } },
+    // --- 개념 4: 여름은 해와 가까워서가 아니에요
+    { say: '지구는 스스로 돌면서, <b>해 둘레도 1년에 한 바퀴</b> 돌아요.<br>이것을 <b>공전</b>이라고 해요. 한 바퀴 도는 동안 봄·여름·가을·겨울이 지나가요.',
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div>' + NOTE;
+        const d = b.firstChild;
+        while (el.isConnected) {
+          if (!await tween(el, 12000, k => { const th = k * 360; d.innerHTML = orbitSvg(th, { tilt: false, label: `${monthOf(th)}월` }); })) return;
+        }
+      } },
+    { say: '그럼 여름은 해와 <b>가까워서</b> 더운 걸까요?<br>지구를 궤도에서 옮기며 <b>해와의 거리</b>와 <b>계절</b>을 직접 견줘 봐요!',
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div>' + NOTE;
+        const d = b.firstChild;
+        while (el.isConnected) {
+          if (!await tween(el, 9000, k => { const th = k * 360; d.innerHTML = orbitSvg(th, { tilt: false, months: false, label: '가까우면 여름? 멀면 겨울? 🤔', labelBottom: true }); })) return;
+        }
+      } },
+    // --- 개념 5: 기울어져 있어서 계절이 생겨요
+    { say: '직접 봤죠? 해와 <b>가장 가까운 1월 초</b>에 우리나라는 <b>한겨울</b>이에요.<br>지구가 도는 길은 거의 동그라미라서 거리 차이가 아주 작거든요.',
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div>';
+        const d = b.firstChild;
+        const show = (th, msg) => { d.innerHTML = orbitSvg(th, { tilt: false, label: msg, labelBottom: true, months: false }); };
+        while (el.isConnected) {
+          if (!await tween(el, 2500, k => show(150 - k * 120, ''))) return;
+          show(30, '1월 초: 해와 가장 가까워요 → 우리나라 ❄️ 겨울'); await wait(3200); if (!el.isConnected) return;
+          if (!await tween(el, 3000, k => show(30 + k * 180, ''))) return;
+          show(210, '7월 초: 해와 가장 멀어요 → 우리나라 ☀️ 여름'); await wait(3200); if (!el.isConnected) return;
+        }
+      } },
+    { say: '비밀은 <b>기울어진 지구</b>예요. 지구는 몸을 조금 기울인 채로 돌아요.<br>해 둘레를 도는 1년 내내 <b>같은 쪽</b>으로 기울어져 있어요.',
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div>' + NOTE;
+        const d = b.firstChild;
+        while (el.isConnected) {
+          if (!await tween(el, 14000, k => { const th = 180 + k * 360; d.innerHTML = orbitSvg(th, { kr: true, label: `${monthOf(th)}월` }); })) return;
+        }
+      } },
+    { say: '북쪽이 해 쪽으로 기운 6월, 우리나라는 손전등을 곧게 비춘 것처럼 햇빛을 <b>더 곧게</b> 받고 <b>낮도 길어요</b> → <b>여름</b>.<br>12월에는 햇빛을 <b>더 비스듬히, 더 짧게</b> 받아요 → <b>겨울</b>.',
+      check: { q: '우리나라가 있는 북쪽이 해 쪽으로 기울었을 때 계절은?', a: ['여름', '겨울', '봄'], hint: '해 쪽으로 기울면 햇빛을 더 곧게, 더 오래 받아요.' },
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div><div class="readout" style="font-size:20px;min-width:260px"></div>';
+        const [d, t] = b.children;
+        const show = dec => {
+          d.innerHTML = closeSvg(dec);
+          const p = placeInfo(KR, dec), m = dec > 12 ? '6월 ☀️ 여름' : dec < -12 ? '12월 ❄️ 겨울' : '3월·9월 (봄·가을)';
+          t.innerHTML = `<div class="num" style="font-size:30px">${m}</div>햇빛: ${lightText(p.alt)}<br>낮의 길이: ${hoursText(p.day)}`;
+        };
+        while (el.isConnected) {
+          show(TILT); await wait(3000); if (!el.isConnected) return;
+          if (!await tween(el, 4000, k => show(TILT - 2 * TILT * k))) return;
+          await wait(3000); if (!el.isConnected) return;
+          if (!await tween(el, 4000, k => show(-TILT + 2 * TILT * k))) return;
+        }
+      } },
+    { say: '북쪽이 해 쪽으로 기울면, 남쪽은 해에서 먼 쪽으로 기울어요.<br>그래서 우리나라가 <b>여름</b>일 때 남쪽의 호주는 <b>겨울</b>이에요. 호주의 산타는 반팔을 입을지도 몰라요! 🎅',
+      check: { q: '우리나라가 여름일 때 호주는?', a: ['겨울', '여름', '계절이 없어요'], hint: '북쪽이 해 쪽으로 기울면 남쪽은 해에서 멀어지는 쪽으로 기울어요.' },
+      init: async el => {
+        const b = box(el);
+        b.innerHTML = '<div></div><div class="readout" style="font-size:19px;min-width:270px"></div>';
+        const [d, t] = b.children;
+        const show = dec => {
+          d.innerHTML = closeSvg(dec, { au: true });
+          const kr = placeInfo(KR, dec), au = placeInfo(AU, dec), sum = dec > 0;
+          t.innerHTML = `🔴 우리나라: <b>${sum ? '☀️ 여름' : '❄️ 겨울'}</b><br><small>${lightText(kr.alt)}, 낮 ${hoursText(kr.day)}</small><br><br>` +
+            `🟠 호주: <b>${sum ? '❄️ 겨울' : '☀️ 여름'}</b><br><small>${lightText(au.alt)}, 낮 ${hoursText(au.day)}</small>`;
+        };
+        while (el.isConnected) {
+          show(TILT); await wait(3500); if (!el.isConnected) return;
+          show(-TILT); await wait(3500);
+        }
+      } }
+  ];
+
+  // ===== ① 이해하기: 직접 해 보기 =====
+  // 조작판 아래에 아이가 해낸 것에 바로 반응하는 한 줄을 붙인다
+  const cheer = el => { const d = document.createElement('div'); d.className = 'readout'; d.style.cssText = 'min-height:34px;font-size:19px'; el.appendChild(d); return d; };
+  const activities = [
+    { title: '지구를 손으로 돌려 봐요. 해는 가만히 있는데 우리나라 하늘은 어떻게 바뀔까요?',
+      play(el, update) {
+        let fx;
+        spinBoard(el, { a: 120, time: true, onChange: s => {
+          const h = s.h;
+          fx.innerHTML = s.turned >= 350 ? '🎉 한 바퀴! 하루가 지났어요. 해는 그대로, 지구만 돌았어요.'
+            : h >= 5 && h <= 7 ? '🌅 해가 떴어요! 해는 그 자리에 있었어요. 돈 것은 지구예요.'
+            : !isDay(h) ? '🌙 밤이 됐어요. 우리나라가 해를 등졌어요.' : '';
+          update(s);
+        } });
+        fx = cheer(el);
+      },
+      missions: [
+        { text: '지구를 돌려 우리나라에 해가 뜨게 하기 (아침 6시)', test: s => s.h === 6 },
+        { text: '우리나라를 깜깜한 밤으로 만들기', test: s => s.moved && !isDay(s.h) },
+        { text: '지구를 한 바퀴 다 돌리기 (그동안 해는 움직였나요?)', test: s => s.turned >= 350 }
+      ] },
+    { title: '이번엔 지구 반대편(노란 점)도 함께 봐요. 우리나라가 낮이면 반대편은?',
+      play(el, update) {
+        let fx;
+        spinBoard(el, { a: 120, opp: true, time: true, onChange: s => {
+          const h = s.h;
+          fx.innerHTML = h >= 11 && h <= 13 ? '🍚 우리나라는 점심시간! 반대편 친구는 쿨쿨 😴'
+            : h >= 23 || h <= 1 ? '😴 우리나라는 한밤중. 반대편은 해가 쨍쨍 ☀️ 해는 저쪽을 비추고 있어요.'
+            : h >= 17 && h <= 19 ? '🌇 해가 져요. 낮 쪽에서 밤 쪽으로 넘어가는 중!' : '';
+          update(s);
+        } });
+        fx = cheer(el);
+      },
+      missions: [
+        { text: '우리나라를 낮 12시로 만들기 (반대편은 몇 시?)', test: s => s.h === 12 },
+        { text: '우리나라를 밤 12시로 만들기 (그때 해는 어디를 비추나요?)', test: s => s.h === 0 },
+        { text: '해가 막 지는 저녁 6시 찾기', test: s => s.h === 18 }
+      ] },
+    { title: '손전등을 곧게, 비스듬히 비춰 봐요. 언제 한 칸이 가장 밝을까요?',
+      play(el, update) {
+        let done = {};
+        flashBoard(el, { a: 60, onChange: s => {
+          if (s.a >= 88) done.str = 1;
+          if (s.a <= 35) done.sl = 1;
+          if (s.a >= 42 && s.a <= 62) done.mid = 1;
+          update(Object.assign({ done }, s));
+        } });
+      },
+      missions: [
+        { text: '곧게 비춰서 한 칸을 가장 밝게 만들기', test: s => s.done.str },
+        { text: '많이 비스듬히 비춰서 빛을 넓게 퍼뜨리기', test: s => s.done.sl },
+        { text: '그 중간쯤으로도 비춰 보기', test: s => s.done.mid },
+        { text: '빛이 7칸 넘게 퍼지게 해 보기 (한 칸의 밝기는?)', test: s => s.n >= 7 }
+      ] },
+    { title: '지구를 해 둘레 궤도에서 옮겨 봐요. 해와 가까울 때 여름일까요?',
+      play(el, update) {
+        const seen = {};
+        seasonBoard(el, { th: 90, dist: true, close: false, tipText: '지구를 잡고 궤도를 따라 옮겨 봐요. 1월쯤과 7월쯤 자리도 찾아봐요.', onChange: s => { seen[s.n] = 1; update(Object.assign({ seen }, s)); } });
+      },
+      missions: [
+        { text: '해와 가장 가까운 자리 찾기 (그때 우리나라 계절은?)', test: s => s.m === 1 },
+        { text: '해와 가장 먼 자리 찾기 (그때 우리나라 계절은?)', test: s => s.m === 7 },
+        { text: '1년 동안 봄·여름·가을·겨울 모두 지나가기', test: s => s.seen.봄 && s.seen.여름 && s.seen.가을 && s.seen.겨울 }
+      ] },
+    { title: '“지구가 기울어지지 않았다면?” 기울기 스위치를 껐다 켰다 하며 계절을 견줘 봐요.',
+      play(el, update) {
+        const off = {};
+        let wasOff = false;
+        seasonBoard(el, { th: 180, toggle: true, onChange: s => {
+          if (!s.tilt) { wasOff = true; off[s.th] = 1; }
+          update(Object.assign({ off, wasOff }, s));
+        } });
+      },
+      missions: [
+        { text: '기울기 스위치를 끄기', test: s => !s.tilt },
+        { text: '기울기 없이 6월 자리와 12월 자리 견주기 (계절 차이가 있나요?)', test: s => s.off[180] && s.off[0] },
+        { text: '다시 켜고 우리나라를 여름으로 만들기', test: s => s.wasOff && s.tilt && s.n === '여름' },
+        { text: '기울기를 켠 채 호주를 여름으로 만들기 (우리나라는?)', test: s => s.wasOff && s.tilt && s.s === '여름' }
+      ] }
+  ];
+
+  // ===== 문제 =====
+  // 단계(level): 1 = 그 개념만 묻는 가장 쉬운 것, 2 = 보통, 3 = 생각이 한 번 더 필요한 것
+  const BANK = {
+    // 개념 1: 지구가 스스로 돌아서 해가 움직여 보여요
+    cause: [
+      { lv: [1, 2], q: '낮과 밤이 생기는 까닭은 무엇일까요?', ok: '지구가 하루에 한 바퀴 스스로 돌아서',
+        w: [['해가 지구 둘레를 돌아서', '해가 지구 둘레를 도는 것이 아니에요. 기차 창밖 나무처럼, 움직이는 것은 우리가 탄 <b>지구</b>예요.'],
+          ['밤마다 해가 꺼져서', '해는 꺼지지 않아요. 우리나라가 밤일 때도 해는 지구 반대편을 비추고 있어요.'],
+          ['구름이 해를 가려서', '구름이 해를 가리면 흐린 날이 될 뿐이에요. 구름 한 점 없어도 밤은 와요.']] },
+      { lv: [1, 2], q: '지구가 스스로 한 바퀴 도는 데 걸리는 시간은?', ok: '하루',
+        w: [['1년', '1년은 지구가 <b>해 둘레</b>를 한 바퀴 도는 시간이에요. 스스로 도는 것은 훨씬 빨라요.'],
+          ['한 달', '지구가 스스로 한 바퀴 돌면 낮과 밤이 한 번씩 지나가요. 낮과 밤이 한 번씩 지나가는 데 얼마나 걸리나요?']] },
+      { lv: [2, 3], q: '해가 동쪽에서 떠서 서쪽으로 지는 것처럼 보이는 까닭은?', ok: '지구가 서쪽에서 동쪽으로 돌기 때문',
+        w: [['해가 동쪽에서 서쪽으로 움직이기 때문', '기차 창밖 나무가 뒤로 가는 것처럼 보여도 움직이는 것은 기차였죠? 하늘의 해도 마찬가지예요.'],
+          ['지구가 해 둘레를 돌기 때문', '해 둘레를 도는 것은 <b>1년</b>에 한 바퀴라 아주 느려요. 하루 동안 해가 움직여 보이는 것은 다른 까닭이에요.']] },
+      { lv: [3], q: '만약 지구가 지금보다 <b>두 배 빠르게</b> 스스로 돈다면 어떻게 될까요?', ok: '낮과 밤이 지금보다 빨리 바뀌어요',
+        w: [['낮만 계속되고 밤이 없어져요', '지구가 빨리 돌아도 해를 향한 쪽과 등진 쪽은 여전히 있어요. 밤은 없어지지 않아요.'],
+          ['아무것도 달라지지 않아요', '낮과 밤은 지구가 돌아서 생겨요. 더 빨리 돌면 해를 향했다가 등지는 것도 더 빨라지겠죠?']] }
+    ],
+    // 개념 4: 공전은 1년, 계절은 거리 때문이 아니에요
+    year: [
+      { lv: [1], q: '지구가 해 둘레를 한 바퀴 도는 데 걸리는 시간은?', ok: '1년',
+        w: [['하루', '하루는 지구가 <b>스스로</b> 한 바퀴 도는 시간이에요. 해 둘레를 도는 데에는 봄·여름·가을·겨울이 모두 지나가요.'],
+          ['한 달', '해 둘레를 한 바퀴 도는 동안 봄·여름·가을·겨울이 모두 지나가요. 한 달 만에 계절이 다 지나가지는 않죠?']] },
+      { lv: [1, 2], q: '지구가 해와 <b>가장 가까운</b> 1월 초, 우리나라의 계절은?', ok: '겨울', near: 1,
+        w: [['여름', '가까우면 여름일 것 같지만, 궤도에서 1월 자리에 지구를 놓았을 때 계절표에 무엇이 나왔는지 떠올려요.'],
+          ['봄', '1월은 봄이 아니에요. 그리고 해와 가장 가까운 때가 여름도 아니었어요.']] },
+      { lv: [2, 3], q: '지구가 해와 <b>가장 먼</b> 7월 초, 우리나라의 계절은?', ok: '여름', far: 1,
+        w: [['겨울', '멀면 추울 것 같지만, 궤도에서 7월 자리에 지구를 놓았을 때 계절표를 떠올려요.'],
+          ['가을', '7월은 가을이 아니에요. 그리고 해와 가장 먼 때가 겨울도 아니었어요.']] },
+      { lv: [3], q: '친구가 “여름은 해와 가까워서 더워.”라고 해요. 이 말이 틀렸다는 것을 보여 주는 사실은?', ok: '해와 가장 가까운 1월 초에 우리나라는 겨울이에요',
+        w: [['여름에는 해가 더 크게 보여요', '해의 크기는 1년 내내 거의 같아 보여요. 그리고 이것은 친구 말이 틀렸다는 증거가 되지 못해요.'],
+          ['여름에는 땅이 뜨거워요', '여름에 땅이 뜨거운 것은 맞지만, 그것이 해와 가까워서인지 아닌지는 알려 주지 않아요.']] }
+    ],
+    // 개념 5: 기울어진 채 돌아서 계절이 생겨요
+    why: [
+      { lv: [1, 2], q: '여름이 더운 까닭은?', ok: '햇빛을 더 곧게, 더 오래 받아서',
+        w: [['지구가 해와 가까워져서', '지구가 해와 가장 가까운 때는 1월 초예요. 그때 우리나라는 한겨울이에요!'],
+          ['해가 더 세게 타올라서', '해는 1년 내내 거의 같은 세기로 빛나요. 달라지는 것은 우리나라가 햇빛을 <b>받는 방법</b>이에요.']] },
+      { lv: [2], q: '우리나라에서 여름에 낮이 길고, 겨울에 낮이 짧은 까닭은?', ok: '지구가 기울어진 채 해 둘레를 돌아서',
+        w: [['여름에 해가 더 오래 켜져 있어서', '해는 늘 켜져 있어요. 달라지는 것은 우리나라가 해를 향하는 시간이에요.'],
+          ['여름에 지구가 더 천천히 돌아서', '지구는 1년 내내 같은 빠르기로 하루에 한 바퀴 돌아요. 그런데도 낮의 길이가 달라지는 까닭은 다른 데 있어요.']] },
+      { lv: [2, 3], q: '지구가 기울어지지 않고 곧게 서서 해 둘레를 돈다면?', ok: '계절의 변화가 거의 없어져요',
+        w: [['1년 내내 여름이 돼요', '기울기가 없으면 햇빛을 받는 방법이 1년 내내 똑같아요. 어느 때가 특별히 더워지지 않아요.'],
+          ['낮과 밤이 없어져요', '낮과 밤은 지구가 <b>스스로 돌아서</b> 생겨요. 기울기가 없어도 지구는 계속 돌아요.']] },
+      { lv: [3], q: '적도 가까이에 있는 나라들은 1년 내내 덥고 계절 변화가 작아요. 그 까닭은?', ok: '1년 내내 햇빛을 거의 곧게 받아서',
+        w: [['해와 훨씬 가까워서', '지구의 어느 곳이든 해와의 거리는 거의 같아요. 거리 말고 햇빛을 <b>받는 방법</b>을 생각해요.'],
+          ['그곳에는 밤이 없어서', '적도 가까이에도 밤은 와요. 낮과 밤은 지구가 스스로 돌아서 생겨요.']] }
+    ]
+  };
+  const SOL = {
+    cause: () => `지구는 팽이처럼 스스로 돌아요(<b>자전</b>, 하루에 한 바퀴). 해를 향한 쪽은 <b>낮</b>, 등진 쪽은 <b>밤</b>이에요. 해는 늘 빛나요.<div class="vis">${earthTop(150, { time: true, opp: true, w: 420 })}</div>`,
+    year: () => `지구는 해 둘레를 <b>1년</b>에 한 바퀴 돌아요(<b>공전</b>). 해와 가장 가까운 1월 초에 우리나라는 <b>겨울</b>, 가장 먼 7월 초에는 <b>여름</b>이에요. 계절은 거리 때문이 아니에요.<div class="vis">${orbitSvg(30, { tilt: false, months: false, label: '1월 초: 가장 가까워요 → 우리나라 ❄️ 겨울', labelBottom: true, w: 420 })}</div>`,
+    why: () => `지구는 <b>기울어진 채</b> 해 둘레를 돌아요. 해 쪽으로 기운 곳은 햇빛을 <b>더 곧게, 더 오래</b> 받아 여름이 돼요.<div class="vis">${closeSvg(TILT, { au: true, w: 300 })}</div>`
+  };
+  function bankQ(type, lv) {
+    const B = R.pick(BANK[type].filter(b => b.lv.includes(lv)));
+    // 1단계는 보기를 하나 줄여 그 개념만 또렷하게 묻는다
+    const w = lv === 1 ? B.w.slice(0, 2) : B.w;
+    return {
+      type, prompt: B.q,
+      visual: B.near ? orbitSvg(30, { tilt: false, months: false, label: '1월 초 · 해와 가장 가까운 자리', labelBottom: true, w: 420 })
+        : B.far ? orbitSvg(210, { tilt: false, months: false, label: '7월 초 · 해와 가장 먼 자리', labelBottom: true, w: 420 }) : '',
+      choices: [{ html: B.ok, ok: 1 }].concat(w.map(([html, msg]) => ({ html, msg }))),
+      solution: SOL[type]() + `<br>그래서 답은 “<b>${B.ok}</b>”예요.`
+    };
+  }
+
+  const SPIN_T = [
+    { h: 12, name: '낮 12시', sol: '해를 똑바로 마주 보는 자리' },
+    { h: 0, name: '밤 12시', sol: '해를 완전히 등진 자리' },
+    { h: 6, name: '해가 막 뜨는 아침 6시', sol: '밤 쪽에서 낮 쪽으로 막 들어가는 자리' },
+    { h: 18, name: '해가 막 지는 저녁 6시', sol: '낮 쪽에서 밤 쪽으로 막 넘어가는 자리' }
+  ];
+  // 확인 버튼이 달린 직접 하는 문제 틀
+  function withBtn(el, mk, onCheck) {
+    const wrap = document.createElement('div'), btn = document.createElement('div');
+    el.appendChild(wrap); el.appendChild(btn);
+    btn.className = 'center';
+    btn.innerHTML = '<button class="big">확인</button>';
+    const b = mk(wrap);
+    $('button', btn).onclick = () => onCheck(b);
+    return { lock() { b.lock(); $('button', btn).disabled = true; } };
+  }
+
+  function make(type, level) {
+    const lv = level || 2;
+    switch (type) {
+      case 'cause': case 'year': case 'why': return bankQ(type, lv);
+      case 'spin': {
+        // 1: 낮 12시·밤 12시 / 2: 아침·저녁까지 / 3: 반대편을 기준으로 맞추기
+        const T = R.pick(lv === 1 ? SPIN_T.slice(0, 2) : SPIN_T), oppMode = lv === 3;
+        const goal = oppMode ? (T.h + 12) % 24 : T.h;   // 우리나라가 가야 할 시각
+        let a0;
+        do { a0 = R.int(0, 23) * 15 + 7; } while (adiff(a0, goal * 15) < 50);
+        return {
+          type,
+          prompt: oppMode
+            ? `지구를 돌려서 <b>지구 반대편(노란 점)</b>을 <b>${T.name}</b>로 만들어 보세요.`
+            : `지구를 돌려서 우리나라를 <b>${T.name}</b>로 만들어 보세요.`,
+          solution: oppMode
+            ? `반대편은 우리나라와 <b>반 바퀴</b> 떨어져 있어요. 반대편이 ${T.name}가 되려면 반대편이 <b>${T.sol}</b>에 가야 해요. 그때 우리나라는 ${timeText(goal)}예요.<div class="vis">${earthTop(goal * 15, { time: true, opp: true, w: 420 })}</div>`
+            : `${T.name}는 우리나라가 <b>${T.sol}</b>예요. 지구는 화살표 방향(시계 반대 방향)으로 돌아요.<div class="vis">${earthTop(T.h * 15, { time: true, w: 420 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => spinBoard(w, { a: a0, sky: !oppMode, opp: oppMode || undefined, time: oppMode }), b => {
+            if (!b.moved) return submit(false, 'spin', '먼저 지구를 잡고 빙글 돌려 봐요.');
+            const h = b.h, d = Math.min(Math.abs(h - goal), 24 - Math.abs(h - goal));
+            const tH = oppMode ? (h + 12) % 24 : h;
+            let msg;
+            if (oppMode && Math.min(Math.abs(h - T.h), 24 - Math.abs(h - T.h)) <= 1) msg = `지금 <b>우리나라</b>(빨간 점)가 ${T.name}예요. 문제는 <b>반대편</b>(노란 점)이에요. 노란 점이 어디로 가야 할까요?`;
+            else if ((T.h === 6 && Math.abs(tH - 18) <= 1) || (T.h === 18 && Math.abs(tH - 6) <= 1)) msg = '아침과 저녁이 바뀌었어요. 지구는 <b>화살표 방향</b>으로 돌아요. 밤에서 낮으로 막 들어가는 곳이 아침이고, 낮에서 밤으로 막 넘어가는 곳이 저녁이에요.';
+            else if (d >= 10) msg = '해를 향한 쪽이 낮, 등진 쪽이 밤이에요. 지금 그 점은 어느 쪽에 있나요?';
+            else msg = `조금 더 돌려 봐요. 이름표의 시각을 보면서 <b>${T.name}</b>를 맞춰요.`;
+            submit(d <= 1, 'spin', msg);
+          })
+        };
+      }
+      case 'opp': {
+        if (lv === 3) {
+          // 몇 시인지까지: 반대편은 반 바퀴(12시간) 차이
+          const [h, wq] = R.pick([[12, 18], [0, 6], [6, 12], [18, 0]]), ans = (h + 12) % 24;
+          return {
+            type, layout: 'row',
+            prompt: `우리나라가 <b>${timeText(h)}</b>예요. 지구 <b>반대편</b>은 몇 시쯤일까요?`,
+            visual: earthTop(h * 15, { opp: '?', time: true, w: 440 }),
+            choices: [{ html: timeText(ans), ok: 1 }, { html: timeText(h), why: 'same' }, { html: timeText(wq), why: 'quarter' }],
+            feedback: {
+              same: '지구의 모든 곳이 같은 시각이 되지는 않아요. 노란 점이 낮 쪽에 있는지 밤 쪽에 있는지부터 봐요.',
+              quarter: '그 시각은 지구를 <b>4분의 1 바퀴</b> 돌린 자리예요. 반대편은 <b>반 바퀴</b> 떨어져 있어요.'
+            },
+            solution: `반대편은 반 바퀴 떨어져 있어서 시각이 <b>12시간</b> 차이 나요. 우리나라가 ${timeText(h)}이면 반대편은 <b>${timeText(ans)}</b>예요.<div class="vis">${earthTop(h * 15, { opp: true, time: true, w: 420 })}</div>`
+          };
+        }
+        if (lv === 2 && R.int(0, 2) === 0) {
+          return {
+            type, layout: 'row',
+            prompt: '우리나라가 깜깜한 밤이에요. 이때 해는 어떻게 되었을까요?',
+            visual: earthTop(0, { opp: true, w: 440 }),
+            choices: [{ html: '계속 빛나며 지구 반대편을 비춰요', ok: 1 }, { html: '꺼졌다가 아침에 다시 켜져요', why: 'off' }, { html: '땅속으로 들어가 쉬어요', why: 'hide' }],
+            feedback: {
+              off: '해는 꺼지지 않아요. 지구가 돌아서 우리나라가 해를 <b>등졌을</b> 뿐이에요.',
+              hide: '해가 땅속에 들어가는 것이 아니에요. 지구가 돌아서 우리나라가 해를 <b>등졌을</b> 뿐이에요.'
+            },
+            solution: `해는 늘 빛나요. 우리나라가 해를 등진 밤에는 해가 <b>지구 반대편</b>을 비추고 있어요.<div class="vis">${earthTop(0, { opp: true, time: true, w: 420 })}</div>`
+          };
+        }
+        const day = R.int(0, 1) === 1, a = day ? R.pick([165, 180, 195]) : R.pick([345, 0, 15]);
+        return {
+          type, layout: 'row',
+          prompt: `우리나라가 <b>${day ? '낮' : '밤'}</b>이에요. 이때 지구 <b>반대편</b>은 어떨까요?`,
+          visual: earthTop(a, { opp: '?', w: 440 }),
+          choices: (day
+            ? [{ html: '밤이에요', ok: 1 }, { html: '똑같이 낮이에요', why: 'same' }, { html: '해가 꺼져서 깜깜해요', why: 'off' }]
+            : [{ html: '낮이에요', ok: 1 }, { html: '똑같이 밤이에요', why: 'same' }, { html: '해가 꺼져서 모두 깜깜해요', why: 'off' }]).slice(0, lv === 1 ? 2 : 3),
+          feedback: {
+            same: '지구는 공 모양이라 햇빛이 한쪽에만 닿아요. 노란 점(반대편)이 낮 쪽에 있는지 밤 쪽에 있는지 봐요.',
+            off: '해는 꺼지지 않아요. 늘 빛나면서 지구의 한쪽을 비추고 있어요.'
+          },
+          solution: `해를 향한 쪽이 낮, 등진 쪽이 밤이에요. 우리나라가 ${day ? '낮' : '밤'}이면 반대편은 <b>${day ? '밤' : '낮'}</b>이에요.<div class="vis">${earthTop(a, { opp: true, time: true, w: 420 })}</div>`
+        };
+      }
+      case 'call': {
+        // 적용: 지구 반대편 친구와 영상 통화
+        const h = R.pick([20, 21, 22, 7, 8, 9]), night = !isDay(h), ans = (h + 12) % 24;
+        if (lv === 3) {
+          return {
+            type, layout: 'row',
+            prompt: `📱 우리나라 <b>${timeText(h)}</b>에 지구 반대편에 사는 친구에게 영상 통화를 걸었어요. 친구 쪽은 몇 시쯤일까요?`,
+            choices: [{ html: timeText(ans), ok: 1 }, { html: timeText(h), why: 'same' }, { html: timeText((h + 6) % 24), why: 'quarter' }],
+            feedback: {
+              same: '친구는 지구 반대편에 있어요. 우리나라가 해를 향하면 친구 쪽은 해를 등지고 있어요.',
+              quarter: '그 시각은 지구를 4분의 1 바퀴 돌린 자리예요. 반대편은 <b>반 바퀴</b> 떨어져 있어요.'
+            },
+            solution: `반대편은 반 바퀴 떨어져 있어서 시각이 <b>12시간</b> 차이 나요. 우리나라 ${timeText(h)} → 친구 쪽 <b>${timeText(ans)}</b>.<div class="vis">${earthTop(h * 15, { opp: true, time: true, w: 400 })}</div>`
+          };
+        }
+        return {
+          type, layout: 'row',
+          prompt: `📱 우리나라 <b>${timeText(h)}</b>에 지구 반대편에 사는 친구에게 영상 통화를 걸었어요. 친구 뒤 창밖은 어떨까요?`,
+          choices: [{ html: night ? '☀️ 환한 낮' : '🌙 깜깜한 밤', ok: 1 }, { html: night ? '🌙 똑같이 깜깜한 밤' : '☀️ 똑같이 환한 낮', why: 'same' },
+            { html: '🌑 해가 꺼져서 깜깜해요', why: 'off' }].slice(0, lv === 1 ? 2 : 3),
+          feedback: {
+            same: '친구는 지구 <b>반대편</b>에 있어요. 우리나라와 반대편이 같은 쪽(낮 쪽 또는 밤 쪽)에 있을 수 있을까요?',
+            off: '해는 꺼지지 않아요. 늘 빛나면서 지구의 한쪽을 비춰요.'
+          },
+          solution: `우리나라가 ${night ? '해를 등진 밤' : '해를 향한 낮'}이면, 반 바퀴 떨어진 반대편은 <b>${night ? '해를 향한 낮' : '해를 등진 밤'}</b>이에요.<div class="vis">${earthTop(h * 15, { opp: true, time: true, w: 400 })}</div>`
+        };
+      }
+      case 'beamset': {
+        // 1: 손전등만 / 2: 여름·겨울 햇빛 / 3: 몇 월인지에서 계절을 먼저 떠올리기
+        const sum = R.int(0, 1) === 1, a0 = sum ? R.int(25, 38) : R.int(78, 90);
+        const goal = lv === 1 ? (sum ? '한 칸 한 칸이 <b>가장 밝도록</b>' : '같은 빛이 <b>가장 넓게 퍼지도록</b>')
+          : lv === 2 ? `<b>${sum ? '여름' : '겨울'}</b>의 한낮 햇빛처럼`
+          : `우리나라 <b>${sum ? '6월' : '12월'}</b> 한낮의 햇빛처럼`;
+        return {
+          type,
+          prompt: `손전등을 돌려서 ${goal} 비춰 보세요.`,
+          solution: (lv === 1 ? (sum ? '빛이 좁은 곳에 모이려면 손전등을 <b>똑바로 세워요</b>.' : '빛이 넓게 퍼지려면 손전등을 <b>많이 눕혀요</b>.')
+            : (lv === 3 ? `우리나라 ${sum ? '6월은 여름' : '12월은 겨울'}이에요. ` : '') +
+              (sum ? '여름에는 해가 높이 떠서 햇빛이 <b>거의 곧게</b> 내리쬐어요. 손전등을 거의 똑바로 세워요.' : '겨울에는 해가 낮게 떠서 햇빛이 <b>비스듬히</b> 들어와요. 손전등을 많이 눕혀요.')) +
+            `<div class="vis">${flashSvg(sum ? 85 : 30, { w: 320 }).svg}</div>`,
+          custom: (el, submit) => withBtn(el, w => flashBoard(w, { a: a0 }), b => {
+            const a = b.a, ok = sum ? a >= (lv === 1 ? 75 : 68) : a <= (lv === 1 ? 40 : 42);
+            submit(ok, 'beam', sum
+              ? `${lv === 3 ? '6월은 우리나라 여름이에요. ' : ''}한 칸 한 칸을 뜨겁게 하려면 빛이 좁은 곳에 <b>모여야</b> 해요. 손전등을 어떻게 해야 할까요?`
+              : `${lv === 3 ? '12월은 우리나라 겨울이에요. ' : ''}같은 빛이 넓게 <b>퍼지면</b> 한 칸이 받는 빛이 적어요. 손전등을 어떻게 해야 빛이 넓게 퍼질까요?`);
+          })
+        };
+      }
+      case 'beam': {
+        const gap = lv === 1 ? 45 : lv === 2 ? 30 : 16;
+        let a1, a2;
+        do { a1 = R.int(25, 90); a2 = R.int(25, 90); } while (Math.abs(a1 - a2) < gap || flashSvg(a1).n === flashSvg(a2).n);
+        const F1 = flashSvg(a1, { label: '가', w: 300 }), F2 = flashSvg(a2, { label: '나', w: 300 }), first = a1 > a2;
+        const ask = lv === 1 ? 'hot' : R.pick(['hot', 'cold']), okIs1 = ask === 'hot' ? first : !first;
+        return {
+          type, layout: 'row', noShuffle: true,
+          prompt: ask === 'hot' ? '같은 손전등이에요. 한 칸이 받는 빛이 더 많아서 <b>더 따뜻해지는</b> 땅은?' : '같은 손전등이에요. 한 칸이 받는 빛이 더 적어서 <b>덜 따뜻해지는</b> 땅은?',
+          visual: STYLE + `<div class="pick2">${F1.svg}${F2.svg}</div>`,
+          choices: [{ html: '가', ok: okIs1 ? 1 : 0, why: 'wide' }, { html: '나', ok: okIs1 ? 0 : 1, why: 'wide' }],
+          feedback: { wide: '빛이 넓게 퍼진 쪽이 빛을 많이 받는 것 같지만, 같은 빛이 여러 칸에 <b>나뉘어요</b>. 몇 칸에 나뉘었는지 견줘 봐요.' },
+          solution: `같은 빛이 <b>적은 칸</b>에 모일수록 한 칸이 받는 빛이 많아요. 가: ${F1.n}칸, 나: ${F2.n}칸 → ${ask === 'hot' ? '더 따뜻한' : '덜 따뜻한'} 땅은 <b>${okIs1 ? '가' : '나'}</b>예요.`
+        };
+      }
+      case 'season': {
+        const left = R.int(0, 1) === 1, th = left ? 180 : 0, who = lv === 1 ? 'kr' : lv === 3 ? 'au' : R.pick(['kr', 'au']);
+        const nSeason = left ? '여름' : '겨울', ans = who === 'kr' ? nSeason : OPP[nSeason], wrong = OPP[ans];
+        return {
+          type, layout: 'row',
+          prompt: `그림의 자리에 지구가 있어요. 이때 <b>${who === 'kr' ? '우리나라(🔴, 북쪽)' : '호주(🟠, 남쪽)'}</b>의 계절은?`,
+          visual: orbitSvg(th, { months: false, kr: true, au: true, er: 34 }),
+          choices: [{ html: ans, ok: 1 }, { html: wrong, why: 'tilt' }, { html: '알 수 없어요 (해와 거리가 같아서)', why: 'dist' }],
+          feedback: {
+            tilt: `N(북극) 쪽이 해를 <b>향해</b> 기울었는지, 해에서 <b>먼 쪽으로</b> 기울었는지 봐요. ${who === 'kr' ? '우리나라는 위쪽(북쪽)에 있어요.' : '호주는 아래쪽(남쪽)에 있어요.'}`,
+            dist: '계절은 해와의 거리로 정해지지 않아요. 지구가 어느 쪽으로 <b>기울었는지</b> 보면 알 수 있어요.'
+          },
+          solution: `이 자리에서 북쪽은 해 ${left ? '<b>쪽으로</b>' : '<b>반대쪽으로</b>'} 기울었어요. 그래서 우리나라는 ${nSeason}, 호주는 ${OPP[nSeason]}이에요. → <b>${ans}</b>`
+        };
+      }
+      case 'place': {
+        // 1: 우리나라만 / 2: 우리나라·호주 / 3: 호주의 생활 모습에서 계절을 먼저 떠올리기
+        const T = lv === 1 ? R.pick([['kr', '여름'], ['kr', '겨울']]) : lv === 3 ? R.pick([['au', '여름'], ['au', '겨울']])
+          : R.pick([['kr', '여름'], ['kr', '겨울'], ['au', '여름'], ['au', '겨울']]);
+        const target = T[0] === 'kr' ? (T[1] === '여름' ? 180 : 0) : (T[1] === '여름' ? 0 : 180);
+        const start = R.pick([90, 270]);
+        const name = T[0] === 'kr' ? '우리나라(🔴)' : '호주(🟠)';
+        const story = T[1] === '여름' ? '호주 친구가 바닷가에서 반팔을 입고 크리스마스를 보내는 때' : '호주 남쪽 도시의 친구가 두꺼운 외투를 꺼내 입는 때';
+        return {
+          type,
+          prompt: lv === 3 ? `지구를 옮겨서 <b>${story}</b>를 만들어 보세요. 🟠가 호주예요.`
+            : `지구를 옮겨서 <b>${name}</b>를 <b>${T[1] === '여름' ? '여름으로' : '겨울로'}</b> 만들어 보세요.`,
+          solution: (lv === 3 ? `그때 호주는 <b>${T[1]}</b>이에요. ` : '') +
+            `${T[1] === '여름' ? '여름은 해 <b>쪽으로</b> 기운 때' : '겨울은 해에서 <b>먼 쪽으로</b> 기운 때'}예요. ${T[0] === 'kr' ? '우리나라는 북쪽(N 쪽)' : '호주는 남쪽(N의 반대쪽)'}에 있어요.` +
+            `<div class="vis">${orbitSvg(target, { months: false, kr: true, au: true, w: 380 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => seasonBoard(w, { th: start, read: false, close: false, months: false, snapAll: true, tipText: '지구를 잡고 궤도를 따라 옮겨요. N은 북극이에요.' }), b => {
+            const I = b.info();
+            if (!I.moved) return submit(false, 'place', '먼저 지구를 잡고 궤도를 따라 옮겨 봐요.');
+            const got = T[0] === 'kr' ? I.n : I.s;
+            submit(got === T[1], 'place', got === OPP[T[1]]
+              ? `반대예요! 지금 ${name}는 ${jo(got, '이에요', '예요')}. ${T[0] === 'kr' ? '북쪽(N)' : '남쪽'}이 해 ${T[1] === '여름' ? '<b>쪽으로</b>' : '<b>반대쪽으로</b>'} 기울어야 해요.`
+              : `여기는 해 쪽으로도, 반대쪽으로도 기울지 않은 봄·가을 자리예요. N 막대가 해를 <b>${(T[1] === '여름') === (T[0] === 'kr') ? '향하는' : '등지는'}</b> 자리를 찾아요.`);
+          })
+        };
+      }
+      case 'daylen': {
+        const sumFirst = R.int(0, 1) === 1, au = lv === 3, ask = lv === 1 ? 'long' : R.pick(['long', 'winter']);
+        const g1 = closeSvg(sumFirst ? TILT : -TILT, { w: 260, au }), g2 = closeSvg(sumFirst ? -TILT : TILT, { w: 260, au });
+        // 호주는 우리나라와 거꾸로
+        const okFirst = (ask === 'long' ? sumFirst : !sumFirst) !== au;
+        const who = au ? '호주' : '우리나라';
+        return {
+          type, layout: 'row', noShuffle: true,
+          prompt: ask === 'long' ? `어느 그림에서 <b>${who}</b>의 <b>낮이 더 길까요</b>?` : `어느 그림에서 <b>${who}</b>가 <b>겨울</b>일까요?`,
+          visual: STYLE + `<div class="pick2"><figure>${g1}<figcaption>가</figcaption></figure><figure>${g2}<figcaption>나</figcaption></figure></div>`,
+          choices: [{ html: '가', ok: okFirst ? 1 : 0, why: 'x' }, { html: '나', ok: okFirst ? 0 : 1, why: 'x' }],
+          feedback: { x: `${who} 줄에서 <b>노란 부분(낮)</b>과 <b>회색 부분(밤)</b>의 길이를 견줘 봐요.${au ? ' 호주는 아래쪽(남쪽) 줄이에요.' : ' 북극이 해 쪽으로 기울었는지도 봐요.'}` },
+          solution: `${who} 줄의 노란 부분(낮)이 더 긴 쪽이 여름, 짧은 쪽이 겨울이에요.${au ? ' 북극이 해 쪽으로 기울면 남쪽의 호주는 낮이 짧아져요.' : ' 북극이 해 쪽으로 기운 그림에서 우리나라의 낮이 길어요.'}<br>답: <b>${okFirst ? '가' : '나'}</b>`
+        };
+      }
+      case 'south': {
+        if (lv === 3) {
+          return {
+            type, layout: 'row',
+            prompt: '🎁 6월에 호주 남쪽 도시에 사는 친구에게 선물을 보내려고 해요. 어떤 선물이 어울릴까요?',
+            choices: [{ html: '🧣 따뜻한 목도리', ok: 1 }, { html: '🩱 시원한 수영복', why: 'same' }, { html: '아무거나 (호주는 계절이 없어요)', why: 'none' }],
+            feedback: {
+              same: '6월에 우리나라는 여름이지만, 남쪽의 호주도 같을까요? 북쪽이 해 쪽으로 기울면 남쪽은 어느 쪽으로 기울까요?',
+              none: '호주에도 봄·여름·가을·겨울이 있어요. 다만 우리나라와 때가 달라요.'
+            },
+            solution: `6월에는 북쪽이 해 쪽으로 기울어 우리나라는 여름, 남쪽의 호주는 <b>겨울</b>이에요. 그래서 <b>따뜻한 목도리</b>가 어울려요.<div class="vis">${closeSvg(TILT, { au: true, w: 280 })}</div>`
+          };
+        }
+        const k = lv === 1 ? R.int(0, 1) : R.int(0, 3);
+        const Q = [
+          ['7월이에요. 우리나라는 <b>여름</b>이에요. 이때 호주의 계절은?', '겨울', '여름'],
+          ['1월이에요. 우리나라는 <b>겨울</b>이에요. 이때 호주의 계절은?', '여름', '겨울'],
+          ['12월 크리스마스예요. 호주는 <b>여름</b>이에요. 이때 우리나라의 계절은?', '겨울', '여름'],
+          ['8월이에요. 호주는 <b>겨울</b>이에요. 이때 우리나라의 계절은?', '여름', '겨울']
+        ][k];
+        return {
+          type, layout: 'row',
+          prompt: `${Q[0]}<br><small>🔴 우리나라는 지구의 북쪽, 🟠 호주는 남쪽에 있어요.</small>`,
+          choices: [{ html: Q[1], ok: 1 }, { html: Q[2], why: 'same' }, { html: '계절이 없어요', why: 'none' }],
+          feedback: {
+            same: '지구 전체가 같은 계절이 되지는 않아요. 북쪽이 해 쪽으로 기울면, 남쪽은 어느 쪽으로 기울까요?',
+            none: '호주에도 봄·여름·가을·겨울이 있어요. 다만 우리나라와 때가 달라요.'
+          },
+          solution: `북쪽이 해 쪽으로 기울면 남쪽은 해에서 먼 쪽으로 기울어요. 그래서 우리나라와 호주는 계절이 <b>거꾸로</b>예요. → <b>${Q[1]}</b>` +
+            `<div class="vis">${closeSvg(k === 0 || k === 3 ? TILT : -TILT, { au: true, w: 280 })}</div>`
+        };
+      }
+
+      // ===== 손으로 하는 문제 (보강). judge(상태) → { ok, msg } 로 채점해서 node 로도 따로 검사한다 =====
+      case 'turn': {
+        // 개념 1: 하루에 한 바퀴. 1: 하루 / 2: 하루·반나절 / 3: 6시간·18시간·이틀
+        const [goal, what, pp, turns] = lv === 1 ? [24, '하루', '가', '한 바퀴']
+          : lv === 2 ? R.pick([[24, '하루', '가', '한 바퀴'], [12, '반나절(12시간)', '이', '반 바퀴']])
+          : R.pick([[6, '6시간', '이', '4분의 1 바퀴'], [18, '18시간', '이', '4분의 3 바퀴'], [48, '이틀', '이', '두 바퀴']]);
+        const h0 = R.int(0, 23), a0 = h0 * 15;
+        const judge = net => {
+          const h = Math.round(net / 15);
+          if (h === 0) return { ok: false, msg: '먼저 지구를 잡고 초록 화살표 방향으로 빙글 돌려 봐요.' };
+          if (h < 0) return { ok: false, msg: '거꾸로 돌렸어요! 그러면 해가 <b>서쪽</b>에서 떠오르게 돼요. 지구는 초록 <b>화살표 방향</b>(서쪽에서 동쪽)으로 돌아요.' };
+          if (Math.abs(h - goal) <= 1) return { ok: true };
+          return { ok: false, msg: `${h < goal ? '조금 덜' : '너무 많이'} 돌렸어요. 지구가 <b>한 바퀴</b> 돌면 <b>하루(24시간)</b>가 지나요. 이름표의 시각과, 지구가 몇 바퀴 돌았는지를 함께 봐요.` };
+        };
+        return {
+          type, data: { goal, h0 }, judge,
+          prompt: `지금 우리나라는 <b>${timeText(h0)}</b>예요. 지구를 돌려서 <b>${what}</b>${pp} 지나게 해 보세요.`,
+          solution: `지구는 <b>하루(24시간)에 한 바퀴</b> 스스로 돌아요(<b>자전</b>). 그래서 ${what}${pp === '가' ? '는' : '은'} <b>${turns}</b>예요. 초록 화살표 방향으로 돌려요.` +
+            `<div class="vis">${earthTop(a0, { time: true, w: 400 })}</div>`,
+          custom: (el, submit) => {
+            let net = 0;
+            return withBtn(el, w => spinBoard(w, { a: a0, time: true, onChange: s => { net = s.a - a0; } }), () => { const r = judge(net); submit(r.ok, 'turn', r.msg); });
+          }
+        };
+      }
+      case 'skysun': {
+        // 개념 1: 해는 동쪽에서 떠서 서쪽으로. 1: 뜰 때·질 때 / 2: 다섯 시각 / 3: 위에서 본 지구 그림에서 시각을 먼저 읽기
+        const NM = { 6: '해가 막 뜨는 아침', 9: '오전 9시쯤', 12: '낮 12시쯤(한낮)', 15: '오후 3시쯤', 18: '해가 막 지는 저녁' };
+        const slots = lv === 1 ? [6, 12, 18] : [6, 9, 12, 15, 18];
+        const goal = lv === 1 ? R.pick([6, 18]) : R.pick(slots);
+        const side = x => x < 12 ? 'e' : x > 12 ? 'w' : 'n';
+        const judge = g => {
+          if (g === null || g === undefined) return { ok: false, msg: '먼저 하늘을 눌러 해를 놓아 봐요.' };
+          if (g === goal) return { ok: true };
+          let msg;
+          if (side(g) !== 'n' && side(goal) !== 'n' && side(g) !== side(goal)) msg = '<b>동쪽과 서쪽</b>이 바뀌었어요. 해는 <b>동쪽</b>(왼쪽)에서 떠서 <b>서쪽</b>(오른쪽)으로 져요. 지구가 서쪽에서 동쪽으로 돌기 때문이에요.';
+          else if (goal === 12) msg = '한낮에는 해가 남쪽 하늘에서 <b>가장 높이</b> 떠요. 동쪽에서 서쪽으로 가는 길의 한가운데예요.';
+          else if (g === 12) msg = '거기는 해가 가장 높이 뜬 <b>한낮</b>의 자리예요. ' + (goal < 12 ? '아침·오전에는 해가 아직 <b>동쪽</b> 하늘에 있어요.' : '오후·저녁에는 해가 <b>서쪽</b> 하늘로 내려가요.');
+          else msg = goal === 6 || goal === 18 ? '해가 막 뜨거나 막 질 때는 <b>땅 가까이</b> 낮게 있어요.' : '아침에 뜬 해는 한낮까지 <b>점점 높이</b> 올라가고, 오후에는 <b>점점 낮아져요</b>.';
+          if (lv === 3) msg = '먼저 그림에서 우리나라(빨간 점)가 낮 쪽 한가운데인지, 밤 쪽에서 막 들어오는지, 낮 쪽에서 막 나가는지 봐요. 지구는 화살표 방향으로 돌아요. ' + msg;
+          return { ok: false, msg };
+        };
+        return {
+          type, data: { goal, slots }, judge,
+          prompt: lv === 3 ? '지구를 위에서 내려다본 그림이에요. 지금 <b>우리나라(빨간 점)</b> 하늘에서 해는 어디에 보일까요? 아래 하늘에 해를 놓아 보세요.'
+            : `<b>${NM[goal]}</b>에 우리나라 하늘에서 해는 어디에 있을까요? 해를 놓아 보세요.`,
+          visual: lv === 3 ? earthTop(goal * 15, { w: 400 }) : '',
+          solution: '해는 <b>동쪽</b>에서 떠서, 한낮에 <b>남쪽 하늘 가장 높은 곳</b>을 지나, <b>서쪽</b>으로 져요. 해가 움직이는 것이 아니라 지구가 서쪽에서 동쪽으로 돌아서 그렇게 보여요.' +
+            (lv === 3 ? ` 그림 속 우리나라는 지금 <b>${timeText(goal)}</b>쯤이에요.` : '') + `<div class="vis">${skyPic(goal, slots, { w: 320 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => skyBoard(w, { slots }), b => { const r = judge(b.h); submit(r.ok, 'skysun', r.msg); })
+        };
+      }
+      case 'daytap': {
+        // 개념 2: 해를 향한 반쪽이 낮. 1: 밤 쪽이 칠해진 그림 / 2: 해만 보고 / 3: 해 없이, 우리나라 시각에서 해 쪽을 먼저 떠올리기
+        const REL = [0, 30, 60, 120, 150, 180, 210, 240, 300, 330];   // 해 쪽에서 잰 각. 낮·밤 경계에서 30° 이상 떨어진 자리만
+        const n = lv === 1 ? 4 : 5;
+        const sun = lv === 1 ? 180 : lv === 2 ? R.pick([0, 180]) : R.int(0, 11) * 30;
+        const ask = lv === 1 ? 'day' : R.pick(['day', 'night']), word = ask === 'day' ? '낮' : '밤';
+        const kr = lv === 3 ? R.pick([{ rel: 0, txt: '낮 12시' }, { rel: 180, txt: '밤 12시' }]) : null;
+        let rels;
+        do { rels = R.shuffle(REL.filter(r => !kr || r !== kr.rel)).slice(0, n); }
+        while (!rels.some(r => adiff(r, 0) < 90) || !rels.some(r => adiff(r, 0) > 90) || (lv === 1 && rels.filter(r => adiff(r, 0) < 90).length !== 2));
+        const marks = rels.map(r => ({ t: norm(sun + r), day: adiff(r, 0) < 90 ? 1 : 0 }));
+        const D = { sun: lv === 3 ? null : sun, shade: lv === 1, kr: kr ? { t: norm(sun + kr.rel), txt: kr.txt } : null, marks };
+        const want = marks.map((m, i) => (m.day === 1) === (ask === 'day') ? i : -1).filter(i => i >= 0);
+        const judge = sel => {
+          if (!sel.length) return { ok: false, msg: '동그라미를 눌러서 골라 봐요.' };
+          const extra = sel.filter(i => !want.includes(i)), miss = want.filter(i => !sel.includes(i));
+          if (!extra.length && !miss.length) return { ok: true };
+          const base = kr ? (kr.rel === 0 ? '우리나라가 낮 12시이면 해는 <b>우리나라 쪽</b>에 있어요. ' : '우리나라가 밤 12시이면 해는 우리나라의 <b>반대쪽</b>에 있어요. ') : '';
+          return { ok: false, msg: base + (extra.length
+            ? `고른 곳 중에 해를 <b>${ask === 'day' ? '등진' : '향한'}</b> 쪽에 있는 곳이 있어요. 지구는 공 모양이라 햇빛은 <b>해를 향한 반쪽</b>에만 닿아요.`
+            : `아직 빠진 곳이 있어요. 해를 ${ask === 'day' ? '향한' : '등진'} 반쪽에 있는 곳을 <b>모두</b> 골라요.`) };
+        };
+        return {
+          type, data: { sun, ask, marks, kr: D.kr }, judge,
+          prompt: (kr ? `해는 그림 밖 어딘가에 있어요. <b>우리나라(빨간 점)는 지금 ${kr.txt}</b>예요. ` : '지구를 위에서 내려다본 그림이에요. ') +
+            `지금 <b>${word}</b>인 곳을 <b>모두</b> 눌러 보세요.`,
+          solution: `해를 향한 반쪽이 낮, 해를 등진 반쪽이 밤이에요.${kr ? (kr.rel === 0 ? ' 우리나라가 낮 12시이니 해는 우리나라 쪽에 있어요.' : ' 우리나라가 밤 12시이니 해는 우리나라 반대쪽에 있어요.') : ''} ` +
+            `${word}인 곳은 <b>${want.map(i => LETTERS[i]).join(', ')}</b>예요.<div class="vis">${dayPic(Object.assign({}, D, { sun, shade: true }), want, { w: 340 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => dayBoard(w, D), b => { const r = judge(b.sel); submit(r.ok, 'daytap', r.msg); })
+        };
+      }
+      case 'sunalt': {
+        // 개념 3: 여름 한낮에는 해가 높이, 겨울에는 낮게. 1: 한여름·한겨울 / 2: 6월·12월 / 3: 봄·가을, 호주 계절에서 거꾸로, 그림자가 가장 짧은 날
+        const slots = lv === 1 ? [30, 53, 76] : [30, 53, 76, 90];
+        const [what, goal, key, au] = R.pick(lv === 1 ? [['우리나라 <b>한여름</b> 한낮', 76, 'sum'], ['우리나라 <b>한겨울</b> 한낮', 30, 'win']]
+          : lv === 2 ? [['우리나라 <b>6월</b> 한낮', 76, 'sum'], ['우리나라 <b>12월</b> 한낮', 30, 'win']]
+          : [['우리나라 <b>3월이나 9월</b>(봄·가을) 한낮', 53, 'eq'], ['호주가 여름인 <b>12월</b>, 우리나라 한낮', 30, 'win', 1],
+            ['호주가 겨울인 <b>6월</b>, 우리나라 한낮', 76, 'sum', 1], ['우리나라에서 막대 그림자가 <b>1년 중 가장 짧은 날</b> 한낮', 76, 'sum']]);
+        const judge = a => {
+          if (a === null || a === undefined) return { ok: false, msg: '먼저 해를 잡고 점선 길에 놓아 봐요.' };
+          if (a === goal) return { ok: true };
+          let msg;
+          if (a === 90 && key === 'sum') msg = '우리나라에서는 한여름 한낮에도 해가 <b>머리 바로 위</b>까지 오지 않아요. 바로 위보다 조금 낮은 곳이 1년 중 가장 높은 자리예요.';
+          else if (key === 'sum') msg = '여름 한낮에는 해가 <b>높이</b> 떠서 햇빛이 더 곧게 내리쬐어요. 해와 가까워서 더운 게 아니에요. 그림자가 짧아지는 쪽을 생각해요.';
+          else if (key === 'win') msg = '겨울 한낮에는 해가 <b>낮게</b> 떠서 햇빛이 비스듬히 들어와요. 그래서 그림자가 길어요.';
+          else msg = '봄·가을의 한낮 해는 여름과 겨울의 <b>중간쯤</b> 높이예요.';
+          if (au) msg = '호주와 우리나라는 계절이 거꾸로예요. 그때 <b>우리나라</b>는 무슨 계절일까요? ' + msg;
+          return { ok: false, msg };
+        };
+        return {
+          type, data: { goal, key, slots, dec: key === 'sum' ? TILT : key === 'win' ? -TILT : 0 }, judge,
+          prompt: `${what}의 해 높이가 되도록 해를 옮겨 보세요. 막대 그림자도 함께 봐요.`,
+          solution: (au ? '호주와 우리나라는 계절이 거꾸로라서, 그때 우리나라는 ' + (key === 'sum' ? '<b>여름</b>' : '<b>겨울</b>') + '이에요. ' : '') +
+            '우리나라 한낮의 해는 여름에 <b>높이</b>(그림자 짧음), 봄·가을에 중간, 겨울에 <b>낮게</b>(그림자 김) 떠요. 해가 높을수록 햇빛을 곧게 받아 더 따뜻해요. 우리나라에서는 해가 머리 바로 위까지 오지는 않아요.' +
+            `<div class="vis">${altPic(goal, slots, { w: 320 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => altBoard(w, { slots }), b => { const r = judge(b.alt); submit(r.ok, 'sunalt', r.msg); })
+        };
+      }
+      case 'yearturn': {
+        // 개념 4: 해 둘레를 1년에 한 바퀴. 1: 1년 / 2: 석 달·반 년·1년 / 3: 아홉 달·1년 반·2년
+        const [goal, what, turns] = lv === 1 ? [12, '1년', '한 바퀴']
+          : lv === 2 ? R.pick([[3, '석 달(3개월)', '4분의 1 바퀴'], [6, '반 년(6개월)', '반 바퀴'], [12, '1년', '한 바퀴']])
+          : R.pick([[9, '아홉 달(9개월)', '4분의 3 바퀴'], [18, '1년 반(18개월)', '한 바퀴 반'], [24, '2년', '두 바퀴']]);
+        const th0 = R.int(0, 11) * 30, m0 = monthOf(th0);
+        const judge = mo => {
+          if (!mo) return { ok: false, msg: '먼저 지구를 잡고 궤도를 따라 옮겨 봐요.' };
+          if (mo < 0) return { ok: false, msg: '거꾸로 옮겼어요! 달력이 거꾸로 넘어가요. 지구는 <b>화살표 방향</b>으로 해 둘레를 돌아요. 3월 → 6월 → 9월 → 12월 순서를 봐요.' };
+          if (mo === goal) return { ok: true };
+          return { ok: false, msg: `지금 <b>${mo}달</b>만큼 옮겼어요. 지구가 해 둘레를 <b>한 바퀴</b> 돌면 <b>1년(12달)</b>이에요. ${mo < goal ? '조금 더 옮겨요.' : '너무 많이 옮겼어요.'}` };
+        };
+        return {
+          type, data: { goal, th0 }, judge,
+          prompt: `지금은 <b>${m0}월</b>이에요. 지구를 해 둘레로 옮겨서 <b>${what}</b>이 지나게 해 보세요.`,
+          solution: `지구는 해 둘레를 <b>1년(12달)에 한 바퀴</b> 돌아요(<b>공전</b>). 한 칸이 한 달이고, 화살표 방향으로 가요. 그래서 ${what}은 <b>${turns}</b>예요. 도는 동안 해와의 거리는 거의 달라지지 않아요.` +
+            `<div class="vis">${orbitSvg(th0, { kr: true, label: `${m0}월에서 출발`, w: 380 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => orbitBoard(w, { th: th0 }), b => { const r = judge(b.months); submit(r.ok, 'yearturn', r.msg); })
+        };
+      }
+      case 'longday': {
+        // 개념 5: 해 쪽으로 기운 곳이 낮이 길다. 1: 우리나라 (옆 그림 보며) / 2: 우리나라·호주 / 3: 낮과 밤이 같은 때, 호주
+        const [who, want] = lv === 1 ? R.pick([['kr', 'long'], ['kr', 'short']])
+          : lv === 2 ? R.pick([['kr', 'long'], ['kr', 'short'], ['au', 'long'], ['au', 'short']])
+          : R.pick([['both', 'eq'], ['au', 'long'], ['au', 'short']]);
+        const okTh = want === 'eq' ? [90, 270] : (who === 'kr') === (want === 'long') ? [180] : [0];
+        const start = R.pick([0, 90, 180, 270].filter(t => !okTh.includes(t)));
+        const NM = { kr: '우리나라', au: '호주' };
+        const judge = (th, moved) => {
+          if (!moved) return { ok: false, msg: '먼저 지구를 잡고 궤도를 따라 옮겨 봐요.' };
+          if (okTh.includes(th)) return { ok: true };
+          if (want === 'eq') return { ok: false, msg: '여기는 N(북극)이 해 <b>쪽으로</b> 또는 해 <b>반대쪽으로</b> 기운 자리라서 낮과 밤의 길이가 많이 달라요. 기울기가 해 쪽도, 반대쪽도 아닌 자리를 찾아요.' };
+          if (th === 90 || th === 270) return { ok: false, msg: '여기는 N(북극)이 해 쪽으로도, 반대쪽으로도 기울지 않은 자리라서 낮과 밤이 거의 같아요(약 12시간).' };
+          return { ok: false, msg: `반대예요! 이 자리에서 ${NM[who]}는 낮이 가장 ${want === 'long' ? '짧아요' : '길어요'}. ` +
+            (who === 'kr' ? '우리나라는 북쪽(N 쪽)에 있어요. N이 해 <b>쪽으로</b> 기울면 우리나라가 햇빛을 오래 받아요.' : '호주는 남쪽에 있어요. N이 해 <b>반대쪽으로</b> 기울면 남쪽이 해를 향해서 호주가 햇빛을 오래 받아요.') };
+        };
+        const SOLS = {
+          'kr-long': '우리나라는 북쪽에 있어요. N(북극)이 해 <b>쪽으로</b> 기운 자리(6월쯤)에서 우리나라가 햇빛을 가장 오래 받아요.',
+          'kr-short': '우리나라는 북쪽에 있어요. N(북극)이 해 <b>반대쪽으로</b> 기운 자리(12월쯤)에서 우리나라의 낮이 가장 짧아요.',
+          'au-long': '호주는 남쪽에 있어요. N(북극)이 해 <b>반대쪽으로</b> 기운 자리(12월쯤)에서는 남쪽이 해를 향해서 호주의 낮이 가장 길어요.',
+          'au-short': '호주는 남쪽에 있어요. N(북극)이 해 <b>쪽으로</b> 기운 자리(6월쯤)에서 호주의 낮이 가장 짧아요.',
+          'both-eq': 'N(북극)이 해 쪽으로도, 반대쪽으로도 기울지 않은 자리(3월쯤, 9월쯤)에서는 우리나라도 호주도 낮과 밤이 거의 12시간씩이에요.'
+        };
+        return {
+          type, data: { who, want, okTh, start }, judge,
+          prompt: want === 'eq' ? '지구를 옮겨서 <b>우리나라도 호주도 낮과 밤의 길이가 거의 같은</b> 때를 만들어 보세요.'
+            : `지구를 옮겨서 <b>${who === 'kr' ? '우리나라(🔴, 북쪽)' : '호주(남쪽)'}</b>의 <b>낮이 1년 중 가장 ${want === 'long' ? '긴' : '짧은'}</b> 때를 만들어 보세요.` +
+              (lv === 1 ? '<br><small>옆 그림의 노란 줄이 낮, 회색 줄이 밤이에요.</small>' : ''),
+          solution: SOLS[who + '-' + want] +
+            `<div class="vis">${orbitSvg(okTh[0], { months: false, kr: true, au: true, w: 340 })}${closeSvg(-TILT * Math.cos(rad(okTh[0])), { au: true, w: 240 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => seasonBoard(w, { th: start, read: false, close: lv === 1, months: false, snapAll: true, tipText: '지구를 잡고 궤도를 따라 옮겨요. N은 북극이에요.' }),
+            b => { const I = b.info(); const r = judge(I.th, I.moved); submit(r.ok, 'longday', r.msg); })
+        };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: C.id + '_sangsik1', child: C.name, title: '상식 ① 낮과 밤, 계절은 왜 생길까', subject: '상식',
+    color: '#3f7fd6', soft: '#dfeafb',
+    levels: true,
+    concepts: [
+      { title: '지구가 팽이처럼 돌아요',
+        why: { q: '왜 해가 동쪽에서 떠서 서쪽으로 지는 것처럼 보일까요?',
+          a: ['지구가 돌아서 해가 움직이는 것처럼 보이니까', '해가 하루에 한 번 지구 둘레를 도니까', '해가 아침마다 동쪽에서 새로 생기니까'],
+          hint: '지구를 손으로 돌릴 때 해는 움직였나요? 기차 창밖 나무를 떠올려요.', say: '지구가 돌아서 해가 움직이는 것처럼 보여요.' },
+        promise: { what: '지구가 팽이처럼 스스로 도는 것을 <b>자전</b>이라고 불러요.',
+          tip: '🚲 <b>자전</b>거 바퀴처럼 <b>제자리에서</b> 빙글빙글 → <b>자전</b>!',
+          q: '지구가 제자리에서 팽이처럼 스스로 도는 것을 무엇이라고 할까요?', a: ['자전', '공전'], hint: '자전거 바퀴처럼 제자리에서 돌아요.' }, scenes: [0, 1], activity: 0, types: ['cause', 'turn', 'skysun'],
+        sum: '해가 움직이는 게 아니라 <b>지구가 스스로 돌아요</b>. 이것을 <b>자전</b>이라고 해요. 하루에 한 바퀴!' },
+      { title: '해를 향한 쪽이 낮이에요',
+        why: { q: '왜 우리나라가 낮일 때 지구 반대편은 밤일까요?',
+          a: ['햇빛이 해를 향한 반쪽에만 닿으니까', '반대편 사람들은 일찍 잠자리에 드니까', '반대편에서는 해가 꺼져 있으니까'],
+          hint: '지구를 돌릴 때 낮 쪽과 밤 쪽은 어떻게 나뉘어 있었나요?', say: '햇빛은 해를 향한 반쪽에만 닿아요.' }, scenes: [2, 3, 4], activity: 1, types: ['spin', 'opp', 'daytap'],
+        sum: '해를 <b>향한 쪽은 낮</b>, <b>등진 쪽은 밤</b>. 해는 꺼지지 않고 지구 반대편을 비춰요.' },
+      { title: '곧게 비추면 더 따뜻해요',
+        why: { q: '왜 곧게 비춘 빛이 땅 한 칸을 더 따뜻하게 할까요?',
+          a: ['같은 빛이 좁은 곳에 모여서 한 칸이 받는 빛이 많으니까', '곧게 비추면 손전등이 땅에 더 가까워지니까', '곧게 비추면 손전등에서 빛이 더 세게 나오니까'],
+          hint: '곧게 비췄을 때와 비스듬히 비췄을 때, 빛이 몇 칸에 퍼졌나요?', say: '같은 빛이 좁은 곳에 모이면 더 따뜻해요.' }, scenes: [5], activity: 2, types: ['beamset', 'beam', 'sunalt'],
+        sum: '같은 빛도 <b>곧게</b> 받으면 좁은 곳에 모여 더 따뜻하고, <b>비스듬히</b> 받으면 넓게 퍼져 덜 따뜻해요.' },
+      { title: '여름은 가까워서가 아니에요',
+        why: { q: '왜 “여름은 해와 가까워서 덥다”는 말이 틀렸을까요?',
+          a: ['해와 가장 가까운 1월 초에 우리나라는 겨울이니까', '여름에는 해가 더 크게 보이니까', '여름에는 해가 더 뜨겁게 타오르니까'],
+          hint: '궤도에서 해와 가장 가까운 자리에 지구를 놓았을 때 계절표에 무엇이 나왔나요?', say: '해와 가장 가까울 때 우리나라는 겨울이에요.' },
+        promise: { what: '지구가 해 둘레를 1년에 한 바퀴 도는 것을 <b>공전</b>이라고 불러요.',
+          tip: '🚲 <b>자전</b>은 자전거 바퀴처럼 제자리에서 빙글, 🏃 <b>공전</b>은 운동장 <b>공</b>을 빙 둘러 달리듯 해 둘레를 크게 한 바퀴! <small>(‘공’은 소리가 같아서 고른 외우기 말이에요.)</small>',
+          q: '지구가 해 둘레를 1년에 한 바퀴 도는 것을 무엇이라고 할까요?', a: ['공전', '자전'], hint: '해 둘레를 크게 빙 둘러 달려요.' }, scenes: [6, 7], activity: 3, types: ['year', 'yearturn'],
+        sum: '지구는 해 둘레를 <b>1년</b>에 한 바퀴 돌아요(<b>공전</b>). 해와 가장 가까운 1월에 우리나라는 겨울! <b>계절은 거리 때문이 아니에요</b>.' },
+      { title: '기울어져서 계절이 생겨요',
+        why: { q: '지구가 기울어져 있으면 왜 계절이 생길까요?',
+          a: ['해 쪽으로 기운 곳은 햇빛을 더 곧게, 더 오래 받으니까', '해 쪽으로 기운 곳이 해에 훨씬 가까워지니까', '기울어진 쪽에 더운 바람이 불어오니까'],
+          hint: '기울기 스위치를 껐을 때 계절이 어떻게 되었나요? 손전등을 곧게 비췄을 때를 떠올려요.', say: '해 쪽으로 기운 곳은 햇빛을 더 곧게, 더 오래 받아서 여름이에요.' }, scenes: [8, 9, 10, 11], activity: 4, types: ['place', 'why', 'longday'],
+        sum: '지구가 <b>기울어진 채</b> 돌아서, 해 쪽으로 기운 곳은 햇빛을 더 곧게·오래 받아 <b>여름</b>, 반대쪽은 <b>겨울</b>. 그래서 우리나라와 호주는 계절이 거꾸로예요.' }
+    ],
+    scenes, activities, make,
+    // 적용하기: 배운 것을 새 상황(하늘의 해, 영상 통화, 막대 그림자, 달력, 호주)에 손으로 써 보기
+    practice: ['skysun', 'call', 'daytap', 'opp', 'beam', 'yearturn', 'season', 'daylen', 'longday', 'south', 'why'],
+    test: ['cause', 'turn', 'spin', 'daytap', 'beamset', 'sunalt', 'year', 'place', 'longday', 'south'],
+    typeNames: {
+      cause: '낮과 밤이 생기는 까닭 (자전)', spin: '지구를 돌려 시각 맞추기', opp: '우리나라와 지구 반대편의 낮·밤',
+      call: '반대편 친구와 영상 통화 (적용)', year: '공전과 해와의 거리 (계절은 거리 때문이 아님)',
+      why: '계절이 생기는 까닭 (기울어진 공전)', beamset: '곧은 빛·비스듬한 빛 만들기', beam: '햇빛을 받는 각도와 따뜻함',
+      season: '궤도 위 지구를 보고 계절 읽기', place: '계절에 맞게 지구 옮겨 놓기', daylen: '기울기와 낮의 길이', south: '북반구·남반구의 계절',
+      turn: '지구를 돌려 시간 보내기 (하루에 한 바퀴)', skysun: '하늘에 해 놓기 (동쪽에서 떠서 서쪽으로)', daytap: '낮인 곳·밤인 곳 눌러 고르기',
+      sunalt: '한낮의 해 높이 맞추기 (여름 높이, 겨울 낮게)', yearturn: '지구를 해 둘레로 옮겨 달 보내기 (1년에 한 바퀴)', longday: '낮이 가장 긴·짧은 자리로 지구 옮기기'
+    }
+  };
+})();
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || L.id.split('_')[0];
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><div><div class="who">${L.child}의 ${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    if (canSpeak) $('#tts').onclick = () => speak(sc.speak || sc.say);   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul></div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    const lis = main.querySelectorAll('.missions li');
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}"${i > S.cdone ? ' disabled' : ''}>${i < S.cdone ? '✓ ' : ''}${x.title}</button>`).join('')}</div>`;
+    const bind = () => main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; });
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, 이유를 찾기보다 <b>외우면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && !isWhy ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      let tries = 0;
+      if ($('#tts')) $('#tts').onclick = () => speak(d.what + '. ' + d.tip);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      const kinds = [...new Set(wrong)].map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${L.child}의 기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns"><button class="ghost small" id="clr">기록 지우기</button><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+    $('#clr').onclick = () => {
+      if (!confirm('이 단원의 기록을 모두 지울까요?')) return;
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      location.reload();
+    };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (L.review) $('#stars').hidden = true; else showStars();
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>

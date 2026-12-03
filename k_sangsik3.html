@@ -1,0 +1,1820 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>상식 ③ · 상식 · 우리 집 공부방</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+</style></head><body><div id="app"></div>
+<script>
+// 공개용 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, 공개용 빌드가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function add(grade, name) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name) {
+    var a = list();
+    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
+  function need() {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+  return { list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/["“”'‘’]/g, '').replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => /[가-힣0-9]/.test(s));
+  }
+
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, parts = toSentences(html), voice = pick();
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i]);
+      u.lang = 'ko-KR';
+      if (voice) u.voice = voice;
+      u.rate = 0.92; u.pitch = 1.05;                           // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), 220);     // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  return {
+    can, say, stop, list, pick, toSentences,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+})();
+
+// 상식 ③ 자석은 왜 붙을까 (아이별로 따로 빌드: window.CHILD)
+(function () {
+  const C = window.CHILD;
+
+  // ===== 작은 도구 =====
+  const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const norm = a => ((a % 360) + 360) % 360;
+  const adiff = (a, b) => Math.abs(norm(a - b + 180) - 180);
+  const f1 = v => (+v).toFixed(1);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function tween(el, ms, fn) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function f(t) {
+        if (!el.isConnected) return res(false);
+        const k = Math.min(1, Math.max(0, (t - t0) / ms));
+        fn(k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+        k < 1 ? requestAnimationFrame(f) : res(true);
+      })(t0);
+    });
+  }
+  // 받침에 따라 조사 고르기: jo('자석', '이', '가') → '자석이'
+  const jo = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  // 끌기: box 안 svg 좌표로 down/move/up 을 알려 준다
+  function dragSvg(box, W, H, h) {
+    box.classList.add('drag');
+    box.style.touchAction = 'none';
+    let on = false;
+    const at = e => { const r = box.querySelector('svg').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    box.onpointerdown = e => {
+      if (h.locked && h.locked()) return;
+      const p = at(e);
+      if (h.down && h.down(p) === false) return;
+      on = true; e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (x) {}
+      if (h.move) h.move(p);
+    };
+    box.onpointermove = e => { if (on && h.move) h.move(at(e)); };
+    box.onpointerup = box.onpointercancel = () => { if (on) { on = false; if (h.up) h.up(); } };
+  }
+  // 확인 버튼이 달린 직접 하는 문제 틀
+  // onCheck 가 글을 돌려주면 아직 답을 고르지 않은 것: 채점하지 않고 그 글만 보여 준다 (틀린 것으로 세지 않음)
+  function withBtn(el, mk, onCheck) {
+    const wrap = document.createElement('div'), btn = document.createElement('div'), note = document.createElement('p');
+    el.appendChild(wrap); el.appendChild(note); el.appendChild(btn);
+    btn.className = 'center'; note.className = 'tip';
+    btn.innerHTML = '<button class="big">확인</button>';
+    const b = mk(wrap);
+    $('button', btn).onclick = () => { const r = onCheck(b); note.innerHTML = typeof r === 'string' ? '👉 ' + r : ''; };
+    return { lock() { b.lock(); $('button', btn).disabled = true; } };
+  }
+  // 여러 개 눌러 고르기 (카드)
+  function tapPick(el, items) {
+    el.innerHTML = STYLE + '<div class="tp"></div>';
+    const box = $('.tp', el), sel = new Set();
+    let locked = false;
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.innerHTML = `<span class="e">${it.emo}</span><span>${it.name}</span>`;
+      b.onclick = () => { if (locked) return; sel.has(it.key) ? sel.delete(it.key) : sel.add(it.key); b.classList.toggle('sel', sel.has(it.key)); };
+      box.appendChild(b);
+    });
+    return { get sel() { return [...sel]; }, lock() { locked = true; } };
+  }
+  const eun = w => `<b>${w}</b>${jo(w, '은', '는').slice(w.length)}`;
+  const cheer = el => { const d = document.createElement('div'); d.className = 'cheer'; el.appendChild(d); return d; };
+
+  const STYLE = '<style>' +
+    '.mg-row{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;animation:none}.mg-row>*{animation:none}' +
+    '.tp{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}' +
+    '.tp button{width:104px;min-height:96px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:16px;font-weight:700;color:#333;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}' +
+    '.tp button .e{font-size:36px;line-height:1}.tp button.sel{border-color:var(--accent);background:var(--soft)}' +
+    '.cheer{min-height:34px;text-align:center;font-size:19px;font-weight:800;color:var(--accent);margin:4px 0}' +
+    '.mg-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}' +
+    '.mg-btns button{min-height:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 16px;font-size:17px;font-weight:800;color:#555;cursor:pointer}' +
+    '.mg-btns button.on{background:var(--accent);border-color:var(--accent);color:#fff}' +
+    '</style>';
+
+  // ===== 그림 =====
+  const NC = '#e2574c', SC = '#3b6fd8';
+  // 막대자석. flip=false 면 왼쪽 S, 오른쪽 N
+  function barMag(x, y, w, h, flip, o = {}) {
+    const L = flip ? ['N', NC] : ['S', SC], Rr = flip ? ['S', SC] : ['N', NC];
+    const lab = o.labels === false ? ['', ''] : [L[0], Rr[0]];
+    return `<g><rect x="${x}" y="${y}" width="${w / 2}" height="${h}" rx="6" fill="${L[1]}"/><rect x="${x + w / 2}" y="${y}" width="${w / 2}" height="${h}" rx="6" fill="${Rr[1]}"/>` +
+      `<rect x="${x + w / 2 - 6}" y="${y}" width="12" height="${h}" fill="${Rr[1]}"/>` +
+      `<text x="${x + w * .2}" y="${y + h / 2 + 8}" text-anchor="middle" font-size="${Math.min(26, h * .6)}" font-weight="900" fill="#fff">${lab[0]}</text>` +
+      `<text x="${x + w * .8}" y="${y + h / 2 + 8}" text-anchor="middle" font-size="${Math.min(26, h * .6)}" font-weight="900" fill="#fff">${lab[1]}</text></g>`;
+  }
+  // 말굽자석 (아래로 벌어진 U). 왼쪽 끝 N, 오른쪽 끝 S
+  function shoeMag(cx, top, w, o = {}) {
+    const r = w / 2, t = 26, legs = 70;
+    const outer = `M${cx - r} ${top + r + legs}L${cx - r} ${top + r}A${r} ${r} 0 0 1 ${cx + r} ${top + r}L${cx + r} ${top + r + legs}`;
+    let s = `<path d="${outer}" fill="none" stroke="#9aa3b0" stroke-width="${t}"/>`;
+    s += `<rect x="${cx - r - t / 2}" y="${top + r + legs - 30}" width="${t}" height="30" fill="${NC}"/><rect x="${cx + r - t / 2}" y="${top + r + legs - 30}" width="${t}" height="30" fill="${SC}"/>`;
+    if (o.labels !== false) s += `<text x="${cx - r}" y="${top + r + legs - 9}" text-anchor="middle" font-size="17" font-weight="900" fill="#fff">N</text><text x="${cx + r}" y="${top + r + legs - 9}" text-anchor="middle" font-size="17" font-weight="900" fill="#fff">S</text>`;
+    return s;
+  }
+  const clipSvg = (x, y, rot) => `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot || 0)})"><path d="M-3 0 L-3 16 Q-3 21 2 21 Q7 21 7 16 L7 3 Q7 0 4 0 Q1 0 1 3 L1 14" fill="none" stroke="#8a93a3" stroke-width="2"/></g>`;
+  // 나침반. ang: 바늘 N극이 가리키는 방향 (0 = 위쪽, 시계 방향)
+  function compassSvg(cx, cy, r, ang, o = {}) {
+    const a = rad(ang), ux = Math.sin(a), uy = -Math.cos(a), px = -uy, py = ux, L = r * .82, wd = r * .16;
+    let s = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fffdf6" stroke="#b9a98f" stroke-width="4"/>`;
+    if (o.grab) s += `<circle cx="${cx}" cy="${cy}" r="${r + 9}" fill="none" stroke="#3f7fd6" stroke-width="3" stroke-dasharray="6 5"/>`;
+    s += `<path d="M${f1(cx + ux * L)} ${f1(cy + uy * L)}L${f1(cx + px * wd)} ${f1(cy + py * wd)}L${f1(cx - px * wd)} ${f1(cy - py * wd)}Z" fill="${NC}"/>` +
+      `<path d="M${f1(cx - ux * L)} ${f1(cy - uy * L)}L${f1(cx + px * wd)} ${f1(cy + py * wd)}L${f1(cx - px * wd)} ${f1(cy - py * wd)}Z" fill="#c9ced8"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, r * .08)}" fill="#555"/>`;
+    return s;
+  }
+
+  // ===== 물건 =====
+  // iron: 철로 되어 자석에 붙음 / metal: 금속 (철이든 아니든)
+  const ITEMS = [
+    { key: 'clip', emo: '📎', name: '철 클립', iron: 1, metal: 1 },
+    { key: 'needle', emo: '🪡', name: '바늘', iron: 1, metal: 1 },
+    { key: 'can', emo: '🥫', name: '철 통조림 캔', iron: 1, metal: 1 },
+    { key: 'bolt', emo: '🔩', name: '철 나사', iron: 1, metal: 1 },
+    { key: 'chain', emo: '⛓️', name: '철 사슬', iron: 1, metal: 1 },
+    { key: 'alcan', emo: '🥤', name: '알루미늄 캔', metal: 1 },
+    { key: 'coin', emo: '🪙', name: '10원 동전', metal: 1 },
+    { key: 'ring', emo: '💍', name: '금반지', metal: 1 },
+    { key: 'pencil', emo: '✏️', name: '연필' },
+    { key: 'bear', emo: '🧸', name: '곰 인형' },
+    { key: 'chop', emo: '🥢', name: '나무젓가락' },
+    { key: 'marble', emo: '🔮', name: '유리구슬' },
+    { key: 'ruler', emo: '📏', name: '플라스틱 자' },
+    { key: 'paper', emo: '📄', name: '종이' },
+    { key: 'balloon', emo: '🎈', name: '고무풍선' }
+  ];
+  const byKey = k => ITEMS.find(i => i.key === k);
+  const IRON = ITEMS.filter(i => i.iron), OTHERM = ITEMS.filter(i => i.metal && !i.iron), NONM = ITEMS.filter(i => !i.metal);
+
+  // ===== 활동 1: 물건을 자석에 대 보기 =====
+  function playStick(el, update) {
+    el.innerHTML = STYLE + `<div class="mg-row"><div id="sb"></div></div>` +
+      `<p class="tip">물건을 잡아서 위쪽 자석에 대 봐요. 붙는 물건은 자석에 착! 매달려요.</p>`;
+    const fx = cheer(el), sb = $('#sb', el), W = 640, H = 340;
+    const pool = R.shuffle(IRON).slice(0, 4).concat(R.shuffle(OTHERM).slice(0, 3), R.shuffle(NONM).slice(0, 4));
+    const its = R.shuffle(pool).map((it, i) => ({ it, x: 50 + (i % 6) * 108, y: 232 + Math.floor(i / 6) * 70, home: null, state: 'tray' }));
+    its.forEach(o => { o.home = [o.x, o.y]; });
+    const S = { tested: new Set(), stuck: 0, metalNo: false };
+    let drag = null, off = [0, 0];
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/><rect x="20" y="210" width="${W - 40}" height="${H - 222}" rx="14" fill="#fff" stroke="#e5ddd0" stroke-width="2"/>` +
+        `<text x="34" y="204" font-size="14" font-weight="800" fill="#998">물건 바구니</text>` +
+        barMag(190, 36, 260, 54, false) + `<text x="${W / 2}" y="26" text-anchor="middle" font-size="15" font-weight="800" fill="#776">여기에 대 봐요</text>` +
+        `<rect x="470" y="104" width="150" height="96" rx="12" fill="#fdeceb" stroke="#f2b8b2" stroke-width="2" stroke-dasharray="6 5"/><text x="545" y="124" text-anchor="middle" font-size="14" font-weight="800" fill="#c0392b">안 붙어요</text>`;
+      its.forEach(o => {
+        s += `<g${o === drag ? ' opacity=".85"' : ''}><text x="${f1(o.x)}" y="${f1(o.y + 10)}" text-anchor="middle" font-size="${o.state === 'no' ? 22 : 30}">${o.it.emo}</text>` +
+          `<text x="${f1(o.x)}" y="${f1(o.y + (o.state === 'no' ? 26 : 32))}" text-anchor="middle" font-size="${o.state === 'no' ? 11 : 13}" font-weight="700" fill="#555">${o.it.name}</text></g>`;
+      });
+      sb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    const place = () => {
+      const st = its.filter(o => o.state === 'yes'), no = its.filter(o => o.state === 'no');
+      st.forEach((o, i) => { o.x = 210 + i * 46; o.y = 112; });
+      no.forEach((o, i) => { o.x = 488 + (i % 4) * 38; o.y = 146 + Math.floor(i / 4) * 36; });
+    };
+    dragSvg(sb, W, H, {
+      down(p) {
+        drag = null;
+        its.forEach(o => { if (Math.hypot(o.x - p[0], o.y - p[1]) < 34) drag = o; });
+        if (!drag) return false;
+        off = [drag.x - p[0], drag.y - p[1]];
+      },
+      move(p) { if (!drag) return; drag.x = clamp(p[0] + off[0], 20, W - 20); drag.y = clamp(p[1] + off[1], 20, H - 30); draw(); },
+      up() {
+        if (!drag) return;
+        const o = drag; drag = null;
+        if (o.y < 150 && o.x > 170 && o.x < 470) {
+          S.tested.add(o.it.key);
+          o.state = o.it.iron ? 'yes' : 'no';
+          if (o.it.iron) fx.innerHTML = `🧲 착! ${eun(o.it.name)} 철로 되어 있어서 붙었어요.`;
+          else if (o.it.metal) { fx.innerHTML = `🤔 ${eun(o.it.name)} 반짝이는 금속인데도 안 붙어요!`; S.metalNo = true; }
+          else fx.innerHTML = `${eun(o.it.name)} 자석에 붙지 않아요.`;
+        } else if (o.state === 'tray') { o.x = o.home[0]; o.y = o.home[1]; }
+        place(); draw();
+        S.stuck = its.filter(x => x.state === 'yes').length;
+        update({ tested: S.tested.size, stuck: S.stuck, metalNo: S.metalNo, total: its.length });
+      }
+    });
+    draw();
+  }
+
+  // ===== 활동 2: 클립 상자에 자석 넣었다 빼기 =====
+  function playClips(el, update) {
+    el.innerHTML = STYLE + `<div class="mg-btns"><button class="on" data-k="bar">막대자석</button><button data-k="shoe">말굽자석</button><button data-k="lab">극 이름표 보기</button></div>` +
+      `<div class="mg-row"><div id="cb"></div></div><p class="tip">자석을 잡고 아래 클립 상자에 넣었다가 다시 들어 올려 봐요.</p>`;
+    const fx = cheer(el), cb = $('#cb', el), W = 600, H = 360;
+    let kind = 'bar', y = 40, dipped = false, clips = null, labels = false;
+    const S = { dips: 0, bar: 0, shoe: 0, lab: false };
+    // 자석에 붙는 지점(자석 아래쪽 x 위치)마다 클립 수: 양 끝에 많이
+    const spots = () => kind === 'bar' ? [[175, R.int(7, 9)], [235, R.int(0, 1)], [300, 0], [365, R.int(0, 1)], [425, R.int(7, 9)]]
+      : [[230, R.int(6, 8)], [370, R.int(6, 8)]];
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/>` +
+        `<rect x="110" y="270" width="380" height="76" rx="10" fill="#d9c7a7"/><text x="300" y="338" text-anchor="middle" font-size="15" font-weight="800" fill="#7a6447">클립 상자</text>`;
+      for (let i = 0; i < 40; i++) s += clipSvg(130 + (i * 37) % 340, 278 + (i * 13) % 40, (i * 47) % 180);
+      if (kind === 'bar') s += barMag(150, y, 300, 46, false, { labels });
+      else s += `<g transform="translate(0 ${y - 30})">${shoeMag(300, 0, 140, { labels })}</g>`;
+      if (clips) {
+        const bottom = kind === 'bar' ? y + 46 : y - 30 + 140;
+        clips.forEach(([x, n]) => { for (let k = 0; k < n; k++) s += clipSvg(x - 14 + (k % 3) * 12, bottom + Math.floor(k / 3) * 15, (k * 31) % 50 - 25); });
+        const tot = clips.map(c => c[1]);
+        s += `<text x="300" y="${kind === 'bar' ? y + 120 : y + 150}" text-anchor="middle" font-size="16" font-weight="800" fill="#3f7fd6">` +
+          (kind === 'bar' ? `왼쪽 끝 ${tot[0]}개 · 가운데 ${tot[1] + tot[2] + tot[3]}개 · 오른쪽 끝 ${tot[4]}개` : `왼쪽 끝 ${tot[0]}개 · 오른쪽 끝 ${tot[1]}개 · 굽은 곳 0개`) + `</text>`;
+      }
+      cb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    dragSvg(cb, W, H, {
+      down(p) { if (p[1] > y + 160 || p[1] < y - 40) return false; },
+      move(p) {
+        y = clamp(p[1] - 20, 30, 240);
+        if (y > 200 && !dipped) { dipped = true; clips = null; fx.innerHTML = '클립 속에 쏙!'; }
+        if (y < 110 && dipped) {
+          dipped = false; clips = spots(); S.dips++; S[kind]++;
+          fx.innerHTML = kind === 'bar' ? '양 끝에 클립이 주렁주렁! 가운데는 거의 없어요.' : '두 끝에 클립이 몰렸어요. 굽은 곳에는 없어요.';
+          update(Object.assign({}, S));
+        }
+        draw();
+      }
+    });
+    el.querySelectorAll('.mg-btns button').forEach(b => b.onclick = () => {
+      if (b.dataset.k === 'lab') { labels = !labels; S.lab = S.lab || labels; b.classList.toggle('on', labels); if (labels) fx.innerHTML = '클립이 가장 많이 붙는 두 끝이 <b>N극</b>과 <b>S극</b>이에요.'; draw(); update(Object.assign({}, S)); return; }
+      kind = b.dataset.k; clips = null; y = 40; dipped = false;
+      el.querySelectorAll('.mg-btns button[data-k="bar"],.mg-btns button[data-k="shoe"]').forEach(x => x.classList.toggle('on', x === b));
+      draw();
+    });
+    draw();
+  }
+
+  // ===== 활동 3: 두 자석 마주 대기 =====
+  // 두 자석이 마주 보는 극: 왼쪽 자석의 오른쪽 끝, 오른쪽 자석의 왼쪽 끝
+  const rightEnd = flip => flip ? 'S' : 'N';
+  function leftEndOf(flip) { return flip ? 'N' : 'S'; }
+  function playMeet(el, update) {
+    el.innerHTML = STYLE + `<div class="mg-row"><div id="mb"></div></div>` +
+      `<div class="mg-btns"><button data-f="0">↔ 왼쪽 자석 뒤집기</button><button data-f="1">↔ 오른쪽 자석 뒤집기</button></div>` +
+      `<p class="tip">오른쪽 자석을 잡고 왼쪽 자석 쪽으로 밀어 봐요. 뒤집기 단추로 극을 바꿔 봐요.</p>`;
+    const fx = cheer(el), mb = $('#mb', el), W = 620, H = 200, MW = 200;
+    let f = [false, false], x = 400, stuck = false;
+    const S = { attract: 0, repel: 0, NN: 0, SS: 0 };
+    const facing = () => [rightEnd(f[0]), leftEndOf(f[1])];
+    const draw = (msg) => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/><line x1="20" y1="140" x2="${W - 20}" y2="140" stroke="#d9c7a7" stroke-width="4"/>`;
+      s += barMag(40, 90, MW, 50, f[0]) + barMag(x, 90, MW, 50, f[1]);
+      const fc = facing(), gap = x - (40 + MW);
+      if (msg === 'push') s += `<text x="${40 + MW + gap / 2}" y="76" text-anchor="middle" font-size="26" font-weight="900" fill="#c0392b">⟵ ⟶</text>`;
+      if (msg === 'stick') s += `<text x="${40 + MW}" y="76" text-anchor="middle" font-size="22" font-weight="900" fill="#17683a">착!</text>`;
+      s += `<text x="${W / 2}" y="185" text-anchor="middle" font-size="16" font-weight="800" fill="#776">마주 보는 극: ${fc[0]}극 · ${fc[1]}극</text>`;
+      mb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    let grab = 0;
+    const settle = () => {
+      const fc = facing(), gap = x - (40 + MW);
+      if (gap > 46) { stuck = false; draw(); return; }
+      if (fc[0] !== fc[1]) {
+        x = 40 + MW; stuck = true; S.attract++;
+        fx.innerHTML = `🧲 ${fc[0]}극과 ${fc[1]}극, <b>다른 극</b>끼리는 착 끌어당겨요!`;
+        draw('stick');
+      } else {
+        S.repel++; if (fc[0] === 'N') S.NN++; else S.SS++;
+        fx.innerHTML = `😮 ${fc[0]}극과 ${fc[1]}극, <b>같은 극</b>끼리는 서로 밀어내요!`;
+        const x0 = x;
+        tween(el, 500, k => { x = x0 + (120 - (x0 - 40 - MW)) * k; draw('push'); }).then(() => draw());
+        stuck = false;
+      }
+      update(Object.assign({}, S));
+    };
+    dragSvg(mb, W, H, {
+      down(p) { if (p[0] < x - 10 || p[0] > x + MW + 10 || p[1] < 70 || p[1] > 160) return false; grab = p[0] - x; },
+      move(p) {
+        x = clamp(p[0] - grab, 40 + MW, W - MW - 20);
+        const fc = facing();
+        if (fc[0] === fc[1] && x < 40 + MW + 30) { x = 40 + MW + 30; draw('push'); fx.innerHTML = '밀어내는 힘 때문에 더 가까이 가지 않아요!'; return; }
+        draw();
+      },
+      up: settle
+    });
+    el.querySelectorAll('.mg-btns button').forEach(b => b.onclick = () => {
+      const i = +b.dataset.f; f[i] = !f[i];
+      if (stuck) { x = 40 + MW + 60; stuck = false; }
+      fx.innerHTML = '';
+      draw();
+      if (x - (40 + MW) <= 46) settle();
+    });
+    draw();
+  }
+
+  // ===== 활동 4: 나침반 놀이터 =====
+  // 막대자석의 두 극을 점으로 보고 힘의 방향을 구한다 + 지구가 바늘을 북쪽(위)으로 돌리는 힘
+  function needleAt(px, py, mag) {
+    let bx = 0, by = -0.00004;   // 지구: 위쪽이 북쪽
+    if (mag) {
+      const nx = mag.flip ? mag.x1 : mag.x2, sx = mag.flip ? mag.x2 : mag.x1;
+      for (const [qx, sgn] of [[nx, 1], [sx, -1]]) {
+        const dx = px - qx, dy = py - mag.y, r = Math.max(20, Math.hypot(dx, dy));
+        bx += sgn * dx / (r * r * r); by += sgn * dy / (r * r * r);
+      }
+    }
+    return norm(deg(Math.atan2(bx, -by)));
+  }
+  function playCompass(el, update) {
+    el.innerHTML = STYLE + `<div class="mg-btns"><button data-k="off">자석 치우기</button><button data-k="flip">↔ 자석 뒤집기</button></div>` +
+      `<div class="mg-row"><div id="kb"></div></div><p class="tip">나침반을 잡고 자석 둘레 여기저기로 옮겨 봐요. 위쪽이 북쪽이에요.</p>`;
+    const fx = cheer(el), kb = $('#kb', el), W = 620, H = 360;
+    const mag = { x1: 210, x2: 410, y: 190, flip: false };
+    let on = true, c = [520, 70], moved = 0, last = null;
+    const S = { off: false, nearN: false, nearS: false, far: 0 };
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#eef4fb"/><text x="${W / 2}" y="24" text-anchor="middle" font-size="16" font-weight="900" fill="#3f7fd6">⬆ 북쪽</text>`;
+      if (on) s += barMag(mag.x1, mag.y - 25, mag.x2 - mag.x1, 50, mag.flip);
+      s += compassSvg(c[0], c[1], 34, needleAt(c[0], c[1], on ? mag : null), { grab: true });
+      kb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    const check = () => {
+      const nx = mag.flip ? mag.x1 : mag.x2, sx = mag.flip ? mag.x2 : mag.x1;
+      const dN = Math.hypot(c[0] - nx, c[1] - mag.y), dS = Math.hypot(c[0] - sx, c[1] - mag.y);
+      if (!on) { S.off = true; fx.innerHTML = '자석이 없으니 바늘의 빨간 끝(N극)이 <b>북쪽</b>을 가리켜요.'; }
+      else if (dN < 85) { S.nearN = true; fx.innerHTML = '자석의 <b>N극</b> 가까이: 바늘의 빨간 끝(N극)이 밀려나 반대쪽을 가리켜요.'; }
+      else if (dS < 85) { S.nearS = true; fx.innerHTML = '자석의 <b>S극</b> 가까이: 바늘의 빨간 끝(N극)이 끌려가요.'; }
+      else fx.innerHTML = '';
+      S.far = Math.round(moved);
+      update(Object.assign({}, S));
+    };
+    dragSvg(kb, W, H, {
+      down(p) { if (Math.hypot(p[0] - c[0], p[1] - c[1]) > 50) return false; last = p; },
+      move(p) {
+        c = [clamp(p[0], 40, W - 40), clamp(p[1], 50, H - 40)];
+        if (on && c[1] > mag.y - 60 && c[1] < mag.y + 60 && c[0] > mag.x1 - 10 && c[0] < mag.x2 + 10) c[1] = c[1] < mag.y ? mag.y - 60 : mag.y + 60;
+        if (last) moved += Math.hypot(p[0] - last[0], p[1] - last[1]);
+        last = p; draw();
+      },
+      up: check
+    });
+    el.querySelectorAll('.mg-btns button').forEach(b => b.onclick = () => {
+      if (b.dataset.k === 'off') { on = !on; b.textContent = on ? '자석 치우기' : '자석 다시 놓기'; b.classList.toggle('on', !on); }
+      else mag.flip = !mag.flip;
+      draw(); check();
+    });
+    draw();
+  }
+
+  const activities = [
+    { title: '여러 물건을 자석에 대 봐요. 어떤 물건이 붙을까요?', play: playStick,
+      missions: [
+        { text: '자석에 붙는 물건 3개 찾기', test: s => s.stuck >= 3 },
+        { text: '반짝이는 금속인데 안 붙는 물건 찾기', test: s => s.metalNo },
+        { text: '바구니의 물건을 모두 대 보기', test: s => s.tested >= s.total }
+      ] },
+    { title: '자석을 클립 상자에 넣었다 빼 봐요. 클립은 어디에 많이 붙을까요?', play: playClips,
+      missions: [
+        { text: '막대자석을 넣었다 빼기', test: s => s.bar >= 1 },
+        { text: '말굽자석으로도 해 보기', test: s => s.shoe >= 1 },
+        { text: '극 이름표를 켜고 클립이 많은 곳의 이름 보기', test: s => s.lab && s.dips >= 1 }
+      ] },
+    { title: '두 자석을 마주 대 봐요. 언제 붙고, 언제 밀어낼까요?', play: playMeet,
+      missions: [
+        { text: '두 자석을 착 붙이기', test: s => s.attract >= 1 },
+        { text: 'N극과 N극을 마주 대 보기', test: s => s.NN >= 1 },
+        { text: 'S극과 S극도 마주 대 보기', test: s => s.SS >= 1 }
+      ] },
+    { title: '나침반을 옮겨 다니며 바늘이 어디를 가리키는지 봐요.', play: playCompass,
+      missions: [
+        { text: '자석을 치우고 바늘이 가리키는 쪽 보기', test: s => s.off },
+        { text: '자석의 N극 가까이에 나침반 놓기', test: s => s.nearN },
+        { text: '자석의 S극 가까이에 나침반 놓기', test: s => s.nearS },
+        { text: '나침반을 자석 둘레로 크게 옮겨 보기', test: s => s.far >= 600 }
+      ] }
+  ];
+
+  // ===== ① 보기 =====
+  const box = el => { el.innerHTML = STYLE + '<div class="mg-row"></div>'; return el.lastChild; };
+  const scenes = [
+    { say: '냉장고 문에 붙은 자석을 떼어 이것저것에 대 보면, 어떤 것은 <b>착</b> 붙고 어떤 것은 안 붙어요.',
+      init: async el => {
+        const b = box(el), list = ['clip', 'chop', 'can', 'ruler'].map(byKey);
+        const draw = (i, k) => {
+          let s = `<rect width="520" height="240" rx="18" fill="#f6f1e8"/>`;
+          list.forEach((it, j) => {
+            const x = 80 + j * 120, near = j === i, up = near && it.iron ? k : 0;
+            s += `<text x="${x}" y="${f1(190 - up * 70)}" text-anchor="middle" font-size="38">${it.emo}</text><text x="${x}" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#555">${it.name}</text>`;
+            if (near) s += `<g transform="translate(${x - 60} ${f1(20 + k * 40)})">${barMag(0, 0, 120, 34, false, { labels: false })}</g>` +
+              (k > .95 ? `<text x="${x}" y="40" text-anchor="middle" font-size="16" font-weight="900" fill="${it.iron ? '#17683a' : '#c0392b'}">${it.iron ? '착!' : '안 붙어요'}</text>` : '');
+          });
+          b.innerHTML = `<svg viewBox="0 0 520 240" width="520">${s}</svg>`;
+        };
+        while (el.isConnected) {
+          for (let i = 0; i < 4; i++) {
+            if (!await tween(el, 900, k => draw(i, k))) return;
+            await wait(900); if (!el.isConnected) return;
+          }
+        }
+      } },
+    { say: '그런데 <b>반짝이는 금속</b>이면 모두 붙을까요? 알루미늄 캔도, 10원 동전도 금속이에요.',
+      vis: `<div style="display:flex;gap:26px;font-size:56px;text-align:center">${['clip', 'alcan', 'coin', 'can'].map(byKey).map(i => `<div>${i.emo}<div style="font-size:16px;font-weight:800">${i.name}</div><div style="font-size:26px">❓</div></div>`).join('')}</div>` },
+    { say: '막대자석을 클립 상자에 넣었다가 빼 봐요. 클립이 <b>양 끝</b>에 주렁주렁, <b>가운데</b>에는 거의 없어요.',
+      init: async el => {
+        const b = box(el);
+        const draw = (y, n) => {
+          let s = `<rect width="520" height="260" rx="18" fill="#f6f1e8"/><rect x="90" y="190" width="340" height="60" rx="10" fill="#d9c7a7"/>`;
+          for (let i = 0; i < 30; i++) s += clipSvg(110 + (i * 37) % 300, 198 + (i * 13) % 34, (i * 47) % 180);
+          s += barMag(110, y, 300, 40, false, { labels: false });
+          if (n) [[135, 8], [210, 1], [260, 0], [310, 1], [385, 8]].forEach(([x, c]) => { for (let k = 0; k < c; k++) s += clipSvg(x - 14 + (k % 3) * 12, y + 40 + Math.floor(k / 3) * 15, (k * 31) % 50 - 25); });
+          b.innerHTML = `<svg viewBox="0 0 520 260" width="520">${s}</svg>`;
+        };
+        while (el.isConnected) {
+          if (!await tween(el, 1200, k => draw(20 + k * 140, false))) return;
+          await wait(400);
+          if (!await tween(el, 1200, k => draw(160 - k * 140, true))) return;
+          await wait(2500); if (!el.isConnected) return;
+        }
+      } },
+    { say: '자석에서 힘이 가장 센 곳을 <b>극</b>이라고 해요. 막대자석은 두 끝이 극이고, 한쪽은 <b>N극</b>, 다른 쪽은 <b>S극</b>이에요.',
+      vis: `<svg viewBox="0 0 520 170" width="520"><rect width="520" height="170" rx="18" fill="#f6f1e8"/>${barMag(110, 50, 300, 56, false)}` +
+        `<text x="140" y="140" text-anchor="middle" font-size="17" font-weight="800" fill="${SC}">S극</text><text x="380" y="140" text-anchor="middle" font-size="17" font-weight="800" fill="${NC}">N극</text>` +
+        `<text x="260" y="140" text-anchor="middle" font-size="15" font-weight="700" fill="#998">가운데는 힘이 약해요</text></svg>` },
+    { say: '두 자석을 가까이 가져가 봐요. 어떤 때는 <b>착</b> 끌어당기고, 어떤 때는 서로 <b>밀어내요</b>.',
+      init: async el => {
+        const b = box(el);
+        const draw = (x, flip, msg) => {
+          let s = `<rect width="520" height="190" rx="18" fill="#f6f1e8"/>` + barMag(40, 70, 180, 46, false) + barMag(x, 70, 180, 46, flip);
+          if (msg) s += `<text x="260" y="160" text-anchor="middle" font-size="18" font-weight="900" fill="${msg[1]}">${msg[0]}</text>`;
+          b.innerHTML = `<svg viewBox="0 0 520 190" width="520">${s}</svg>`;
+        };
+        while (el.isConnected) {
+          if (!await tween(el, 1300, k => draw(320 - k * 100, false, null))) return;
+          draw(220, false, ['N극과 S극을 마주 대면: 착!', '#17683a']); await wait(2000); if (!el.isConnected) return;
+          draw(330, true, ['오른쪽 자석을 뒤집어서 다시 대 볼까요?', '#776']); await wait(1300); if (!el.isConnected) return;
+          if (!await tween(el, 900, k => draw(330 - k * 70, true, null))) return;
+          if (!await tween(el, 600, k => draw(260 + k * 80, true, ['N극과 N극을 마주 대면: 밀어내요!', '#c0392b']))) return;
+          await wait(2000); if (!el.isConnected) return;
+        }
+      } },
+    { say: '마주 보는 극이 <b>다르면</b> 끌어당기고, 극이 <b>같으면</b> 밀어내요.<br>N극과 N극도, S극과 S극도 서로 밀어내요.',
+      check: { q: 'S극과 S극을 마주 대면 어떻게 될까요?', a: ['서로 밀어내요', '착 붙어요', '아무 일도 없어요'], hint: '같은 극끼리 마주 댔을 때를 떠올려요.' },
+      vis: `<svg viewBox="0 0 520 210" width="520"><rect width="520" height="210" rx="18" fill="#f6f1e8"/>` +
+        `<g transform="translate(20 20)">${barMag(0, 0, 150, 40, false)}${barMag(150, 0, 150, 40, false)}</g><text x="420" y="47" font-size="17" font-weight="900" fill="#17683a">N·S → 착</text>` +
+        `<g transform="translate(20 85)">${barMag(0, 0, 150, 40, false)}${barMag(190, 0, 150, 40, true)}</g><text x="420" y="112" font-size="17" font-weight="900" fill="#c0392b">N·N → 밀어요</text>` +
+        `<g transform="translate(20 150)">${barMag(0, 0, 150, 40, true)}${barMag(190, 0, 150, 40, false)}</g><text x="420" y="177" font-size="17" font-weight="900" fill="#c0392b">S·S → 밀어요</text></svg>` },
+    { say: '막대자석을 실에 매달아 가만히 두면, 빙글빙글 돌다가 늘 <b>남쪽과 북쪽</b>을 가리키며 멈춰요.<br>이때 북쪽을 가리키는 끝이 N극이에요.',
+      init: async el => {
+        const b = box(el);
+        const draw = a => {
+          const s = `<rect width="420" height="260" rx="18" fill="#eef4fb"/><text x="210" y="26" text-anchor="middle" font-size="16" font-weight="900" fill="#3f7fd6">⬆ 북쪽</text>` +
+            `<line x1="210" y1="40" x2="210" y2="120" stroke="#999" stroke-width="2"/><text x="210" y="250" text-anchor="middle" font-size="15" font-weight="800" fill="#998">⬇ 남쪽 (위에서 내려다본 모습)</text>` +
+            `<g transform="rotate(${f1(a)} 210 140)">${barMag(120, 120, 180, 40, false)}</g>`;
+          b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
+        };
+        while (el.isConnected) {
+          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12)))) return;
+          draw(-90); await wait(2500); if (!el.isConnected) return;
+        }
+      } },
+    { say: '나침반 바늘도 <b>작은 자석</b>이에요. 지구가 <b>커다란 자석</b>처럼 바늘을 끌어당겨서, 바늘의 N극이 늘 북쪽을 가리켜요.',
+      check: { q: '나침반 바늘의 N극은 어느 쪽을 가리킬까요?', a: ['북쪽', '남쪽', '해가 있는 쪽'], hint: 'N극이라는 이름이 어디에서 왔는지 떠올려요.' },
+      init: async el => {
+        const b = box(el);
+        const draw = (a, turn) => {
+          const s = `<rect width="420" height="260" rx="18" fill="#eef4fb"/><text x="210" y="26" text-anchor="middle" font-size="16" font-weight="900" fill="#3f7fd6">⬆ 북쪽</text>` +
+            `<g transform="rotate(${f1(turn)} 210 140)"><circle cx="210" cy="140" r="96" fill="#fffdf6" stroke="#b9a98f" stroke-width="6"/>` +
+            ['북', '동', '남', '서'].map((t, i) => `<text x="${f1(210 + 78 * Math.sin(rad(i * 90)))}" y="${f1(146 - 78 * Math.cos(rad(i * 90)))}" text-anchor="middle" font-size="16" font-weight="800" fill="#998">${t}</text>`).join('') + `</g>` +
+            compassSvg(210, 140, 70, a).replace(/<circle[^>]*fill="#fffdf6"[^>]*\/>/, '');
+          b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
+        };
+        while (el.isConnected) {
+          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10), 0))) return;
+          await wait(1200); if (!el.isConnected) return;
+          if (!await tween(el, 2500, k => draw(25 * Math.sin(k * 9) * (1 - k), k * 120))) return;
+          await wait(1500); if (!el.isConnected) return;
+        }
+      } }
+  ];
+
+  // ===== 문제 =====
+  const BANK = {
+    metal: [
+      { lv: [1], q: '자석에 붙는 것은 어느 것일까요?', ok: '📎 철 클립',
+        w: [['🥢 나무젓가락', '나무로 된 물건은 자석에 붙지 않아요. 어떤 물건이 자석에 착 붙었는지 떠올려요.'],
+          ['🧸 곰 인형', '곰 인형은 자석에 붙지 않았어요. 자석은 어떤 것으로 된 물건을 끌어당겼나요?']] },
+      { lv: [1, 2], q: '알루미늄 캔을 자석에 대면 어떻게 될까요?', ok: '붙지 않아요',
+        w: [['붙어요. 금속이니까요', '알루미늄은 반짝이는 금속이지만 철이 아니에요. 활동에서 알루미늄 캔을 댔을 때를 떠올려요.'],
+          ['절반만 붙어요', '자석은 철로 된 것을 끌어당겨요. 알루미늄 캔은 철로 되어 있나요?']] },
+      { lv: [2], q: '10원 동전을 자석에 대면 어떻게 될까요?', ok: '붙지 않아요',
+        w: [['붙어요. 금속이니까요', '동전도 금속이지만, 10원 동전은 철로 만들지 않았어요. 금속이라고 모두 붙지는 않아요.'],
+          ['세게 누르면 붙어요', '세게 눌러도 철이 아닌 것은 자석에 붙지 않아요.']] },
+      { lv: [2, 3], q: '철 캔과 알루미늄 캔이 섞여 있어요. 가장 쉽게 나누는 방법은?', ok: '자석을 대서 붙는 캔을 골라내요',
+        w: [['캔의 색깔로 나눠요', '캔 색깔은 겉에 칠한 색이라, 무엇으로 만들었는지 알려 주지 않아요.'],
+          ['캔을 흔들어 소리로 나눠요', '빈 캔은 흔들어도 소리로 구별하기 어려워요. 철 캔과 알루미늄 캔은 무엇이 다른지 떠올려요.']] },
+      { lv: [3], q: '친구가 “반짝이는 금속은 모두 자석에 붙어.”라고 해요. 이 말이 틀렸다는 것을 보여 주는 것은?', ok: '알루미늄 캔은 금속인데 붙지 않아요',
+        w: [['철 클립은 자석에 붙어요', '이것은 친구 말에 맞는 예예요. 친구 말이 틀렸다는 것을 보이려면, 금속인데 붙지 않는 것이 필요해요.'],
+          ['나무젓가락은 자석에 붙지 않아요', '나무젓가락은 금속이 아니라서 친구 말과 상관이 없어요.']] }
+    ],
+    compwhy: [
+      { lv: [1], q: '나침반 바늘의 N극은 어느 쪽을 가리킬까요?', ok: '북쪽',
+        w: [['남쪽', '바늘에는 끝이 둘 있어요. 빨간 끝 N극의 <b>N</b>이 어떤 낱말의 첫 글자였는지 떠올려요.'],
+          ['동쪽', '자석을 치웠을 때 바늘의 빨간 끝이 가리킨 쪽을 떠올려요.']] },
+      { lv: [1, 2], q: '나침반 바늘이 늘 북쪽을 가리키는 까닭은?', ok: '지구가 큰 자석처럼 바늘을 끌어당겨서',
+        w: [['북쪽에서 바람이 불어와서', '나침반은 뚜껑 속에 있어서 바람이 닿지 않아도 북쪽을 가리켜요. 바늘은 작은 자석이에요.'],
+          ['북쪽이 더 추워서', '추위와는 상관없어요. 바늘은 작은 자석이라 다른 자석의 힘을 받아요.']] },
+      { lv: [2], q: '나침반 가까이에 막대자석을 가져가면 어떻게 될까요?', ok: '바늘이 돌아가서 가리키는 쪽이 바뀌어요',
+        w: [['아무 일도 없어요', '나침반 바늘도 작은 자석이에요. 자석끼리 가까이 가면 어떻게 되었나요?'],
+          ['바늘이 꼼짝 못 하고 멈춰요', '바늘은 자석의 힘을 받아 돌아가요. 활동에서 자석 가까이 나침반을 옮겼을 때를 떠올려요.']] },
+      { lv: [3], q: '나침반으로 북쪽을 찾을 때 자석이나 철 물건을 가까이 두면 안 되는 까닭은?', ok: '바늘이 끌려서 북쪽을 바르게 가리키지 못하니까',
+        w: [['나침반이 무거워져서', '무게와는 상관없어요. 바늘은 작은 자석이라 자석이나 철에 끌려요.'],
+          ['바늘이 녹슬어서', '녹과는 상관없어요. 가까이 있는 자석이나 철이 바늘을 끌어당겨요.']] }
+    ]
+  };
+  const SOL = {
+    metal: () => `자석은 <b>철로 된 것</b>을 끌어당겨요. 알루미늄 캔, 10원 동전, 금반지는 반짝이는 금속이지만 철이 아니라서 붙지 않아요.`,
+    compwhy: () => `나침반 바늘은 <b>작은 자석</b>이에요. 지구가 큰 자석처럼 바늘을 끌어당겨서 바늘의 <b>N극</b>이 북쪽을 가리켜요. 가까이에 자석이나 철이 있으면 바늘이 그쪽 힘을 받아 돌아가요.`
+  };
+  function bankQ(type, lv) {
+    const B = R.pick(BANK[type].filter(b => b.lv.includes(lv)));
+    const w = lv === 1 ? B.w.slice(0, 2) : B.w;
+    return {
+      type, prompt: B.q, layout: B.ok.length < 12 ? 'row' : '',
+      choices: [{ html: B.ok, ok: 1 }].concat(w.map(([html, msg]) => ({ html, msg }))),
+      solution: SOL[type]() + `<br>그래서 답은 “<b>${B.ok}</b>”예요.`
+    };
+  }
+
+  // 붙는 물건 모두 고르기: 고른 것을 보고 판정한다
+  function judgeStick(list, sel) {
+    const want = list.filter(i => i.iron).map(i => i.key).sort().join(), got = sel.slice().sort().join();
+    if (want === got) return { ok: true };
+    const metalNo = sel.map(byKey).find(i => i.metal && !i.iron), non = sel.map(byKey).find(i => !i.metal);
+    const miss = list.find(i => i.iron && !sel.includes(i.key));
+    if (metalNo) return { ok: false, msg: `${eun(metalNo.name)} 반짝이는 금속이지만 <b>철이 아니에요</b>. 금속이라고 모두 자석에 붙지는 않아요.` };
+    if (non) return { ok: false, msg: `${eun(non.name)} 금속도 아니에요. 자석은 어떤 것으로 된 물건을 끌어당겼나요?` };
+    if (miss) return { ok: false, msg: '자석에 붙는 물건을 아직 다 고르지 않았어요. <b>철</b>로 된 물건을 하나 더 찾아봐요.' };
+    return { ok: false, msg: '철로 된 물건만 골라요.' };
+  }
+  // 극 고르기: 막대(5칸) / 말굽(5칸: 왼끝, 왼다리, 굽은 곳, 오른다리, 오른끝)
+  function judgePole(lv, sel) {
+    const s = sel.slice().sort().join();
+    if (lv === 1) return sel.length === 1 && (sel[0] === 0 || sel[0] === 4) ? { ok: true }
+      : sel.length !== 1 ? { ok: false, msg: '한 군데만 눌러요.' } : { ok: false, msg: '그곳에는 클립이 거의 붙지 않았어요. 자석을 상자에 넣었다 뺐을 때 클립이 주렁주렁 매달린 곳은?' };
+    if (s === '0,4') return { ok: true };
+    if (sel.some(x => x > 0 && x < 4)) return { ok: false, msg: lv === 3 ? '굽은 곳이나 다리 가운데에는 클립이 거의 없었어요. 말굽자석의 극은 어디일까요?' : '가운데에는 클립이 거의 붙지 않았어요. 자석의 힘이 가장 센 곳은 어디일까요?' };
+    return { ok: false, msg: '한쪽 끝만 골랐어요. 반대쪽 끝은 어떨까요?' };
+  }
+  function poleBoard(el, lv) {
+    el.innerHTML = STYLE + `<div class="mg-row"><div class="pb"></div></div><p class="tip">눌러서 고르고, 다시 누르면 지워져요.</p>`;
+    const pb = $('.pb', el), sel = new Set(), W = 520, H = 230;
+    let locked = false;
+    const zones = lv === 3
+      ? [[150, 170, 'tipL'], [150, 105, 'legL'], [260, 55, 'bend'], [370, 105, 'legR'], [370, 170, 'tipR']]
+      : [[130, 115], [195, 115], [260, 115], [325, 115], [390, 115]];
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/>`;
+      s += lv === 3 ? `<path d="M150 190 L150 105 A110 110 0 0 1 370 105 L370 190" fill="none" stroke="#9aa3b0" stroke-width="34"/>` : `<rect x="98" y="90" width="324" height="50" rx="8" fill="#9aa3b0"/>`;
+      zones.forEach(([x, y], i) => {
+        s += `<circle cx="${x}" cy="${y}" r="27" fill="${sel.has(i) ? '#3f7fd6' : '#fff'}" fill-opacity="${sel.has(i) ? .85 : .55}" stroke="#3f7fd6" stroke-width="3" stroke-dasharray="${sel.has(i) ? '' : '5 4'}"/>` +
+          (sel.has(i) ? `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20">📎</text>` : '');
+      });
+      pb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    dragSvg(pb, W, H, {
+      down(p) {
+        if (locked) return false;
+        zones.forEach(([x, y], i) => { if (Math.hypot(p[0] - x, p[1] - y) < 32) { sel.has(i) ? sel.delete(i) : sel.add(i); } });
+        draw(); return false;
+      }
+    });
+    draw();
+    return { get sel() { return [...sel]; }, lock() { locked = true; } };
+  }
+  // 두 자석: 마주 보는 극이 다르면 끌어당긴다
+  const attracts = (fa, fb) => rightEnd(fa) !== leftEndOf(fb);
+  function meetBoard(el, flips, canFlip) {
+    el.innerHTML = STYLE + `<div class="mg-row"><div class="mbd"></div></div><div class="mg-btns"></div><p class="tip">뒤집기 단추를 눌러 자석의 극을 바꿔요.</p>`;
+    const mb = $('.mbd', el), bt = $('.mg-btns', el), n = flips.length, W = 600, MW = n === 3 ? 170 : 200, H = 150;
+    let locked = false, touched = false;
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/>`;
+      const gap = 24, x0 = (W - n * MW - (n - 1) * gap) / 2;
+      flips.forEach((f, i) => { s += barMag(x0 + i * (MW + gap), 50, MW, 46, f); });
+      mb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    flips.forEach((f, i) => {
+      if (!canFlip[i]) return;
+      const b = document.createElement('button');
+      b.textContent = `↔ ${n === 2 ? (i ? '오른쪽' : '왼쪽') : ['왼쪽', '가운데', '오른쪽'][i]} 자석 뒤집기`;
+      b.onclick = () => { if (locked) return; flips[i] = !flips[i]; touched = true; draw(); };
+      bt.appendChild(b);
+    });
+    draw();
+    return { get flips() { return flips.slice(); }, get touched() { return touched; }, lock() { locked = true; } };
+  }
+  // 바늘 돌리기 (8방향)
+  function needleBoard(el, setup) {
+    el.innerHTML = STYLE + `<div class="mg-row"><div class="nb"></div></div><p class="tip">나침반 바늘을 잡고 돌려요. 빨간 끝이 N극이에요.</p>`;
+    const nb = $('.nb', el), W = 560, H = 300;
+    let a = setup.start, locked = false, touched = false;
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#eef4fb"/>`;
+      s += setup.vertical ? `<g transform="rotate(90 ${setup.mx} ${setup.my})">${barMag(setup.mx - 110, setup.my - 24, 220, 48, setup.flip)}</g>` : barMag(setup.mx - 110, setup.my - 24, 220, 48, setup.flip);
+      s += compassSvg(setup.cx, setup.cy, 52, a, { grab: !locked });
+      nb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    dragSvg(nb, W, H, {
+      locked: () => locked,
+      down(p) { if (Math.hypot(p[0] - setup.cx, p[1] - setup.cy) > 70) return false; },
+      move(p) {
+        if (Math.hypot(p[0] - setup.cx, p[1] - setup.cy) < 8) return;
+        a = norm(Math.round(deg(Math.atan2(p[0] - setup.cx, -(p[1] - setup.cy))) / 45) * 45); touched = true; draw();
+      }
+    });
+    draw();
+    return { get a() { return a; }, get touched() { return touched; }, lock() { locked = true; draw(); } };
+  }
+  // 나침반이 놓인 자리에서 바늘의 N극이 가리키는 방향 (0 위, 90 오른쪽 …)
+  function needleTarget(su) {
+    if (su.vertical) return su.cx > su.mx ? (su.flip ? 0 : 180) : 0;
+    const nRight = !su.flip;
+    if (su.cy === su.my) {   // 자석의 한 끝 바로 옆
+      const atRight = su.cx > su.mx, nearN = atRight === nRight;
+      return nearN ? (atRight ? 90 : 270) : (atRight ? 270 : 90);
+    }
+    return nRight ? 270 : 90;   // 자석 가운데 위: N극에서 S극 쪽을 향한다
+  }
+  const DIRS = { 0: '위쪽', 45: '오른쪽 위', 90: '오른쪽', 135: '오른쪽 아래', 180: '아래쪽', 225: '왼쪽 아래', 270: '왼쪽', 315: '왼쪽 위' };
+
+  const PLACES = [['🏫', '학교'], ['🏞️', '공원'], ['🏪', '가게'], ['📚', '도서관']];
+  function northBoard(el, rot, places) {
+    el.innerHTML = STYLE + `<div class="mg-row"><div class="kb2"></div></div><p class="tip">알맞은 곳을 눌러요.</p>`;
+    const kb = $('.kb2', el), W = 460, H = 400, cx = 230, cy = 200;
+    let pick = -1, locked = false;
+    const pos = i => [cx + 150 * Math.sin(rad(i * 90)), cy - 150 * Math.cos(rad(i * 90))];
+    const draw = () => {
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#eaf3e2"/>`;
+      places.forEach((p, i) => {
+        const [x, y] = pos(i);
+        s += `<line x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}" stroke="#d6c7a8" stroke-width="10" stroke-linecap="round"/>`;
+      });
+      places.forEach((p, i) => {
+        const [x, y] = pos(i);
+        s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="38" fill="${pick === i ? '#dfeafb' : '#fff'}" stroke="${pick === i ? '#3f7fd6' : '#d6c7a8'}" stroke-width="4"/>` +
+          `<text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" font-size="30">${p[0]}</text><text x="${f1(x)}" y="${f1(y + 26)}" text-anchor="middle" font-size="13" font-weight="800" fill="#555">${p[1]}</text>`;
+      });
+      s += `<text x="${cx}" y="${cy - 52}" text-anchor="middle" font-size="30">🏠</text>` + compassSvg(cx, cy, 34, rot);
+      kb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
+    };
+    dragSvg(kb, W, H, {
+      down(p) {
+        if (locked) return false;
+        places.forEach((q, i) => { const [x, y] = pos(i); if (Math.hypot(p[0] - x, p[1] - y) < 44) pick = i; });
+        draw(); return false;
+      }
+    });
+    draw();
+    return { get pick() { return pick; }, lock() { locked = true; } };
+  }
+  const DIRNAME = ['북', '동', '남', '서'];
+
+  function make(type, level) {
+    const lv = level || 2;
+    switch (type) {
+      case 'metal': case 'compwhy': return bankQ(type, lv);
+      case 'stick': {
+        const nI = lv === 1 ? 2 : 3, nM = lv === 1 ? 0 : lv === 2 ? 1 : 3, nN = lv === 1 ? 2 : lv === 2 ? 2 : 2;
+        const list = R.shuffle(R.shuffle(IRON).slice(0, nI).concat(R.shuffle(OTHERM).slice(0, nM), R.shuffle(NONM).slice(0, nN)));
+        return {
+          type, data: { list: list.map(i => i.key) },
+          prompt: `자석에 <b>붙는 물건</b>을 모두 눌러 보세요.${lv === 3 ? '<br><small>반짝이는 금속이 여럿 섞여 있어요.</small>' : ''}`,
+          solution: `자석은 <b>철로 된 것</b>을 끌어당겨요. 붙는 것: <b>${list.filter(i => i.iron).map(i => i.name).join(', ')}</b>` +
+            (list.some(i => i.metal && !i.iron) ? `<br>${list.filter(i => i.metal && !i.iron).map(i => i.name).join(', ')}${jo(list.filter(i => i.metal && !i.iron).slice(-1)[0].name, '은', '는').slice(-1)} 금속이지만 철이 아니라서 붙지 않아요.` : ''),
+          custom: (el, submit) => withBtn(el, w => tapPick(w, list), b => { if (!b.sel.length) return '자석에 붙을 물건을 눌러 골라요.'; const r = judgeStick(list, b.sel); submit(r.ok, 'stick', r.msg); })
+        };
+      }
+      case 'pole': {
+        return {
+          type,
+          prompt: lv === 1 ? '이 막대자석을 클립 상자에 넣었다 빼면, 클립이 <b>가장 많이</b> 붙는 곳은? <b>한 군데</b>를 눌러 보세요.'
+            : lv === 2 ? '이 막대자석을 클립 상자에 넣었다 빼면, 클립이 많이 붙는 곳을 <b>모두</b> 눌러 보세요.'
+              : '이 <b>말굽자석</b>을 클립 상자에 넣었다 빼면, 클립이 많이 붙는 곳을 <b>모두</b> 눌러 보세요.',
+          solution: `자석의 힘은 <b>극</b>에서 가장 세요. ${lv === 3 ? '말굽자석도 구부린 막대자석이라, 두 <b>끝</b>이 극이에요.' : '막대자석은 <b>양 끝</b>이 극이에요.'} 가운데에는 클립이 거의 붙지 않아요.`,
+          custom: (el, submit) => withBtn(el, w => poleBoard(w, lv), b => { if (!b.sel.length) return '클립이 붙을 곳을 눌러 골라요.'; const r = judgePole(lv, b.sel); submit(r.ok, 'pole', r.msg); })
+        };
+      }
+      case 'predict': {
+        const fa = R.int(0, 1) === 1, fb = R.int(0, 1) === 1, att = attracts(fa, fb);
+        const fc = [rightEnd(fa), leftEndOf(fb)];
+        if (lv === 3) {
+          // 한쪽 극을 가리고, 일어난 일에서 거꾸로 알아내기
+          const rep = R.int(0, 1) === 1, known = fc[0], ans = rep ? known : (known === 'N' ? 'S' : 'N');
+          return {
+            type, layout: 'row', noShuffle: true,
+            prompt: `왼쪽 자석의 오른쪽 끝은 <b>${known}극</b>이에요. 오른쪽 자석을 가까이 가져갔더니 <b>${rep ? '서로 밀어냈어요' : '착 끌어당겼어요'}</b>. 오른쪽 자석의 왼쪽 끝 <b>?</b> 는 무슨 극일까요?`,
+            visual: `<svg viewBox="0 0 520 120" width="460"><rect width="520" height="120" rx="16" fill="#f6f1e8"/>${barMag(30, 35, 200, 46, known === 'S')}<rect x="290" y="35" width="200" height="46" rx="6" fill="#9aa3b0"/><text x="320" y="66" text-anchor="middle" font-size="24" font-weight="900" fill="#fff">?</text></svg>`,
+            choices: [{ html: 'N극', ok: ans === 'N' ? 1 : 0, why: 'rule' }, { html: 'S극', ok: ans === 'S' ? 1 : 0, why: 'rule' }, { html: '알 수 없어요', why: 'unk' }],
+            feedback: { rule: `${rep ? '밀어냈다면 마주 보는 두 극이 같을까요, 다를까요?' : '끌어당겼다면 마주 보는 두 극이 같을까요, 다를까요?'}`, unk: '일어난 일을 보면 알 수 있어요. 같은 극끼리는 밀어내고, 다른 극끼리는 끌어당겼어요.' },
+            solution: `${rep ? '밀어냈으니 같은 극' : '끌어당겼으니 다른 극'}이에요. 왼쪽이 ${known}극이니까 <b>?</b> 는 <b>${ans}극</b>이에요.`
+          };
+        }
+        const vis = lv === 1
+          ? `<svg viewBox="0 0 520 120" width="460"><rect width="520" height="120" rx="16" fill="#f6f1e8"/><g transform="translate(80 0)"><rect x="0" y="35" width="130" height="46" rx="6" fill="${fc[0] === 'N' ? NC : SC}"/><text x="100" y="66" text-anchor="middle" font-size="24" font-weight="900" fill="#fff">${fc[0]}</text>` +
+            `<rect x="230" y="35" width="130" height="46" rx="6" fill="${fc[1] === 'N' ? NC : SC}"/><text x="260" y="66" text-anchor="middle" font-size="24" font-weight="900" fill="#fff">${fc[1]}</text></g></svg>`
+          : `<svg viewBox="0 0 520 120" width="460"><rect width="520" height="120" rx="16" fill="#f6f1e8"/>${barMag(30, 35, 200, 46, fa)}${barMag(290, 35, 200, 46, fb)}</svg>`;
+        return {
+          type, layout: 'row', noShuffle: true,
+          prompt: lv === 1 ? '두 자석의 마주 보는 극이에요. 가까이 가져가면 어떻게 될까요?' : '두 자석을 이대로 가까이 가져가면 어떻게 될까요? <small>마주 보는 끝을 잘 보세요.</small>',
+          visual: vis,
+          choices: [{ html: '착 끌어당겨요', ok: att ? 1 : 0, why: 'rule' }, { html: '서로 밀어내요', ok: att ? 0 : 1, why: 'rule' }].concat(lv === 1 ? [] : [{ html: '아무 일도 없어요', why: 'none' }]),
+          feedback: {
+            rule: `마주 보는 극은 ${fc[0]}극과 ${fc[1]}극이에요. ${lv === 2 ? '자석의 바깥쪽 끝이 아니라 서로 <b>마주 보는</b> 끝을 보세요. ' : ''}같은 극인가요, 다른 극인가요?`,
+            none: '자석끼리 가까이 가면 끌어당기거나 밀어내요. 아무 일도 없지는 않아요.'
+          },
+          solution: `마주 보는 극은 <b>${fc[0]}극</b>과 <b>${fc[1]}극</b> → ${att ? '<b>다른 극</b>이라 끌어당겨요.' : '<b>같은 극</b>이라 밀어내요.'}`
+        };
+      }
+      case 'meet': {
+        const three = lv === 3, want = three ? 'att' : lv === 1 ? 'att' : R.pick(['att', 'rep']);
+        let flips;
+        do { flips = three ? [R.int(0, 1) === 1, R.int(0, 1) === 1, R.int(0, 1) === 1] : [R.int(0, 1) === 1, R.int(0, 1) === 1]; }
+        while (three ? (attracts(flips[0], flips[1]) && attracts(flips[1], flips[2])) : (attracts(flips[0], flips[1]) === (want === 'att')));
+        const canFlip = three ? [false, true, true] : [lv !== 1, true];
+        const judge = fl => {
+          const ok = three ? attracts(fl[0], fl[1]) && attracts(fl[1], fl[2]) : attracts(fl[0], fl[1]) === (want === 'att');
+          if (ok) return { ok: true };
+          if (three) {
+            const bad = attracts(fl[0], fl[1]) ? 1 : 0;
+            return { ok: false, msg: `${bad ? '가운데와 오른쪽' : '왼쪽과 가운데'} 자석이 마주 보는 극이 ${bad ? rightEnd(fl[1]) : rightEnd(fl[0])}극과 ${bad ? leftEndOf(fl[2]) : leftEndOf(fl[1])}극이에요. 같은 극끼리는 어떻게 되었나요?` };
+          }
+          return { ok: false, msg: `지금 마주 보는 극은 ${rightEnd(fl[0])}극과 ${leftEndOf(fl[1])}극이에요. ${want === 'att' ? '끌어당기려면' : '밀어내려면'} 두 극이 같아야 할까요, 달라야 할까요?` };
+        };
+        return {
+          type, data: { flips: flips.slice(), want }, judge,
+          prompt: three ? '세 자석을 한 줄로 이어 붙이려고 해요. 자석을 뒤집어서 <b>모두 착 붙게</b> 만들어 보세요.'
+            : `오른쪽 자석${lv === 1 ? '을' : '이나 왼쪽 자석을'} 뒤집어서, 두 자석이 <b>${want === 'att' ? '서로 끌어당기게' : '서로 밀어내게'}</b> 만들어 보세요.`,
+          solution: `<b>다른 극</b>끼리는 끌어당기고, <b>같은 극</b>끼리는 밀어내요. ${three ? '세 자석이 모두 붙으려면 N·S가 번갈아 S N | S N | S N 처럼 이어져야 해요.' : want === 'att' ? '마주 보는 극을 N과 S로 다르게 만들어요.' : '마주 보는 극을 N과 N, 또는 S와 S로 같게 만들어요.'}`,
+          custom: (el, submit) => withBtn(el, w => meetBoard(w, flips.slice(), canFlip), b => { if (!b.touched) return '뒤집기 단추를 눌러 자석의 극을 바꿔 봐요.'; const r = judge(b.flips); submit(r.ok, 'meet', r.msg); })
+        };
+      }
+      case 'needle': {
+        const flip = R.int(0, 1) === 1;
+        let su;
+        if (lv === 3) su = { mx: 280, my: 210, flip, cx: 280, cy: 90, start: 0 };
+        else { const right = R.int(0, 1) === 1; su = { mx: 250, my: 160, flip, cx: right ? 470 : 70, cy: 160, start: 0 }; }
+        const target = needleTarget(su);
+        su.start = norm(target + R.pick([90, 135, 180, 225, 270]));
+        if (lv === 1 && su.start === norm(target + 180)) su.start = norm(target + 90);
+        const nearPole = su.cy === su.my ? ((su.cx > su.mx) === !su.flip ? 'N' : 'S') : '';
+        const judge = (a, touched) => {
+          if (!touched) return { ok: false, msg: '먼저 바늘을 잡고 돌려 봐요.' };
+          if (a === target) return { ok: true };
+          if (adiff(a, target) === 180) return { ok: false, msg: nearPole ? `반대로 돌렸어요. 나침반 가까이 있는 것은 자석의 <b>${nearPole}극</b>이에요. 바늘의 빨간 끝(N극)은 ${nearPole}극에게 끌려갈까요, 밀려날까요?` : '반대로 돌렸어요. 자석의 N극과 S극이 어느 쪽에 있는지 보세요. 바늘의 빨간 끝(N극)은 어느 극에 끌려갈까요?' };
+          return { ok: false, msg: '바늘의 빨간 끝(N극)은 자석의 S극에 끌리고 N극에게서는 밀려나요. 자석의 어느 극이 나침반에 가까운지 보세요.' };
+        };
+        return {
+          type, data: { su, target }, judge,
+          prompt: lv === 3 ? '나침반을 막대자석 <b>가운데 위</b>에 놓았어요. 바늘의 빨간 끝(N극)이 가리킬 쪽으로 바늘을 돌려 보세요.'
+            : '나침반을 막대자석 옆에 놓았어요. 바늘의 빨간 끝(N극)이 가리킬 쪽으로 바늘을 돌려 보세요.',
+          solution: lv === 3 ? '바늘의 N극은 자석의 S극 쪽으로 끌리고 N극에게서는 밀려나요. 그래서 가운데 위에서는 바늘의 N극이 <b>자석의 S극 쪽</b>을 향해요.'
+            : `나침반 가까이 있는 것은 자석의 <b>${nearPole}극</b>이에요. 바늘의 N극은 ${nearPole === 'S' ? '다른 극인 S극에 <b>끌려가서</b> 자석 쪽을' : '같은 극인 N극에게서 <b>밀려나서</b> 자석 반대쪽을'} 가리켜요 → <b>${DIRS[target]}</b>`,
+          custom: (el, submit) => withBtn(el, w => needleBoard(w, su), b => { if (!b.touched) return '먼저 바늘을 잡고 돌려 봐요.'; const r = judge(b.a, b.touched); submit(r.ok, 'needle', r.msg); })
+        };
+      }
+      case 'north': {
+        const rotIdx = lv === 1 ? 0 : R.int(0, 3), rot = rotIdx * 90;
+        const ask = lv === 1 ? 0 : lv === 2 ? R.pick([0, 2]) : R.pick([1, 3]);
+        const places = R.shuffle(PLACES);
+        const ans = (rotIdx + ask) % 4;   // 바늘 N극이 rotIdx 쪽, 동쪽은 북에서 시계 방향으로 한 칸
+        const judge = pick => {
+          if (pick < 0) return { ok: false, msg: '한 곳을 눌러 골라요.' };
+          if (pick === ans) return { ok: true };
+          if (pick === rotIdx && ask !== 0) return { ok: false, msg: '그곳은 바늘의 빨간 끝(N극)이 가리키는 <b>북쪽</b>이에요. 묻는 방향은 북쪽에서 어느 쪽일까요?' };
+          if (ask === 0 && pick === (rotIdx + 2) % 4) return { ok: false, msg: '바늘의 <b>빨간 끝</b>이 N극이에요. 회색 끝이 아니라 빨간 끝이 가리키는 쪽을 봐요.' };
+          if (ask % 2 === 1) return { ok: false, msg: '북쪽을 바라보고 서면 오른손 쪽이 <b>동쪽</b>, 왼손 쪽이 <b>서쪽</b>이에요. 먼저 바늘로 북쪽을 찾아요.' };
+          return { ok: false, msg: '먼저 바늘의 빨간 끝(N극)으로 북쪽을 찾아요. 남쪽은 북쪽의 반대쪽이에요.' };
+        };
+        return {
+          type, data: { rot, ask, ans }, judge,
+          prompt: `나침반 바늘을 보고, 집(🏠)에서 <b>${DIRNAME[ask]}쪽</b>에 있는 곳을 눌러 보세요.${lv === 3 ? '<br><small>북쪽을 보고 서면 오른손 쪽이 동쪽이에요.</small>' : ''}`,
+          solution: `바늘의 빨간 끝(N극)이 가리키는 쪽이 <b>북쪽</b>이에요. ${ask === 0 ? '' : ask === 2 ? '그 반대쪽이 남쪽이에요. ' : ask === 1 ? '북쪽을 보고 서면 오른손 쪽이 동쪽이에요. ' : '북쪽을 보고 서면 왼손 쪽이 서쪽이에요. '}→ <b>${places[ans][1]}</b>`,
+          custom: (el, submit) => withBtn(el, w => northBoard(w, rot, places), b => { if (b.pick < 0) return '한 곳을 눌러 골라요.'; const r = judge(b.pick); submit(r.ok, 'north', r.msg); })
+        };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: C.id + '_sangsik3', child: C.name, title: '상식 ③ 자석은 왜 붙을까', subject: '상식',
+    color: '#3f7fd6', soft: '#dfeafb',
+    levels: true,
+    concepts: [
+      { title: '자석은 철을 끌어당겨요', scenes: [0, 1], activity: 0, types: ['stick', 'metal'],
+        why: { q: '왜 알루미늄 캔은 반짝이는 금속인데도 자석에 붙지 않을까요?',
+          a: ['알루미늄은 철이 아니니까', '알루미늄 캔은 너무 가벼우니까', '캔이 너무 커서 자석이 못 드니까'],
+          hint: '활동에서 자석에 착 붙은 물건들은 모두 무엇으로 되어 있었나요?', say: '자석은 철로 된 것을 끌어당겨요.' },
+        sum: '자석은 <b>철로 된 것</b>을 끌어당겨요. 알루미늄 캔, 10원 동전처럼 <b>금속이어도 철이 아니면</b> 붙지 않아요.<br><small>(니켈, 코발트라는 금속도 자석에 붙지만, 우리 둘레에서 자석에 붙는 물건은 거의 철로 되어 있어요.)</small>' },
+      { title: '자석의 두 끝, N극과 S극', scenes: [2, 3], activity: 1, types: ['pole'],
+        why: { q: '왜 클립이 막대자석의 가운데보다 양 끝에 훨씬 많이 붙을까요?',
+          a: ['자석의 끌어당기는 힘이 양 끝에서 가장 세니까', '가운데에는 철이 없으니까', '양 끝이 더 뾰족하니까'],
+          hint: '말굽자석으로 해 봤을 때, 굽은 곳과 두 끝 가운데 클립이 어디에 몰렸나요?', say: '자석의 힘은 양 끝에서 가장 세요.' },
+        promise: { what: '자석에서 힘이 가장 센 두 끝을 <b>극</b>이라 하고, 한쪽을 <b>N극</b>, 다른 쪽을 <b>S극</b>이라고 불러요.',
+          tip: '🧭 <b>N</b>은 North(노스, <b>북쪽</b>), <b>S</b>는 South(사우스, <b>남쪽</b>)의 첫 글자예요. “<b>N</b>노스 북, <b>S</b>사우스 남!” 실에 매단 자석에서 북쪽을 가리키는 끝이 N극이에요.',
+          vis: `<svg viewBox="0 0 300 70" width="300">${barMag(20, 12, 260, 46, false)}</svg>`,
+          q: '실에 매단 자석에서 북쪽을 가리키는 끝은 무슨 극일까요?', a: ['N극', 'S극'], hint: 'N은 North, 북쪽의 첫 글자예요.' },
+        sum: '자석의 힘은 두 끝, <b>극</b>에서 가장 세요. 두 극의 이름은 <b>N극</b>(북쪽을 가리켜요)과 <b>S극</b>(남쪽을 가리켜요).' },
+      { title: '같은 극은 밀고, 다른 극은 당겨요', scenes: [4, 5], activity: 2, types: ['meet', 'predict'],
+        why: { q: '왜 두 자석이 어떤 때는 붙고 어떤 때는 밀어낼까요?',
+          a: ['마주 보는 극이 다르면 끌어당기고, 같으면 밀어내니까', '세게 밀면 붙고 살살 대면 밀어내니까', '자석마다 붙는 날과 밀어내는 날이 따로 있으니까'],
+          hint: '활동에서 자석 하나를 뒤집었을 때 무엇이 달라졌나요?', say: '다른 극은 끌어당기고, 같은 극은 밀어내요.' },
+        sum: '<b>다른 극</b>(N과 S)은 끌어당기고, <b>같은 극</b>(N과 N, S와 S)은 서로 밀어내요.' },
+      { title: '나침반은 작은 자석이에요', scenes: [6, 7], activity: 3, types: ['north', 'needle'],
+        why: { q: '왜 나침반 바늘의 N극은 자석이 없을 때 늘 북쪽을 가리킬까요?',
+          a: ['지구가 큰 자석처럼 바늘을 끌어당기니까', '북쪽에서 바람이 늘 불어오니까', '바늘이 무거운 쪽으로 기울어서'],
+          hint: '자석을 가까이 대면 바늘이 돌아갔어요. 자석을 치우면 무엇이 바늘을 돌릴까요?', say: '지구가 큰 자석처럼 나침반 바늘을 끌어당겨요.' },
+        sum: '나침반 바늘은 <b>작은 자석</b>이에요. 지구가 큰 자석처럼 끌어당겨서 바늘의 <b>N극이 북쪽</b>을 가리켜요. 가까이에 자석이 있으면 바늘이 그 자석의 힘을 받아 돌아가요.' }
+    ],
+    scenes, activities, make,
+    // 적용하기: 재활용 캔 나누기, 말굽자석, 자석 셋 잇기, 나침반으로 길 찾기
+    practice: ['stick', 'metal', 'pole', 'predict', 'meet', 'needle', 'north', 'compwhy', 'meet', 'stick', 'needle'],
+    test: ['stick', 'metal', 'pole', 'predict', 'meet', 'meet', 'needle', 'north', 'compwhy', 'north'],
+    typeNames: {
+      stick: '자석에 붙는 물건 모두 고르기', metal: '금속이어도 철이 아니면 안 붙어요', pole: '클립이 많이 붙는 곳(극) 고르기',
+      predict: '마주 보는 극으로 붙을지 밀어낼지 알아맞히기', meet: '자석을 뒤집어 붙이기·밀어내기',
+      needle: '자석 옆 나침반 바늘 돌리기', north: '나침반으로 방향 찾기', compwhy: '나침반이 북쪽을 가리키는 까닭'
+    }
+  };
+})();
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || L.id.split('_')[0];
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><div><div class="who">${L.child}의 ${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    if (canSpeak) $('#tts').onclick = () => speak(sc.speak || sc.say);   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul></div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    const lis = main.querySelectorAll('.missions li');
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}"${i > S.cdone ? ' disabled' : ''}>${i < S.cdone ? '✓ ' : ''}${x.title}</button>`).join('')}</div>`;
+    const bind = () => main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; });
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, 이유를 찾기보다 <b>외우면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && !isWhy ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      let tries = 0;
+      if ($('#tts')) $('#tts').onclick = () => speak(d.what + '. ' + d.tip);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      const kinds = [...new Set(wrong)].map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${L.child}의 기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns"><button class="ghost small" id="clr">기록 지우기</button><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+    $('#clr').onclick = () => {
+      if (!confirm('이 단원의 기록을 모두 지울까요?')) return;
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      location.reload();
+    };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (L.review) $('#stars').hidden = true; else showStars();
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>
