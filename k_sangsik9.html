@@ -180,9 +180,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip button:disabled .n{color:#a59c8d}
 </style></head><body><div id="app"></div>
 <script>
-// 공개용 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 공부방의 프로필(아이) 관리와 프로필별 저장소.
 // 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
-// 단원 코드는 localStorage 를 그대로 쓰는데, 공개용 빌드가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
 // 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
 window.Papa = (function () {
   var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
@@ -239,7 +239,115 @@ window.Papa = (function () {
       clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
     };
   }
-  return { list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+
+  // 예전 판(아이마다 페이지가 따로 있던 판)의 기록을 학년 프로필로 옮긴다. 첫 화면이 한 번만 부른다.
+  // 예전 키: jayul_<아이>_<꼬리>, jayul_<아이>5_<꼬리>(5학년 단원), jayul_<아이>_g4_<꼬리>(4학년 단원을 미리 본 동생),
+  //          jayul_<아이>_review(오늘 고른 복습), jayul_rv_<아이>(복습 일정), jayul_log_YYYYMM(기록 줄, c=아이),
+  //          home_kid, home_tab_<아이>. 새 키는 papa:<프로필>:jayul_<g3|g4|g5|k>_<꼬리>.
+  // 아이의 학년은 그 아이가 공부한 수학 단원으로 정한다 (그 학년에만 있는 단원 꼬리로 투표). cat = 첫 화면의 단원 목록.
+  function migrate(cat) {
+    if (get('papa_migrated')) return 0;
+    var ids = {}, keys = [], heads = {}, SKIP = { log: 1, rv: 1, g: 1, k: 1, sound: 1, voice: 1 };
+    cat.forEach(function (c) { ids[c.id] = c; });
+    try { for (var i = 0; i < LS.length; i++) keys.push(LS.key(i)); } catch (e) { return 0; }
+    var parse = function (old) {   // 'abc5_area' → { h: 'abc', d: '5', rest: 'area' }
+      var m = /^([a-z]+?)(\d*)_(.+)$/.exec(old || '');
+      return m && !SKIP[m[1]] && !/^g\d$/.test(m[1] + m[2]) ? { h: m[1], d: m[2], rest: m[3] } : null;
+    };
+    var shared = function (rest) { return rest === 'review' || !!ids['k_' + rest]; };
+    var head = function (h) { return heads[h] = heads[h] || { votes: { 3: 0, 4: 0, 5: 0 }, any: { 3: 0, 4: 0, 5: 0 } }; };
+    var olds = keys.filter(function (k) { return k && k.indexOf('jayul_') === 0; });
+    var json = function (v) { try { return JSON.parse(v); } catch (e) { return null; } };
+    var vote = function (old) {
+      var o = parse(old);
+      if (!o) return;
+      var H = head(o.h);
+      if (o.d || /^g\d_/.test(o.rest) || shared(o.rest)) {
+        if (o.d) H.votes[4] += 1;                   // 다음 학년 단원을 미리 본 아이
+        if (/^g4_/.test(o.rest)) H.votes[3] += 1;   // 4학년 단원을 미리 본 아이
+        return;
+      }
+      var gs = [3, 4, 5].filter(function (g) { return ids['g' + g + '_' + o.rest]; });
+      gs.forEach(function (g) { H.any[g]++; });
+      if (gs.length === 1) H.votes[gs[0]] += 3;
+    };
+    olds.forEach(function (k) {
+      if (k.indexOf('jayul_rv_') === 0) { if (!SKIP[k.slice(9)] && /^[a-z]+$/.test(k.slice(9))) head(k.slice(9)); }
+      else if (k.indexOf('jayul_log_') === 0) (json(get(k)) || []).forEach(function (e) { vote(e.l); });
+      else vote(k.slice(6));
+    });
+    var names = Object.keys(heads);
+    if (!names.length) {
+      keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) { try { LS.removeItem(k); } catch (e) {} } });
+      set('papa_migrated', '1'); return 0;
+    }
+    var gradeOf = {}, sure = function (h) { var v = heads[h].votes; return v[3] + v[4] + v[5] > 0; };
+    names.filter(sure).forEach(function (h) {
+      var v = heads[h].votes, best = 4;
+      [3, 4, 5].forEach(function (g) { if (v[g] > v[best]) best = g; });
+      gradeOf[h] = best;
+    });
+    // 두 학년에 다 있는 단원만 해서 학년을 모르는 아이: 다른 아이가 쓰지 않은 학년 (4 → 3 → 5 순서)
+    names.filter(function (h) { return !sure(h); }).forEach(function (h) {
+      var used = names.map(function (x) { return gradeOf[x]; });
+      gradeOf[h] = [4, 3, 5].filter(function (g) { return used.indexOf(g) < 0; })[0] || 4;
+    });
+    var newId = function (old) {
+      var o = parse(old);
+      if (!o || !gradeOf[o.h]) return old;
+      if (o.d) return 'g' + o.d + '_' + o.rest;
+      if (/^g\d_/.test(o.rest)) return o.rest;
+      return (shared(o.rest) ? 'k_' : 'g' + gradeOf[o.h] + '_') + o.rest;
+    };
+    var made = {}, list0 = list(), writes = {}, gone = [];
+    names.sort(function (a, b) { return gradeOf[b] - gradeOf[a]; }).forEach(function (h, i) {
+      made[h] = { id: 'old' + i + Date.now().toString(36), grade: gradeOf[h], name: '' };
+    });
+    var put = function (h, k, v) { writes['papa:' + made[h].id + ':' + k] = v; };
+    olds.forEach(function (k) {
+      var v = get(k);
+      if (k.indexOf('jayul_log_') === 0) {             // 기록 줄: 아이마다 나눈다
+        (json(v) || []).forEach(function (e) {
+          var o = parse(e.l), h = String(e.c || '').replace(/\d+$/, '');
+          if (!made[h]) h = o && made[o.h] ? o.h : '';
+          if (!h) return;
+          e.c = 'k'; if (e.l) e.l = newId(e.l);
+          var nk = 'papa:' + made[h].id + ':' + k;
+          (writes[nk] = writes[nk] || []).push(e);
+        });
+        gone.push(k); return;
+      }
+      if (k.indexOf('jayul_rv_') === 0) {              // 복습 일정: 상자 안의 키도 '단원 id:유형'
+        var h0 = k.slice(9);
+        if (!made[h0]) return;
+        var box = json(v) || {}, nb = {};
+        Object.keys(box).forEach(function (x) { var i = x.indexOf(':'); if (i > 0) nb[newId(x.slice(0, i)) + x.slice(i)] = box[x]; });
+        put(h0, 'jayul_rv_k', JSON.stringify(nb)); gone.push(k); return;
+      }
+      var o = parse(k.slice(6));
+      if (!o || !made[o.h]) return;
+      var s = json(v);
+      if (s && s.meta && s.meta.child) s.meta.child = gradeOf[o.h] + '학년';
+      if (s && Array.isArray(s.plan)) s.plan = s.plan.map(function (x) { var i = String(x).indexOf(':'); return i > 0 ? newId(x.slice(0, i)) + x.slice(i) : x; });
+      put(o.h, 'jayul_' + newId(k.slice(6)), s ? JSON.stringify(s) : v); gone.push(k);
+    });
+    keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) gone.push(k); });
+    // 쓰기가 하나라도 실패하면 쓴 것을 되돌리고 예전 기록은 그대로 둔다
+    var done = [];
+    try {
+      Object.keys(writes).forEach(function (k) {
+        var v = writes[k]; LS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); done.push(k);
+      });
+      LS.setItem(PK, JSON.stringify(list0.concat(names.map(function (h) { return made[h]; }))));
+    } catch (e) {
+      done.forEach(function (k) { try { LS.removeItem(k); } catch (x) {} });
+      return 0;
+    }
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    set('papa_migrated', '1');
+    return names.length;
+  }
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
 })();
 </script>
 <script>
@@ -393,7 +501,8 @@ const Voice = (function () {
   };
 })();
 
-// 상식 ⑨ 섞인 것 나누기 (아이별로 따로 빌드: window.CHILD)
+//@ grade=공통 | subject=상식 | order=90 | label=상식 ⑨ | sub=섞인 것 나누기
+// 상식 ⑨ 섞인 것 나누기
 (function () {
   const C = window.CHILD;
 
@@ -1119,7 +1228,7 @@ const Voice = (function () {
   }
 
   window.LESSON = {
-    id: C.id + '_sangsik9', child: C.name, title: '상식 ⑨ 섞인 것 나누기', subject: '상식',
+    id: 'k_sangsik9', child: C.name, title: '상식 ⑨ 섞인 것 나누기', subject: '상식',
     color: '#3f7fd6', soft: '#dfeafb',
     levels: true,
     concepts: [
@@ -1162,6 +1271,7 @@ const Voice = (function () {
     }
   };
 })();
+
 // 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
 // 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
 // 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
@@ -1280,7 +1390,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
   let saveOk = true;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
-  Study.child = (window.CHILD && window.CHILD.id) || L.id.split('_')[0];
+  Study.child = (window.CHILD && window.CHILD.id) || 'k';   // 아이는 프로필 저장소로 나뉘므로 기록 줄의 아이는 늘 'k'
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
