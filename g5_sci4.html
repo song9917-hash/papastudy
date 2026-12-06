@@ -1,0 +1,1784 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>물체의 운동 · 5학년 과학 · PAPASTUDY</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+
+/* 첫 화면으로 돌아가는 버튼, 제목 줄 */
+header{flex-wrap:nowrap}
+header .ttl{flex:1;min-width:0}
+a.home{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:#fff;border:2px solid #ddd3c4;font-size:24px;text-decoration:none}
+a.home:active{transform:translateY(1px)}
+/* 개념 길잡이: 번호 동그라미 + 이름 */
+.cstrip button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}
+.cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
+.cstrip button.on .n{background:var(--accent);color:#fff}
+.cstrip button.done .n{background:#cfeeda;color:#17683a}
+/* 잠긴 '다음' 버튼의 까닭 */
+.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{display:block}
+/* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
+@media (max-width:700px){
+  #app{padding:10px 10px 32px}
+  h1{font-size:20px;line-height:1.3}
+  .who{font-size:15px}
+  header{gap:8px}
+  a.home{width:44px;height:44px;font-size:22px}
+  .hbtn{gap:4px}
+  .hbtn #rec{padding:6px 10px;font-size:14px}
+  #stars{font-size:16px}
+  nav{gap:5px;margin:10px 0}
+  nav button{padding:8px 2px;font-size:15px;border-radius:12px}
+  .cstrip{flex-wrap:nowrap;gap:5px;margin-bottom:8px}
+  .cstrip button{padding:4px}
+  .cstrip button .t{display:none}
+  .cstrip button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+  .cstrip button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card{padding:16px 14px;border-radius:18px;min-height:0}
+  .say{font-size:20px}
+  .q{font-size:20px}
+  .vis{min-height:160px;gap:14px}
+  .ghint{text-align:center;font-size:16px}
+}
+.cstrip button:disabled .n{color:#a59c8d}
+</style></head><body><div id="app"></div>
+<script>
+// 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function add(grade, name) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name) {
+    var a = list();
+    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
+  function need() {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+
+  // 예전 판(아이마다 페이지가 따로 있던 판)의 기록을 학년 프로필로 옮긴다. 첫 화면이 한 번만 부른다.
+  // 예전 키: jayul_<아이>_<꼬리>, jayul_<아이>5_<꼬리>(5학년 단원), jayul_<아이>_g4_<꼬리>(4학년 단원을 미리 본 동생),
+  //          jayul_<아이>_review(오늘 고른 복습), jayul_rv_<아이>(복습 일정), jayul_log_YYYYMM(기록 줄, c=아이),
+  //          home_kid, home_tab_<아이>. 새 키는 papa:<프로필>:jayul_<g3|g4|g5|k>_<꼬리>.
+  // 아이의 학년은 그 아이가 공부한 수학 단원으로 정한다 (그 학년에만 있는 단원 꼬리로 투표). cat = 첫 화면의 단원 목록.
+  function migrate(cat) {
+    if (get('papa_migrated')) return 0;
+    var ids = {}, keys = [], heads = {}, SKIP = { log: 1, rv: 1, g: 1, k: 1, sound: 1, voice: 1 };
+    cat.forEach(function (c) { ids[c.id] = c; });
+    try { for (var i = 0; i < LS.length; i++) keys.push(LS.key(i)); } catch (e) { return 0; }
+    var parse = function (old) {   // 'abc5_area' → { h: 'abc', d: '5', rest: 'area' }
+      var m = /^([a-z]+?)(\d*)_(.+)$/.exec(old || '');
+      return m && !SKIP[m[1]] && !/^g\d$/.test(m[1] + m[2]) ? { h: m[1], d: m[2], rest: m[3] } : null;
+    };
+    var shared = function (rest) { return rest === 'review' || !!ids['k_' + rest]; };
+    var head = function (h) { return heads[h] = heads[h] || { votes: { 3: 0, 4: 0, 5: 0 }, any: { 3: 0, 4: 0, 5: 0 } }; };
+    var olds = keys.filter(function (k) { return k && k.indexOf('jayul_') === 0; });
+    var json = function (v) { try { return JSON.parse(v); } catch (e) { return null; } };
+    var vote = function (old) {
+      var o = parse(old);
+      if (!o) return;
+      var H = head(o.h);
+      if (o.d || /^g\d_/.test(o.rest) || shared(o.rest)) {
+        if (o.d) H.votes[4] += 1;                   // 다음 학년 단원을 미리 본 아이
+        if (/^g4_/.test(o.rest)) H.votes[3] += 1;   // 4학년 단원을 미리 본 아이
+        return;
+      }
+      var gs = [3, 4, 5].filter(function (g) { return ids['g' + g + '_' + o.rest]; });
+      gs.forEach(function (g) { H.any[g]++; });
+      if (gs.length === 1) H.votes[gs[0]] += 3;
+    };
+    olds.forEach(function (k) {
+      if (k.indexOf('jayul_rv_') === 0) { if (!SKIP[k.slice(9)] && /^[a-z]+$/.test(k.slice(9))) head(k.slice(9)); }
+      else if (k.indexOf('jayul_log_') === 0) (json(get(k)) || []).forEach(function (e) { vote(e.l); });
+      else vote(k.slice(6));
+    });
+    var names = Object.keys(heads);
+    if (!names.length) {
+      keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) { try { LS.removeItem(k); } catch (e) {} } });
+      set('papa_migrated', '1'); return 0;
+    }
+    var gradeOf = {}, sure = function (h) { var v = heads[h].votes; return v[3] + v[4] + v[5] > 0; };
+    names.filter(sure).forEach(function (h) {
+      var v = heads[h].votes, best = 4;
+      [3, 4, 5].forEach(function (g) { if (v[g] > v[best]) best = g; });
+      gradeOf[h] = best;
+    });
+    // 두 학년에 다 있는 단원만 해서 학년을 모르는 아이: 다른 아이가 쓰지 않은 학년 (4 → 3 → 5 순서)
+    names.filter(function (h) { return !sure(h); }).forEach(function (h) {
+      var used = names.map(function (x) { return gradeOf[x]; });
+      gradeOf[h] = [4, 3, 5].filter(function (g) { return used.indexOf(g) < 0; })[0] || 4;
+    });
+    var newId = function (old) {
+      var o = parse(old);
+      if (!o || !gradeOf[o.h]) return old;
+      if (o.d) return 'g' + o.d + '_' + o.rest;
+      if (/^g\d_/.test(o.rest)) return o.rest;
+      return (shared(o.rest) ? 'k_' : 'g' + gradeOf[o.h] + '_') + o.rest;
+    };
+    var made = {}, list0 = list(), writes = {}, gone = [];
+    names.sort(function (a, b) { return gradeOf[b] - gradeOf[a]; }).forEach(function (h, i) {
+      made[h] = { id: 'old' + i + Date.now().toString(36), grade: gradeOf[h], name: '' };
+    });
+    var put = function (h, k, v) { writes['papa:' + made[h].id + ':' + k] = v; };
+    olds.forEach(function (k) {
+      var v = get(k);
+      if (k.indexOf('jayul_log_') === 0) {             // 기록 줄: 아이마다 나눈다
+        (json(v) || []).forEach(function (e) {
+          var o = parse(e.l), h = String(e.c || '').replace(/\d+$/, '');
+          if (!made[h]) h = o && made[o.h] ? o.h : '';
+          if (!h) return;
+          e.c = 'k'; if (e.l) e.l = newId(e.l);
+          var nk = 'papa:' + made[h].id + ':' + k;
+          (writes[nk] = writes[nk] || []).push(e);
+        });
+        gone.push(k); return;
+      }
+      if (k.indexOf('jayul_rv_') === 0) {              // 복습 일정: 상자 안의 키도 '단원 id:유형'
+        var h0 = k.slice(9);
+        if (!made[h0]) return;
+        var box = json(v) || {}, nb = {};
+        Object.keys(box).forEach(function (x) { var i = x.indexOf(':'); if (i > 0) nb[newId(x.slice(0, i)) + x.slice(i)] = box[x]; });
+        put(h0, 'jayul_rv_k', JSON.stringify(nb)); gone.push(k); return;
+      }
+      var o = parse(k.slice(6));
+      if (!o || !made[o.h]) return;
+      var s = json(v);
+      if (s && s.meta && s.meta.child) s.meta.child = gradeOf[o.h] + '학년';
+      if (s && Array.isArray(s.plan)) s.plan = s.plan.map(function (x) { var i = String(x).indexOf(':'); return i > 0 ? newId(x.slice(0, i)) + x.slice(i) : x; });
+      put(o.h, 'jayul_' + newId(k.slice(6)), s ? JSON.stringify(s) : v); gone.push(k);
+    });
+    keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) gone.push(k); });
+    // 쓰기가 하나라도 실패하면 쓴 것을 되돌리고 예전 기록은 그대로 둔다
+    var done = [];
+    try {
+      Object.keys(writes).forEach(function (k) {
+        var v = writes[k]; LS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); done.push(k);
+      });
+      LS.setItem(PK, JSON.stringify(list0.concat(names.map(function (h) { return made[h]; }))));
+    } catch (e) {
+      done.forEach(function (k) { try { LS.removeItem(k); } catch (x) {} });
+      return 0;
+    }
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    set('papa_migrated', '1');
+    return names.length;
+  }
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/["“”'‘’]/g, '').replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => /[가-힣0-9]/.test(s));
+  }
+
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, parts = toSentences(html), voice = pick();
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i]);
+      u.lang = 'ko-KR';
+      if (voice) u.voice = voice;
+      u.rate = 0.92; u.pitch = 1.05;                           // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), 220);     // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  // 영어 읽어 주기 (영어 단원). 기기에 들어 있는 영어 목소리로 낱말이나 문장을 그대로 읽는다. slow 면 또박또박 천천히.
+  function enVoice() {
+    if (!can) return null;
+    return speechSynthesis.getVoices().filter(v => /^en\b|^en[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) + (/^en[-_]US/i.test(v.lang) ? 20 : 0) + (/samantha|ava|allison|jenny|aria|zira/i.test(v.name) ? 10 : 0) }))
+      .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v)[0] || null;
+  }
+  function en(text, onEnd, slow) {
+    if (!can) return;
+    stop();
+    const mine = token, u = new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()), v = enVoice();
+    u.lang = 'en-US';
+    if (v) u.voice = v;
+    u.rate = slow ? 0.6 : 0.85;
+    u.onend = () => { if (mine === token && onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  }
+  return {
+    can, say, stop, list, pick, toSentences, en,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+})();
+
+//@ grade=5 | subject=과학 | order=40 | label=물체의 운동 | sub=누가 더 빠를까 | area=운동과 에너지
+// 5학년 과학 · 물체의 운동 (무대: 동물 마을 운동회와 심판 부엉이)
+(function () {
+  const C = window.CHILD;
+
+  // ===== 작은 도구 =====
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const f1 = v => (+v).toFixed(1);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function tween(el, ms, fn) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function f(t) {
+        if (!el.isConnected) return res(false);
+        const k = Math.min(1, Math.max(0, (t - t0) / ms));
+        fn(k);
+        k < 1 ? requestAnimationFrame(f) : res(true);
+      })(t0);
+    });
+  }
+  // 받침에 따라 조사 고르기: jo('설탕', '이', '가') → '설탕이'
+  const jo = (w, a, b) => { const s = String(w), c = s.charCodeAt(s.length - 1) - 0xAC00; return s + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  // 숫자 뒤 조사: nj(3, '이', '가') → '3이'
+  const nj = (n, a, b) => { const x = Math.abs(n) % 10; return n + ([0, 1, 3, 6, 7, 8].includes(x) ? a : b); };
+  // 끌기: box 안 svg 좌표로 down/move/up 을 알려 준다
+  function dragSvg(box, W, H, h) {
+    box.classList.add('drag');
+    box.style.touchAction = 'none';
+    let on = false;
+    const at = e => { const r = box.querySelector('svg').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    box.onpointerdown = e => {
+      const p = at(e);
+      if (h.down && h.down(p) === false) return;
+      on = true; e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (x) {}
+      if (h.move) h.move(p);
+    };
+    box.onpointermove = e => { if (on && h.move) h.move(at(e)); };
+    box.onpointerup = box.onpointercancel = () => { if (on) { on = false; if (h.up) h.up(); } };
+  }
+  const STYLE = '<style>' +
+    '.sx-row{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;animation:none}.sx-row>*{animation:none}' +
+    '.sx-tp{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}' +
+    '.sx-tp button{width:124px;min-height:92px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:16px;font-weight:700;color:#333;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}' +
+    '.sx-tp button .e{font-size:34px;line-height:1.1}.sx-tp button.sel{border-color:var(--accent);background:var(--soft)}.sx-tp.wide button{width:auto;min-width:150px;max-width:260px;padding:8px 14px}' +
+    '.sx-cheer{min-height:34px;text-align:center;font-size:18px;font-weight:800;color:var(--accent);margin:4px 0}' +
+    '.sx-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0;align-items:center;font-size:16px;font-weight:800;color:#665}' +
+    '.sx-btns button{min-height:44px;min-width:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 14px;font-size:16px;font-weight:800;color:#555;cursor:pointer}' +
+    '.sx-btns button.on{background:var(--accent);border-color:var(--accent);color:#fff}.sx-btns button:disabled{opacity:.45}' +
+    '.sx-ord{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0 10px}' +
+    '.sx-ord button{position:relative;min-height:60px;min-width:70px;background:#fff;border:3px solid #e5ddd0;border-radius:16px;padding:8px 14px;cursor:pointer;font-size:17px;font-weight:700;color:#333;max-width:220px}' +
+    '.sx-ord button.sel{border-color:var(--accent);background:var(--soft)}' +
+    '.sx-ord button b{position:absolute;top:-12px;left:-10px;background:var(--accent);color:#fff;border-radius:50%;width:28px;height:28px;line-height:28px;font-size:17px}' +
+    '.sx-box{text-align:center;font-size:19px;font-weight:800;margin:6px 0;line-height:1.6}' +
+    '.sx-pre{background:var(--soft);border-radius:16px;padding:10px 12px;margin:6px 0 10px;text-align:center;font-weight:800;font-size:17px}' +
+    '.sx-pre .o{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}' +
+    '.sx-pre button{min-height:44px;border:2px solid #cfd8dc;background:#fff;border-radius:14px;padding:6px 14px;font-size:16px;font-weight:700;color:#444;cursor:pointer}' +
+    '.sx-pre button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.sx-pre .r{margin-top:8px;color:#345;min-height:0}' +
+    '.sx-tb{border-collapse:collapse;margin:8px auto;font-size:18px;font-weight:700}.sx-tb td,.sx-tb th{border:2px solid #cfd8dc;padding:6px 12px;text-align:center}.sx-tb th{background:var(--soft)}' +
+    '.sx-num{display:flex;gap:8px;justify-content:center;align-items:center;font-size:22px;font-weight:800;margin-top:12px;flex-wrap:wrap}.sx-num input{margin-right:0;width:140px}' +
+    '</style>';
+  const cheer = el => { const d = document.createElement('div'); d.className = 'sx-cheer'; el.appendChild(d); return d; };
+  const box = el => { el.innerHTML = STYLE + '<div class="sx-row"></div>'; return el.lastChild; };
+  // 예상하기: 실험 전에 먼저 고른다. reveal(i, 글) 로 실험 뒤에 예상과 견준다
+  function predict(host, q, opts, onPick) {
+    const d = document.createElement('div');
+    d.className = 'sx-pre';
+    d.innerHTML = `🔮 먼저 예상해 봐요: ${q}<div class="o">${opts.map((o, i) => `<button data-i="${i}">${o}</button>`).join('')}</div><div class="r"></div>`;
+    host.appendChild(d);
+    let v = -1;
+    d.querySelectorAll('button').forEach(b => b.onclick = () => {
+      v = +b.dataset.i;
+      d.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      d.querySelector('.r').innerHTML = '좋아요! 이제 직접 해 보고 예상과 견줘 봐요.';
+      if (onPick) onPick(v);
+    });
+    return {
+      get v() { return v; },
+      reveal(i, txt) { d.querySelector('.r').innerHTML = v < 0 ? txt : (v === i ? '🎯 예상이 맞았어요! ' : '🧐 예상과 달랐어요. 그래서 실험을 해 보는 거예요. ') + txt; }
+    };
+  }
+  // 확인 버튼이 달린 직접 하는 문제 틀. onCheck 가 글을 돌려주면 아직 답하지 않은 것: 채점하지 않고 그 글만 보여 준다
+  function withBtn(el, mk, onCheck) {
+    const wrap = document.createElement('div'), btn = document.createElement('div'), note = document.createElement('p');
+    el.appendChild(wrap); el.appendChild(note); el.appendChild(btn);
+    btn.className = 'center'; note.className = 'tip';
+    btn.innerHTML = '<button class="big">확인</button>';
+    const b = mk(wrap);
+    $('button', btn).onclick = () => { const r = onCheck(b); note.innerHTML = typeof r === 'string' ? '👉 ' + r : ''; };
+    return { lock() { b.lock(); $('button', btn).disabled = true; } };
+  }
+  // 눌러 고르기 (카드). one 이 참이면 하나만 골라진다. head 는 카드 위에 보여 줄 그림
+  function tapPick(el, items, one, head, wide) {
+    el.innerHTML = STYLE + (head || '') + `<div class="sx-tp${wide ? ' wide' : ''}"></div>`;
+    const bx = $('.sx-tp', el), sel = new Set();
+    let locked = false;
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.innerHTML = (it.emo ? `<span class="e">${it.emo}</span>` : '') + `<span>${it.name}</span>`;
+      b.onclick = () => {
+        if (locked) return;
+        if (one) { sel.clear(); bx.querySelectorAll('button').forEach(x => x.classList.remove('sel')); sel.add(it.key); b.classList.add('sel'); return; }
+        sel.has(it.key) ? sel.delete(it.key) : sel.add(it.key); b.classList.toggle('sel', sel.has(it.key));
+      };
+      bx.appendChild(b);
+    });
+    return { get sel() { return [...sel]; }, lock() { locked = true; } };
+  }
+  // 순서대로 누르기
+  function orderPick(el, items, head) {
+    el.innerHTML = STYLE + (head || '') + `<div class="sx-ord"></div><div class="center"><button class="ghost small" data-rs="1">다시 고르기</button></div>`;
+    const wrap = $('.sx-ord', el), seq = [];
+    let locked = false;
+    const draw = () => {
+      wrap.innerHTML = '';
+      items.forEach(it => {
+        const b = document.createElement('button'), i = seq.indexOf(it.key);
+        b.innerHTML = (i >= 0 ? `<b>${i + 1}</b>` : '') + it.html;
+        if (i >= 0) b.className = 'sel';
+        b.onclick = () => { if (locked) return; if (i >= 0) seq.splice(i); else seq.push(it.key); draw(); };
+        wrap.appendChild(b);
+      });
+    };
+    $('button[data-rs]', el).onclick = () => { if (!locked) { seq.length = 0; draw(); } };
+    draw();
+    return { get seq() { return seq.slice(); }, lock() { locked = true; } };
+  }
+  // 수를 써넣기
+  function numIn(el, before, unit, head) {
+    el.innerHTML = STYLE + (head || '') + `<div class="sx-num">${before || ''}<input class="numin" type="number" inputmode="decimal" placeholder="답"> ${unit || ''}</div>`;
+    const inp = $('input', el);
+    return { get v() { return inp.value.trim() === '' ? NaN : +inp.value; }, lock() { inp.disabled = true; } };
+  }
+  // 글로 묻는 문제 은행: { lv: [단계…], q, ok, w: [[오답, 설명]…], v: 그림(선택) }
+  function bankQ(BANK, SOL, type, lv) {
+    const B = R.pick(BANK[type].filter(b => b.lv.includes(lv)));
+    return {
+      type, prompt: B.q, visual: B.v || undefined,
+      choices: [{ html: B.ok, ok: 1 }].concat(B.w.map(([html, msg]) => ({ html, msg }))),
+      solution: (B.s || SOL[type]) + `<br>그래서 답은 “<b>${B.ok}</b>”예요.`
+    };
+  }
+  const eun = w => jo(w, '은', '는'), iga = w => jo(w, '이', '가'), eul = w => jo(w, '을', '를');
+  const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}">${s}</svg>`;
+  const BG = (W, H, col) => `<rect width="${W}" height="${H}" rx="16" fill="${col || '#f3f8fa'}"/>`;
+  const T = (x, y, t, fs = 14, col = '#444', anchor = 'middle') => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${anchor}" font-size="${fs}" font-weight="800" fill="${col}">${t}</text>`;
+  const sameSet = (a, b) => a.slice().sort().join() === b.slice().sort().join();
+
+  // ===== 이 단원의 그림 =====
+  // 달리는 것(이모지는 왼쪽을 보고 있어서, 오른쪽으로 갈 때는 뒤집는다)
+  const mov = (e, x, y, fs = 30, flip = 1) => `<text transform="translate(${f1(x)} ${f1(y)}) scale(${flip ? -1 : 1} 1)" text-anchor="middle" font-size="${fs}">${e}</text>`;
+  const GR = '#e9f5e1';
+  // 달리기 길. lanes: [{ emo, name, x(0~1), note, marks: [0~1…] }], ticks: [[0~1, 글]…]
+  function trackSvg(lanes, ticks, o = {}) {
+    const W = 620, lh = 58, H = 44 + lanes.length * lh, x0 = 118, x1 = 580;
+    let s = BG(W, H, GR);
+    ticks.forEach(([f, t]) => { const x = x0 + f * (x1 - x0); s += `<line x1="${f1(x)}" y1="30" x2="${f1(x)}" y2="${H - 8}" stroke="#b9d3a8" stroke-width="1.5" stroke-dasharray="4 4"/>` + T(x, 22, t, 13, '#5c7a4a'); });
+    lanes.forEach((l, i) => {
+      const y = 36 + i * lh;
+      s += `<rect x="${x0 - 22}" y="${y}" width="${x1 - x0 + 44}" height="${lh - 8}" rx="10" fill="${o.sel === i ? '#ffe9b8' : '#fff'}" stroke="${o.sel === i ? '#f0a020' : '#cfe0c3'}" stroke-width="2"/>` + T(50, y + 31, l.name, 16, '#445');
+      (l.marks || []).forEach(m => { s += `<text x="${f1(x0 + m * (x1 - x0))}" y="${y + 46}" text-anchor="middle" font-size="11">🐾</text>`; });
+      s += mov(l.emo, x0 + l.x * (x1 - x0), y + 34);
+      if (l.note) s += T(l.x > .8 ? x0 + l.x * (x1 - x0) - 24 : x1 + 16, y + (l.x > .8 ? 32 : 18), l.note, 14, '#d0453a', 'end');
+    });
+    if (o.finish) s += `<line x1="${x1}" y1="30" x2="${x1}" y2="${H - 8}" stroke="#e2574c" stroke-width="3"/>`;
+    return svg(W, H, s);
+  }
+  const laneAt = (box, e, n) => { const r = box.querySelector('svg').getBoundingClientRect(), y = (e.clientY - r.top) * (44 + n * 58) / r.height; const i = Math.floor((y - 36) / 58); return i >= 0 && i < n ? i : -1; };
+
+  // ===== 활동 1: 시간이 지나면 자리가 바뀔까 =====
+  const OBJ = [
+    { k: 'dog', n: '강아지', e: '🐕', x0: 1, v: 2, y: 150, flip: 1 }, { k: 'ball', n: '공', e: '⚽', x0: 4, v: 1, y: 222, fs: 22 }, { k: 'bird', n: '새', e: '🐦', x0: 18, v: -3, y: 62 },
+    { k: 'tree', n: '나무', e: '🌳', x0: 15.5, v: 0, y: 176, fs: 54 }, { k: 'cat', n: '잠자는 고양이', e: '🐈', x0: 12.5, v: 0, y: 226, fs: 26 }
+  ];
+  function fieldSvg(t, sel, ghost) {
+    const W = 620, H = 290, X = m => 40 + m * 27;
+    let s = BG(W, H, GR) + `<line x1="40" y1="244" x2="580" y2="244" stroke="#5c7a4a" stroke-width="3"/>`;
+    for (let m = 0; m <= 20; m++) s += `<line x1="${X(m)}" y1="244" x2="${X(m)}" y2="${m % 5 ? 250 : 256}" stroke="#5c7a4a" stroke-width="2"/>` + (m % 5 ? '' : T(X(m), 274, m + ' m', 13, '#5c7a4a'));
+    OBJ.forEach(o => {
+      if (ghost && o.v && t > 0) s += `<g opacity=".28">${mov(o.e, X(o.x0), o.y, o.fs || 30, o.flip)}</g><line x1="${X(o.x0)}" y1="${o.y - 34}" x2="${f1(X(o.x0 + o.v * t))}" y2="${o.y - 34}" stroke="#e67e22" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+      s += mov(o.e, X(o.x0 + o.v * t), o.y, o.fs || 30, o.flip);
+      if (sel === o.k) s += `<circle cx="${f1(X(o.x0 + o.v * t))}" cy="${o.y - 12}" r="${(o.fs || 30) * .75}" fill="none" stroke="#f0a020" stroke-width="3"/>`;
+    });
+    return svg(W, H, s + T(560, 28, `⏱ ${t.toFixed(1)}초`, 18, '#445', 'end'));
+  }
+  function playMoved(el, update) {
+    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>시간: <b id="tn">0.0</b>초</span><input type="range" id="tr" min="0" max="5" step="0.1" value="0" style="width:260px"></div><div class="sx-row"><div id="fd" style="cursor:pointer"></div></div><p class="tip">시간 막대를 움직여 봐요. 흐린 그림은 처음 자리예요. 그다음 물체를 하나씩 눌러 봐요.</p>';
+    const fx = cheer(el), fd = $('#fd', el), S = { t5: false, mv: new Set(), st: new Set() };
+    const pr = predict($('#pp', el), '“운동했다”고 말할 수 있는 것은 어떤 것일까요?', ['시간이 지나면서 자리가 바뀐 것', '살아 있는 것', '다리나 바퀴가 있는 것']);
+    let t = 0, sel = null;
+    const draw = () => { fd.innerHTML = fieldSvg(t, sel, true); };
+    const send = () => update({ t5: S.t5, mv: S.mv.size, st: S.st.size });
+    $('#tr', el).oninput = e => { t = +e.target.value; $('#tn', el).textContent = t.toFixed(1); if (t >= 5) S.t5 = true; draw(); send(); };
+    fd.onclick = e => {
+      const r = fd.querySelector('svg').getBoundingClientRect(), x = (e.clientX - r.left) * 620 / r.width, y = (e.clientY - r.top) * 290 / r.height;
+      const q = OBJ.map(o => [Math.hypot(40 + (o.x0 + o.v * t) * 27 - x, o.y - 12 - y), o]).sort((a, b) => a[0] - b[0])[0];
+      if (q[0] > 42) return;
+      const o = q[1]; sel = o.k;
+      if (t < .5) fx.innerHTML = '먼저 시간 막대를 움직여 시간이 흐르게 해 봐요.';
+      else if (o.v) { S.mv.add(o.k); fx.innerHTML = `${eun(o.n)} ${t.toFixed(1)}초 동안 <b>${(Math.abs(o.v) * t).toFixed(1).replace('.0', '')} m</b> 이동했어요. 자리가 바뀌었으니 <b>운동했어요</b>.`; if (S.mv.size === 3) pr.reveal(0, '자리가 바뀐 강아지, 공, 새가 운동한 것이에요.'); }
+      else { S.st.add(o.k); fx.innerHTML = `${eun(o.n)} ${t.toFixed(1)}초가 지나도 <b>자리가 그대로</b>예요. 운동하지 않았어요.` + (o.k === 'cat' ? ' 살아 있어도 자리가 바뀌지 않으면 운동한 것이 아니에요.' : ''); }
+      draw(); send();
+    };
+    draw();
+  }
+
+  // ===== 활동 2: 같은 거리 달리기 =====
+  const SETS = [[['🐇', '토끼', 10], ['🐕', '강아지', 5], ['🦆', '오리', 2]], [['🐎', '말', 20], ['🐇', '토끼', 10], ['🐈', '고양이', 4]]];
+  const T100 = [[0, '출발'], [.25, '25 m'], [.5, '50 m'], [.75, '75 m'], [1, '100 m']];
+  const raceSvg = (set, t, sel) => trackSvg(set.map(r => ({ emo: r[0], name: r[1], x: Math.min(1, r[2] * t / 100), note: r[2] * t >= 100 ? `${100 / r[2]}초` : '' })), T100, { finish: 1, sel });
+  function playRace(el, update) {
+    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><button data-a="go">▶ 출발!</button><button data-a="sw">선수 바꾸기</button></div><div class="sx-row"><div id="rc" style="cursor:pointer"></div></div><p class="tip">모두 100 m를 달려요. 경주가 끝나면 가장 빠른 선수를 눌러 봐요.</p>';
+    const fx = cheer(el), rc = $('#rc', el), S = { ran: 0, pick: false, sets: new Set() };
+    const pr = predict($('#pp', el), '같은 100 m를 달렸어요. 걸린 시간이 가장 짧은 선수는…', ['가장 빨라요', '가장 느려요', '빠른지 알 수 없어요']);
+    let si = 0, t = 0, busy = false, done = false, sel = -1;
+    const draw = () => { rc.innerHTML = raceSvg(SETS[si], t, sel); };
+    const send = () => update({ ran: S.ran, pick: S.pick, sets: S.sets.size });
+    $('button[data-a="sw"]', el).onclick = () => { if (busy) return; si = 1 - si; t = 0; done = false; sel = -1; fx.innerHTML = ''; draw(); };
+    $('button[data-a="go"]', el).onclick = async () => {
+      if (busy) return;
+      busy = true; done = false; sel = -1; const tm = 100 / Math.min(...SETS[si].map(r => r[2]));
+      fx.innerHTML = '달려라, 달려!';
+      await tween(el, 6000, k => { t = k * tm; draw(); });
+      busy = false; if (!el.isConnected) return;
+      t = tm; done = true; S.ran++; S.sets.add(si); draw();
+      fx.innerHTML = '모두 들어왔어요! 걸린 시간을 보고 <b>가장 빠른 선수</b>를 눌러 봐요.'; send();
+    };
+    rc.onclick = e => {
+      const i = laneAt(rc, e, 3);
+      if (i < 0 || !done) return;
+      sel = i; const r = SETS[si][i], best = Math.max(...SETS[si].map(q => q[2]));
+      if (r[2] === best) { S.pick = true; fx.innerHTML = `맞아요! ${eun(r[1])} ${100 / r[2]}초로, <b>걸린 시간이 가장 짧아요</b>. 같은 거리에서는 시간이 짧을수록 빨라요.`; pr.reveal(0, '같은 거리에서는 걸린 시간이 짧을수록 빨라요.'); }
+      else fx.innerHTML = `${eun(r[1])} ${100 / r[2]}초가 걸렸어요. 더 짧은 시간에 들어온 선수가 있어요. 숫자가 크다고 빠른 것이 아니에요.`;
+      draw(); send();
+    };
+    draw();
+  }
+
+  // ===== 활동 3: 같은 시간 동안 가기 =====
+  const VEH = [['🚲', '자전거', 15], ['🚌', '버스', 60], ['🚂', '기차', 100]];
+  const T300 = [[0, '출발'], [1 / 3, '100 km'], [2 / 3, '200 km'], [1, '300 km']];
+  const timeSvg = (t, sel) => trackSvg(VEH.map(r => ({ emo: r[0], name: r[1], x: r[2] * t / 300, note: t > 0 ? `${r[2] * t} km` : '' })), T300, { sel });
+  function playTime(el, update) {
+    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>지난 시간: <b id="hn">0</b>시간</span><input type="range" id="hr" min="0" max="3" step="0.5" value="0" style="width:240px"></div><div class="sx-row"><div id="tm" style="cursor:pointer"></div></div><p class="tip">세 탈것이 같은 때에 출발했어요. 시간 막대를 움직이고, 가장 빠른 탈것을 눌러 봐요.</p>';
+    const fx = cheer(el), tm = $('#tm', el), S = { t3: false, one: false, pick: false };
+    const pr = predict($('#pp', el), '같은 시간 동안 갔어요. 가장 멀리 간 탈것은…', ['가장 빨라요', '가장 느려요', '빠른지 알 수 없어요']);
+    let t = 0, sel = -1;
+    const draw = () => { tm.innerHTML = timeSvg(t, sel); };
+    const send = () => update(Object.assign({}, S));
+    $('#hr', el).oninput = e => {
+      t = +e.target.value; $('#hn', el).textContent = t;
+      if (t === 3) S.t3 = true;
+      if (t === 1) { S.one = true; fx.innerHTML = '딱 <b>1시간</b> 동안 간 거리: 자전거 15 km, 버스 60 km, 기차 100 km. 이 수를 잘 기억해 둬요!'; }
+      else if (t > 0) fx.innerHTML = `${t}시간 동안 자전거 ${15 * t} km, 버스 ${60 * t} km, 기차 ${100 * t} km를 갔어요.`;
+      draw(); send();
+    };
+    tm.onclick = e => {
+      const i = laneAt(tm, e, 3);
+      if (i < 0) return;
+      if (t === 0) { fx.innerHTML = '먼저 시간 막대를 움직여 봐요.'; return; }
+      sel = i;
+      if (i === 2) { S.pick = true; fx.innerHTML = `맞아요! 같은 ${t}시간 동안 기차가 <b>가장 멀리</b> 갔어요. 같은 시간에서는 멀리 갈수록 빨라요.`; pr.reveal(0, '같은 시간에서는 이동 거리가 길수록 빨라요.'); }
+      else fx.innerHTML = `${eun(VEH[i][1])} ${t}시간 동안 ${VEH[i][2] * t} km를 갔어요. 같은 시간에 더 멀리 간 탈것이 있어요.`;
+      draw(); send();
+    };
+    draw();
+  }
+
+  // ===== 활동 4: 1초 동안 간 거리로 맞추기 =====
+  const TS = [2, 3, 4, 6], T96 = [[0, '출발'], [.25, '24 m'], [.5, '48 m'], [.75, '72 m'], [1, '96 m']];
+  const RUN = [['🐇', '토끼'], ['🐕', '강아지']];
+  function speedSvg(d, t, T, done) {   // T: 지난 시간(초)
+    return trackSvg(RUN.map((r, i) => {
+      const sec = Math.min(T, t[i]), marks = [];
+      for (let j = 1; j <= Math.floor(sec + 1e-6); j++) marks.push(d[i] / t[i] * j / 96);
+      return { emo: r[0], name: r[1], x: d[i] * sec / t[i] / 96, marks, note: done ? `1초에 ${d[i] / t[i]} m` : T >= t[i] ? `${t[i]}초에 ${d[i]} m` : '' };
+    }), T96);
+  }
+  function playSpeed(el, update) {
+    const row = i => `<span>${RUN[i][0]} ${RUN[i][1]}:</span><button data-d="${i}:-12">−</button><b id="d${i}"></b><button data-d="${i}:12">＋</button><span>&nbsp;</span><button data-t="${i}:-1">−</button><b id="t${i}"></b><button data-t="${i}:1">＋</button>`;
+    el.innerHTML = STYLE + `<div id="pp"></div><div class="sx-btns">${row(0)}</div><div class="sx-btns">${row(1)}</div><div class="sx-btns"><button data-a="go">▶ 달리기</button></div><div class="sx-row"><div id="sp"></div></div>` +
+      '<table class="sx-tb"><tr><th>선수</th><th>이동 거리</th><th>걸린 시간</th><th>1초 동안 간 거리</th></tr><tr><td>🐇 토끼</td><td id="a0"></td><td id="b0"></td><td id="c0">?</td></tr><tr><td>🐕 강아지</td><td id="a1"></td><td id="b1"></td><td id="c1">?</td></tr></table><p class="tip">발자국 🐾 은 1초마다 하나씩 찍혀요.</p>';
+    const fx = cheer(el), sp = $('#sp', el), S = { ran: 0, both: false, trick: false };
+    const pr = predict($('#pp', el), '달린 거리도, 걸린 시간도 서로 달라요. 무엇으로 빠르기를 견줄까요?', ['똑같이 1초 동안 간 거리로', '달린 거리만으로', '걸린 시간만으로']);
+    const d = [48, 24], ti = [2, 1];
+    let T = 0, done = false, busy = false;
+    const t = () => ti.map(i => TS[i]);
+    const draw = () => {
+      sp.innerHTML = speedSvg(d, t(), T, done);
+      [0, 1].forEach(i => { $('#d' + i, el).textContent = d[i] + ' m'; $('#t' + i, el).textContent = t()[i] + '초'; $('#a' + i, el).textContent = d[i] + ' m'; $('#b' + i, el).textContent = t()[i] + '초'; $('#c' + i, el).innerHTML = done ? `${d[i]} ÷ ${t()[i]} = <b>${d[i] / t()[i]} m</b>` : '?'; });
+    };
+    const reset = () => { T = 0; done = false; fx.innerHTML = ''; draw(); };
+    el.querySelectorAll('button[data-d]').forEach(b => b.onclick = () => { if (busy) return; const [i, v] = b.dataset.d.split(':'); d[+i] = clamp(d[+i] + +v, 12, 96); reset(); });
+    el.querySelectorAll('button[data-t]').forEach(b => b.onclick = () => { if (busy) return; const [i, v] = b.dataset.t.split(':'); ti[+i] = clamp(ti[+i] + +v, 0, 3); reset(); });
+    $('button[data-a="go"]', el).onclick = async () => {
+      if (busy) return;
+      busy = true; done = false; const tt = t(), mx = Math.max(...tt);
+      await tween(el, mx * 800, k => { T = k * mx; draw(); });
+      busy = false; if (!el.isConnected) return;
+      T = mx; done = true; S.ran++; draw();
+      const v = [d[0] / tt[0], d[1] / tt[1]];
+      fx.innerHTML = v[0] === v[1] ? `둘 다 1초에 ${v[0]} m씩 갔어요. <b>빠르기가 같아요</b>!` : `1초 동안 토끼는 ${v[0]} m, 강아지는 ${v[1]} m를 갔어요. <b>${v[0] > v[1] ? '토끼' : '강아지'}</b>가 더 빨라요.`;
+      if (d[0] !== d[1] && tt[0] !== tt[1]) { S.both = true; pr.reveal(0, '똑같이 1초 동안 간 거리로 맞추면 견줄 수 있어요.'); }
+      if ((d[0] < d[1] && v[0] > v[1]) || (d[1] < d[0] && v[1] > v[0])) S.trick = true;
+      update(Object.assign({}, S));
+    };
+    draw();
+  }
+
+  // ===== 활동 5: 빨리 달릴수록 멈추기 어려워요 =====
+  // 멈출 때까지 가는 거리(m): 가상 실험의 어림값 (마른 길 / 젖은 길)
+  const STOP = { 30: [13, 16], 50: [28, 35], 70: [46, 60] };
+  function brakeSvg(o) {   // o: x 자동차 자리(m, 브레이크 선이 0), wet, v, stopped, ball(0~1)
+    const W = 620, H = 220, X = m => 110 + m * 8, cross = X(20);
+    let s = BG(W, H, o.wet ? '#dfe7ee' : GR) + `<rect x="0" y="96" width="${W}" height="78" fill="${o.wet ? '#5d6b7a' : '#7b8794'}"/>`;
+    for (let i = 0; i < 5; i++) s += `<rect x="${cross + i * 9}" y="100" width="5" height="70" fill="#fff"/>`;
+    s += `<line x1="${X(0)}" y1="90" x2="${X(0)}" y2="180" stroke="#ffd54a" stroke-width="3" stroke-dasharray="6 5"/>` + T(X(0), 82, '여기서 브레이크!', 13, '#8a6d1a') + T(cross + 20, 82, '횡단보도', 13, '#445') + T(cross + 20, 62, '🐥', 24);
+    for (let m = 0; m <= 60; m += 10) s += `<line x1="${X(m)}" y1="174" x2="${X(m)}" y2="184" stroke="#445" stroke-width="2"/>` + T(X(m), 200, m + ' m', 12, '#445');
+    if (o.wet) for (let i = 0; i < 16; i++) s += `<line x1="${(i * 41) % W}" y1="${10 + (i * 17) % 60}" x2="${(i * 41) % W - 4}" y2="${24 + (i * 17) % 60}" stroke="#6fa8dc" stroke-width="2"/>`;
+    if (o.ball) s += `<circle cx="${X(0) + 6}" cy="${f1(84 + o.ball * 40)}" r="7" fill="#e2574c"/>`;
+    if (o.stopped) s += `<line x1="${X(0)}" y1="150" x2="${f1(X(o.x))}" y2="150" stroke="#ffd54a" stroke-width="4"/>` + T(X(o.x / 2), 143, `${o.x} m`, 15, '#fff');
+    s += mov('🚗', X(o.x) - 22, 138, 40);
+    return svg(W, H, s + T(14, 26, `속력: 시속 ${o.v} km${o.wet ? ' · 비 오는 날' : ''}`, 16, '#445', 'start'));
+  }
+  function playBrake(el, update) {
+    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>속력:</span><button data-v="30" class="on">시속 30 km</button><button data-v="50">시속 50 km</button><button data-v="70">시속 70 km</button><button data-a="wet">🌧 비 오는 날</button><button data-a="go">▶ 출발</button></div><div class="sx-row"><div id="bk"></div></div><p class="tip">공이 굴러 나오면 운전하는 곰 아저씨가 노란 선에서 브레이크를 밟아요. 거리는 가상 실험의 어림값이에요.</p><div class="sx-box" id="rec"></div>';
+    const fx = cheer(el), bk = $('#bk', el), S = { safe: false, fast: false, wet: false }, rec = {};
+    const pr = predict($('#pp', el), '속력이 빨라지면, 브레이크를 밟고 나서 멈출 때까지 가는 거리는?', ['더 길어져요', '더 짧아져요', '똑같아요']);
+    let v = 30, wet = false, busy = false, st = { x: -12, v, wet };
+    const draw = () => { bk.innerHTML = brakeSvg(st); };
+    const reset = () => { st = { x: -12, v, wet }; fx.innerHTML = ''; draw(); };
+    el.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => { if (busy) return; v = +b.dataset.v; el.querySelectorAll('button[data-v]').forEach(x => x.classList.toggle('on', x === b)); reset(); });
+    $('button[data-a="wet"]', el).onclick = e => { if (busy) return; wet = !wet; e.target.classList.toggle('on', wet); reset(); };
+    $('button[data-a="go"]', el).onclick = async () => {
+      if (busy) return;
+      busy = true; const d = STOP[v][wet ? 1 : 0], sp = v / 3.6 * 2.2;   // 화면에서 1초에 가는 거리(m)
+      await tween(el, 12 / sp * 1000, k => { st = { x: -12 + 12 * k, v, wet, ball: k }; draw(); });
+      await tween(el, 2 * d / sp * 1000, k => { st = { x: d * (1 - (1 - k) * (1 - k)), v, wet, ball: 1 }; draw(); });
+      busy = false; if (!el.isConnected) return;
+      st = { x: d, v, wet, ball: 1, stopped: true }; draw();
+      rec[(wet ? '비 오는 날 ' : '') + '시속 ' + v + ' km'] = d;
+      $('#rec', el).innerHTML = Object.keys(rec).map(k => `${k} → <b>${rec[k]} m</b>`).join(' &nbsp;|&nbsp; ');
+      fx.innerHTML = d < 20 ? `${d} m를 더 가서 횡단보도 <b>앞에서</b> 멈췄어요. 휴, 다행이에요!` : `${d} m나 더 가서 횡단보도를 <b>지나서야</b> 멈췄어요. 병아리가 깜짝 놀랐어요!`;
+      if (v === 30 && d < 20) S.safe = true;
+      if (v > 30) { S.fast = true; pr.reveal(0, '속력이 클수록 멈출 때까지 훨씬 더 멀리 가요.'); }
+      if (wet) S.wet = true;
+      update(Object.assign({}, S));
+    };
+    draw();
+  }
+
+  const activities = [
+    { title: '시간이 흐르는 동안 어떤 물체의 자리가 바뀌는지 살펴봐요.', play: playMoved,
+      missions: [
+        { text: '시간을 5초까지 흘려 보기', test: s => s.t5 },
+        { text: '운동한 물체 셋을 모두 눌러 보기', test: s => s.mv >= 3 },
+        { text: '운동하지 않은 물체도 눌러 보기', test: s => s.st >= 1 }
+      ] },
+    { title: '100 m 달리기! 누가 가장 빠를까요?', play: playRace,
+      missions: [
+        { text: '출발시켜 끝까지 지켜보기', test: s => s.ran >= 1 },
+        { text: '걸린 시간을 보고 가장 빠른 선수 누르기', test: s => s.pick },
+        { text: '선수를 바꿔 한 번 더 달리기', test: s => s.sets >= 2 }
+      ] },
+    { title: '같은 시간 동안 누가 가장 멀리 갈까요?', play: playTime,
+      missions: [
+        { text: '시간을 3시간까지 흘려 보기', test: s => s.t3 },
+        { text: '가장 빠른 탈것 누르기', test: s => s.pick },
+        { text: '딱 1시간일 때 간 거리 살펴보기', test: s => s.one }
+      ] },
+    { title: '달린 거리도 걸린 시간도 다를 때는 어떻게 견줄까요?', play: playSpeed,
+      missions: [
+        { text: '달리게 해서 1초 동안 간 거리 알아보기', test: s => s.ran >= 1 },
+        { text: '거리도 시간도 서로 다르게 놓고 견주기', test: s => s.both },
+        { text: '더 짧은 거리를 달렸는데 더 빠른 선수 만들기', test: s => s.trick }
+      ] },
+    { title: '속력을 바꿔 가며 자동차가 어디에서 멈추는지 봐요.', play: playBrake,
+      missions: [
+        { text: '시속 30 km로 달려 횡단보도 앞에서 멈추기', test: s => s.safe },
+        { text: '더 빠른 속력으로도 해 보기', test: s => s.fast },
+        { text: '비 오는 날로 바꿔 해 보기', test: s => s.wet }
+      ] }
+  ];
+
+  // ===== ① 보기 =====
+  const loopScene = (ms, fn, rest) => async el => {
+    const b = box(el);
+    while (el.isConnected) {
+      if (!await tween(el, ms, k => { b.innerHTML = fn(k); })) return;
+      await wait(rest || 1500); if (!el.isConnected) return;
+    }
+  };
+  const card = (t, sub) => `<div style="background:var(--soft);border-radius:18px;padding:18px 26px;font-size:26px;font-weight:900;text-align:center;color:#234">${t}${sub ? `<div style="font-size:17px;font-weight:700;margin-top:8px;color:#456">${sub}</div>` : ''}</div>`;
+  const scenes = [
+    { say: '동물 마을 운동회 날이에요! 강아지가 달려요. 1초, 2초, 3초… 시간이 지나면서 강아지의 <b>자리가 바뀌어요</b>. 나무와 잠자는 고양이는 그대로예요.',
+      init: loopScene(5000, k => fieldSvg(Math.round(k * 50) / 10, null, true)) },
+    { say: '시간이 지나면서 물체의 자리가 바뀌는 것을 <b>운동</b>이라고 해요. 운동은 <b>걸린 시간</b>과 <b>이동 거리</b>로 나타내요. “강아지는 3초 동안 6 m 이동했어요.”',
+      check: { q: '“운동했다”고 말할 수 있는 것은?', a: ['3초 동안 6 m를 간 강아지', '3초 동안 제자리에 서 있는 나무', '3초 동안 꼼짝 않고 잔 고양이'], hint: '시간이 지나는 동안 자리가 바뀐 것은 어느 것인가요?' },
+      vis: fieldSvg(3, 'dog', true) },
+    { say: '100 m 달리기! 모두 <b>같은 거리</b>를 달리면 <b>걸린 시간이 짧을수록</b> 빨라요. 심판 부엉이가 시간을 재요.',
+      init: loopScene(5500, k => raceSvg(SETS[0], k * 50, -1)) },
+    { say: '이번에는 세 탈것이 <b>같은 시간</b> 동안 갔어요. 같은 시간 동안에는 <b>더 멀리 간 쪽</b>이 빨라요.',
+      check: { q: '모두 10초 동안 달렸어요. 누가 가장 빠를까요?', a: ['가장 먼 거리를 간 선수', '가장 짧은 거리를 간 선수', '몸집이 가장 큰 선수'], hint: '같은 3시간 동안 기차와 자전거 가운데 어느 쪽이 멀리 갔나요?' },
+      init: loopScene(5000, k => timeSvg(Math.round(k * 6) / 2, -1)) },
+    { say: '토끼는 4초에 48 m, 강아지는 3초에 30 m를 달렸어요. 거리도 시간도 다르면 헷갈려요. 이럴 때는 똑같이 <b>1초 동안 간 거리</b>로 맞춰서 견줘요.',
+      init: loopScene(4500, k => speedSvg([48, 30], [4, 3], k * 4.4, k > .95)) },
+    { say: '1초(또는 1시간) 동안 이동한 거리를 <b>속력</b>이라고 해요.<br><b>속력 = 이동 거리 ÷ 걸린 시간</b>',
+      check: { q: '4초 동안 20 m를 이동한 오리는 1초 동안 몇 m를 간 셈일까요?', a: ['5 m', '80 m', '24 m'], hint: '20 m를 4초로 똑같이 나누면 1초에 간 거리가 나와요.' },
+      vis: card('속력 = 이동 거리 ÷ 걸린 시간', '토끼: 48 m ÷ 4초 = 1초에 12 m &nbsp;·&nbsp; 강아지: 30 m ÷ 3초 = 1초에 10 m') },
+    { say: '속력이 큰 물체는 <b>바로 멈추지 못해요</b>. 그래서 학교 앞 <b>어린이 보호구역</b>에서는 자동차가 시속 30 km보다 느리게 다녀야 해요.',
+      init: loopScene(4000, k => { const d = 28, a = Math.min(1, k / .3), b = clamp((k - .3) / .6, 0, 1); return brakeSvg({ x: k < .3 ? -12 + 12 * a : d * (1 - (1 - b) * (1 - b)), v: 50, ball: a, stopped: b >= 1 }); }, 2000) }
+  ];
+
+  // ===== 문제 =====
+  const BANK = {
+    sayq: [
+      { lv: [1], q: '물체의 운동을 나타내려면 무엇과 무엇을 말해야 할까요?', ok: '걸린 시간과 이동 거리',
+        w: [['물체의 색과 크기', '색과 크기로는 얼마나 움직였는지 알 수 없어요. “강아지는 3초 동안 6 m 이동했어요.”를 떠올려요.'], ['물체의 이름과 무게', '무게로는 얼마나 움직였는지 알 수 없어요. “강아지는 3초 동안 6 m 이동했어요.”를 떠올려요.']] },
+      { lv: [1, 2], q: '운동을 <b>바르게</b> 나타낸 말은 어느 것일까요?', ok: '자전거는 10초 동안 50 m 이동했어요',
+        w: [['자전거는 아주 멋지게 달렸어요', '얼마 동안, 얼마나 갔는지가 없어요.'], ['자전거는 50 m 이동했어요', '걸린 시간이 빠졌어요. 1초 동안인지 1시간 동안인지 알 수 없어요.']] },
+      { lv: [2], q: '다음 가운데 <b>운동하지 않은</b> 것은?', ok: '1분 동안 신호등 앞에 멈춰 서 있는 버스',
+        w: [['1분 동안 500 m를 간 버스', '자리가 500 m나 바뀌었어요.'], ['1분 동안 2 m를 기어간 달팽이', '느려도 자리가 바뀌었으면 운동한 거예요.']] },
+      { lv: [2, 3], q: '달팽이가 1시간 동안 3 m를 기어갔어요. 달팽이는 운동했을까요?', ok: '네, 자리가 바뀌었으니 운동했어요',
+        w: [['아니요, 너무 느려서 운동이 아니에요', '빠르기는 상관없어요. 시간이 지나면서 자리가 바뀌었나요?'], ['아니요, 다리가 없어서 운동이 아니에요', '다리나 바퀴가 없어도 돼요. 공도 굴러가면 운동한 거예요.']] },
+      { lv: [3], q: '“거북은 20초 동안 4 m 이동했어요.” 이 말에서 <b>걸린 시간</b>은 무엇일까요?', ok: '20초',
+        w: [['4 m', '4 m는 이동 거리예요. “~ 동안”이 붙은 것을 찾아요.'], ['5초', '나눌 필요 없어요. 문장에 그대로 적혀 있어요.']] }
+    ],
+    unitq: [
+      { lv: [1], q: '<b>5 m/s</b> 는 어떻게 읽을까요?', ok: '초속 오 미터 (오 미터 매 초)',
+        w: [['오 미터', '시간이 빠졌어요. / 뒤의 s 는 무엇을 뜻했나요?'], ['시속 오 미터', '시속은 1시간 동안이에요. s 는 “초”예요.']] },
+      { lv: [1, 2], q: '<b>60 km/h</b> 는 무슨 뜻일까요?', ok: '1시간 동안 60 km를 가는 빠르기',
+        w: [['1초 동안 60 km를 가는 빠르기', 'h 는 “시간”이에요. 1초는 s 로 써요.'], ['60시간 동안 1 km를 가는 빠르기', '/ 앞이 거리, 뒤가 시간이에요. 1시간 동안 간 거리를 말해요.']] },
+      { lv: [2, 3], q: '속력은 어떻게 구할까요?', ok: '이동 거리 ÷ 걸린 시간',
+        w: [['걸린 시간 ÷ 이동 거리', '거꾸로예요. 단위 m/s 를 봐요. 앞이 거리(m), 뒤가 시간(s)이에요.'], ['이동 거리 × 걸린 시간', '곱하면 오래 걸릴수록 빠르다는 이상한 결과가 나와요. 1초 동안 간 거리로 맞추려면?']] },
+      { lv: [3], q: '태풍이 <b>시속 20 km</b>로 다가오고 있어요. 100 km 떨어진 우리 마을까지 오는 데 얼마나 걸릴까요?', ok: '5시간',
+        w: [['20시간', '1시간에 20 km씩 와요. 100 km는 20 km가 몇 번인가요?'], ['2000시간', '곱하는 것이 아니에요. 1시간에 20 km씩 오면 100 km는 몇 시간인가요?']] }
+    ],
+    stopq: [
+      { lv: [1], q: '빠르게 달리는 자동차가 위험한 까닭은?', ok: '브레이크를 밟아도 바로 멈추지 못해서',
+        w: [['엔진 소리가 커서', '소리 때문이 아니에요. 빠른 자동차는 어디에서 멈췄나요?'], ['자동차가 더 무거워져서', '빨리 달린다고 무게가 달라지지는 않아요. 빠른 자동차는 어디에서 멈췄나요?']] },
+      { lv: [1, 2], q: '같은 자동차가 같은 곳에서 브레이크를 밟았어요. <b>더 멀리 가서</b> 멈추는 쪽은?', ok: '시속 60 km로 달리던 자동차',
+        w: [['시속 30 km로 달리던 자동차', '실험에서 속력이 클 때와 작을 때, 어느 쪽이 더 멀리 갔나요?'], ['둘 다 똑같아요', '속력을 바꿀 때마다 멈춘 자리가 달랐어요.']] },
+      { lv: [2], q: '학교 앞 어린이 보호구역에서 자동차가 천천히 다녀야 하는 까닭은?', ok: '갑자기 어린이가 나타나도 금방 멈출 수 있어서',
+        w: [['기름을 아끼려고', '기름 때문이 아니에요. 느리게 달리던 자동차는 횡단보도의 어느 쪽에서 멈췄나요?'], ['어린이가 자동차를 구경하라고', '구경 때문이 아니에요. 느리게 달리던 자동차는 횡단보도의 어느 쪽에서 멈췄나요?']] },
+      { lv: [2, 3], q: '비 오는 날 자동차가 더 천천히 달려야 하는 까닭은?', ok: '길이 미끄러워서 멈출 때까지 더 멀리 가니까',
+        w: [['비가 자동차를 밀어 줘서 빨라지니까', '비가 차를 밀지는 않아요. 젖은 길에서 멈춘 거리는 어땠나요?'], ['빗소리가 시끄러우니까', '소리 때문이 아니에요. 젖은 길에서 멈춘 거리는 어땠나요?']] },
+      { lv: [3], q: '자동차에서 안전띠를 매는 까닭은?', ok: '차가 갑자기 멈출 때 몸이 앞으로 튀어 나가는 것을 막으려고',
+        w: [['자동차가 더 빨리 달리게 하려고', '안전띠는 속력을 바꾸지 못해요. 빠르게 가던 것은 바로 멈추지 못한다는 것을 떠올려요.'], ['의자가 떨어지지 않게 하려고', '의자는 차에 붙어 있어요. 차가 갑자기 멈추면 함께 달리던 내 몸은 어떻게 될까요?']] }
+    ]
+  };
+  const SOL = {
+    sayq: '시간이 지나면서 물체의 자리가 바뀌는 것이 <b>운동</b>이에요. 운동은 <b>걸린 시간</b>과 <b>이동 거리</b>로 나타내요. “(무엇)은 (몇 초) 동안 (몇 m) 이동했어요.”',
+    unitq: '<b>속력 = 이동 거리 ÷ 걸린 시간</b>. m/s 는 1초 동안 간 거리(초속), km/h 는 1시간 동안 간 거리(시속)예요. / 앞이 거리, 뒤가 시간이에요.',
+    stopq: '속력이 클수록 브레이크를 밟아도 <b>더 멀리 가서야</b> 멈춰요. 길이 젖으면 더 멀리 가요. 그래서 학교 앞에서는 천천히 달리고, 안전띠를 매요.'
+  };
+  const RUNNERS = [['🐇', '토끼'], ['🐕', '강아지'], ['🐈', '고양이'], ['🦆', '오리'], ['🐎', '말'], ['🐿️', '다람쥐'], ['🦊', '여우'], ['🐖', '돼지']];
+  const recTable = (rs, head, unit) => `<table class="sx-tb"><tr><th>선수</th>${rs.map(r => `<td>${r[0]} ${r[1]}</td>`).join('')}</tr><tr><th>${head}</th>${rs.map(r => `<td>${r[2]}${unit}</td>`).join('')}</tr></table>`;
+  const distinct = (n, lo, hi, step = 1) => R.shuffle(Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step)).slice(0, n);
+  const MOVERS = [['🐕', '강아지'], ['🐈', '고양이'], ['🐢', '거북'], ['🚗', '자동차'], ['🚲', '자전거'], ['🐦', '새'], ['⚽', '공']], FIXED = [['🌳', '나무'], ['🏠', '집'], ['🪨', '바위'], ['🪑', '의자']];
+  const SAFE = {
+    y: ['길을 건너기 전에 멈춰서 양쪽을 살펴요', '횡단보도에서는 자전거에서 내려 끌고 가요', '자동차가 멈춘 것을 보고 나서 건너요', '자전거를 탈 때 안전모를 써요', '버스가 완전히 멈춘 뒤에 자리에서 일어나요', '복도와 계단에서는 걸어 다녀요'],
+    n: [['초록불이 깜빡이면 빨리 뛰어서 건너요', '뛰다가 넘어질 수 있고, 건너는 사이에 불이 바뀌어요. 달려오던 자동차는 바로 멈출 수 있을까요?'], ['자동차가 멀리 보이면 얼른 뛰어서 건너요', '빠른 자동차는 눈 깜짝할 사이에 다가와요. 그리고 바로 멈추지 못해요.'], ['공이 찻길로 굴러가면 바로 뛰어가 주워요', '갑자기 뛰어들면 운전하는 사람이 브레이크를 밟아도 자동차는 한참 더 가요.'], ['세워 둔 자동차 사이에서 갑자기 뛰어나가요', '운전하는 사람이 미리 볼 수 없어요. 달리던 자동차는 바로 멈추지 못해요.']]
+  };
+
+  function make(type, level) {
+    const lv = level || 2;
+    switch (type) {
+      case 'sayq': case 'unitq': case 'stopq': return bankQ(BANK, SOL, type, lv);
+      case 'moved': {
+        const nm = lv === 1 ? 1 : 2, ns = lv === 1 ? 1 : lv === 2 ? 1 : 2, nf = 1, sec = R.int(2, 6);
+        const pool = R.shuffle(MOVERS), movers = pool.slice(0, nm), still = pool.slice(nm, nm + ns), fixed = R.shuffle(FIXED).slice(0, nf);
+        const objs = R.shuffle(movers.map((m, i) => { const step = lv === 3 && i === 0 ? 1 : R.int(lv === 1 ? 4 : 2, 5), a = R.int(0, 9 - step), fw = R.int(0, 1); return { e: m[0], n: m[1], a: fw ? a : a + step, b: fw ? a + step : a, mv: 1 }; })
+          .concat(still.concat(fixed).map(m => { const a = R.int(0, 9); return { e: m[0], n: m[1], a, b: a, mv: 0 }; })));
+        const W = 320, H = 30 + objs.length * 40;
+        const pic = (second, mark) => { let s = BG(W, H, GR); for (let c = 0; c < 10; c++) s += `<line x1="${34 + c * 28}" y1="6" x2="${34 + c * 28}" y2="${H - 22}" stroke="#b9d3a8" stroke-width="1.5"/>` + T(34 + c * 28, H - 7, c, 12, '#5c7a4a'); objs.forEach((o, i) => { const x = 34 + (second ? o.b : o.a) * 28, y = 36 + i * 40; s += mov(o.e, x, y, 24, 0) + (mark && o.mv ? `<circle cx="${x}" cy="${y - 9}" r="17" fill="none" stroke="#e67e22" stroke-width="3"/>` : ''); }); return svg(W, H, s); };
+        const head = m => `<div class="sx-row"><figure>${pic(false, m)}<figcaption>처음</figcaption></figure><figure>${pic(true, m)}<figcaption>${sec}초 뒤</figcaption></figure></div>`;
+        const good = objs.filter(o => o.mv).map(o => o.n), items = objs.map(o => ({ key: o.n, emo: o.e, name: o.n }));
+        const judge = sel => {
+          if (sameSet(sel, good)) return { ok: true };
+          const x = sel.find(k => !good.includes(k));
+          if (x) return { ok: false, msg: `두 그림에서 ${x}의 자리를 견줘 봐요. 세로줄 몇 번에 있나요? 움직일 수 있는 것이라도 <b>자리가 그대로</b>면 운동한 것이 아니에요.` };
+          return { ok: false, msg: '아직 덜 골랐어요. 조금만 자리가 바뀌어도 운동한 거예요. 세로줄 번호에 맞춰 하나씩 견줘 봐요.' };
+        };
+        return {
+          type, judge, data: { good },
+          prompt: `운동회장을 ${sec}초 사이를 두고 그렸어요. ${sec}초 동안 <b>운동한 것</b>을 ${good.length > 1 ? '모두 ' : ''}눌러 보세요.`,
+          solution: `시간이 지나면서 <b>자리가 바뀐 것</b>이 운동한 것이에요 → <b>${good.join(', ')}</b>${head(true)}`,
+          custom: (el, submit) => withBtn(el, w => tapPick(w, items, false, head(false)), b => { if (!b.sel.length) return '운동한 것을 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, 'moved', r.msg); })
+        };
+      }
+      case 'sameD': case 'sameT': {
+        const D = type === 'sameD', n = lv === 1 ? 3 : 4, slow = lv === 3 && R.int(0, 1) === 1;
+        const vals = D ? distinct(n, 14, 24) : distinct(n, 20, 80, 5), rs = R.shuffle(RUNNERS).slice(0, n).map((r, i) => [r[0], r[1], vals[i]]);
+        // 빠른 순서: 같은 거리면 시간이 짧은 것부터, 같은 시간이면 거리가 긴 것부터
+        const fast = rs.slice().sort((a, b) => D ? a[2] - b[2] : b[2] - a[2]).map(r => r[1]), want = slow ? fast.slice().reverse() : fast;
+        const table = recTable(rs, D ? '걸린 시간' : '이동 거리', D ? '초' : ' m');
+        const rule = D ? '같은 거리를 달릴 때는 <b>걸린 시간이 짧을수록</b> 빨라요.' : '같은 시간 동안에는 <b>이동 거리가 길수록</b> 빨라요.';
+        if (!D && lv === 1) {
+          const judge = k => k === fast[0] ? { ok: true } : { ok: false, msg: k === fast[n - 1] ? '가장 짧은 거리를 간 선수예요. 같은 시간 동안 가장 <b>멀리</b> 간 선수를 찾아요.' : '같은 시간 동안 더 멀리 간 선수가 있어요. 이동 거리를 다시 견줘 봐요.' };
+          return {
+            type, judge, data: { want: fast[0] },
+            prompt: table + '모두 <b>10초 동안</b> 달렸어요. <b>가장 빠른</b> 선수를 눌러 보세요.',
+            solution: `${rule} → <b>${fast[0]}</b>`,
+            custom: (el, submit) => withBtn(el, w => tapPick(w, rs.map(r => ({ key: r[1], emo: r[0], name: r[1] })), true), b => { if (!b.sel.length) return '선수를 눌러 골라요.'; const r = judge(b.sel[0]); submit(r.ok, type, r.msg); })
+          };
+        }
+        const judge = seq => {
+          if (seq.join() === want.join()) return { ok: true };
+          if (seq.join() === want.slice().reverse().join()) return { ok: false, msg: D ? `거꾸로예요. 같은 거리를 달릴 때, 시간이 <b>오래</b> 걸린 선수는 빠른 걸까요, 느린 걸까요? 숫자가 크다고 빠른 것이 아니에요.` : `거꾸로예요. 같은 시간 동안 <b>멀리</b> 간 선수는 빠른 걸까요, 느린 걸까요?` };
+          return { ok: false, msg: `표의 수를 하나씩 견줘 봐요. ${D ? '시간이 짧은 선수가 빠른 선수예요.' : '멀리 간 선수가 빠른 선수예요.'}` };
+        };
+        return {
+          type, judge, data: { want },
+          prompt: table + (D ? '모두 <b>100 m</b>를 달린 기록이에요. ' : '모두 <b>10초 동안</b> 달린 기록이에요. ') + `<b>${slow ? '느린' : '빠른'} 선수부터</b> 차례로 눌러 보세요.`,
+          solution: `${rule}<br>${slow ? '느린' : '빠른'} 순서 → <b>${want.join(' → ')}</b>`,
+          custom: (el, submit) => withBtn(el, w => orderPick(w, rs.map(r => ({ key: r[1], html: `${r[0]} ${r[1]}` }))), b => { if (b.seq.length < n) return `선수 ${n}명을 모두 차례로 눌러요.`; const r = judge(b.seq); submit(r.ok, type, r.msg); })
+        };
+      }
+      case 'speed': {
+        const who = R.pick(lv === 2 ? [['🚌', '버스'], ['🚂', '기차'], ['🚗', '자동차'], ['🚢', '배']] : RUNNERS);
+        let prompt, ans, unit, solution, judge;
+        if (lv === 1) {
+          const v = R.int(2, 9), t = R.int(2, 6), d = v * t; ans = v; unit = 'm/s';
+          prompt = `${who[0]} ${iga(who[1])} <b>${t}초 동안 ${d} m</b>를 달렸어요. 속력은 얼마일까요? (1초 동안 간 거리)`;
+          solution = `속력 = 이동 거리 ÷ 걸린 시간 = ${d} ÷ ${t} = <b>${v} m/s</b>`;
+          judge = x => x === ans ? { ok: true } : { ok: false, msg: x === d * t ? '곱하면 안 돼요. 1초 동안 간 거리로 <b>똑같이 나눠야</b> 해요.' : x === d - t || x === d + t ? '더하거나 빼는 것이 아니에요. 이동 거리를 걸린 시간으로 똑같이 나눠 봐요.' : x === d ? `${d} m는 ${t}초 동안 간 거리예요. 1초 동안에는 얼마나 갔을까요?` : `${d} m를 ${t}초로 똑같이 나누면 1초 동안 간 거리예요.` };
+        } else if (lv === 2) {
+          const v = R.pick([20, 30, 40, 50, 60, 70, 80, 90]), t = R.int(2, 5), d = v * t; ans = v; unit = 'km/h';
+          prompt = `${who[0]} ${iga(who[1])} <b>${t}시간 동안 ${d} km</b>를 갔어요. 속력은 얼마일까요? (1시간 동안 간 거리)`;
+          solution = `속력 = 이동 거리 ÷ 걸린 시간 = ${d} ÷ ${t} = <b>${v} km/h</b> (시속 ${v} km)`;
+          judge = x => x === ans ? { ok: true } : { ok: false, msg: x === d * t ? '곱하면 안 돼요. 1시간 동안 간 거리로 <b>똑같이 나눠야</b> 해요.' : x === d ? `${d} km는 ${t}시간 동안 간 거리예요. 1시간 동안에는 얼마나 갔을까요?` : `${d} km를 ${t}시간으로 똑같이 나누면 1시간 동안 간 거리예요.` };
+        } else {
+          const v = R.int(3, 12), t = R.int(3, 9), d = v * t, askT = R.int(0, 1) === 1;
+          if (askT) {
+            ans = t; unit = '초'; prompt = `${who[0]} ${iga(who[1])} <b>${v} m/s</b>의 속력으로 <b>${d} m</b>를 달렸어요. 몇 초가 걸렸을까요?`;
+            solution = `1초에 ${v} m씩 가요. ${d} m는 ${v} m가 몇 번인지 세면 돼요. ${d} ÷ ${v} = <b>${t}초</b>`;
+            judge = x => x === ans ? { ok: true } : { ok: false, msg: x === d * v ? `곱하는 것이 아니에요. 1초에 ${v} m씩 가면 ${d} m는 몇 초일까요?` : `1초에 ${v} m씩 가요. ${v} m를 몇 번 가야 ${d} m가 될까요?` };
+          } else {
+            ans = d; unit = 'm'; prompt = `${who[0]} ${iga(who[1])} <b>${v} m/s</b>의 속력으로 <b>${t}초 동안</b> 달렸어요. 몇 m를 갔을까요?`;
+            solution = `1초에 ${v} m씩 ${t}초 동안 가요. ${v} × ${t} = <b>${d} m</b>`;
+            judge = x => x === ans ? { ok: true } : { ok: false, msg: x === v ? `${v} m는 1초 동안 간 거리예요. ${t}초 동안에는요?` : `${v} m/s 는 1초에 ${v} m씩 간다는 뜻이에요. ${t}초 동안이면 몇 번 가는 걸까요?` };
+          }
+        }
+        return { type, judge, data: { ans }, prompt, solution, custom: (el, submit) => withBtn(el, w => numIn(w, '', unit), b => { if (isNaN(b.v)) return '수를 써넣어요.'; const r = judge(b.v); submit(r.ok, 'speed', r.msg); }) };
+      }
+      case 'faster': {
+        const n = lv === 3 ? 3 : 2;
+        let rs;
+        do {
+          const vs = distinct(n, 3, 12), who = R.shuffle(RUNNERS).slice(0, n);
+          rs = vs.map((v, i) => { const t = R.int(2, 6); return { e: who[i][0], n: who[i][1], v, t, d: v * t }; });
+        } while (new Set(rs.map(r => r.t)).size < n || new Set(rs.map(r => r.d)).size < n || (lv >= 2 && rs.slice().sort((a, b) => b.v - a.v)[0].d >= Math.max(...rs.map(r => r.d))));
+        const best = rs.slice().sort((a, b) => b.v - a.v)[0], far = rs.slice().sort((a, b) => b.d - a.d)[0], quick = rs.slice().sort((a, b) => a.t - b.t)[0];
+        const table = `<table class="sx-tb"><tr><th>선수</th>${rs.map(r => `<td>${r.e} ${r.n}</td>`).join('')}</tr><tr><th>이동 거리</th>${rs.map(r => `<td>${r.d} m</td>`).join('')}</tr><tr><th>걸린 시간</th>${rs.map(r => `<td>${r.t}초</td>`).join('')}</tr></table>`;
+        const judge = k => k === best.n ? { ok: true } : { ok: false, msg: k === far.n ? '가장 멀리 갔지만 시간도 오래 걸렸어요. 선수마다 <b>1초 동안 간 거리</b>(거리 ÷ 시간)를 구해 견줘 봐요.' : k === quick.n ? '걸린 시간은 가장 짧지만 간 거리도 짧아요. 선수마다 <b>1초 동안 간 거리</b>(거리 ÷ 시간)를 구해 견줘 봐요.' : '선수마다 <b>1초 동안 간 거리</b>(거리 ÷ 시간)를 구해 견줘 봐요.' };
+        return {
+          type, judge, data: { best: best.n },
+          prompt: table + '달린 거리도 걸린 시간도 달라요. <b>가장 빠른</b> 선수를 눌러 보세요.',
+          solution: rs.map(r => `${r.n}: ${r.d} ÷ ${r.t} = ${r.v} m/s`).join('<br>') + `<br>1초 동안 가장 멀리 간 선수가 가장 빨라요 → <b>${best.n}</b>`,
+          custom: (el, submit) => withBtn(el, w => tapPick(w, rs.map(r => ({ key: r.n, emo: r.e, name: r.n })), true), b => { if (!b.sel.length) return '선수를 눌러 골라요.'; const r = judge(b.sel[0]); submit(r.ok, 'faster', r.msg); })
+        };
+      }
+      case 'safe': {
+        const ys = R.shuffle(SAFE.y).slice(0, lv === 1 ? 1 : lv === 2 ? 2 : 3), ns = R.shuffle(SAFE.n).slice(0, lv === 3 ? 3 : 2);
+        const items = R.shuffle(ys.concat(ns.map(x => x[0]))).map(t => ({ key: t, name: t }));
+        const judge = sel => {
+          if (sameSet(sel, ys)) return { ok: true };
+          const x = ns.find(k => sel.includes(k[0]));
+          if (x) return { ok: false, msg: `“${x[0]}” — ${x[1]}` };
+          return { ok: false, msg: '아직 덜 골랐어요. 안전한 행동이 더 있어요.' };
+        };
+        return {
+          type, judge, data: { ys },
+          prompt: `속력이 큰 것은 바로 멈추지 못해요. <b>안전한 행동</b>을 ${ys.length > 1 ? '모두 ' : ''}눌러 보세요.`,
+          solution: `달리던 자동차와 자전거는 바로 멈추지 못해요. 그래서 멈춰서 살피고, 천천히 다녀요 → <b>${ys.join(' / ')}</b>`,
+          custom: (el, submit) => withBtn(el, w => tapPick(w, items, false, '', true), b => { if (!b.sel.length) return '안전한 행동을 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, 'safe', r.msg); })
+        };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: 'g5_sci4', child: C.name, title: '물체의 운동', subject: '과학',
+    color: '#0e8fb3', soft: '#d8f1f8',
+    levels: true,
+    concepts: [
+      { title: '운동은 자리가 바뀌는 것', scenes: [0, 1], activity: 0, types: ['moved', 'sayq'],
+        why: { q: '잠자는 고양이는 살아 있는데 왜 “운동하지 않았다”고 할까요?',
+          a: ['시간이 지나도 자리가 바뀌지 않았으니까', '고양이는 원래 운동을 못 하니까', '고양이가 강아지보다 작으니까'],
+          hint: '시간 막대를 움직였을 때 고양이의 자리는 어땠나요?', say: '시간이 지나면서 자리가 바뀌어야 운동한 것이에요.' },
+        promise: { what: '물체의 운동은 <b>걸린 시간</b>과 <b>이동 거리</b>로 나타내요. “강아지는 <b>3초 동안 6 m</b> 이동했어요.”',
+          tip: '⏱📏 심판 부엉이의 두 가지 도구! <b>초시계</b>(걸린 시간)와 <b>줄자</b>(이동 거리).<br>“얼마 동안, 얼마나 멀리”',
+          q: '운동을 나타낼 때 꼭 말해야 하는 두 가지는?', a: ['걸린 시간과 이동 거리', '색깔과 모양'], hint: '초시계와 줄자!' },
+        sum: '시간이 지나면서 물체의 자리가 바뀌는 것이 <b>운동</b>이에요. <b>걸린 시간</b>과 <b>이동 거리</b>로 나타내요.' },
+      { title: '빠르기 견주기', scenes: [2, 3], activity: [1, 2], types: ['sameD', 'sameT'],
+        why: { q: '100 m 달리기에서는 왜 걸린 시간만 재도 누가 빠른지 알 수 있을까요?',
+          a: ['달린 거리가 모두 같으니까', '시간을 재는 것이 더 쉬우니까', '시간이 긴 선수가 언제나 이기니까'],
+          hint: '모든 선수가 달린 길의 길이는 어땠나요?', say: '같은 거리를 달리면 걸린 시간이 짧을수록 빨라요.' },
+        sum: '<b>같은 거리</b>에서는 걸린 시간이 <b>짧을수록</b>, <b>같은 시간</b>에서는 이동 거리가 <b>길수록</b> 빨라요.' },
+      { title: '속력 = 거리 ÷ 시간', scenes: [4, 5], activity: 3, types: ['speed', 'faster'],
+        why: { q: '달린 거리도 걸린 시간도 다를 때, 왜 이동 거리를 걸린 시간으로 나눌까요?',
+          a: ['똑같이 1초 동안 간 거리로 맞춰야 공평하게 견줄 수 있으니까', '나누면 숫자가 작아져서 쓰기 편하니까', '멀리 간 선수가 언제나 더 빠르니까'],
+          hint: '발자국 🐾 하나는 몇 초마다 찍혔나요? 발자국 사이가 넓은 선수는 어땠나요?', say: '1초 동안 간 거리로 맞추면 빠르기를 공평하게 견줄 수 있어요.' },
+        promise: { what: '속력의 단위는 <b>m/s</b>(초속), <b>km/h</b>(시속)로 써요. <b>5 m/s</b> 는 “초속 오 미터(오 미터 매 초)”, <b>60 km/h</b> 는 “시속 육십 킬로미터”라고 읽어요.',
+          tip: '➗ 가운데의 <b>/</b> 는 나눗셈 표시와 닮았어요. <b>m / s → 거리 ÷ 시간</b>. 단위가 구하는 방법을 알려 줘요!<br>s 는 초, h 는 시간(영어 hour 의 첫 글자).',
+          q: '1시간 동안 60 km를 가는 빠르기는 어떻게 쓸까요?', a: ['60 km/h', '60 m/s'], hint: 'h 는 시간, s 는 초예요.' },
+        sum: '1초(1시간) 동안 이동한 거리가 <b>속력</b>이에요. <b>속력 = 이동 거리 ÷ 걸린 시간</b>' },
+      { title: '속력과 안전', scenes: [6], activity: 4, types: ['safe', 'stopq'],
+        why: { q: '왜 학교 앞에서는 자동차가 천천히 다녀야 할까요?',
+          a: ['속력이 클수록 브레이크를 밟아도 더 멀리 가서야 멈추니까', '천천히 가면 자동차가 덜 낡으니까', '빨리 가면 길이 좁아지니까'],
+          hint: '시속 30 km일 때와 시속 50 km일 때, 자동차는 횡단보도의 어느 쪽에서 멈췄나요?', say: '속력이 클수록 멈출 때까지 더 멀리 가요.' },
+        sum: '속력이 큰 물체는 <b>바로 멈추지 못해요</b>. 길을 건널 때는 멈춰서 살피고, 자동차가 멈춘 것을 보고 건너요.' }
+    ],
+    scenes, activities, make,
+    practice: ['moved', 'sameD', 'sameT', 'speed', 'faster', 'unitq', 'safe', 'stopq', 'sayq', 'speed', 'faster', 'moved'],
+    test: ['moved', 'sayq', 'sameD', 'sameT', 'speed', 'faster', 'unitq', 'safe', 'stopq', 'speed'],
+    typeNames: {
+      moved: '운동한 물체 찾기', sayq: '운동을 나타내는 말', sameD: '같은 거리: 걸린 시간으로 견주기', sameT: '같은 시간: 이동 거리로 견주기',
+      speed: '속력 구하기 (거리 ÷ 시간)', faster: '거리도 시간도 다를 때 빠른 쪽 찾기', unitq: '속력의 단위와 뜻', safe: '안전한 행동 고르기', stopq: '속력과 멈추는 거리'
+    }
+  };
+})();
+
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || 'k';   // 아이는 프로필 저장소로 나뉘므로 기록 줄의 아이는 늘 'k'
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  // 이름 자리에 학년이 올 때("4학년")는 "4학년 수학", 이름이면 "○○이의 수학"
+  const own = /학년$/.test(L.child) ? L.child + ' ' : L.child + '의 ';
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><a class="home" href="index.html" title="첫 화면으로" aria-label="첫 화면으로">🏠</a>` +
+    `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (sc.check) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 잠깐 퀴즈를 풀면 다음으로 갈 수 있어요.</p>');
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    if (canSpeak) $('#tts').onclick = () => speak(sc.speak || sc.say);   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul></div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
+    const lis = main.querySelectorAll('.missions li');
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}${i < S.cdone ? ' done' : ''}"${i > S.cdone ? ' disabled' : ''} title="${String(x.title).replace(/<[^>]+>/g, '').replace(/"/g, '')}">` +
+      `<span class="n">${i < S.cdone ? '✓' : i + 1}</span><span class="t">${x.title}</span></button>`).join('')}</div>`;
+    const bind = () => main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; });
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, 이유를 찾기보다 <b>외우면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && !isWhy ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      if (hasQ) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 위에서 하나를 골라 봐요. 맞히면 다음으로 갈 수 있어요.</p>');
+      let tries = 0;
+      if ($('#tts')) $('#tts').onclick = () => speak(d.what + '. ' + d.tip);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      const kinds = [...new Set(wrong)].map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${own}기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns end"><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (L.review) $('#stars').hidden = true; else showStars();
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>
