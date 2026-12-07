@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -762,7 +766,7 @@ const Voice = (function () {
   }
   function playMix(el, update) {
     el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>코코아:</span><button data-h="60" class="on">60 ℃</button><button data-h="80">80 ℃</button><span>찬물:</span><button data-c="10" class="on">10 ℃</button><button data-c="20">20 ℃</button></div>' +
-      '<div class="sx-btns"><button data-a="go">☕ 컵을 찬물에 담그기 ▶</button><button data-a="rs">처음부터</button></div><div class="sx-row"><div id="mx"></div></div>';
+      '<div class="sx-btns"><button data-a="go">☕ 컵을 찬물에 담그기 ▶</button><button data-a="rs">처음부터</button></div><div class="sx-row"><div id="mx"></div></div><p class="tip">이 실험에서는 코코아와 찬물의 <b>양을 같게</b> 했어요. 그래서 꼭 가운데 온도에서 만나요. 양이 다르면 만나는 온도도 달라져요.</p>';
     const fx = cheer(el), mx = $('#mx', el), combos = new Set(), S = { ran: 0, done: 0 };
     const pr = predict($('#pp', el), '뜨거운 코코아 컵을 찬물에 담가 두면 두 온도는?', ['둘이 같아져요', '코코아만 식고 찬물은 그대로예요', '찬물이 더 차가워져요']);
     let h = 60, c = 10, k = 0, dunk = false, gen = 0;
@@ -883,7 +887,7 @@ const Voice = (function () {
           const vy = -(p.T - avg) * 150;
           if (!top && on) {
             if (p.T > avg + .08 && p.y < Y0 + 70) vx = (p.x >= hx ? 1 : -1) * 45;
-            if (p.T < avg - .04 && p.y > Y1 - 70) vx = (p.x >= hx ? -1 : 1) * 40;
+            if (p.T < Math.max(avg - .04, .02) && p.y > Y1 - 70) vx = (p.x >= hx ? -1 : 1) * 40;   // 처음(모두 차가울 때)에도 바닥의 찬 알갱이가 불 쪽으로 모여야 흐름이 시작된다
           }
           p.x = clamp(p.x + (vx + (Math.random() - .5) * 40) * dt, X0 + 8, X1 - 8);
           p.y = clamp(p.y + (vy + (Math.random() - .5) * 40) * dt, Y0 + 8, Y1 - 8);
@@ -963,7 +967,7 @@ const Voice = (function () {
   const activities = [
     { title: '온도계를 여러 컵에 담가 온도를 재 봐요.', play: playMeasure,
       missions: [
-        { text: '세 가지 넘게 온도 재기', test: s => s.n >= 3 },
+        { text: '세 가지 온도 재기', test: s => s.n >= 3 },
         { text: '가장 차가운 것의 온도 알아내기', test: s => s.ice },
         { text: '코코아와 끓는 물의 온도 견주기', test: s => s.hot }
       ] },
@@ -976,7 +980,7 @@ const Voice = (function () {
     { title: '막대 한쪽을 데우고, 버터가 녹는 순서를 봐요.', play: playRod,
       missions: [
         { text: '금속 막대의 버터를 모두 녹이기', test: s => s.all },
-        { text: '불을 막대 가운데쯤에 두고 버터 3개 넘게 녹이기', test: s => s.mid },
+        { text: '불을 막대 가운데쯤에 두고 버터 3개 녹이기', test: s => s.mid },
         { text: '나무 막대로 바꿔 불을 켜고 기다려 보기', test: s => s.wood }
       ] },
     { title: '바닥을 데우면 물과 공기가 어떻게 움직일까요?', play: playConv,
@@ -1248,7 +1252,7 @@ const Voice = (function () {
         const judge = sel => {
           if (sameSet(sel, good)) return { ok: true };
           const x = sel.find(k => !good.includes(k));
-          if (x) return { ok: false, msg: `${eun(x)} 열이 <b>잘 옮겨 가야</b> 쓸모 있는 물건이에요. 열을 막는 물건이 아니에요.` };
+          if (x) return { ok: false, msg: `${eun(x)} 열이 <b>빨리 옮겨 가는 금속</b>으로 만든 물건이에요. 열을 막아 주지 못해요.` };
           if (good.includes('아이스박스') && !sel.includes('아이스박스')) return { ok: false, msg: '차가운 것을 지키는 물건도 있어요. 바깥의 열이 <b>들어오지 못하게</b> 막는 것도 단열이에요.' };
           return { ok: false, msg: '아직 덜 골랐어요. 열이 오가는 길을 막아 주는 물건이 더 있어요.' };
         };
@@ -1273,7 +1277,7 @@ const Voice = (function () {
           hint: '같은 미지근한 물에 넣은 두 손은 어떻게 느꼈나요?', say: '손의 느낌은 달라져도 온도계의 숫자는 누가 재도 같아요.' },
         promise: { what: '온도의 단위는 <b>℃</b>라고 쓰고 <b>섭씨 도</b>라고 읽어요. 물이 <b>어는</b> 온도를 <b>0 ℃</b>, <b>끓는</b> 온도를 <b>100 ℃</b>로 약속했어요.',
           tip: '❄️ 얼음은 <b>0</b>처럼 동그랗게 꽁꽁! 0 ℃<br>♨️ 끓는 물은 <b>100</b>점짜리 보글보글! 100 ℃<br>25 ℃ → “섭씨 이십오 도”',
-          q: '물이 끓는 온도는 몇 ℃로 약속했을까요?', a: ['100 ℃', '0 ℃', '50 ℃'], hint: '보글보글 100점!' },
+          q: '물이 끓는 온도는 몇 ℃로 약속했을까요?', a: ['100 ℃', '0 ℃', '50 ℃'], hint: '끓는 물은 몇 점짜리 보글보글이었나요?' },
         sum: '차갑고 따뜻한 정도를 숫자로 나타낸 것이 <b>온도</b>예요. <b>온도계</b>로 재고 <b>℃</b>로 써요.' },
       { title: '열은 뜨거운 쪽에서 찬 쪽으로', scenes: [2, 3], activity: 1, types: ['flow', 'meet'],
         why: { q: '찬물에 담근 코코아는 식고, 찬물은 따뜻해졌어요. 왜 그럴까요?',
@@ -1286,7 +1290,7 @@ const Voice = (function () {
           hint: '불을 가운데에 두었을 때는 어느 버터가 먼저 녹았나요?', say: '고체에서는 열이 뜨거운 곳에서부터 차례로 옮겨 가요.' },
         promise: { what: '고체에서 열이 물질을 따라 차례로 옮겨 가는 것을 <b>전도</b>라고 불러요.',
           tip: '🏃 이어달리기에서 바통을 옆 사람에게 <b>전</b>해 주듯, 열을 옆으로 옆으로 <b>전</b>해 줘요 → <b>전</b>도!',
-          q: '쇠 국자의 손잡이까지 열이 차례로 옮겨 가는 것을 무엇이라고 할까요?', a: ['전도', '대류'], hint: '바통을 옆으로 전해 주는 이어달리기!' },
+          q: '쇠 국자의 손잡이까지 열이 차례로 옮겨 가는 것을 무엇이라고 할까요?', a: ['전도', '대류'], hint: '이어달리기에서 바통을 옆 사람에게 어떻게 해 주나요?' },
         sum: '고체에서는 열이 뜨거운 곳에서부터 <b>차례로</b> 옮겨 가요(<b>전도</b>). 금속은 빠르고 나무, 플라스틱은 느려요.' },
       { title: '물과 공기는 돌면서 (대류)', scenes: [6, 7], activity: 3, types: ['conv', 'way'],
         why: { q: '냄비 바닥만 데웠는데 왜 물 전체가 따뜻해질까요?',
@@ -1294,7 +1298,7 @@ const Voice = (function () {
           hint: '빨간 알갱이와 파란 알갱이는 저마다 어느 쪽으로 움직였나요?', say: '데워진 물은 위로, 위에 있던 물은 아래로 움직이며 열을 날라요.' },
         promise: { what: '물이나 공기가 <b>직접 움직이면서</b> 열을 나르는 것을 <b>대류</b>라고 불러요.',
           tip: '🌊 “류”는 <b>흐른다</b>는 뜻이에요(급류, 해류). 따뜻한 것은 위로 흐르고 찬 것은 아래로 흘러 돌고 도는 것 → 대<b>류</b>!',
-          q: '난로를 켜면 공기가 돌면서 방 전체가 따뜻해져요. 이것을 무엇이라고 할까요?', a: ['대류', '전도'], hint: '흐를 “류”! 물과 공기는 흘러요.' },
+          q: '난로를 켜면 공기가 돌면서 방 전체가 따뜻해져요. 이것을 무엇이라고 할까요?', a: ['대류', '전도'], hint: '급류, 해류에 들어 있는 글자를 떠올려요. 물과 공기는 어떻게 움직였나요?' },
         sum: '물과 공기에서는 따뜻해진 것이 <b>위로</b>, 차가운 것이 <b>아래로</b> 움직이며 열을 날라요(<b>대류</b>).' },
       { title: '열을 못 가게 막기 (단열)', scenes: [8], activity: 4, types: ['keep', 'insul'],
         why: { q: '솜으로 싼 얼음이 왜 더 천천히 녹았을까요?',
@@ -1438,6 +1442,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1765,7 +1773,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1784,7 +1792,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1951,6 +1959,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

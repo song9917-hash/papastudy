@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -762,7 +766,7 @@ const Voice = (function () {
   function playRoot(el, update) {
     el.innerHTML = KSTYLE;
     const g = guess(el, '며칠 뒤, 어느 컵의 물이 더 많이 줄어들까요?', ['뿌리가 있는 양파 컵', '뿌리를 자른 양파 컵', '둘이 똑같이 줄어요']);
-    el.insertAdjacentHTML('beforeend', '<div class="sbtn"><button data-a="day">☀️ 하루 보내기</button><button data-a="reset">처음부터</button></div><div class="sx"><div id="rt"></div></div><p class="tip">오른쪽 풀은 잎을 잡고 위로 끌어 뽑아 봐요.</p>');
+    el.insertAdjacentHTML('beforeend', '<div class="sbtn"><button data-a="day">☀️ 하루 보내기</button><button data-a="reset">처음부터</button></div><div class="sx"><div id="rt"></div></div><p class="tip">오른쪽 풀은 잎을 잡고 위로 끌어 뽑아 봐요.<br><small>(물이 줄어드는 양은 잘 보이게 크게 그렸어요.)</small></p>');
     const fx = cheer(el), rt = $('#rt', el), W = 620, H = 310;
     let day = 0, pull = 0, popped = false, pp = [510, 0];
     const S = { day: 0, pulled: false };
@@ -783,7 +787,7 @@ const Voice = (function () {
       if (g.need(fx)) return;
       if (day >= 3) { fx.innerHTML = '사흘이 지났어요. <b>처음부터</b>를 누르면 다시 해 볼 수 있어요.'; return; }
       day++; S.day = Math.max(S.day, day); draw(); g.reveal(0);
-      fx.innerHTML = `${day}일 뒤: 뿌리가 있는 쪽은 물이 <b>${day * 2}칸</b>쯤 줄었고, 뿌리를 자른 쪽은 <b>거의 그대로</b>예요.`;
+      fx.innerHTML = `${day}일 뒤: 뿌리가 있는 쪽은 물이 <b>${['조금', '꽤 많이', '아주 많이'][day - 1]}</b> 줄었고, 뿌리를 자른 쪽은 <b>거의 그대로</b>예요.`;
       update(Object.assign({}, S));
     }; });
     dragSvg(rt, W, H, {
@@ -792,7 +796,7 @@ const Voice = (function () {
         pull = clamp(this.y0 - p[1], 0, 200);
         if (!popped && pull > 80) { popped = true; S.pulled = true; fx.innerHTML = '쑥! 뿌리가 흙을 <b>꽉 붙잡고</b> 있었어요. 그래서 힘껏 당겨야 뽑혀요.'; update(Object.assign({}, S)); }
         else if (!popped && pull > 15) fx.innerHTML = '끙! 잘 안 뽑혀요. 더 위로 힘껏 끌어 봐요.';
-        if (popped) pp = [clamp(p[0], 430, 590), clamp(p[1] + 20, 60, 190)];
+        if (popped) pp = [clamp(p[0], 430, 590), clamp(p[1] + 20, 95, 190)];
         draw();
       },
       up() { if (!popped) { pull = 0; draw(); } }
@@ -1097,11 +1101,13 @@ const Voice = (function () {
     part: [
       { lv: [1], q: '흙 속의 물을 빨아들이는 곳은 어디일까요?', ok: '뿌리',
         w: [['줄기', '줄기는 물이 <b>지나가는 길</b>이에요. 물이 맨 처음 들어오는 곳은 흙 속에 있어요.'], ['잎', '잎은 땅 위에 있어요. 흙 속에 묻혀 물과 닿아 있는 곳을 떠올려요.']] },
-      { lv: [1], q: '뿌리에서 빨아들인 물이 잎까지 올라가는 길은 어디일까요?', ok: '줄기',
+      { lv: [2], q: '뿌리에서 빨아들인 물이 잎까지 올라가는 길은 어디일까요?', ok: '줄기',
         w: [['뿌리', '뿌리는 물이 들어오는 곳이에요. 색 물이 꽃까지 타고 올라간 길을 떠올려요.'], ['꽃', '꽃은 물이 도착하는 곳이었어요. 그 사이에 있는 길을 찾아요.']] },
-      { lv: [1, 2], q: '햇빛을 받아 양분을 만드는 식물의 부엌은 어디일까요?', ok: '잎',
+      { lv: [2], q: '햇빛을 받아 양분을 만드는 식물의 부엌은 어디일까요?', ok: '잎',
         w: [['뿌리', '뿌리는 흙 속에 있어서 햇빛을 받지 못해요.'], ['줄기 속의 물길', '물길은 물이 지나가는 곳이에요. 햇빛을 잘 받으려고 넓게 펼쳐진 곳은 어디일까요?']] },
-      { lv: [2], q: '바람이 세게 불어도 식물이 쓰러지지 않게 땅을 붙잡아 주는 곳은?', ok: '뿌리',
+      { lv: [1], q: '풀을 뽑으려면 힘껏 당겨야 해요. 까닭은 무엇일까요?', ok: '뿌리가 흙을 꽉 붙잡고 있어서',
+        w: [['잎이 아주 무거워서', '잎은 가볍고 얇아요. 풀이 쑥 뽑혔을 때 흙 속에서 나온 것을 떠올려요.'], ['풀이 뽑히기 싫어서 버텨서', '풀이 마음먹고 버티는 것은 아니에요. 흙 속에서 흙을 쥐고 있던 것이 있었어요.']] },
+      { lv: [1, 2], q: '바람이 세게 불어도 식물이 쓰러지지 않게 땅을 붙잡아 주는 곳은?', ok: '뿌리',
         w: [['잎', '잎은 바람에 흔들리는 쪽이에요. 풀을 뽑을 때 흙을 꽉 붙잡고 있던 것을 떠올려요.'], ['꽃', '꽃은 땅 위에 피어 있어요. 흙 속에서 버티는 곳을 찾아요.']] },
       { lv: [2, 3], q: '화분의 식물이 시들었어요. 물을 어디에 주어야 식물이 가장 잘 빨아들일까요?', ok: '뿌리가 있는 흙',
         w: [['잎 위에만 조금', '물을 빨아들이는 일은 어느 부분이 맡고 있었나요? 양파 실험을 떠올려요.'], ['꽃잎 위', '꽃잎은 물을 빨아들이는 곳이 아니에요. 물이 들어오는 곳은 흙 속에 있어요.']] },
@@ -1115,13 +1121,15 @@ const Voice = (function () {
         w: [['뿌리를 자른 양파의 컵', '물을 빨아들이는 것이 없으면 물이 줄어들까요? 두 컵의 물 높이를 떠올려요.'], ['두 컵이 똑같이 줄어요', '두 양파는 뿌리가 있고 없고가 달랐어요. 그 차이가 물 높이를 다르게 만들었어요.']] },
       { lv: [1, 2], q: '흰 꽃을 빨간 물에 하루 꽂아 두었어요. 꽃잎은 어떻게 될까요?', ok: '붉게 물들어요',
         w: [['그대로 흰색이에요', '줄기를 타고 올라간 물은 어디까지 갔나요? 활동에서 본 꽃을 떠올려요.'], ['파랗게 물들어요', '꽃잎은 줄기로 올라온 물의 색으로 물들어요. 컵의 물은 무슨 색이었나요?']] },
+      { lv: [1], q: '흰 꽃을 파란 물에 꽂았더니 꽃잎이 파랗게 물들었어요. 파란 물은 어디를 지나 꽃까지 갔을까요?', ok: '줄기 속',
+        w: [['컵 밖의 공기 속', '색 물은 컵 안에 있었어요. 그 물에 잠겨 있던 것은 무엇이었나요?'], ['꽃잎이 물에 닿아서', '꽃잎은 컵 위 높은 곳에 있었어요. 물과 꽃 사이를 잇는 것을 찾아요.']] },
       { lv: [2], q: '색 물에 꽂아 두었던 줄기를 가로로 잘랐어요. 자른 면은 어떻게 보일까요?', ok: '색 점이 여러 개 보여요',
         w: [['어디에도 색이 없어요', '색 물은 줄기를 지나 꽃까지 갔어요. 지나간 자리에는 색이 남아요.'], ['속이 텅 비어 있어요', '줄기 속은 비어 있지 않았어요. 물이 지나가는 가느다란 길이 여러 개 있었어요.']] },
       { lv: [2, 3], q: '잎이 달린 가지와 잎을 모두 딴 가지에 봉지를 씌워 햇빛에 두었어요. 봉지 안에 물방울이 많이 맺힌 쪽은?', ok: '잎이 달린 가지',
         w: [['잎을 모두 딴 가지', '물이 식물 밖으로 나가는 곳은 어디였나요? 잎 수와 물방울 수를 견줘 본 것을 떠올려요.'], ['둘이 똑같아요', '잎을 몇 장만 남겼을 때 물방울 수가 어떻게 달라졌나요?']] },
-      { lv: [3], q: '양파 실험에서 두 컵에 처음 물을 <b>똑같이</b> 담은 까닭은 무엇일까요?', ok: '물이 줄어든 차이가 뿌리 때문인지 알려고',
+      { lv: [3], q: '양파 실험에서 두 컵에 처음 물을 <b>똑같이</b> 담은 까닭은 무엇일까요?', ok: '물이 줄어든 차이가 뿌리 때문인지 알려고', sol: '두 컵은 <b>뿌리가 있는지 없는지만</b> 다르고 나머지는 모두 같아야 해요. 처음 물의 양까지 달랐다면, 물 높이가 달라진 까닭이 뿌리 때문인지 알 수 없어요.',
         w: [['컵이 예뻐 보이라고', '보기 좋으라고 한 것이 아니에요. 물 양까지 달랐다면 무엇 때문에 달라졌는지 알 수 있을까요?'], ['양파가 물에 빠지지 않게 하려고', '양파는 컵 위에 걸쳐 있어요. 두 컵을 견주려면 무엇만 달라야 할까요?']] },
-      { lv: [3], q: '흰 꽃의 줄기를 세로로 둘로 갈라, 한쪽은 빨간 물에 다른 쪽은 파란 물에 꽂았어요. 꽃은 어떻게 될까요?', ok: '한쪽은 붉게, 다른 쪽은 푸르게 물들어요',
+      { lv: [3], q: '흰 꽃의 줄기를 세로로 둘로 갈라, 한쪽은 빨간 물에 다른 쪽은 파란 물에 꽂았어요. 꽃은 어떻게 될까요?', ok: '한쪽은 붉게, 다른 쪽은 푸르게 물들어요', sol: '줄기 속에는 물이 지나가는 가느다란 길이 <b>여러 개</b> 있어요. 갈라진 줄기마다 자기 컵의 물이 따로 올라가서, 꽃도 반씩 다른 색으로 물들어요.',
         w: [['꽃 전체가 그대로 흰색이에요', '갈라진 줄기도 물이 지나가는 길이에요. 물은 올라가요.'], ['꽃 전체가 빨갛게만 물들어요', '파란 물에 꽂은 쪽 줄기로도 물이 올라가요. 그 물은 무슨 색일까요?']] }
     ],
     feature: [
@@ -1129,13 +1137,13 @@ const Voice = (function () {
         w: [['뿌리가 헤엄을 쳐서', '뿌리는 물속에 늘어져 있을 뿐이에요. 볼록한 잎자루를 잘랐을 때 본 것을 떠올려요.'], ['잎이 아주 무거워서', '무거우면 가라앉아요. 잎자루 속 구멍에 무엇이 들어 있었나요?']] },
       { lv: [1, 2], q: '선인장의 줄기가 굵은 까닭은 무엇일까요?', ok: '물을 모아 두려고',
         w: [['물에 잘 뜨려고', '선인장은 비가 거의 오지 않는 사막에 살아요. 잘랐을 때 속이 어땠나요?'], ['바람에 잘 날아가려고', '굵고 무거운 줄기는 날아가지 않아요. 줄기 속에 무엇이 가득했는지 떠올려요.']] },
-      { lv: [2], q: '선인장의 잎은 넓지 않고 가시 모양이에요. 사막에서 어떤 점이 좋을까요?', ok: '물이 밖으로 덜 빠져나가요',
+      { lv: [2], q: '선인장의 잎은 넓지 않고 가시 모양이에요. 사막에서 어떤 점이 좋을까요?', ok: '물이 밖으로 덜 빠져나가요', sol: '봉지 실험에서 본 것처럼 물은 <b>잎에서 밖으로</b> 나가요. 잎이 넓으면 물이 많이 나가요. 선인장은 잎이 가시 모양이라 물을 덜 잃어요.',
         w: [['물에 더 잘 떠요', '사막에는 뜰 물이 없어요. 넓은 잎에서는 물이 밖으로 많이 나갔지요?'], ['햇빛을 더 많이 받아요', '햇빛을 많이 받으려면 넓은 잎이 좋아요. 봉지 실험에서 잎이 많으면 무엇이 많이 나왔나요?']] },
-      { lv: [2, 3], q: '검정말처럼 물속에 잠겨 사는 식물은 줄기가 가늘고 잘 휘어요. 어떤 점이 좋을까요?', ok: '물살에 꺾이지 않고 흔들려요',
+      { lv: [2, 3], q: '검정말처럼 물속에 잠겨 사는 식물은 줄기가 가늘고 잘 휘어요. 어떤 점이 좋을까요?', ok: '물살에 꺾이지 않고 흔들려요', sol: '물속에서는 물이 흐르며 식물을 밀어요. 줄기가 뻣뻣하면 꺾이기 쉽지만, 가늘고 잘 휘면 물살을 따라 <b>흔들리며</b> 버텨요.',
         w: [['물 위로 높이 솟을 수 있어요', '가늘고 부드러운 줄기로는 높이 서기 어려워요. 물이 흐를 때를 떠올려요.'], ['물을 모아 둘 수 있어요', '물속에서는 물을 모아 둘 까닭이 없어요. 흐르는 물이 밀 때 뻣뻣하면 어떻게 될까요?']] },
-      { lv: [3], q: '수련의 잎이 넓고 물 위에 떠 있어서 좋은 점은 무엇일까요?', ok: '햇빛을 잘 받을 수 있어요',
+      { lv: [3], q: '수련의 잎이 넓고 물 위에 떠 있어서 좋은 점은 무엇일까요?', ok: '햇빛을 잘 받을 수 있어요', sol: '<b>잎</b>은 햇빛을 받아 양분을 만들어요. 수련의 잎은 넓고 물 위에 떠 있어서 햇빛을 잘 받아요.',
         w: [['물을 모아 둘 수 있어요', '수련은 물이 넉넉한 곳에 살아요. 잎이 맡은 일은 무엇이었나요?'], ['땅을 꽉 붙잡을 수 있어요', '땅을 붙잡는 일은 뿌리가 해요. 잎은 무엇을 받아야 양분을 만드나요?']] },
-      { lv: [3], q: '연못에 살던 부레옥잠을 사막에 옮겨 심으면 살기 어려워요. 가장 큰 까닭은?', ok: '물이 너무 적어서',
+      { lv: [3], q: '연못에 살던 부레옥잠을 사막에 옮겨 심으면 살기 어려워요. 가장 큰 까닭은?', ok: '물이 너무 적어서', sol: '식물은 <b>사는 곳에 알맞은 생김새</b>를 하고 있어요. 부레옥잠은 물이 넉넉한 연못에 알맞아요. 선인장처럼 물을 모아 두는 굵은 줄기가 없어서, 비가 거의 오지 않는 사막에서는 살기 어려워요.',
         w: [['햇빛이 너무 적어서', '사막은 햇빛이 아주 강한 곳이에요. 사막에 모자란 것은 무엇일까요?'], ['바람이 불지 않아서', '사막에도 바람은 불어요. 선인장이 줄기에 모아 두는 것이 무엇이었나요?']] }
     ]
   };
@@ -1162,13 +1170,13 @@ const Voice = (function () {
     duck: { name: '개구리밥', emo: '🟢', bin: 'water', sub: 'float', msg: '<b>개구리밥</b>을 다시 봐요. 이름처럼 개구리가 사는 곳에 있어요.' },
     hyd: { name: '검정말', emo: '🌿', bin: 'water', sub: 'under', msg: '<b>검정말</b>을 다시 봐요. 가늘고 잘 휘는 줄기는 어디에서 살기 좋을까요?' },
     cactus: { name: '선인장', emo: '🌵', bin: 'desert', msg: '<b>선인장</b>을 다시 봐요. 굵은 줄기에 물을 모아 두어야 하는 곳은 어디일까요?' },
-    agave: { name: '용설란', emo: '🪴', bin: 'desert', msg: '<b>용설란</b>은 두껍고 뾰족한 잎에 물을 모아 둬요. 물이 아주 적은 곳은 어디일까요?' }
+    agave: { name: '용설란<br><small>잎이 두껍고 뾰족해요</small>', emo: '🪴', bin: 'desert', msg: '<b>용설란</b>은 두껍고 뾰족한 잎에 물을 모아 둬요. 물이 아주 적은 곳은 어디일까요?' }
   };
   const HBINS = [{ key: 'land', html: '🌄 들과 산' }, { key: 'water', html: '💧 물 (연못·강)' }, { key: 'desert', html: '🏜️ 사막' }];
   const SUBBINS = [{ key: 'float', html: '통째로 물에 떠서 살아요' }, { key: 'leaf', html: '잎만 물 위에 띄우고 뿌리는 땅에' }, { key: 'under', html: '물속에 잠겨 살아요' }];
-  const SUBMSG = { hya: '<b>부레옥잠</b>을 다시 봐요. 수조에 놓았을 때 뿌리가 바닥에 닿았나요?', duck: '<b>개구리밥</b>은 아주 작은 잎이 물 위에 둥둥 떠다녀요. 뿌리가 땅에 닿을까요?', lily: '<b>수련</b>을 다시 봐요. 연못 그림에서 긴 줄기가 어디까지 내려가 있었나요?', hyd: '<b>검정말</b>을 다시 봐요. 연못 그림에서 물 위로 나와 있었나요?' };
+  const SUBMSG = { hya: '<b>부레옥잠</b>을 다시 봐요. 수조에 놓았을 때 뿌리가 바닥에 닿았나요?', duck: '<b>개구리밥</b>은 잎이 손톱보다도 작아요. 이렇게 작은 식물의 뿌리가 연못 바닥까지 닿을 수 있을까요?', lily: '<b>수련</b>을 다시 봐요. 연못 그림에서 긴 줄기가 어디까지 내려가 있었나요?', hyd: '<b>검정말</b>을 다시 봐요. 연못 그림에서 물 위로 나와 있었나요?' };
   const MIMIC = [
-    { key: 'burr', name: '갈고리 가시가 있는 도꼬마리 열매', emo: '🌰', bin: 'velcro', msg: '<b>도꼬마리 열매</b>를 다시 봐요. 갈고리가 털에 걸려 착 붙었지요? 그렇게 붙는 물건을 찾아요.' },
+    { key: 'burr', name: '도꼬마리처럼 갈고리 가시가 있는 열매', emo: '🌰', bin: 'velcro', msg: '<b>갈고리 가시 열매</b>를 다시 봐요. 도꼬마리 열매는 갈고리가 털에 걸려 착 붙었지요? 그렇게 붙는 물건을 찾아요.' },
     { key: 'lotus', name: '물방울이 굴러떨어지는 연잎', emo: '🍃', bin: 'coat', msg: '<b>연잎</b>을 다시 봐요. 물이 스며들지 않았지요? 물에 젖지 않아야 좋은 물건을 찾아요.' },
     { key: 'maple', name: '빙글빙글 돌며 떨어지는 단풍나무 열매', emo: '🍁', bin: 'spin', msg: '<b>단풍나무 열매</b>를 다시 봐요. 날개가 돌면서 천천히 떨어졌어요. 날개가 도는 물건을 찾아요.' }
   ];
@@ -1200,7 +1208,7 @@ const Voice = (function () {
         }
         const keys = lv === 1 ? [R.pick(['dand', 'pine']), R.pick(['lily', 'hya']), 'cactus'] : R.shuffle(['dand', 'pine', 'clover']).slice(0, 2).concat(R.shuffle(['lily', 'hya', 'hyd', 'duck']).slice(0, 2), R.pick(['cactus', 'agave']));
         const items = keys.map(k => Object.assign({ key: k }, PLANTS[k]));
-        return sortQ(type, '식물들이 제자리를 잃었어요. 사는 곳에 알맞게 넣어 보세요.', items, HBINS, `들과 산: <b>${items.filter(i => i.bin === 'land').map(i => i.name).join(', ')}</b> / 물: <b>${items.filter(i => i.bin === 'water').map(i => i.name).join(', ')}</b> / 사막: <b>${items.filter(i => i.bin === 'desert').map(i => i.name).join(', ')}</b>. 사는 곳에 따라 생김새가 달라요.`);
+        return sortQ(type, '식물들이 제자리를 잃었어요. 사는 곳에 알맞게 넣어 보세요.', items, HBINS, `들과 산: <b>${items.filter(i => i.bin === 'land').map(i => i.name.replace(/<br>.*/, '')).join(', ')}</b> / 물: <b>${items.filter(i => i.bin === 'water').map(i => i.name.replace(/<br>.*/, '')).join(', ')}</b> / 사막: <b>${items.filter(i => i.bin === 'desert').map(i => i.name.replace(/<br>.*/, '')).join(', ')}</b>. 사는 곳에 따라 생김새가 달라요.`);
       }
       case 'mimic': {
         const items = lv === 1 ? R.shuffle(MIMIC).slice(0, 2) : MIMIC.slice();
@@ -1375,6 +1383,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1702,7 +1714,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1721,7 +1733,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1888,6 +1900,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

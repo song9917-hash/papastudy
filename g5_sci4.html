@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -567,6 +571,7 @@ const Voice = (function () {
     '.sx-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0;align-items:center;font-size:16px;font-weight:800;color:#665}' +
     '.sx-btns button{min-height:44px;min-width:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 14px;font-size:16px;font-weight:800;color:#555;cursor:pointer}' +
     '.sx-btns button.on{background:var(--accent);border-color:var(--accent);color:#fff}.sx-btns button:disabled{opacity:.45}' +
+    '.sx-btns input[type=range]{max-width:100%;min-height:44px;touch-action:none;accent-color:var(--accent)}' +
     '.sx-ord{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0 10px}' +
     '.sx-ord button{position:relative;min-height:60px;min-width:70px;background:#fff;border:3px solid #e5ddd0;border-radius:16px;padding:8px 14px;cursor:pointer;font-size:17px;font-weight:700;color:#333;max-width:220px}' +
     '.sx-ord button.sel{border-color:var(--accent);background:var(--soft)}' +
@@ -761,7 +766,7 @@ const Voice = (function () {
   const T300 = [[0, '출발'], [1 / 3, '100 km'], [2 / 3, '200 km'], [1, '300 km']];
   const timeSvg = (t, sel) => trackSvg(VEH.map(r => ({ emo: r[0], name: r[1], x: r[2] * t / 300, note: t > 0 ? `${r[2] * t} km` : '' })), T300, { sel });
   function playTime(el, update) {
-    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>지난 시간: <b id="hn">0</b>시간</span><input type="range" id="hr" min="0" max="3" step="0.5" value="0" style="width:240px"></div><div class="sx-row"><div id="tm" style="cursor:pointer"></div></div><p class="tip">세 탈것이 같은 때에 출발했어요. 시간 막대를 움직이고, 가장 빠른 탈것을 눌러 봐요.</p>';
+    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>지난 시간: <b id="hn">0</b>시간</span><input type="range" id="hr" min="0" max="3" step="1" value="0" style="width:240px"></div><div class="sx-row"><div id="tm" style="cursor:pointer"></div></div><p class="tip">세 탈것이 같은 때에 출발했어요. 시간 막대를 움직이고, 가장 빠른 탈것을 눌러 봐요.</p>';
     const fx = cheer(el), tm = $('#tm', el), S = { t3: false, one: false, pick: false };
     const pr = predict($('#pp', el), '같은 시간 동안 갔어요. 가장 멀리 간 탈것은…', ['가장 빨라요', '가장 느려요', '빠른지 알 수 없어요']);
     let t = 0, sel = -1;
@@ -927,7 +932,7 @@ const Voice = (function () {
     { say: '1초(또는 1시간) 동안 이동한 거리를 <b>속력</b>이라고 해요.<br><b>속력 = 이동 거리 ÷ 걸린 시간</b>',
       check: { q: '4초 동안 20 m를 이동한 오리는 1초 동안 몇 m를 간 셈일까요?', a: ['5 m', '80 m', '24 m'], hint: '20 m를 4초로 똑같이 나누면 1초에 간 거리가 나와요.' },
       vis: card('속력 = 이동 거리 ÷ 걸린 시간', '토끼: 48 m ÷ 4초 = 1초에 12 m &nbsp;·&nbsp; 강아지: 30 m ÷ 3초 = 1초에 10 m') },
-    { say: '속력이 큰 물체는 <b>바로 멈추지 못해요</b>. 그래서 학교 앞 <b>어린이 보호구역</b>에서는 자동차가 시속 30 km보다 느리게 다녀야 해요.',
+    { say: '속력이 큰 물체는 <b>바로 멈추지 못해요</b>. 그래서 학교 앞 <b>어린이 보호구역</b>에서는 자동차가 시속 30 km를 넘지 않게 천천히 다녀야 해요.',
       init: loopScene(4000, k => { const d = 28, a = Math.min(1, k / .3), b = clamp((k - .3) / .6, 0, 1); return brakeSvg({ x: k < .3 ? -12 + 12 * a : d * (1 - (1 - b) * (1 - b)), v: 50, ball: a, stopped: b >= 1 }); }, 2000) }
   ];
 
@@ -973,7 +978,7 @@ const Voice = (function () {
     unitq: '<b>속력 = 이동 거리 ÷ 걸린 시간</b>. m/s 는 1초 동안 간 거리(초속), km/h 는 1시간 동안 간 거리(시속)예요. / 앞이 거리, 뒤가 시간이에요.',
     stopq: '속력이 클수록 브레이크를 밟아도 <b>더 멀리 가서야</b> 멈춰요. 길이 젖으면 더 멀리 가요. 그래서 학교 앞에서는 천천히 달리고, 안전띠를 매요.'
   };
-  const RUNNERS = [['🐇', '토끼'], ['🐕', '강아지'], ['🐈', '고양이'], ['🦆', '오리'], ['🐎', '말'], ['🐿️', '다람쥐'], ['🦊', '여우'], ['🐖', '돼지']];
+  const RUNNERS = [['🐇', '토끼'], ['🐕', '강아지'], ['🐈', '고양이'], ['🐐', '염소'], ['🦝', '너구리'], ['🐿️', '다람쥐'], ['🦊', '여우'], ['🐖', '돼지']];   // 기록을 아무렇게나 뽑으므로, 빠르기가 뻔한 동물(말, 오리)은 넣지 않는다
   const recTable = (rs, head, unit) => `<table class="sx-tb"><tr><th>선수</th>${rs.map(r => `<td>${r[0]} ${r[1]}</td>`).join('')}</tr><tr><th>${head}</th>${rs.map(r => `<td>${r[2]}${unit}</td>`).join('')}</tr></table>`;
   const distinct = (n, lo, hi, step = 1) => R.shuffle(Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step)).slice(0, n);
   const MOVERS = [['🐕', '강아지'], ['🐈', '고양이'], ['🐢', '거북'], ['🚗', '자동차'], ['🚲', '자전거'], ['🐦', '새'], ['⚽', '공']], FIXED = [['🌳', '나무'], ['🏠', '집'], ['🪨', '바위'], ['🪑', '의자']];
@@ -1263,6 +1268,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1590,7 +1599,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1609,7 +1618,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1776,6 +1785,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

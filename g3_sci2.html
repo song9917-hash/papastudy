@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -681,7 +685,10 @@ const Voice = (function () {
       case 'bird': s = legs(2, 92, 110, 92, 30, 4, 3) + `<path d="M64 76 l-24 8 l22 6Z" fill="${c}" ${st}/><ellipse cx="100" cy="72" rx="40" ry="24" fill="${c}" ${st}/><ellipse cx="92" cy="68" rx="26" ry="13" fill="#fff" fill-opacity=".45" ${st} transform="rotate(-18 92 68)"/><circle cx="142" cy="48" r="15" fill="${c}" ${st}/><path d="M155 44 l16 5 l-16 5Z" fill="#f0a030" ${st}/>` + eye(146, 45); break;
       case 'bug': s = legs(6, 74, 126, 78, 32, 2.6, 18) + (a.wing ? `<ellipse cx="88" cy="42" rx="30" ry="15" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(-12 88 42)"/><ellipse cx="118" cy="40" rx="24" ry="13" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(10 118 40)"/>` : '') +
         `<ellipse cx="78" cy="70" rx="26" ry="14" fill="${c}" ${st}/><ellipse cx="112" cy="70" rx="14" ry="11" fill="${c}" ${st}/><circle cx="136" cy="68" r="11" fill="${c}" ${st}/><path d="M142 60 q8 -14 16 -12 M138 58 q2 -14 10 -18" fill="none" ${st}/>` + `<circle cx="140" cy="66" r="2.5" fill="#fff"/>`; break;
-      case 'spider': s = legs(8, 62, 138, 76, 36, 2.6, 26) + `<circle cx="90" cy="64" r="24" fill="${c}" ${st}/><circle cx="124" cy="68" r="14" fill="${c}" ${st}/><circle cx="130" cy="64" r="2.5" fill="#fff"/>`; break;
+      // 거미(위에서 본 모습): 다리 여덟 개가 양쪽 네 개씩 모두 앞쪽 몸(머리가슴)에서 나온다. 다리를 먼저 그리고 몸을 위에 얹는다
+      case 'spider': { const LG = [[-30, -32, -60, -30], [-10, -40, -28, -44], [12, -40, 26, -44], [30, -32, 58, -30]];
+        LG.forEach(([kx, ky, fx, fy], j) => [-1, 1].forEach(sg => { const sx = 110 + j * 6, sy = 70 + sg * 6; s += `<polyline points="${sx},${sy} ${sx + kx},${sy - sg * ky} ${sx + fx},${sy - sg * fy}" fill="none" stroke="#554" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }));
+        s += `<ellipse cx="68" cy="70" rx="30" ry="22" fill="${c}" ${st}/><ellipse cx="119" cy="70" rx="17" ry="14" fill="${c}" ${st}/><circle cx="131" cy="66" r="2.5" fill="#fff"/><circle cx="131" cy="74" r="2.5" fill="#fff"/>`; break; }
       case 'fish': s = `<path d="M52 70 L22 48 L22 92Z" fill="${c}" ${st}/><path d="M84 48 q16 -18 34 -2Z" fill="${c}" ${st}/><ellipse cx="100" cy="70" rx="50" ry="24" fill="${c}" ${st}/><path d="M96 78 q10 12 22 2" fill="none" ${st}/>` + eye(132, 64); break;
       case 'snake': s = `<path d="M24 96 Q50 56 78 86 T132 80 T166 62" fill="none" stroke="#554" stroke-width="19" stroke-linecap="round"/><path d="M24 96 Q50 56 78 86 T132 80 T166 62" fill="none" stroke="${c}" stroke-width="14" stroke-linecap="round"/>` + eye(166, 59); break;
       case 'snail': s = `<path d="M40 104 L150 104 Q166 104 160 84 L150 70 L140 84 L60 96Z" fill="#e9d9c0" ${st} stroke-linejoin="round"/><path d="M150 70 l-6 -18 M156 74 l8 -16" ${st}/><circle cx="92" cy="66" r="30" fill="${c}" ${st}/><path d="M92 66 m-14 0 a14 14 0 1 1 14 14 a7 7 0 1 1 -7 -7" fill="none" ${st}/>`; break;
@@ -776,7 +783,7 @@ const Voice = (function () {
   // 잘못 보냈을 때의 반응 (정답은 말하지 않는다)
   function react(k, p) {
     const h = AN[k].home, n = nm(k);
-    if (h === 'water') return p === 'polar' ? `${eun(n)} 꽁꽁 언 얼음 위에서는 헤엄칠 수 없어요.` : `${eun(n)} 물 밖에서는 숨을 쉬기 어렵고 헤엄도 칠 수 없어요.`;
+    if (h === 'water') return p === 'polar' ? `${eun(n)} 꽁꽁 언 얼음 위에서는 헤엄칠 수 없어요.` : k === 'dolphin' ? `${eun(n)} 물 밖에서는 헤엄칠 수 없고, 몸이 말라서 살기 어려워요.` : `${eun(n)} 물 밖에서는 숨을 쉬기 어렵고 헤엄도 칠 수 없어요.`;
     if (h === 'polar') return p === 'water' ? `${eun(n)} 헤엄을 잘 치지만, 집은 아주 추운 곳에 있어요.` : `${n}에게는 너무 더워요! 추위를 막는 두꺼운 털과 살 때문에 헉헉거려요.`;
     if (h === 'desert') return p === 'polar' ? `${eun(n)} 너무 추워서 덜덜 떨어요.` : p === 'water' ? `${eun(n)} 물속에서는 살 수 없어요.` : `${eun(n)} 비가 거의 오지 않는 메마른 곳에 알맞은 몸을 가졌어요.`;
     return p === 'water' ? `${eun(n)} 물속에서는 숨을 쉴 수 없어요.` : p === 'desert' ? `${n}에게 사막은 너무 덥고, 먹을 풀과 물이 모자라요.` : `${n}에게는 너무 춥고, 먹을 풀과 열매가 없어요.`;
@@ -1005,7 +1012,7 @@ const Voice = (function () {
         };
         return {
           type, prompt: `수달 대장이 돋보기로 본 동물이에요. 그림을 살펴 수첩을 채워 보세요.<div class="center">${sketch(k, 260)}</div>`,
-          solution: `그림 속 동물은 <b>${nm(k)}</b>예요. 다리는 <b>${a.legs ? a.legs + '개' : '없고'}</b>${a.legs ? ',' : ''} 날개는 <b>${wing ? '있어요' : '없어요'}</b>.` + (lv === 3 ? ` 다리가 ${a.legs === 6 ? '여섯 개라서 <b>곤충이에요</b>.' : '여섯 개가 아니라서 <b>곤충이 아니에요</b>.'}` : ''),
+          solution: `그림 속 동물은 <b>${nm(k)}</b>${jo(nm(k), '이에요', '예요').slice(nm(k).length)}. 다리는 <b>${a.legs ? a.legs + '개' : '없고'}</b>${a.legs ? ',' : ''} 날개는 <b>${wing ? '있어요' : '없어요'}</b>.` + (lv === 3 ? ` 다리가 ${a.legs === 6 ? '여섯 개라서 <b>곤충이에요</b>.' : '여섯 개가 아니라서 <b>곤충이 아니에요</b>.'}` : ''),
           custom: (el, submit) => withBtn(el, w => rowPick(w, rows), b => { if (b.sel.includes(null)) return '줄마다 하나씩 골라요.'; const r = judge(b.sel); submit(r.ok, 'look', r.msg); })
         };
       }
@@ -1028,7 +1035,7 @@ const Voice = (function () {
         };
         return {
           type, prompt: `<div class="clue">기준: <b>${CRIT[c].q}</b></div>“그래요” 바구니에 들어갈 동물을 <b>모두</b> 눌러 보세요.`,
-          solution: `“${CRIT[c].q}”에 “그래요”인 동물은 <b>${list.filter(k => f(k)).map(nm).join(', ')}</b>예요.` + (list.some(k => !f(k)) ? `<br>${list.filter(k => !f(k)).map(k => CRIT[c].no(k)).join(' ')}` : ''),
+          solution: `“${CRIT[c].q}”에 “그래요”인 동물은 <b>${list.filter(k => f(k)).map(nm).join(', ')}</b>${(n => jo(n, '이에요', '예요').slice(n.length))(nm(list.filter(k => f(k)).pop()))}.` + (list.some(k => !f(k)) ? `<br>${list.filter(k => !f(k)).map(k => CRIT[c].no(k)).join(' ')}` : ''),
           custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '동물을 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, 'classify', r.msg); })
         };
       }
@@ -1096,7 +1103,7 @@ const Voice = (function () {
       { title: '동물마다 사는 곳이 달라요', scenes: [3], activity: 2, types: ['home'],
         why: { q: '북극곰을 사막으로 보내면 왜 힘들어할까요?',
           a: ['추위를 막는 두꺼운 털과 살 때문에 너무 더우니까', '사막에는 북극곰보다 큰 동물이 많으니까', '북극곰은 모래 색을 싫어하니까'],
-          hint: '북극곰을 사막에 보냈을 때 뭐라고 했나요?', say: '동물은 자기 몸에 알맞은 곳에서 살아요.' },
+          hint: '북극곰의 몸을 덮고 있는 것을 떠올려요. 겨울 외투를 입고 한여름에 나가면 어떨까요?', say: '동물은 자기 몸에 알맞은 곳에서 살아요.' },
         sum: '동물은 숲과 들, 강과 바다, 사막, 얼음 나라처럼 <b>저마다 다른 곳</b>에서 살아요.' },
       { title: '사는 곳에 알맞은 몸', scenes: [4, 5, 6], activity: 3, types: ['body', 'fit'],
         why: { q: '오리의 발에는 왜 물갈퀴가 있을까요?',
@@ -1236,6 +1243,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1563,7 +1574,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1582,7 +1593,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1749,6 +1760,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

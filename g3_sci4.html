@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -641,10 +645,12 @@ const Voice = (function () {
   const box = el => { el.innerHTML = STYLE + '<div class="mg-row"></div>'; return el.lastChild; };
   const ST = STYLE + '<style>' +
     '.rngw{display:flex;gap:10px;justify-content:center;align-items:center;font-weight:800;color:#665;font-size:16px;margin:6px 0}' +
-    '.rngw input{width:min(380px,62%);height:44px;accent-color:#0e8fb3}' +
+    '.rngw input{width:min(380px,62%);height:44px;accent-color:#0e8fb3;touch-action:none}' +
     '.bar10{display:flex;justify-content:center;gap:3px;margin:12px 0}' +
     '.bar10 button{width:9%;max-width:52px;min-width:26px;height:56px;border:2.5px solid #7a8696;border-radius:8px;background:#fff;cursor:pointer;padding:0}' +
     '.bar10 button.on{background:#4f9fd8}.bar10.land button.on{background:#7fb86a}' +
+    // 폰 너비에서는 다섯 칸씩 두 줄로 나눠 칸을 넓힌다
+    '@media (max-width:600px){.bar10{flex-wrap:wrap;gap:6px;max-width:300px;margin:12px auto}.bar10 button{width:calc(20% - 5px);min-width:44px;max-width:none;height:52px}}' +
     '</style>';
   const bg = (W, H, c = '#f6f1e8') => `<rect width="${W}" height="${H}" rx="16" fill="${c}"/>`;
   const lab = (x, y, t, c = '#665', fs = 16) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${t}</text>`;
@@ -910,7 +916,7 @@ const Voice = (function () {
       vis: svg(480, 180, bg(480, 180, '#cfeaff') + '<rect y="120" width="480" height="60" fill="#9ccf7a"/>' + emo(240, 122, '🧍', 54) + emo(90, 120, '🌳', 44) + emo(390, 120, '🏠', 44) + lab(240, 164, '평평해 보이는 땅', '#3d6b2a')) },
     { say: '옛날 뱃사람들은 이상한 것을 봤어요. 항구를 떠나 멀어지는 배가 <b>이상한 순서</b>로 사라졌거든요. 배를 직접 먼바다로 보내 봐요.',
       vis: shipSvg(.2, 1).replace('width="560"', 'width="440"') },
-    { say: '탐험선에서 본 지구예요. <b>파란 곳은 바다</b>, 초록과 갈색인 곳은 <b>육지</b>예요. 바다와 육지 가운데 어느 쪽이 더 넓을까요?',
+    { say: '삐삐가 지구의 겉면을 쫙 펼쳐 지도로 그렸어요. <b>파란 칸은 바다</b>, 초록 칸은 <b>육지</b>예요. 바다와 육지 가운데 어느 쪽이 더 넓을까요?',
       vis: mapSvg([], 440) },
     { say: '바닷물에는 <b>소금</b>이 녹아 있어서 아주 짜요. 그래서 그대로 마실 수 없어요. 강과 호수의 물은 짜지 않아요.',
       vis: svg(480, 170, bg(480, 170) + '<rect x="20" y="20" width="210" height="130" rx="14" fill="#4f9fd8"/><rect x="250" y="20" width="210" height="130" rx="14" fill="#8fd0e8"/>' + emo(125, 96, '🌊', 54) + emo(355, 96, '🏞️', 54) + lab(125, 136, '바다: 짜요 🧂', '#fff') + lab(355, 136, '강과 호수: 안 짜요', '#1d5c75')),
@@ -981,7 +987,7 @@ const Voice = (function () {
       { lv: [1], q: '달에 가면 볼 수 있는 것은 무엇일까요?', ok: '움푹 팬 구덩이와 회색 돌',
         w: [['파란 바다와 물고기', '달에는 물이 없어요. 별똥호가 내린 곳의 모습을 떠올려요.'], ['숲과 강', '달에는 물도 풀도 없어요. 별똥호가 내린 곳의 모습을 떠올려요.']] },
       { lv: [1, 2], q: '달의 어두운 곳을 “달의 바다”라고 불러요. 그곳에 물이 있을까요?', ok: '없어요. 이름만 바다예요',
-        w: [['바닷물이 가득해요', '달에는 물이 없어요. 붕어빵에 붕어가 들어 있나요?'], ['얼음으로 덮여 있어요', '달의 바다는 어둡고 평평한 땅이에요. 붕어빵에 붕어가 들어 있나요?']] },
+        w: [['바닷물이 가득해요', '이름에 바다가 들어 있다고 꼭 물이 있을까요? 붕어빵에 붕어가 들어 있나요?'], ['얼음으로 덮여 있어요', '얼음은 물이 언 것이에요. 붕어빵에 붕어가 들어 있나요?']] },
       { lv: [2], q: '지구와 달 가운데 어느 쪽이 더 클까요?', ok: '지구가 훨씬 커요',
         w: [['달이 훨씬 커요', '달을 몇 개쯤 나란히 놓아야 지구의 너비와 비슷했나요?'], ['둘이 똑같아요', '달을 몇 개쯤 나란히 놓아야 지구의 너비와 비슷했나요?']] },
       { lv: [2, 3], q: '달의 구덩이는 왜 지워지지 않고 오래 남아 있을까요?', ok: '달에는 비도 바람도 없어서',
@@ -1007,7 +1013,7 @@ const Voice = (function () {
   const FE = [
     { t: '숨 쉴 공기가 있어요', a: 'e', h: '빈 봉지를 휘둘렀을 때 빵빵해진 곳은 어디였나요?' }, { t: '바다와 강이 있어요', a: 'e', h: '물이 없는 곳은 어디였나요? “달의 바다”는 이름만 바다예요.' },
     { t: '풀과 나무, 동물이 살아요', a: 'e', h: '공기도 물도 없는 곳에서 풀이 자랄 수 있을까요?' }, { t: '비가 오고 바람이 불어요', a: 'e', h: '구덩이가 비바람에 지워진 곳은 어디였나요?' },
-    { t: '온통 구덩이투성이예요', a: 'm', h: '돌이 타지 않고 그대로 떨어진 곳은 어디였나요?' }, { t: '낮에도 하늘이 까매요', a: 'm', h: '파란 하늘은 공기가 있어야 볼 수 있어요.' }, { t: '발자국이 아주 오래 남아요', a: 'm', h: '비도 바람도 없는 곳에서는 자국이 지워지지 않아요.' },
+    { t: '온통 구덩이투성이예요', a: 'm', h: '돌이 타지 않고 그대로 떨어진 곳은 어디였나요?' }, { t: '낮에도 하늘이 까매요', a: 'm', hard: 1, h: '파란 하늘은 공기가 있어야 볼 수 있어요.' }, { t: '발자국이 아주 오래 남아요', a: 'm', h: '비도 바람도 없는 곳에서는 자국이 지워지지 않아요.' },
     { t: '둥근 공 모양이에요', a: 'b', h: '탐험선에서 본 두 곳의 모양을 떠올려요.' }, { t: '돌이 있어요', a: 'b', h: '두 곳의 땅을 떠올려요. 한 곳에만 있을까요?' }, { t: '햇빛을 받아요', a: 'b', h: '해는 한 곳만 비출까요? 밤하늘의 달이 밝게 보이는 까닭을 생각해요.' }
   ];
   const DO = { no: [['🪁', '연날리기'], ['🌬️', '부채로 바람 일으키기'], ['🎈', '입으로 풍선 불기'], ['🎏', '바람에 깃발 펄럭이기']], no3: [['📣', '소리쳐서 친구 부르기']], yes: [['🪨', '돌멩이 떨어뜨리기'], ['🔦', '손전등 비추기'], ['🧲', '자석에 클립 붙이기'], ['🦘', '깡충 뛰어오르기']] };
@@ -1046,7 +1052,7 @@ const Voice = (function () {
           }, b => {
             if (!b.n) return '칸을 눌러 칠해요.';
             const k = b.n;
-            submit(k === ans, 'tenbar', k === 10 - ans ? `거꾸로 칠했어요. 지금 칠한 것은 ${land ? '바다' : '육지'}의 칸 수예요.` : k === 5 ? '반반이 아니에요. 바다와 육지 가운데 한쪽이 훨씬 넓었어요.' : land ? (k > 5 ? '육지는 바다보다 좁아요. 반보다 적게 칠해야 해요.' : '아주 가까워요. 바다와 육지를 더하면 10칸이에요. 바다는 몇 칸쯤이었나요?') : (k < 5 ? '바다는 육지보다 넓어요. 반보다 많이 칠해야 해요.' : `아주 가까워요. ${lv === 3 ? '바다가 육지의 두 배보다 조금 더 넓어요.' : `${n}번 가운데 바다가 ${Math.round(n * .7)}번이었어요. 10번이라면 몇 번일까요?`}`));
+            submit(k === ans, 'tenbar', k === 10 - ans ? `거꾸로 칠했어요. 지금 칠한 것은 ${land ? '바다' : '육지'}의 칸 수예요.` : k === 5 ? '반반이 아니에요. 바다와 육지 가운데 한쪽이 훨씬 넓었어요.' : land ? (k > 5 ? '육지는 바다보다 좁아요. 반보다 적게 칠해야 해요.' : '아주 가까워요. 바다와 육지를 더하면 10칸이에요. 바다는 몇 칸쯤이었나요?') : (k < 5 ? '바다는 육지보다 넓어요. 반보다 많이 칠해야 해요.' : k >= 9 ? '육지가 거의 남지 않았어요. 지도에는 초록 칸도 꽤 있었어요.' : `아주 가까워요. ${lv === 3 ? '바다가 육지의 두 배보다 조금 더 넓어요.' : `${n}번 가운데 바다가 ${Math.round(n * .7)}번이었어요. 10번이라면 몇 번일까요?`}`));
           })
         };
       }
@@ -1067,7 +1073,7 @@ const Voice = (function () {
       }
       case 'earthmoon': {
         const es = R.shuffle(FE.filter(f => f.a === 'e')), ms = R.shuffle(FE.filter(f => f.a === 'm')), bs = R.shuffle(FE.filter(f => f.a === 'b'));
-        const fs = R.shuffle(lv === 1 ? [es[0], ms[0]] : lv === 2 ? [es[0], es[1], ms[0]].concat(R.pick([[ms[1]], []])) : [es[0], ms[0], bs[0], R.pick([bs[1], ms[1], es[1]])]);
+        const fs = R.shuffle(lv === 1 ? [es[0], ms.find(f => !f.hard)] : lv === 2 ? [es[0], es[1], ms[0]].concat(R.pick([[ms[1]], []])) : [es[0], ms[0], bs[0], R.pick([bs[1], ms[1], es[1]])]);
         const opts = [{ key: 'e', html: '🌍 지구' }, { key: 'm', html: '🌙 달' }].concat(lv === 3 ? [{ key: 'b', html: '🌍🌙 둘 다' }] : []);
         const rows = fs.map(f => ({ label: f.t, opts })), nm = { e: '지구', m: '달', b: '지구와 달 둘 다' };
         const judge = sel => { const i = sel.findIndex((a, j) => a !== fs[j].a); return i < 0 ? { ok: true } : { ok: false, msg: `“${fs[i].t}”: ${fs[i].h}` }; };
@@ -1244,6 +1250,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1571,7 +1581,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1590,7 +1600,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1757,6 +1767,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

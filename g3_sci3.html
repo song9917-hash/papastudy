@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -643,7 +647,11 @@ const Voice = (function () {
     '.nump{display:flex;gap:14px;justify-content:center;align-items:center;margin:12px 0;font-size:22px;font-weight:800}' +
     '.nump button{width:60px;height:60px;border-radius:50%;border:3px solid var(--accent);background:#fff;color:var(--accent);font-size:30px;font-weight:800;cursor:pointer}' +
     '.nump b{min-width:70px;text-align:center;font-size:44px;color:var(--accent)}' +
-    '.slotp [data-i]{cursor:pointer}.slotp text{pointer-events:none}' +
+    '.slotp [data-i],.slotp [data-s]{cursor:pointer}.slotp text{pointer-events:none}' +
+    '.slotn{display:none;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0;font-weight:800;color:#556}' +
+    '.slotn button{min-width:44px;height:44px;border-radius:12px;border:2.5px solid #0e8fb3;background:#fff;color:#0e8fb3;font-size:19px;font-weight:800;cursor:pointer}' +
+    '.slotn button.on{background:#0e8fb3;color:#fff}' +
+    '@media (max-width:600px){.slotn{display:flex}}' +
     '</style>';
   const bg = (W, H, c = '#f6f1e8') => `<rect width="${W}" height="${H}" rx="16" fill="${c}"/>`;
   const lab = (x, y, t, c = '#665', fs = 16) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${t}</text>`;
@@ -659,15 +667,17 @@ const Voice = (function () {
     return { get val() { return v; }, lock() { locked = true; } };
   }
   // 그림 속 자리 누르기. draw(sel) 이 data-i 가 달린 자리를 그린다
-  function slotPick(el, draw) {
+  // nums 를 주면 좁은 화면(폰)에서 그림 아래에 자리 번호 단추를 함께 보여 준다(그림 속 자리가 손가락보다 작을 때)
+  function slotPick(el, draw, nums) {
     let sel = null, locked = false;
-    el.innerHTML = ST + '<div class="mg-row slotp"></div>';
-    const d = el.lastChild, re = () => { d.innerHTML = draw(sel); };
-    d.onclick = e => { const t = e.target.closest('[data-i]'); if (!t || locked) return; sel = +t.dataset.i; re(); };
+    el.innerHTML = ST + '<div class="mg-row slotp"></div>' + (nums ? `<div class="slotn">자리 ${nums.map(i => `<button data-i="${i}">${i}</button>`).join('')}</div>` : '');
+    const d = $('.slotp', el), nb = $('.slotn', el), re = () => { d.innerHTML = draw(sel); if (nb) nb.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === sel)); };
+    el.onclick = e => { const t = e.target.closest('[data-i],[data-s]'); if (!t || locked || !el.contains(t)) return; sel = +(t.dataset.i || t.dataset.s); re(); };
     re();
     return { get sel() { return sel; }, lock() { locked = true; } };
   }
-  const hot = (x, y, i, on) => `<circle data-i="${i}" cx="${f1(x)}" cy="${f1(y)}" r="19" fill="${on ? '#0e8fb3' : '#fff'}" fill-opacity="${on ? .85 : .6}" stroke="#0e8fb3" stroke-width="2.5" stroke-dasharray="${on ? '0' : '4 3'}"/>`;
+  // 보이는 동그라미는 작게 두고, 누르는 자리는 보이지 않는 큰 네모(w×h)로 넓힌다. at: 'data-s' 면 번호 단추가 따로 있는 자리
+  const hot = (x, y, i, on, w = 70, h = 84, at = 'data-i') => `<g ${at}="${i}"><rect x="${f1(x - w / 2)}" y="${f1(y - h / 2)}" width="${w}" height="${h}" fill="#fff" fill-opacity="0"/><circle cx="${f1(x)}" cy="${f1(y)}" r="19" fill="${on ? '#0e8fb3' : '#fff'}" fill-opacity="${on ? .85 : .6}" stroke="#0e8fb3" stroke-width="2.5" stroke-dasharray="${on ? '0' : '4 3'}"/></g>`;
 
   // ===== 활동 1: 수레 밀고 당기기 =====
   function playPush(el, update) {
@@ -702,8 +712,10 @@ const Voice = (function () {
   }
 
   // ===== 활동 2: 용수철저울 =====
-  const LOAD = { pillow: { n: '커다란 솜이불', e: '🛏️', w: 2, fs: 54 }, dumb: { n: '작은 쇠 아령', e: '🏋️', w: 5, fs: 30 }, book: { n: '책 묶음', e: '📚', w: 3, fs: 40 }, melon: { n: '수박', e: '🍉', w: 7, fs: 46 } };
-  function springSvg(ext, load, W = 560, H = 310) {   // ext: 늘어난 칸 수(소수 가능)
+  // 아령 그림 (이모지 🏋️ 는 역기를 든 사람으로 보여서 직접 그린다)
+  const dumbG = (x, y, s = 1) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${s})"><rect x="-15" y="-4" width="30" height="8" fill="#aab2bd" stroke="#556" stroke-width="2"/><rect x="-27" y="-13" width="12" height="26" rx="3" fill="#59616d" stroke="#333" stroke-width="2"/><rect x="15" y="-13" width="12" height="26" rx="3" fill="#59616d" stroke="#333" stroke-width="2"/></g>`;
+  const LOAD = { pillow: { n: '커다란 솜이불', e: '🛏️', w: 2, fs: 54 }, dumb: { n: '작은 쇠 아령', e: `<svg viewBox="-30 -16 60 32" width="30" style="vertical-align:-5px">${dumbG(0, 0)}</svg>`, g: 1, w: 5, fs: 30 }, book: { n: '책 묶음', e: '📚', w: 3, fs: 40 }, melon: { n: '수박', e: '🍉', w: 7, fs: 46 } };
+  function springSvg(ext, load, W = 560, H = 350) {   // ext: 늘어난 칸 수(소수 가능)
     const x = 200, y0 = 34, U = 22, y1 = y0 + 70 + ext * U;
     let s = bg(W, H) + `<rect x="120" y="18" width="160" height="16" rx="6" fill="#7a6447"/>`, p = `M${x} ${y0}`;
     for (let i = 1; i <= 16; i++) p += ` L${x + (i % 2 ? 16 : -16)} ${f1(y0 + (y1 - y0) * (i - .5) / 16)}`;
@@ -711,7 +723,7 @@ const Voice = (function () {
     s += `<path d="M${x + 28} ${f1(y1)} H330" stroke="#e2574c" stroke-width="3"/><path d="M330 ${f1(y1)} l-12 -7 v14Z" fill="#e2574c"/>`;
     for (let i = 0; i <= 8; i++) s += `<path d="M340 ${y0 + 70 + i * U} h${i % 2 ? 12 : 20}" stroke="#665" stroke-width="2.5"/>` + (i % 2 ? '' : `<text x="368" y="${y0 + 75 + i * U}" font-size="15" font-weight="800" fill="#665">${i}</text>`);
     s += `<path d="M340 ${y0 + 70} v${8 * U}" stroke="#665" stroke-width="2.5"/>` + lab(380, y0 + 52, '눈금(칸)', '#665', 14);
-    if (load) s += load.apples ? Array.from({ length: load.apples }, (_, i) => emo(x - 10 + (i % 3 - 1) * 26, y1 + 56 + Math.floor(i / 3) * 28, '🍎', 26)).join('') : emo(x - 8, y1 + 30 + load.fs * .8, load.e, load.fs);
+    if (load) s += load.apples ? Array.from({ length: load.apples }, (_, i) => emo(x - 10 + (i % 3 - 1) * 26, y1 + 56 + Math.floor(i / 3) * 28, '🍎', 26)).join('') : (load.g ? `<path d="M${x - 10} ${f1(y1 + 22)} v14" stroke="#555" stroke-width="3"/>` + dumbG(x - 10, y1 + 48, 1.1) : emo(x - 8, y1 + 30 + load.fs * .8, load.e, load.fs));
     return svg(W, H, s);
   }
   function playSpring(el, update) {
@@ -752,7 +764,7 @@ const Voice = (function () {
     const W = 560, H = 250, sp = 240 / n;
     const seat = (a, sg) => a && a.d ? emo(sg * a.d * sp, -12, a.e, 24 + a.w * 8) + lab(sg * a.d * sp, -20 - (24 + a.w * 8), '무게 ' + a.w, '#0e8fb3', 14) : '';
     let g = `<rect x="-256" y="-8" width="512" height="12" rx="5" fill="#b98552" stroke="#7a5a33" stroke-width="2"/>`;
-    for (let i = 1; i <= n; i++) for (const sg of [-1, 1]) g += `<text x="${f1(sg * i * sp)}" y="24" text-anchor="middle" font-size="14" font-weight="800" fill="#887">${i}</text>` + (pick && sg === 1 ? hot(i * sp, -2, i, pick.sel === i) : '');
+    for (let i = 1; i <= n; i++) for (const sg of [-1, 1]) g += `<text x="${f1(sg * i * sp)}" y="24" text-anchor="middle" font-size="14" font-weight="800" fill="#887">${i}</text>` + (pick && sg === 1 ? hot(i * sp, -2, i, pick.sel === i, sp - 2, 70, 'data-s') : '');
     return svg(W, H, bg(W, H) + `<rect y="228" width="${W}" height="22" fill="#e3d6bd"/><path d="M280 182 l-28 48 h56Z" fill="#8d96a3" stroke="#667" stroke-width="2"/>` + lab(280, 222, '받침점', '#fff', 12) +
       `<g transform="translate(280 178) rotate(${f1(ang)})">${g}${seat(L, -1)}${seat(Rr, 1)}</g>`);
   }
@@ -922,7 +934,7 @@ const Voice = (function () {
       vis: svg(480, 190, bg(480, 190) + cart(110, 90) + arrow(150, 60, 60) + lab(180, 120, '살살 밀기') + cart(300, 90) + arrow(340, 60, 130) + lab(400, 120, '세게 밀기') + lab(240, 170, '긴 화살표 = 센 힘', '#e2574c', 18)),
       check: { q: '긴 화살표와 짧은 화살표 가운데 더 센 힘은 어느 쪽일까요?', a: ['긴 화살표', '짧은 화살표', '둘이 똑같아요'], hint: '세게 밀 때의 화살표를 다시 봐요.' } },
     { say: '커다란 솜이불과 작은 쇠 아령, 어느 쪽이 더 무거울까요? 눈으로만 봐서는 알기 어려워요. 그래서 <b>저울</b>로 재요.',
-      vis: svg(480, 180, bg(480, 180) + emo(140, 120, '🛏️', 90) + emo(340, 112, '🏋️', 44) + lab(240, 100, '?', '#0e8fb3', 44) + lab(140, 164, '커다란 솜이불') + lab(340, 164, '작은 쇠 아령')) },
+      vis: svg(480, 180, bg(480, 180) + emo(140, 120, '🛏️', 90) + dumbG(340, 100, 1.3) + lab(240, 100, '?', '#0e8fb3', 44) + lab(140, 164, '커다란 솜이불') + lab(340, 164, '작은 쇠 아령')) },
     { say: '손에 든 사과를 놓으면 아래로 떨어져요. <b>지구가 끌어당기기</b> 때문이에요. 지구가 물체를 끌어당기는 힘의 크기를 <b>무게</b>라고 해요. 용수철에 매달면 그 힘만큼 늘어나요.',
       init: async el => {
         const b = box(el);
@@ -996,7 +1008,7 @@ const Voice = (function () {
           if (sel.slice().sort().join() === want) return { ok: true };
           const bad = sel.find(k => isPush(k) !== (ask === 'push'));
           if (bad) return { ok: false, msg: `“${bad}”${jo(bad, '은', '는').slice(bad.length)} 물체가 내 몸 쪽으로 ${isPush(bad) ? '오나요, 멀어지나요? 멀어지게 하는 힘은 밀기예요.' : '오나요, 멀어지나요? 내 쪽으로 오게 하는 힘은 당기기예요.'}` };
-          return { ok: false, msg: `아직 다 고르지 않았어요. ${ask === 'push' ? '누르기와 차기도 물체를 내 몸에서 멀어지게 해요.' : '끌기도 물체를 내 쪽으로 오게 해요.'}` };
+          return { ok: false, msg: `고른 것은 맞아요. 그런데 아직 다 고르지 않았어요. ${ask === 'push' ? '물체를 내 몸에서 멀어지게 하는 힘' : '물체를 내 쪽으로 오게 하는 힘'}이 더 있는지 하나씩 살펴봐요.` };
         };
         return {
           type, prompt: ask === 'push' ? '이삿날에 쓴 힘들이에요. <b>미는 힘</b>을 모두 눌러 보세요.' : '이삿날에 쓴 힘들이에요. <b>당기는 힘</b>을 모두 눌러 보세요.',
@@ -1028,7 +1040,7 @@ const Voice = (function () {
         return {
           type, prompt: '다람쥐와 곰이 수레를 양쪽에서 <b>동시에</b> 밀어요. 수레는 어떻게 될까요?', noShuffle: true,
           visual: svg(480, 150, bg(480, 150) + '<rect y="120" width="480" height="30" fill="#e3d6bd"/>' + cart(240, 120) + arrow(196 - a, 96, a) + arrow(284 + b, 96, -b, '#3b6fd8') + emo(170 - a, 112, '🐿️', 30) + emo(312 + b, 112, '🐻', 30), 400),
-          choices: ch.map(c => c.v === ans ? { html: c.html, ok: 1 } : { html: c.html, msg: ans === 0 ? '두 화살표의 길이를 견줘 봐요. 양쪽 힘이 똑같으면 어느 쪽도 이기지 못해요.' : c.v === 0 ? '두 화살표의 길이가 달라요. 줄다리기에서 힘이 센 쪽이 이기는 것을 떠올려요.' : '긴 화살표가 더 센 힘이에요. 수레는 더 센 힘이 미는 쪽으로 가요. 긴 화살표는 어느 쪽을 가리키나요?' }),
+          choices: ch.map(c => c.v === ans ? { html: c.html, ok: 1 } : { html: c.html, msg: ans === 0 ? '두 화살표의 길이를 견줘 봐요. 줄다리기에서 양쪽 힘이 똑같으면 줄이 어떻게 되나요?' : c.v === 0 ? '두 화살표의 길이가 달라요. 줄다리기에서 힘이 센 쪽이 이기는 것을 떠올려요.' : '긴 화살표가 더 센 힘이에요. 수레는 더 센 힘이 미는 쪽으로 가요. 긴 화살표는 어느 쪽을 가리키나요?' }),
           solution: ans === 0 ? '두 화살표의 길이가 같아요. 양쪽에서 똑같은 힘으로 밀면 수레는 <b>움직이지 않아요</b>.' : `${ans > 0 ? '다람쥐' : '곰'}의 화살표가 더 길어요(더 센 힘). 수레는 센 힘이 미는 쪽인 <b>${ans > 0 ? '오른쪽' : '왼쪽'}</b>으로 움직여요.`
         };
       }
@@ -1080,8 +1092,8 @@ const Voice = (function () {
         };
         return {
           type, prompt: `왼쪽 ${d}번 자리에 ${A.e} ${A.n}(무게 ${A.w})${jo(A.n, '이', '가').slice(A.n.length)} 앉았어요. 오른쪽 어느 자리에 ${B.e} ${B.n}(무게 ${B.w})${jo(B.n, '을', '를').slice(B.n.length)} 앉히면 <b>수평</b>이 될까요? 자리를 눌러 보세요.`,
-          solution: (A.w === B.w ? '무게가 같으면 받침점에서 <b>같은 거리</b>에 앉아야 수평이에요.' : `무거운 쪽은 받침점 가까이, 가벼운 쪽은 멀리 앉아야 해요. 왼쪽은 무게 ${A.w} × ${d}번 = ${A.w * d}, 오른쪽도 무게 ${B.w} × ${ans}번 = ${B.w * ans} 로 같아야 수평이에요.`) + ` → 오른쪽 <b>${ans}번</b> 자리` + `<div class="vis">${seesaw(L, Object.assign({ d: ans }, B), 6, 0).replace('width="560"', 'width="420"')}</div>`,
-          custom: (el, submit) => withBtn(el, w => slotPick(w, sel => seesaw(L, sel ? Object.assign({ d: sel }, B) : null, 6, 0, { sel })), b => { if (!b.sel) return '오른쪽 동그라미 자리를 하나 눌러요.'; const r = judge(b.sel); submit(r.ok, 'balance', r.msg); })
+          solution: (A.w === B.w ? '무게가 같으면 받침점에서 <b>같은 거리</b>에 앉아야 수평이에요.' : `무거운 쪽은 받침점 가까이, 가벼운 쪽은 멀리 앉아야 해요. ` + (Math.max(A.w, B.w) % Math.min(A.w, B.w) === 0 ? (() => { const hv = A.w > B.w ? A : B, lt = A.w > B.w ? B : A, k = hv.w / lt.w, kw = k === 2 ? '두' : '세'; return `${eun(hv.n)} ${lt.n} ${kw} 마리만큼 무거워요. 그래서 ${iga(lt.n)} ${hv.n}보다 <b>${kw} 배 멀리</b> 앉아야 해요. ${hv.n} ${hv === A ? d : ans}번 ↔ ${lt.n} ${lt === A ? d : ans}번.`; })() : `(무게) × (자리 번호)가 양쪽이 같으면 수평이에요. 왼쪽은 ${A.w} × ${d} = ${A.w * d}, 오른쪽도 ${B.w} × ${ans} = ${B.w * ans}.`)) + ` → 오른쪽 <b>${ans}번</b> 자리` + `<div class="vis">${seesaw(L, Object.assign({ d: ans }, B), 6, 0).replace('width="560"', 'width="420"')}</div>`,
+          custom: (el, submit) => withBtn(el, w => slotPick(w, sel => seesaw(L, sel ? Object.assign({ d: sel }, B) : null, 6, 0, { sel }), [1, 2, 3, 4, 5, 6]), b => { if (!b.sel) return '오른쪽 동그라미 자리를 하나 눌러요.'; const r = judge(b.sel); submit(r.ok, 'balance', r.msg); })
         };
       }
       case 'lever': {
@@ -1292,6 +1304,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1619,7 +1635,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1638,7 +1654,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1805,6 +1821,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -762,11 +766,11 @@ const Voice = (function () {
     async function boom() {
       busy = true; fx.innerHTML = '🌋 펑! 마그마가 땅 위로 <b>뿜어져 나와요</b>!';
       if (!await tween(el, 2200, k => { e = k; draw(); })) return;
-      e = 0; lvl = 0; if (n < 4) n++; cool = 0; S.cnt++;
+      const grew = n < 4; e = 0; lvl = 0; if (grew) n++; cool = 0; S.cnt++;
       if (!await tween(el, 1500, k => { cool = k; draw(); })) return;
       cool = 1; busy = false; draw();
       if (S.cnt >= 2) g.reveal(0);
-      fx.innerHTML = `흘러나온 용암과 화산재가 <b>식어서 굳었어요</b>. 산이 한 겹 더 쌓였어요! (${S.cnt}번째 분출)`;
+      fx.innerHTML = `흘러나온 용암과 화산재가 <b>식어서 굳었어요</b>. ` + (grew ? '산이 한 겹 더 쌓였어요!' : '산이 아주 높아졌어요! “처음부터”를 누르면 평평한 땅에서 다시 해 볼 수 있어요.') + ` (${S.cnt}번째 분출)`;
       update(Object.assign({}, S));
     }
     $('button[data-a="reset"]', el).onclick = () => { if (busy) return; n = 0; lvl = 0; draw(); fx.innerHTML = '평평한 땅에서 다시 시작해요.'; };
@@ -791,7 +795,8 @@ const Voice = (function () {
     let cur = null, wind = 0, busy = false;
     const S = { sorted: 0, wind: false };
     const jx = i => 356 + i * 94;
-    const chip = (k, x, y) => `<rect x="${f1(x - 56)}" y="${f1(y - 17)}" width="112" height="34" rx="17" fill="#fff" stroke="${cur === k ? '#0e8fb3' : '#b9ad98'}" stroke-width="3"/><text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="14" font-weight="800" fill="#333">${EJ[k].emo} ${EJ[k].name}</text>`;
+    // 이름표는 폰 너비에서도 손가락으로 잡기 쉽게 크게(44 높이) 그리고, 잡는 자리는 그보다 넓게(가장 가까운 이름표를 잡는다)
+    const chip = (k, x, y) => `<rect x="${f1(x - 62)}" y="${f1(y - 22)}" width="124" height="44" rx="22" fill="#fff" stroke="${cur === k ? '#0e8fb3' : '#b9ad98'}" stroke-width="3"/><text x="${f1(x)}" y="${f1(y + 6)}" text-anchor="middle" font-size="16" font-weight="800" fill="#333">${EJ[k].emo} ${EJ[k].name}</text>`;
     const draw = () => {
       let s = bg(W, H) + volc({ cx: 150, G, H, W, n: 2, lvl: 1, e: .999, rx: 90 });
       if (wind > 0) {
@@ -806,8 +811,8 @@ const Voice = (function () {
       ej.innerHTML = svg(W, H, s);
     };
     dragSvg(ej, W, H, {
-      down(p) { cur = Object.keys(EJ).find(k => put[k] == null && Math.abs(p[0] - pos[k][0]) < 60 && Math.abs(p[1] - pos[k][1]) < 24) || null; if (!cur) return false; },
-      move(p) { if (cur) { pos[cur] = [clamp(p[0], 56, W - 56), clamp(p[1], 20, H - 20)]; draw(); } },
+      down(p) { const d = k => Math.hypot(p[0] - pos[k][0], (p[1] - pos[k][1]) * 1.4); cur = Object.keys(EJ).filter(k => put[k] == null && Math.abs(p[0] - pos[k][0]) < 70 && Math.abs(p[1] - pos[k][1]) < 44).sort((a, b) => d(a) - d(b))[0] || null; if (!cur) return false; },
+      move(p) { if (cur) { pos[cur] = [clamp(p[0], 62, W - 62), clamp(p[1], 24, H - 24)]; draw(); } },
       up() {
         if (!cur) return;
         const k = cur, i = JAR.findIndex((t, j) => pos[k][0] > jx(j) - 10 && pos[k][0] < jx(j) + 96 && pos[k][1] > 180);
@@ -964,8 +969,11 @@ const Voice = (function () {
         b.innerHTML = svg(520, 300, bg(520, 300) + volc({ cx: 260, G: 220, H: 300, W: 520, n: 2, lvl, e: Math.min(.999, e) }));
       }, 1200); } },
     { say: '우리나라에도 화산이 있어요. <b>백두산</b>과 <b>한라산</b>이에요. 분출한 뒤 꼭대기에 움푹 파인 곳이 생기고, 거기에 물이 고여 호수가 되기도 해요.',
-      vis: svg(520, 250, bg(520, 250) + [[140, '백두산', '천지'], [380, '한라산', '백록담']].map(([x, m, l]) =>
-        `<path d="M${x - 110} 200 L${x - 34} 86 Q${x} 112 ${x + 34} 86 L${x + 110} 200Z" fill="#8d8078" stroke="#6f645c"/><ellipse cx="${x}" cy="100" rx="24" ry="7" fill="#6db7f0"/><text x="${x}" y="72" text-anchor="middle" font-size="14" font-weight="800" fill="#2f6f9f">${l}</text><text x="${x}" y="228" text-anchor="middle" font-size="17" font-weight="800" fill="#555">${m}</text>`).join('') + `<rect x="0" y="200" width="520" height="4" fill="#b98d5e"/>`) },
+      vis: svg(520, 250, bg(520, 250) + [[140, '백두산', '천지'], [385, '한라산', '백록담']].map(([x, m, l], i) => (i === 0 ?
+        `<path d="M${x - 110} 200 L${x - 34} 86 Q${x} 112 ${x + 34} 86 L${x + 110} 200Z" fill="#8d8078" stroke="#6f645c"/><ellipse cx="${x}" cy="100" rx="24" ry="7" fill="#6db7f0"/><text x="${x}" y="72" text-anchor="middle" font-size="14" font-weight="800" fill="#2f6f9f">${l}</text>` :
+        // 한라산: 낮고 넓게 퍼진 완만한 방패 모양, 꼭대기에 작은 백록담
+        `<path d="M${x - 128} 200 C${x - 92} 168 ${x - 52} 134 ${x - 20} 126 Q${x} 134 ${x + 20} 126 C${x + 52} 134 ${x + 92} 168 ${x + 128} 200Z" fill="#7f8a6e" stroke="#5f6a52"/><ellipse cx="${x}" cy="130" rx="13" ry="4" fill="#6db7f0"/><text x="${x}" y="110" text-anchor="middle" font-size="14" font-weight="800" fill="#2f6f9f">${l}</text>`) +
+        `<text x="${x}" y="228" text-anchor="middle" font-size="17" font-weight="800" fill="#555">${m}</text>`).join('') + `<rect x="0" y="200" width="520" height="4" fill="#b98d5e"/>`) },
     { say: '화산이 분출하면 무엇이 나올까요? 연기처럼 피어오르는 것, 걸쭉하게 흘러내리는 것, 날리는 가루, 튀어나오는 돌… 하나씩 살펴봐요.',
       init: el => { const b = stage(el); loop(el, 3000, k => {
         b.innerHTML = svg(520, 300, bg(520, 300) + volc({ cx: 260, G: 220, H: 300, W: 520, n: 2, lvl: 1, e: Math.min(.999, .3 + k * .7) }) + tag(260, 30, '화산 가스', '#667') + tag(400, 90, '화산재', '#667') + tag(110, 190, '용암', '#d9480f') + tag(420, 170, '화산 암석 조각', '#6b6259'));
@@ -992,7 +1000,7 @@ const Voice = (function () {
       { lv: [2, 3], q: '땅속의 단단한 암석이 녹아 마그마가 되는 까닭은 무엇일까요?', ok: '땅속 깊은 곳이 아주 뜨거워서',
         w: [['땅속에 빗물이 스며들어서', '물에 젖는다고 돌이 녹지는 않아요. 돌을 녹이려면 무엇이 있어야 할까요?'], ['햇빛이 땅속 깊이 비쳐서', '햇빛은 땅속 깊은 곳까지 들어가지 못해요. 땅속 깊은 곳은 어떤 곳이라고 했나요?']] },
       { lv: [3], q: '다음 가운데 화산은 어느 것일까요?', ok: '한라산',
-        w: [['지리산', '지리산은 마그마가 뿜어져 나와 생긴 산이 아니에요. 꼭대기에 백록담이 있는 산을 떠올려요.'], ['설악산', '설악산은 마그마가 뿜어져 나와 생긴 산이 아니에요. 제주도에 있는 산을 떠올려요.']] },
+        w: [['지리산', '지리산은 마그마가 뿜어져 나와 생긴 산이 아니에요. 우리나라의 화산은 꼭대기에 물이 고인 호수가 있었어요.'], ['설악산', '설악산은 마그마가 뿜어져 나와 생긴 산이 아니에요. 장면에서 본 우리나라의 화산 두 곳을 떠올려요.']] },
       { lv: [3], q: '백두산 꼭대기의 천지는 어떻게 생긴 호수일까요?', ok: '분출한 뒤 움푹 파인 곳에 물이 고여서',
         w: [['사람들이 땅을 파서', '아주 높은 산꼭대기를 사람이 판 것이 아니에요. 화산 꼭대기는 분출한 뒤 어떤 모양이 되나요?'], ['바닷물이 산 위로 올라와서', '바닷물은 높은 산꼭대기까지 올라오지 못해요. 움푹 파인 곳에 비와 눈이 내리면 어떻게 될까요?']] }
     ],
@@ -1006,7 +1014,7 @@ const Voice = (function () {
       { lv: [2, 3], q: '화산에서 아주 멀리 떨어진 마을까지 날아와 쌓일 수 있는 것은?', ok: '화산재',
         w: [['용암', '용암은 산 아래로 천천히 흘러요. 바람을 불었을 때 가장 멀리 간 것은 무엇이었나요?'], ['큰 화산 암석 조각', '무거운 돌은 화산 가까이에 떨어졌어요. 가볍고 작은 것을 떠올려요.']] },
       { lv: [3], q: '화산 가스에 가장 많이 들어 있는 것은 무엇일까요?', ok: '수증기',
-        w: [['모래', '모래는 고체예요. 화산 가스는 기체예요. 물이 기체가 된 것의 이름을 떠올려요.'], ['화산재', '화산재는 고체 가루라서 가스가 아니에요. 물이 기체가 된 것의 이름을 떠올려요.']],
+        w: [['모래', '모래는 고체예요. 화산 가스는 기체니까, 그 안에 든 것도 기체여야 해요.'], ['화산재', '화산재는 고체 가루라서 가스가 아니에요. 보기 가운데 기체인 것을 찾아요.']],
         sol: '화산 가스는 여러 가지 기체가 섞인 것인데, 그 대부분은 물이 기체로 된 <b>수증기</b>예요.' },
       { lv: [3], q: '큰 화산이 분출한 뒤, 며칠 동안 비행기가 뜨지 못한 일이 있어요. 무엇 때문일까요?', ok: '하늘 높이 퍼진 화산재',
         w: [['하늘로 흘러간 용암', '용암은 액체라서 땅 위를 흘러요. 하늘에 퍼질 수 있는 가벼운 것은 무엇일까요?'], ['공항까지 굴러온 큰 돌', '큰 돌은 화산 가까이에 떨어져요. 바람을 타고 하늘에 퍼지는 것을 떠올려요.']] }
@@ -1128,7 +1136,7 @@ const Voice = (function () {
           hint: '분출이 끝난 뒤 빨갛던 산 겉면이 어떻게 변했나요?', say: '화산은 뿜어져 나온 것이 식어 굳어 쌓여서 만들어져요.' },
         promise: { what: '땅<b>속</b>에 있을 때는 <b>마그마</b>, 땅 <b>위</b>로 나오면 <b>용암</b>이라고 불러요. 같은 것인데 있는 곳에 따라 이름이 달라요.',
           tip: '🐉 <b>용</b>이 입 밖으로 불을 뿜어요 → 땅 <b>밖</b>으로 나온 것은 <b>용</b>암!<br>마그마는 아직 땅속에 <b>머</b>물러 있어요 → <b>마</b>그마.<br><small>(외우려고 지어낸 말이에요. 진짜 말뜻은 아니에요.)</small>',
-          q: '산비탈을 따라 땅 위를 흘러내리고 있어요. 무엇이라고 부를까요?', a: ['용암', '마그마'], hint: '용은 불을 어디로 뿜나요? 입 밖으로!' },
+          q: '산비탈을 따라 땅 위를 흘러내리고 있어요. 무엇이라고 부를까요?', a: ['용암', '마그마'], hint: '외운 말을 떠올려요. 용은 불을 입 안에 두나요, 밖으로 뿜나요?' },
         sum: '땅속 깊은 곳의 <b>마그마</b>가 틈을 따라 올라와 <b>분출</b>하고, 나온 것이 식어 굳어 쌓여 <b>화산</b>이 돼요.' },
       { title: '화산에서 나오는 것', scenes: [3], activity: 1, types: ['eject', 'ejq'], quiz: 2,
         why: { q: '왜 화산재는 용암보다 훨씬 멀리까지 갈까요?',
@@ -1281,6 +1289,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -1608,7 +1620,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -1627,7 +1639,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -1794,6 +1806,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();

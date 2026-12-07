@@ -27,6 +27,9 @@ figure{margin:0;text-align:center}
 figcaption{font-size:18px;font-weight:700;margin-top:4px}
 .btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
 .btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
 button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 button.big:active{transform:translateY(2px);box-shadow:none}
 button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
@@ -209,6 +212,7 @@ window.Papa = (function () {
     var pre = 'papa:' + id + ':', gone = [];
     try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
     gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
@@ -1578,7 +1582,7 @@ const Voice = (function () {
     ['hot', '뜨거운', '🔥', '핫'], ['hit', '치다', '', '힛'], ['pan', '프라이팬', '🍳', '팬'], ['pin', '핀', '📌', '핀'],
     ['bag', '가방', '🎒', '백'], ['cup', '컵', '🥤', '컵'], ['cap', '야구 모자', '🧢', '캡'],
     ['sun', '해', '☀️', '선'], ['bus', '버스', '🚌', '버스'], ['bed', '침대', '🛏️', '베드'], ['dog', '개', '🐶', '도그'], ['box', '상자', '📦', '박스'],
-    ['fox', '여우', '🦊', '폭스'], ['six', '여섯(6)', '6️⃣', '식스'], ['map', '지도', '🗺️', '맵'], ['nut', '땅콩', '🥜', '넛'], ['leg', '다리', '🦵', '레그'], ['red', '빨간색', '🔴', '레드'],
+    ['fox', '여우', '🦊', '폭스'], ['six', '여섯(6)', '6️⃣', '식스'], ['map', '지도', '🗺️', '맵'], ['nut', '견과(땅콩·호두)', '🥜', '넛'], ['leg', '다리', '🦵', '레그'], ['red', '빨간색', '🔴', '레드'],
     ['ball', '공', '⚽', '볼', 2], ['car', '자동차', '🚗', '카', 2], ['duck', '오리', '🦆', '덕', 2], ['door', '문', '🚪', '도어', 2],
     ['fish', '물고기', '🐟', '피시', 2], ['fork', '포크', '🍴', '포크', 2], ['goat', '염소', '🐐', '고트', 2], ['gift', '선물', '🎁', '기프트', 2], ['girl', '여자아이', '👧', '걸', 2],
     ['horse', '말', '🐴', '호스', 2], ['lion', '사자', '🦁', '라이언', 2], ['leaf', '나뭇잎', '🍃', '리프', 2], ['lemon', '레몬', '🍋', '레먼', 2],
@@ -1806,7 +1810,7 @@ const Voice = (function () {
       promise: { what: '모음 글자는 짧은 낱말의 가운데에서 이런 소리를 내요. <b>a</b> 애 · <b>e</b> 에 · <b>i</b> 이 · <b>o</b> 아 · <b>u</b> 어 <small>(한글은 도움말이에요. o 는 ‘오’처럼 들릴 때도 있어요.)</small>',
         vis: `<div class="e2-hs">${[['a', 'cat', '캣'], ['e', 'bed', '베드'], ['i', 'pig', '피그'], ['o', 'box', '박스'], ['u', 'sun', '선']].map(p => `<div class="e2-h">${by(p[1]).e}<small>${p[1].replace(p[0], `<b>${p[0]}</b>`)} · ${p[2]}</small></div>`).join('')}</div>`,
         tip: '낱말 다섯 개를 이야기 한 줄로 외워요.<br>“<b>고양이</b>(c<b>a</b>t)가 <b>침대</b>(b<b>e</b>d)에서 <b>돼지</b>(p<b>i</b>g)를 <b>상자</b>(b<b>o</b>x)에 넣고 <b>해</b>(s<b>u</b>n)를 봐요.”<br>캣 · 베드 · 피그 · 박스 · 선 → <b>애 · 에 · 이 · 아 · 어</b>',
-        q: 'sun 의 가운데 글자 u 는 어떤 소리에 가까울까요?', a: ['어', '우', '유'], hint: 'sun 은 ‘순’이 아니라 ‘선’에 가깝게 들려요.' } },
+        q: 'sun 의 가운데 글자 u 는 어떤 소리에 가까울까요?', a: ['어', '우', '유'], hint: '외운 이야기의 마지막 낱말이에요. 해(sun)를 한글로 어떻게 적었나요?' } },
     { title: '낱말 가족', words: FAMS.flatMap(f => FAM[f]), scenes: scenes3, acts: [actFam], types: ['fam', 'swap'], quiz: 2,
       sum: '뒤가 같은 낱말은 한 <b>가족</b>이에요. 첫 글자만 갈아 끼우면 새 낱말을 읽을 수 있어요.',
       why: { q: 'cat, hat, bat 는 왜 끝소리가 똑같이 들릴까요?',
@@ -1883,7 +1887,7 @@ const Voice = (function () {
       const f = R.pick(FAMS), mine = R.shuffle(FAM[f]), w = by(mine[0]);
       const out = R.shuffle(FAMS.filter(o => o !== f).flatMap(o => FAM[o]));
       const face = en => `<span class="en-cw">${en}</span>`;
-      const solution = `<div class="en-col"><div class="en-row">${mine.map(en => E.card(en, { mini: 1 })).join('')}</div><div>뒤의 두 글자가 모두 <b>-${f}</b> 예요. 그래서 끝소리가 같아요.</div></div>`;
+      const solution = `<div class="en-col"><div class="en-row">${mine.map(en => E.card(en, { mini: 1 })).join('')}</div><div>이 낱말들은 모두 뒤의 두 글자가 <b>-${f}</b>. 그래서 끝소리가 같아요.</div></div>`;
       if (lv === 3) {
         const odd = out.find(en => mine.slice(0, 3).some(m => m[0] === en[0])) || out[0];
         return { type, prompt: '한 가족이 <b>아닌</b> 낱말은 어느 것일까요? <small>(끝소리가 다른 낱말)</small>', layout: 'row', solution,
@@ -1892,7 +1896,7 @@ const Voice = (function () {
       const same1 = out.find(en => en[0] === w.en[0]), others = out.filter(en => en !== same1);
       const choices = [{ html: face(mine[1]), ok: 1 }];
       if (same1) choices.push({ html: face(same1), why: 'onset', msg: `첫 글자가 같은 낱말을 골랐어요. 가족은 첫 글자가 아니라 <b>뒤</b>가 같아야 해요. 끝소리를 들어 봐요.` });
-      others.forEach(en => { if (choices.length < (lv === 1 ? 3 : 4) && !choices.some(c => c.html === face(en))) choices.push({ html: face(en), why: 'other', msg: `<b>${en}</b>${spk(en)} 의 끝소리를 들어 봐요. 뒤의 두 글자가 <b>-${famOf(en)}</b> 라서 다른 가족이에요.` }); });
+      others.forEach(en => { if (choices.length < (lv === 1 ? 3 : 4) && !choices.some(c => c.html === face(en))) choices.push({ html: face(en), why: 'other', msg: `<b>${en}</b>${spk(en)} 의 끝소리를 들어 봐요. 뒤의 두 글자가 <b>-${famOf(en)}</b>. 다른 가족이에요.` }); });
       return { type, prompt: `<b>${w.en}</b>${EL.josa(w.kr, '과', '와')} 한 가족인 낱말은 어느 것일까요? <small>(끝소리가 같은 낱말)</small>`, layout: 'row', choices, solution,
         visual: `<div class="en-col"><span class="en-w">${w.en}</span>${spk(w.en, { slow: 1 })}</div>` };
     },
@@ -2062,6 +2066,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   Study.lesson = L.id;
   // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
   S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
   const log = (kind, data) => { Study.log(kind, data); warn(); };
   function warn() {
     const w = document.getElementById('warn');
@@ -2389,7 +2397,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     opt = opt || {};
     let tries = 0, locked = false, ctl = null;
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
-    const rec = (ok, why) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
       `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
@@ -2408,7 +2416,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     }
     function submit(ok, why, msg, btn) {
       if (locked) return;
-      rec(ok, why);
+      rec(ok, why, msg);
       if (mode === 'test') {
         lock();
         if (btn) btn.classList.add('picked');
@@ -2575,6 +2583,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
   if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   save();
   render();
 })();
