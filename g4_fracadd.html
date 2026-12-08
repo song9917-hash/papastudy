@@ -72,6 +72,7 @@ button:disabled{opacity:.45;cursor:default}
 .center{text-align:center}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
 #modal[hidden]{display:none}
+[hidden]{display:none!important}   /* 단원의 display:flex 가 hidden 을 이기지 않게 */
 #modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
 #modal h2{margin:0 0 8px;font-size:22px}
 #modal table{width:100%;border-collapse:collapse}
@@ -181,6 +182,40 @@ a.home:active{transform:translateY(1px)}
   .ghint{text-align:center;font-size:16px}
 }
 .cstrip button:disabled .n{color:#a59c8d}
+
+/* 단원 화면 윗부분 줄이기·가림 막기 (2026-12-08). 노트북·가로 태블릿에서 활동 단추가 아래 단추 줄에 가리던 것 */
+html{scroll-padding-bottom:110px}
+nav{margin:10px 0}
+nav button{padding:7px 6px;font-size:17px}
+nav button:disabled{color:#9d9586;background:#f4efe6;border-style:dashed}
+/* 단추 줄의 흐려지는 띠는 눌러도 아래 그림이 눌리게 (띠가 활동 단추를 덮지 않게) */
+.btns:not(:empty){pointer-events:none}
+.btns:not(:empty)>*{pointer-events:auto}
+/* 개념 길잡이는 늘 한 줄. 이름이 다 들어가지 않으면(.tight) 지금 개념만 이름을 보이고 나머지는 번호만 */
+.cstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.cstrip::-webkit-scrollbar{display:none}
+.cstrip button{flex:none;white-space:nowrap}
+.cstrip button:disabled{background:#f4efe6;border-style:dashed;color:#9d9586}
+.cstrip.tight button{padding:4px}
+.cstrip.tight button .t{display:none}
+.cstrip.tight button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+.cstrip.tight button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 첫 화면의 블록 모양과 맞추기: 아래·오른쪽에 두꺼운 그림자를 둔 쌓기 블록 단추 (2026-12-08) */
+button.big,a.big{border-radius:12px;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.22)}
+button.big:active,a.big:active{transform:translateY(3px);box-shadow:inset -4px -4px 0 rgba(0,0,0,.18)}
+button.big:disabled{box-shadow:inset -4px -4px 0 rgba(0,0,0,.08);transform:none}
+button.ghost{border-radius:12px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.05),0 3px 0 #ddd3c4}
+button.ghost:active{transform:translateY(2px);box-shadow:inset -3px -3px 0 rgba(0,0,0,.05)}
+nav button{border-radius:12px}
+nav button.on{box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.18)}
+.card{border-radius:18px;box-shadow:0 4px 0 #e9e0d2,0 2px 10px rgba(0,0,0,.04)}
+.choice{border-radius:14px;box-shadow:0 3px 0 #e5ddd0}
+.choice:active{transform:translateY(2px);box-shadow:none}
+.choice.right{box-shadow:0 3px 0 #2e9e5b}
+.choice.wrong{box-shadow:0 3px 0 #e2574c}
+.missions li{border-radius:10px}
+.missions li.ok{box-shadow:inset -3px -3px 0 rgba(23,104,58,.12)}
+nav button:disabled,.cstrip button:disabled{opacity:1}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -477,24 +512,42 @@ const Voice = (function () {
       .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
       .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
-      .replace(/["“”'‘’]/g, '').replace(/[ \t]+/g, ' ').trim();
-    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => /[가-힣0-9]/.test(s));
+      .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
+      .replace(/["“”'‘’]/g, '').replace(/\u0001/g, "'").replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => (api.mix ? /[가-힣0-9A-Za-z]/ : /[가-힣0-9]/).test(s));
   }
 
+  // 한 문장을 우리말 조각과 영어 조각으로 가른다 ("cat 은 고양이예요" → cat / 은 고양이예요)
+  function mixed(sen) {
+    const re = /[A-Za-z][A-Za-z' -]*[A-Za-z]|[A-Za-z]/g, out = [];
+    let last = 0, m;
+    while ((m = re.exec(sen))) {
+      if (m.index > last) out.push({ t: sen.slice(last, m.index) });
+      out.push({ t: m[0], en: 1 });
+      last = m.index + m[0].length;
+    }
+    if (last < sen.length) out.push({ t: sen.slice(last) });
+    return out.filter(x => /[가-힣0-9A-Za-z]/.test(x.t));
+  }
   let token = 0;
   function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
   function say(html, onEnd) {
     if (!can) return;
     stop();
-    const mine = token, parts = toSentences(html), voice = pick();
+    const mine = token, voice = pick(), ev = api.mix ? enVoice() : null;
+    // 영어 단원(api.mix)에서는 문장 속 영어 낱말·문장을 영어 목소리로 읽는다. 조각 = { t: 글, en: 영어인가, gap: 뒤에 쉴 시간 }
+    const parts = [];
+    toSentences(html).forEach(sen => {
+      const segs = api.mix ? mixed(sen) : [{ t: sen }];
+      segs.forEach((g, k) => parts.push({ t: g.t, en: g.en, gap: k === segs.length - 1 ? 220 : 40 }));
+    });
     (function next(i) {
       if (mine !== token) return;
       if (i >= parts.length) { if (onEnd) onEnd(); return; }
-      const u = new SpeechSynthesisUtterance(parts[i]);
-      u.lang = 'ko-KR';
-      if (voice) u.voice = voice;
-      u.rate = 0.92; u.pitch = 1.05;                           // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
-      u.onend = () => setTimeout(() => next(i + 1), 220);     // 문장 사이에 잠깐 쉰다
+      const p = parts[i], u = new SpeechSynthesisUtterance(p.t);
+      if (p.en) { u.lang = 'en-US'; if (ev) u.voice = ev; u.rate = 0.85; }
+      else { u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 0.92; u.pitch = 1.05; }   // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), p.gap);   // 문장 사이에 잠깐 쉰다
       u.onerror = () => next(i + 1);
       speechSynthesis.speak(u);
     })(0);
@@ -516,10 +569,12 @@ const Voice = (function () {
     u.onend = () => { if (mine === token && onEnd) onEnd(); };
     speechSynthesis.speak(u);
   }
-  return {
-    can, say, stop, list, pick, toSentences, en,
+  const api = {
+    mix: false,   // 영어 단원이면 공통 틀이 true 로 바꾼다
+    can, say, stop, list, pick, toSentences, en, mixed,
     choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
   };
+  return api;
 })();
 
 //@ grade=4 | subject=수학 | order=90 | label=분수의 덧셈과 뺄셈 | sub=분모가 같은 분수 · 대분수 · 1에서 빼기 | area=수와 연산
@@ -559,6 +614,8 @@ const Voice = (function () {
       '.fa-q .frac b{padding:0 2px 4px}.fa-q .frac i{padding:2px}' +
       '.fa-in{width:66px;font-size:28px;font-weight:800;text-align:center;padding:4px;border-radius:12px;border:3px solid #e5ddd0;margin:2px 0;font-family:inherit}' +
       '.fa-in:focus{outline:3px solid var(--accent)}' +
+      '.fa-guide{display:block;width:fit-content;max-width:100%;margin:8px auto 0;padding:4px 14px;border-radius:999px;background:#fff6d6;border:2px dashed #e0bd4f;color:#6b5a1f;font-size:17px;font-weight:700;text-align:center}' +
+      '.fa-redo{color:#b0601a;font-weight:700}' +
       '.fa-pz{display:flex;flex-direction:column;align-items:center;gap:4px}' +
       '.fa-pz button{font-size:15px;padding:4px 10px}' +
       '.fa-loose{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;max-width:360px;min-height:76px;padding:8px;border:3px dashed #e5ddd0;border-radius:18px}' +
@@ -1076,9 +1133,17 @@ const Voice = (function () {
   ];
 
   // ── ③ 풀기 / ④ 시험 ────────────────────────────────
+  // 답의 꼴 안내 (답 칸 위에 늘 보인다). 약분은 아직 배우지 않아서 묻지 않는다
+  const GUIDE = '✏️ 1보다 크면 대분수로 써요.';
+  // 다시 쓰라는 알림이 아래 단추 줄 뒤에 가리면 살짝 내린다
+  function seeTip(tp) {
+    const bar = document.querySelector('.btns'), r = tp.getBoundingClientRect(), lim = (bar ? bar.getBoundingClientRect().top : innerHeight) - 8;
+    if (r.bottom > lim) scrollBy({ top: r.bottom - lim + 12, behavior: 'smooth' });
+  }
   // 답 칸: [자연수] 분자/분모. judge(w, n, dd). post 가 있으면 "lhs [답 칸] post" 모양 (□ 를 찾는 문제)
+  // judge 가 { tip } 을 돌려주면(값은 맞고 꼴만 다름) 틀림으로 세지 않고 다시 쓰게 한다
   function ansBox(el, lhs, withWhole, judge, post) {
-    el.innerHTML = `<div class="fa-q">${lhs}${post == null ? ' =' : ''} ${withWhole ? '<input class="fa-in" id="w" inputmode="numeric" aria-label="자연수">' : ''}` +
+    el.innerHTML = `<p class="fa-guide">${GUIDE}</p><div class="fa-q">${lhs}${post == null ? ' =' : ''} ${withWhole ? '<input class="fa-in" id="w" inputmode="numeric" aria-label="자연수">' : ''}` +
       `<span class="frac"><b><input class="fa-in" id="n" inputmode="numeric" aria-label="분자"></b><i><input class="fa-in" id="d" inputmode="numeric" aria-label="분모"></i></span>${post == null ? '' : ' ' + post}</div>` +
       `<p class="tip" id="pt">${withWhole ? '자연수가 없으면 앞 칸은 비워 두어요.' : '&nbsp;'}</p><div class="center"><button class="big" id="ok">확인</button></div>`;
     const ins = [...el.querySelectorAll('input')];
@@ -1086,7 +1151,8 @@ const Voice = (function () {
     function go() {
       const w = withWhole ? $('#w', el).value : '', n = $('#n', el).value, d = $('#d', el).value;
       if (n === '' || d === '') { $('#pt', el).textContent = '분자와 분모를 모두 써 봐요.'; return; }
-      judge(w === '' ? 0 : +w, +n, +d);
+      const r = judge(w === '' ? 0 : +w, +n, +d);
+      if (r && r.tip) { $('#pt', el).innerHTML = `<span class="fa-redo">${r.tip}</span>`; seeTip($('#pt', el)); }
     }
     $('#ok', el).onclick = go;
     setTimeout(() => ins[0].focus(), 50);
@@ -1106,6 +1172,10 @@ const Voice = (function () {
   // '계산해 보세요' 문제: 진분수·가분수·대분수 어느 모양이든 값이 같으면 맞다. 다만 2와 5/4 처럼 분수 부분이 1 이상인 대분수는 아직 덜 정리된 것
   const okAny = (w, n, dd, T, d) => same(w, n, dd, T, d) && (w === 0 || n < dd);
   const UNTIDY = '값은 맞아요! 그런데 분수 부분의 분자가 분모보다 크거나 같아요. 그 조각들로 <b>한 판</b>을 만들어 자연수에 올려 정리해 봐요.';
+  // 값은 맞는데 안내한 꼴(1보다 크면 대분수)이 아니면 { tip } — 틀림으로 세지 않는다
+  const formFix = (w, n, dd, T, d) => !same(w, n, dd, T, d) ? null
+    : w > 0 && n >= dd ? { tip: UNTIDY }
+    : w === 0 && n > dd ? { tip: `값은 맞아요! 그런데 1보다 크니까 <b>대분수</b>로 고쳐 써 봐요. 조각 ${dd}개가 모이면 한 판이에요.` } : null;
 
   // 단계(lv): 1 분모 3~6 쯤의 작은 수 · 2 지금까지 검수된 범위 · 3 분모가 크고(7~12) 자연수도 큰 수
   const DEN = { 1: [3, 6], 2: [3, 9], 3: [7, 12] };
@@ -1136,6 +1206,7 @@ const Voice = (function () {
           visual: type === 'addPic' ? row(cap(pie(d, a, 100), frac(a, d)) + op('+') + cap(pie(d, b, 100, CB), frac(b, d))) : '',
           solution: `${frac(1, d)} 조각 ${a}개와 ${b}개를 모으면 <b>${s}개</b>. 조각의 크기(분모 ${d})는 그대로예요.<br>${lhs} = ${frac(s, d)}${row(pieC(d, sumCols(a, b), 110))}`,
           custom: (el, submit) => ansBox(el, lhs, false, (w, n, dd) => {
+            const fix = formFix(w, n, dd, s, d); if (fix) return fix;
             let msg = denMsg(dd, d, '+');
             if (!msg && n === a * b) msg = `분자끼리 곱했어요. 조각을 <b>모으는</b> 것이니까 조각 개수를 더해요.`;
             if (!msg) msg = `조각 개수를 다시 세어 봐요. ${frac(1, d)} 조각 ${a}개와 ${b}개를 한 접시에 모으면 몇 개일까요?`;
@@ -1150,6 +1221,7 @@ const Voice = (function () {
           type, prompt: '계산해 보세요.',
           solution: `${frac(1, d)} 조각 ${a}개 중에서 ${b}개를 먹으면 <b>${r}개</b>가 남아요. 분모 ${J(d, '은', '는')} 그대로.<br>${lhs} = ${frac(r, d)}${row(pieC(d, c, 110))}`,
           custom: (el, submit) => ansBox(el, lhs, false, (w, n, dd) => {
+            const fix = formFix(w, n, dd, r, d); if (fix) return fix;
             let msg = denMsg(dd, d, '-');
             if (!msg && n === a + b) msg = `분자끼리 더했어요. 빼기(−)는 조각을 <b>덜어 내는</b> 거예요. ${a}개에서 ${b}개를 덜면?`;
             if (!msg) msg = `${a}조각에서 ${b}조각을 덜어 내면 몇 조각이 남는지 세어 봐요.`;
@@ -1200,6 +1272,7 @@ const Voice = (function () {
           type, prompt: '계산해서 <b>대분수</b>로 나타내 보세요.',
           solution: `조각 ${a} + ${b} = ${s}개 → ${frac(s, d)}.<br>${d}조각을 모으면 한 판, ${s - d}조각이 남아요 → <b>${mx(1, s - d, d)}</b>${row(platesOf(sumCols(a, b), d, 100))}`,
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
+            const fix = formFix(w, n, dd, s, d); if (fix) return fix;
             let msg = denMsg(dd, d, '+');
             if (!msg && w === 0 && n === s) msg = `${frac(s, d)} ${P(s, '은', '는')} 맞는 양이에요! 그런데 분자가 분모보다 커요. ${d}조각을 모아 <b>한 판</b>을 만들어 대분수로 나타내 봐요.`;
             else if (!msg && n >= d) msg = `분수 부분의 분자 ${J(n, '이', '가')} 분모 ${d}보다 크거나 같아요. 그만큼이면 <b>한 판을 더</b> 만들 수 있어요.`;
@@ -1236,6 +1309,7 @@ const Voice = (function () {
             (carry ? `<br>${frac(b1 + b2, d)} 에서 ${d}조각을 모아 <b>한 판</b>을 만들면 ${mx(1, b1 + b2 - d, d)} → 판이 하나 늘어요.` : '') +
             `<br>${lhs} = <b>${mx(W, N, d)}</b>`,
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
+            const fix = formFix(w, n, dd, T, d); if (fix) return fix;
             let msg = denMsg(dd, d, '+');
             if (same(w, n, dd, T, d) && w === 0) msg = `값은 맞아요! 그런데 분자가 분모보다 큰 <b>가분수</b>예요. ${d}조각씩 묶어 판을 만들어 <b>대분수</b>로 나타내 봐요.`;
             else if (!msg && w === a1 + a2 && n === b1 + b2 && carry) msg = `분수 부분 ${frac(n, d)} ${P(n, '은', '는')} 분자가 분모보다 커요. ${d}조각을 모아 <b>한 판</b>을 만들어 자연수에 올려 줘요.`;
@@ -1258,6 +1332,7 @@ const Voice = (function () {
               row(Array.from({ length: a1 - 1 }, () => whole(d, 70)).join('') + platesOf(fill(b1 + d), d, 70))
             : `판끼리: ${a1} − ${a2} = ${a1 - a2}<br>조각끼리: ${b1} − ${b2} = ${b1 - b2}<br>${lhs} = <b>${asMix(T, d)}</b>`,
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
+            const fix = formFix(w, n, dd, T, d); if (fix) return fix;
             let msg = same(w, n, dd, T, d) ? UNTIDY : denMsg(dd, d, '-');
             if (!msg && borrow) {
               if (w === a1 - a2 && n === b2 - b1) msg = `조각 ${b1}개에서 ${b2}개를 덜 수 없어서 거꾸로 ${b2} − ${J(b1, '을', '를')} 했어요. 빼는 순서는 바꿀 수 없어요. <b>판 하나를 쪼개서</b> 조각을 늘려 봐요.`;
@@ -1283,6 +1358,7 @@ const Voice = (function () {
             `${w0} = ${w0 > 1 ? mx(w0 - 1, d, d) : frac(d, d)} → 조각 ${d} − ${b} = ${N}<br>${lhs} = <b>${asMix(W * d + N, d)}</b>` +
             row(Array.from({ length: W }, () => whole(d, 80)).join('') + pieC(d, [...fill(N), ...Array(b).fill('x')], 80)),
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
+            const fix = formFix(w, n, dd, W * d + N, d); if (fix) return fix;
             let msg = same(w, n, dd, W * d + N, d) ? UNTIDY : denMsg(dd, d, '-');
             if (!msg && n === 10 - b) msg = `1을 <b>10조각</b>으로 바꿨어요. 분모가 ${J(d, '이니까', '니까')} 한 판은 <b>${d}조각</b>, 곧 1 = ${frac(d, d)}${P(d, '이에요', '예요')}.`;
             else if (!msg && w === w0 && n === N) msg = w0 === 1 ? `1을 조각 ${d}개로 바꿔서 썼으니, 자연수 1은 이제 <b>없어요</b>. 남은 조각만 써요.`
@@ -1367,6 +1443,7 @@ const Voice = (function () {
             (add && T > d && A < d ? `<br>${d}조각이 모이면 한 판이에요: ${frac(T, d)} = ${asMix(T, d)}` : '') +
             (!add && A % d === 0 ? `<br>1 = ${frac(d, d)}${P(d, '으로', '로')} 바꾸어 조각을 덜어 내요.` : ''),
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
+            const fix = formFix(w, n, dd, T, d); if (fix) return fix;
             let msg = same(w, n, dd, T, d) ? UNTIDY : denMsg(dd, d, add ? '+' : '-');
             if (!msg && same(w, n, dd, alt, d)) msg = add ? '뺐어요. 이야기에서 두 양을 <b>모두</b> 합친 양을 묻고 있어요. 더할까요, 뺄까요?' : '더했어요. 이야기에서 덜어 내고 <b>남은</b> 양을 묻고 있어요. 더할까요, 뺄까요?';
             if (!msg) msg = `식을 다시 계산해 봐요: ${lhs}. ${add ? '판은 판끼리, 조각은 조각끼리 더해요.' : '조각이 모자라면 판 하나를 분모만큼 쪼개요.'}`;
@@ -1395,6 +1472,7 @@ const Voice = (function () {
           type, prompt: '□ 안에 알맞은 분수를 써 보세요.',
           solution: `${full}<br>${solMsg}<br>□ = <b>${asMix(T, d)}</b>`,
           custom: (el, submit) => ansBox(el, lhs, lv === 3, (w, n, dd) => {
+            const fix = formFix(w, n, dd, T, d); if (fix) return fix;
             let msg = same(w, n, dd, T, d) ? UNTIDY : dd !== d ? `분모를 봐요. 식에 있는 분수는 모두 ${d}조각짜리 판이에요. □ 에 들어갈 분수도 분모가 ${d}예요.` : '';
             if (!msg) msg = hintMsg;
             submit(okAny(w, n, dd, T, d), 'miss', msg);
@@ -1647,7 +1725,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     return cs;
   })() : null;
   // 이름 자리에 학년이 올 때("4학년")는 "4학년 수학", 이름이면 "○○이의 수학"
-  const own = /학년$/.test(L.child) ? L.child + ' ' : L.child + '의 ';
+  // 학년으로 보일 때는 프로필 학년이 아니라 그 단원의 학년을 쓴다(다른 학년 단원을 열었을 때). 모든 학년이 함께 쓰는 단원은 과목만.
+  const ug = (/^g([3-6])_/.exec(L.id || '') || [])[1];
+  const own = /학년$/.test(L.child) ? (L.review ? L.child + ' ' : ug ? ug + '학년 ' : '') : L.child + '의 ';
+  Voice.mix = L.subject === '영어';   // 영어 단원: 읽어 주기가 글 속 영어를 영어 목소리로 읽는다
   const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
   const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
   if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
@@ -1717,6 +1798,47 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     setTimeout(() => box.remove(), 2600);
   }
 
+  // 아래에 붙은 단추 줄(.btns)에 가리지 않게: el 의 아래 끝이 단추 줄 위로 오도록 살짝 내린다.
+  // keep(방금 만진 것)은 화면 위로 사라지지 않게 한다
+  function reveal(el, keep) {
+    if (!el || !el.isConnected) return;
+    let lim = innerHeight;
+    main.querySelectorAll('.btns:not(:empty)').forEach(b => {
+      const r = b.getBoundingClientRect();
+      if (r.bottom >= innerHeight - 2 && r.top < lim) lim = r.top + 18;   // 위쪽 18px 은 흐려지는 띠라 가려도 된다
+    });
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= lim || r.top > innerHeight + 300) return;
+    const k = keep && keep.isConnected ? keep : el;
+    const dy = Math.min(r.bottom - lim + 12, k.getBoundingClientRect().top - 12);
+    if (dy > 4) window.scrollBy({ top: dy, behavior: 'smooth' });
+  }
+  // 활동에서 아이가 만진 뒤 바뀐 글·그림이 단추 줄 뒤에 있으면 보이게 내려 준다 (단원마다 따로 만들지 않아도 된다)
+  function watchReveal(box) {
+    if (!window.MutationObserver) return;
+    let armed = 0, target = null, changed = [], t = 0;
+    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
+    new MutationObserver(ms => {
+      if (!armed || Date.now() - armed > 1500) return;
+      ms.forEach(m => { const n = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (n) changed.push(n); });
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!box.isConnected) return;
+        let low = null, lb = -1;
+        changed.forEach(n => {
+          const el = n.ownerSVGElement || n;
+          if (!el.isConnected || el === box) return;
+          const r = el.getBoundingClientRect();
+          if (!r.height || r.height > innerHeight * 0.6) return;   // 통째로 다시 그린 큰 틀은 빼고, 바뀐 작은 것만
+          if (r.bottom > lb) { lb = r.bottom; low = el; }
+        });
+        armed = 0; changed = [];
+        if (low) reveal(low, target);
+      }, 200);
+    }).observe(box, { childList: true, subtree: true, characterData: true });
+  }
+
   function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
 
   function render() {
@@ -1781,9 +1903,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
             $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
             S.checked[si] = 1; save();
             $('#next').disabled = false;
+            setTimeout(() => reveal($('#ckfb')), 30);
           } else {
             b.classList.add('wrong'); b.disabled = true;
             $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+            setTimeout(() => reveal($('#ckfb')), 30);
           }
         };
         $('#ck').appendChild(b);
@@ -1826,6 +1950,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       touched = true; S.mdone['t' + ai] = 1; save();
       if ($('#next')) $('#next').disabled = false;
     }, true));
+    watchReveal($('#play'));
     A.play($('#play'), st => {
       if (!touched) return;
       ms.forEach((m, i) => {
@@ -1847,6 +1972,14 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
     return st;
   }
+  // 개념 길잡이가 한 줄에 다 들어가지 않으면 지금 개념만 이름을 보인다
+  function fitStrip() {
+    const cs = main.querySelector('.cstrip');
+    if (!cs) return;
+    cs.classList.remove('tight');
+    if (cs.scrollWidth > cs.clientWidth + 1) cs.classList.add('tight');
+  }
+  window.addEventListener('resize', fitStrip);
   function viewLearn() {
     S.cdone = S.cdone || 0;
     S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
@@ -1855,7 +1988,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const head = `<div class="cstrip">${C.map((x, i) =>
       `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}${i < S.cdone ? ' done' : ''}"${i > S.cdone ? ' disabled' : ''} title="${String(x.title).replace(/<[^>]+>/g, '').replace(/"/g, '')}">` +
       `<span class="n">${i < S.cdone ? '✓' : i + 1}</span><span class="t">${x.title}</span></button>`).join('')}</div>`;
-    const bind = () => main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; });
+    const bind = () => { main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; }); fitStrip(); };
     const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
 
     if (S.cs >= st.length) {            // 이 개념을 끝냈다
@@ -1918,9 +2051,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
             $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
               `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
             $('#next').disabled = false;
+            setTimeout(() => reveal($('#wfb')), 30);
           } else {
             b.classList.add('wrong'); b.disabled = true;
             $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+            setTimeout(() => reveal($('#wfb')), 30);
           }
         };
         $('#wk').appendChild(b);
@@ -1982,6 +2117,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
         ding();
         finish(tries === 0, two && tries > 0);
+        setTimeout(() => reveal(fb), 30);
         return;
       }
       tries++;
@@ -1995,6 +2131,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
         finish(false, true);
       }
+      setTimeout(() => reveal(fb), 30);
     }
 
     if (q.custom) {
