@@ -216,6 +216,9 @@ nav button.on{box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.1
 .missions li{border-radius:10px}
 .missions li.ok{box-shadow:inset -3px -3px 0 rgba(23,104,58,.12)}
 nav button:disabled,.cstrip button:disabled{opacity:1}
+/* 시험 뒤 '다시 보면 좋은 부분': 개념마다 바로 돌아가는 단추 (2026-12-14) */
+.fb li.wk{list-style:none;margin:8px 0 8px -22px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.fb li.wk span{font-size:16px;color:#7a6a3a}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -2528,6 +2531,65 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
     $('#st').onclick = () => runTest();
     if ($('#rs')) $('#rs').onclick = () => runTest(true);
+    // 종이 연습지: 고르는 문제 유형이 둘 이상인 단원만
+    if (sheetTypes().length >= 2) {
+      main.querySelector('.card').insertAdjacentHTML('beforeend', '<p class="center" style="margin:18px 0 0"><button class="ghost small" id="pr">🖨 종이 연습지 만들기</button></p>' +
+        '<p class="center" style="font-size:15px;color:#998;margin:4px 0 0">고르는 문제로 12문제를 새로 만들어요. 정답은 마지막 장에 있어요.</p>');
+      $('#pr').onclick = printSheet;
+    }
+  }
+
+  // 종이로도 연습 (부모의 손글씨 숙제용): 고르는 문제만 모아 인쇄할 수 있는 새 창을 연다. 끌기 같은 직접 하는 문제는 넣지 않는다
+  const isSheetQ = q => q && Array.isArray(q.choices) && q.choices.length > 1 && !q.custom;
+  let sheetT = null;
+  function sheetTypes() {
+    if (sheetT) return sheetT;
+    sheetT = [...new Set([...(L.practice || []), ...(L.test || [])])].filter(t => {
+      for (let k = 0; k < 3; k++) { try { if (!isSheetQ(L.make(t, 2))) return false; } catch (e) { return false; } }
+      return true;
+    });
+    return sheetT;
+  }
+  function printSheet() {
+    const ts = sheetTypes(), qs = [];
+    for (let i = 0; qs.length < 12 && i < 40; i++) {
+      let q = null;
+      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      if (isSheetQ(q)) qs.push(q);
+    }
+    const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
+    const keys = [];
+    const body = qs.map((q, i) => {
+      const cs = q.noShuffle ? q.choices : R.shuffle(q.choices);
+      keys.push(`${i + 1}. ${mark[cs.findIndex(c => c.ok)] || '?'}`);
+      return `<section class="q"><div class="qn">${i + 1}</div><div class="qb"><div class="qp">${q.prompt || ''}</div>` +
+        `${q.visual ? `<div class="qv">${q.visual}</div>` : ''}` +
+        `<ol class="cs">${cs.map((c, k) => `<li><span class="m">${mark[k] || ''}</span><span class="c">${c.html}</span></li>`).join('')}</ol></div></section>`;
+    }).join('');
+    const css = getComputedStyle(document.documentElement);
+    // 단원 화면의 모양(분수 글자, 그림 꾸밈 등)을 그대로 가져가고, 그 위에 연습지 모양을 덮는다
+    const base = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').replace(/<\/style/gi, '');
+    const doc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${L.title} 연습지 ${no}</title><style>${base}</style><style>` +
+      `body{background:#fff}#app{max-width:none;padding:0}` +
+      `:root{--accent:${css.getPropertyValue('--accent')};--soft:${css.getPropertyValue('--soft')}}` +
+      `body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;margin:24px auto;max-width:760px;font-size:17px;line-height:1.6;word-break:keep-all}` +
+      `h1{font-size:24px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--accent);padding-bottom:8px;margin-bottom:14px}` +
+      `.who{font-size:16px;color:#555}.who span{display:inline-block;min-width:110px;border-bottom:1px solid #999;margin-left:4px}` +
+      `.q{display:flex;gap:10px;padding:12px 0;border-bottom:1px dashed #ccc;break-inside:avoid}.qn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}` +
+      `.qb{flex:1;min-width:0}.qp{font-weight:700}.qv{margin:6px 0;text-align:center}.qv svg{max-width:100%;height:auto}` +
+      `.cs{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 22px}.cs li{display:flex;align-items:center;gap:6px}.cs .m{font-size:19px}.cs svg{max-height:110px;width:auto}` +
+      `.ans{break-before:page;page-break-before:always;margin-top:30px}.ans h2{font-size:20px}.ans p{columns:3;font-size:18px}` +
+      `.pbar{margin:0 0 16px}.pbar button{font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:800;cursor:pointer}` +
+      `@media print{.pbar{display:none}body{margin:0}}</style></head><body>` +
+      `<div class="pbar"><button onclick="print()">🖨 인쇄하기</button></div>` +
+      `<div class="top"><div><div style="color:#777;font-size:15px">우리 집 공부방 · 연습지 ${no}</div><h1>${L.title}</h1></div>` +
+      `<div class="who">이름<span></span> 날짜<span></span></div></div>` +
+      `<p style="margin:0 0 6px;color:#555">알맞은 것을 골라 번호에 ○ 해요. 다 풀면 마지막 장에서 맞춰 봐요.</p>` +
+      body + `<div class="ans"><h2>정답 (연습지 ${no})</h2><p>${keys.join('<br>')}</p></div></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { alert('새 창이 막혀 있어요. 브라우저에서 팝업을 허용하면 연습지를 열 수 있어요.'); return; }
+    w.document.open(); w.document.write(doc); w.document.close();
+    log('sheet', { n: qs.length });
   }
 
   function runTest(resume) {
@@ -2554,7 +2616,17 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       save(); showStars();
       if (firstPass) party();
       log('test', { score, n, wrong, ms: Date.now() - began });
-      const kinds = [...new Set(wrong)].map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      // 틀린 유형을 그 유형을 가르친 개념으로 묶어, 개념마다 바로 돌아가는 단추를 단다 (약한 개념으로 바로 가기)
+      const weakC = new Map(), loose = [];
+      [...new Set(wrong)].forEach(t => {
+        const ci = C ? C.findIndex(c => c.types.includes(t)) : -1;
+        if (ci < 0) loose.push(t);
+        else weakC.set(ci, (weakC.get(ci) || []).concat(t));
+      });
+      const kinds = [...weakC].sort((a, b) => a[0] - b[0]).map(([ci, ts]) =>
+        `<li class="wk"><button class="ghost small" data-ci="${ci}">📖 ${ci + 1}. ${C[ci].title} 다시 보기</button>` +
+        `<span>${ts.map(t => L.typeNames[t]).join(', ')}</span></li>`).join('') +
+        loose.map(t => `<li>${L.typeNames[t]}</li>`).join('');
       main.innerHTML =
         `<div class="card center"><div class="score">${score} / ${n}</div>` +
         `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
@@ -2562,6 +2634,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
         `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
       $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      main.querySelectorAll('[data-ci]').forEach(b => { b.onclick = () => { S.ci = +b.dataset.ci; S.cs = 0; go(0); }; });
       $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
       $('#c').onclick = () => runTest();
     }
