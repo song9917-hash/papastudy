@@ -1024,7 +1024,7 @@ const Voice = (function () {
         draw();
         film(el, [
           [1000, () => { M[2][0] = 3; draw(); say('앞에서 왼쪽 줄, 옆에서 앞줄이 3층 → 만나는 칸이 3'); }],
-          [1700, () => { M[1][0] = 2; draw(); say('옆에서 가운데 줄이 2층 → 그 줄의 왼쪽 칸이 2'); }],
+          [1700, () => { M[1][0] = 2; draw(); say('옆에서 가운데 줄이 2층 → 앞에서 가운데·오른쪽은 1층이라 안 돼요 → 왼쪽 칸이 2'); }],
           [1700, () => { M[0][0] = 1; M[1][1] = 1; M[2][1] = 1; M[2][2] = 1; draw(); say('나머지는 앞이나 옆에서 1층 → 모두 1'); }],
           [1500, () => { pv.insertAdjacentHTML('beforeend', fig(pic(H, { u: 30, front: 1 }), '쌓은 모양')); }]]);
       }
@@ -1134,7 +1134,7 @@ const Voice = (function () {
       const before = { t: topM(H), f: front(H), s: side(H), n: total(H) };
       H = clone(H); H[r][c] = H[r][c] >= 3 ? 0 : H[r][c] + 1;
       const fS = same(before.f, front(H)), sS = same(before.s, side(H)), tS = same(before.t, topM(H));
-      note = fS && sS && tS ? '세 모양이 모두 그대로예요! 위, 앞, 옆 어디에서 보아도 드러나지 않는 쌓기나무예요.' : fS && sS ? '위에서 본 모양만 바뀌었어요.' : fS && !sS ? '앞에서 본 모양은 그대로, 옆에서 본 모양만 바뀌었어요.' : !fS && sS ? '옆에서 본 모양은 그대로, 앞에서 본 모양만 바뀌었어요.' : '';
+      note = fS && sS && tS ? '세 모양이 모두 그대로예요! 위, 앞, 옆 어디에서 보아도 드러나지 않는 쌓기나무예요.' : fS && sS ? '위에서 본 모양만 바뀌었어요.' : fS && !sS ? '앞에서 본 모양은 그대로, 옆에서 본 모양만 바뀌었어요.' : !fS && sS ? '옆에서 본 모양은 그대로, 앞에서 본 모양만 바뀌었어요.' : '앞에서 본 모양과 옆에서 본 모양이 모두 바뀌었어요.';
       if (front(H).includes(3)) st.f3 = true;
       if (fS && !sS) st.onlySide = true;
       if (fS && sS && tS && total(H) > 0) st.allSame = true;
@@ -1307,13 +1307,16 @@ const Voice = (function () {
   const viewOf = (H, w) => (w === 'f' ? front(H) : w === 's' ? side(H) : topM(H));
   const viewSvg = (v, w, cs) => (w === 't' ? topSvg(v, { cs, front: 1 }) : colsSvg(v, { cs }));
   const FALL = [[0, 0, 2], [0, 0, 1], [1, 3, 1]];
+  // 숨은 쌓기나무가 없는 모양: 못 찾으면 쌓기나무를 줄여 다시 찾는다
+  const clearH = (ok, kmin, kmax, hmax) => genH(3, kmin, kmax, hmax, H => ok(H) && allClear(H), 1500) ||
+    genH(3, Math.max(4, kmin - 3), Math.max(5, kmax - 3), hmax, H => ok(H) && allClear(H), 1500);
 
   function make(type, level) {
     const lv = [1, 2, 3].includes(level) ? level : 2, [kmin, kmax, hmax] = LVP[lv];
     switch (type) {
       case 'dir': {
         // 어느 쪽에서 찍은 사진일까
-        const t = lv === 1 ? 2 : R.pick([1, 2, 3]);
+        const t = R.pick([1, 2, 3]);
         const H = genH(3, Math.min(kmin, 5), Math.min(kmax, 6), lv === 1 ? 2 : 3, H => distinct4(H) && allClear(H) && allClear(H, TH0 + t * Q), 400) || TT[R.int(0, 2)];
         return {
           type, data: { H, t }, layout: 'row', noShuffle: true,
@@ -1321,10 +1324,10 @@ const Voice = (function () {
             two(fig(pic(H, { mat: 1, hi: 0, u: 30 }), '가 쪽에서 본 모습'), `<figure class="sp-fig sp-photo">${pic(H, { th: TH0 + t * Q, u: 30 })}<figcaption>📸 사진</figcaption></figure>`),
           choices: [1, 2, 3].map(k => (k === t ? { html: `${SIDE[k]} 쪽`, ok: 1 } : { html: `${SIDE[k]} 쪽`, why: Math.abs(k - t) === 2 ? 'opp' : 'near' })),
           feedback: {
-            opp: '그 쪽은 사진을 찍은 쪽의 <b>맞은편</b>이에요. 맞은편에서 보면 왼쪽과 오른쪽이 바뀌어 보여요. 사진에서 맨 앞에 있는 쌓기나무가 돌림판의 어디에 있는지 찾아봐요.',
+            opp: '그 쪽에서 보면 사진과 다른 모습이 보여요. 사진에서 맨 앞에 있는 쌓기나무와 가장 높은 쌓기나무가 돌림판의 어디에 있는지 찾아봐요.',
             near: '그 쪽에서 보면 사진과 <b>옆으로 돌아간</b> 모습이 보여요. 사진에서 맨 앞에 있는 쌓기나무가 돌림판의 어디에 있는지 찾아봐요.'
           },
-          solution: `돌림판을 돌려 <b>${SIDE[t]}</b>${P(0, '이', '가')} 내 앞(아래)에 오게 하면 사진과 똑같아요.` + two(fig(pic(H, { th: TH0 + t * Q, mat: 1, hi: t, u: 30 }), `${SIDE[t]} 쪽에서 본 모습`)) + `→ <b>${SIDE[t]} 쪽</b>`
+          solution: `돌림판을 돌려 <b>${SIDE[t]}</b>가 내 앞(아래)에 오게 하면 사진과 똑같아요.` + two(fig(pic(H, { th: TH0 + t * Q, mat: 1, hi: t, u: 30 }), `${SIDE[t]} 쪽에서 본 모습`)) + `→ <b>${SIDE[t]} 쪽</b>`
         };
       }
       case 'count': {
@@ -1359,7 +1362,7 @@ const Voice = (function () {
           const E = viewOf(H, want), O = viewOf(H, want === 'f' ? 's' : 'f');
           return !same(E, rev(E)) && !same(E, O);
         };
-        let H = genH(3, kmin, kmax, hmax, H => ok(H) && allClear(H)), numbered = false;
+        let H = clearH(ok, kmin, kmax, hmax), numbered = false;
         if (!H) { H = genH(3, kmin, kmax, hmax, ok) || FALL; numbered = true; }
         const E = viewOf(H, want), O = want === 't' ? null : viewOf(H, want === 'f' ? 's' : 'f');
         const grade = V => {
@@ -1383,7 +1386,7 @@ const Voice = (function () {
         return {
           type, data: { H, want }, grade,
           prompt: `쌓은 모양을 보고, <b>${want === 's' ? '오른쪽 옆' : WNAME[want]}</b>에서 본 모양을 칸에 색칠해 보세요.` +
-            two(fig(pic(H, { u: 34, front: 1 }), '쌓은 모양'), numbered ? fig(topSvg(H, { cs: 28, num: 1, front: 1 }), '위에서 본 모양 (숨은 곳이 있어 수를 써 두었어요)') : ''),
+            (numbered ? '' : '<small>(보이지 않는 쌓기나무는 없어요)</small>') + two(fig(pic(H, { u: 34, front: 1 }), '쌓은 모양'), numbered ? fig(topSvg(H, { cs: 28, num: 1, front: 1 }), '위에서 본 모양 (숨은 곳이 있어 수를 써 두었어요)') : ''),
           solution: (want === 't' ? '위에서 내려다보면 쌓기나무가 놓인 자리가 보여요. 앞쪽이 아래예요.' : want === 'f' ? `왼쪽 줄부터 가장 높은 층: ${E.join(', ')}` : `오른쪽 옆에서 보면 앞줄이 왼쪽에 와요. 줄마다 가장 높은 층: ${E.join(', ')}`) + two(fig(viewSvg(E, want, 26), `${WNAME[want]}에서 본 모양`)),
           custom(el, submit) { return okFrame(el, submit, grade, paintBoard(3, 3, want === 't' ? labBelow('앞') : labBelow(want === 'f' ? '앞에서 본 모양' : '오른쪽 옆에서 본 모양'))); }
         };
@@ -1395,11 +1398,11 @@ const Voice = (function () {
           const E = viewOf(H, want); return [[E, 'ok'], [viewOf(H, want === 'f' ? 's' : 'f'), 'other'], [rev(E), 'mirror']];
         };
         const okH = H => { const A = alts(H).map(a => JSON.stringify(a[0])); return new Set(A).size === 3; };
-        const H = genH(3, kmin, kmax, hmax, H => okH(H) && allClear(H)) || genH(3, kmin, kmax, hmax, okH) || FALL;
+        const H = clearH(okH, kmin, kmax, hmax) || FALL;
         const A = alts(H);
         return {
           type, data: { H, want }, layout: 'row',
-          prompt: `쌓은 모양을 보고, <b>${want === 's' ? '오른쪽 옆' : WNAME[want]}</b>에서 본 모양을 골라 보세요.` + two(fig(pic(H, { u: 34, front: 1 }), '쌓은 모양')),
+          prompt: `쌓은 모양을 보고, <b>${want === 's' ? '오른쪽 옆' : WNAME[want]}</b>에서 본 모양을 골라 보세요. <small>(보이지 않는 쌓기나무는 없어요)</small>` + two(fig(pic(H, { u: 34, front: 1 }), '쌓은 모양')),
           choices: A.map(([v, k]) => (k === 'ok' ? { html: viewSvg(v, want, 22), ok: 1 } : { html: viewSvg(v, want, 22), why: k })),
           feedback: {
             other: want === 'f' ? '옆에서 본 모양이에요. 앞에 서서 보면 왼쪽부터 어떤 줄이 보일까요?' : '앞에서 본 모양이에요. 오른쪽 옆에 서서 보면 어떤 줄이 보일까요?',
@@ -1411,7 +1414,7 @@ const Voice = (function () {
       }
       case 'numtop': {
         // 위에서 본 모양에 수 쓰기
-        const H = lv === 1 ? (genH(3, 4, 5, 2, H => allClear(H)) || HV) : (genH(3, kmin, kmax, 3, H => countable(H) && (lv === 2 || hiddenKeys(H).length >= 1)) || SH);
+        const H = lv === 1 ? (genH(3, 4, 5, 2, H => allClear(H) && H.flat().some(v => v > 1)) || HV) : (genH(3, kmin, kmax, 3, H => countable(H) && (lv === 2 || hiddenKeys(H).length >= 1)) || SH);
         const T = topM(H);
         const grade = V => {
           if (V.some((row, r) => row.some((v, c) => T[r][c] && !v))) return { tip: '모든 칸에 수를 써요.' };
@@ -1520,7 +1523,7 @@ const Voice = (function () {
             top: '놓인 자리 수만 셌어요. 앞이나 옆에서 본 모양에 2층, 3층이 있어요.',
             etc: '위에서 본 모양의 칸마다 몇 층이어야 하는지 정해 봐요. 앞과 옆이 모두 높은 칸부터 정하고, 나머지는 될 수 있는 대로 낮게 해요.'
           },
-          solution: '앞과 옆이 모두 높은 칸부터 높이를 정하고, 나머지 칸은 1로 해 봐요.' + two(fig(topSvg(mm.mnH, { cs: 30, num: 1, front: 1 }), '가장 적게 쓴 모양')) + `${mm.mnH.flat().filter(Boolean).join(' + ')} = <b>${mm.mn}개</b>`
+          solution: '① 위에서 본 모양의 칸에는 적어도 1개씩 있어야 해요(0이면 빈 칸으로 보여요).<br>② 앞에서 본 줄마다, 옆에서 본 줄마다 그 높이가 어느 한 칸에만 있으면 돼요. 앞과 옆이 모두 높은 칸에 쌓으면 두 줄의 높이를 한 번에 채워서 적게 들어요.<br>③ 높이를 채우는 데 쓰지 않는 칸은 1개면 충분해요.' + two(fig(topSvg(mm.mnH, { cs: 30, num: 1, front: 1 }), '가장 적게 쓴 모양')) + `${mm.mnH.flat().filter(Boolean).join(' + ')} = <b>${mm.mn}개</b>`
         };
       }
     }
@@ -1540,14 +1543,14 @@ const Voice = (function () {
       { title: '위, 앞, 옆에서 본 모양', scenes: [4, 5], activity: 2, types: ['view', 'viewpick'], quiz: 2,
         sum: '앞에서 본 모양은 줄마다 <b>가장 높은</b> 쌓기나무까지 보여요. 옆에서 본 모양은 오른쪽 옆에서 본 모양이에요.',
         why: { q: '앞에서 본 모양에서 한 줄의 높이는 왜 그 줄의 가장 높은 쌓기나무와 같을까요?', a: ['낮은 쌓기나무는 높은 것에 가려서', '맨 앞줄의 쌓기나무만 세기로 해서', '한 줄의 쌓기나무를 모두 더해서'], hint: '활동에서 뒤에 낮은 쌓기나무를 놓았을 때 앞에서 본 모양이 바뀌었나요?', say: '앞뒤로 선 쌓기나무는 겹쳐 보여서, 가장 높은 것까지만 보여요.' },
-        promise: { what: '위에서 본 모양은 <b>앞쪽이 아래</b>에 오게 그리고, 옆에서 본 모양은 <b>오른쪽</b> 옆에서 본 모양으로 그려요.', tip: '🙋 앞에 서서 오른손을 들어 봐요! 내 발이 있는 쪽이 아래(앞), 든 손 쪽에서 본 것이 옆이에요.', vis: '<div style="font-size:44px;text-align:center">🙋</div>', q: '이 단원에서 옆에서 본 모양은 어느 쪽에서 본 모양일까요?', a: ['오른쪽 옆', '왼쪽 옆', '뒤쪽'], hint: '앞에 서서 어느 손을 들었나요?' } },
+        promise: { what: '위에서 본 모양은 <b>앞쪽이 아래</b>에 오게 그리고, 옆에서 본 모양은 <b>오른쪽</b> 옆에서 본 모양으로 그려요.', tip: '위에서 본 모양을 그린 종이를 책상에 놓고 그 앞에 앉았다고 떠올려요. <b>내 쪽(앞)이 종이의 아래</b>! 그리고 옆은 🙋 <b>오른손</b>을 번쩍 든 쪽에서 봐요.', vis: '<div style="display:flex;align-items:center;justify-content:center;gap:10px"><div style="text-align:center">' + topSvg([[1, 1, 0], [0, 1, 0], [1, 1, 1]], { cs: 30, front: 1 }) + '<div style="font-size:34px;line-height:1">🧒</div><small>내가 앉은 쪽</small></div><div style="text-align:center"><div style="font-size:30px;line-height:1.2">⬅️🙋</div><small style="display:block;line-height:1.4">오른손 쪽에서<br>본 것이 옆</small></div></div>', q: '이 단원에서 옆에서 본 모양은 어느 쪽에서 본 모양일까요?', a: ['오른쪽 옆', '왼쪽 옆', '뒤쪽'], hint: '앞에 서서 어느 손을 들었나요?' } },
       { title: '수로, 층으로 나타내요', scenes: [6, 7], activity: 3, types: ['numtop', 'layer'], quiz: 2,
         sum: '위에서 본 모양의 칸에 <b>쌓인 개수</b>를 쓰거나, <b>1층, 2층, 3층</b>을 따로 그려서 쌓은 모양을 나타내요.',
         why: { q: '층별로 나타낸 모양에서 2층 쌓기나무는 왜 늘 1층 쌓기나무 바로 위에만 있을까요?', a: ['아래가 비면 받쳐 줄 것이 없어서', '2층이 1층보다 늘 적어야 해서', '층별 그림은 그렇게 그리기로 해서'], hint: '1층이 빈 자리의 2층 칸을 눌렀을 때 어떻게 됐나요?', say: '아래에 쌓기나무가 있어야 그 위에 쌓을 수 있어요.' },
         promise: { what: '위에서 본 모양의 칸에 그 자리에 쌓인 쌓기나무의 <b>개수</b>를 써서 쌓은 모양을 나타내요.', tip: '🏢 칸마다 "몇 층 건물인지"를 적는다고 떠올려요. 3이면 3층 건물!', vis: '<div style="font-size:44px;text-align:center">🏢 3</div>', q: '위에서 본 모양의 한 칸에 3이 쓰여 있어요. 무슨 뜻일까요?', a: ['그 자리에 3개가 쌓여 있어요', '셋째로 쌓은 자리예요', '앞에서 셋째 줄이에요'], hint: '3층 건물이라고 떠올려 봐요.' } },
       { title: '본 모양을 보고 쌓아요', scenes: [8, 9], activity: 4, types: ['build', 'match'], quiz: 2,
         sum: '앞과 옆이 모두 높은 칸부터 높이를 정해 쌓아요. 본 모양이 같아도 쌓은 모양은 <b>여러 가지</b>일 수 있어요.',
-        why: { q: '위, 앞, 옆에서 본 모양이 같은데 왜 쌓은 모양이 다를 수 있을까요?', a: ['드러나지 않는 자리는 높이를 바꿔도 돼서', '쌓기나무를 셀 때마다 개수가 달라서', '앞과 옆에서 본 모양은 늘 같아서'], hint: '모양 3을 쌓을 때, 높이를 바꿔도 세 모양이 그대로인 칸이 있었나요?', say: '본 모양에 드러나지 않는 자리는 높이가 달라도 돼요.' } }
+        why: { q: '위, 앞, 옆에서 본 모양이 같은데 왜 쌓은 모양이 다를 수 있을까요?', a: ['드러나지 않는 자리는 높이를 바꿔도 돼서', '쌓기나무를 셀 때마다 개수가 달라서', '보는 사람마다 모양을 다르게 봐서'], hint: '모양 3을 쌓을 때, 높이를 바꿔도 세 모양이 그대로인 칸이 있었나요?', say: '본 모양에 드러나지 않는 자리는 높이가 달라도 돼요.' } }
     ],
     practice: ['dir', 'count', 'view', 'viewpick', 'numtop', 'layer', 'count', 'build', 'match', 'least', 'view', 'layer', 'build'],
     test: ['dir', 'count', 'view', 'viewpick', 'numtop', 'layer', 'build', 'match', 'least', 'count'],
@@ -2008,7 +2011,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         (isWhy
           ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
           : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
-            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, 이유를 찾기보다 <b>외우면</b> 돼요.</p>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, <b>외워 두면</b> 돼요.</p>` +
             `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
             `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
             `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +

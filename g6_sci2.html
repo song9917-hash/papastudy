@@ -580,13 +580,16 @@ const Voice = (function () {
   return api;
 })();
 
-//@ grade=6 | subject=과학 | order=20 | label=식물의 구조와 기능 | sub=세포, 물이 오르는 길, 광합성, 증산 작용, 꽃과 씨 | area=생명
-// 6학년 과학: 식물의 구조와 기능 (무대: 초록 연구소). 4학년 식물의 생활(g4_sci1)에서 한 걸음 더
+// 6학년 과학 단원(g6_sci1 ~ g6_sci6)이 함께 쓰는 작은 도구. 단원 머리말에 lib=sci 를 적으면 빌드가 단원 앞에 넣어 준다.
+// window.SciLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
+//   const { wait, tween, KSTYLE, withBtn, sortQ, bankQ, guess } = window.SciLib;
+// 들어 있는 것
+//   움직임: wait, tween, loop(되풀이 장면) · 조사: jo, eun, iga, eul · 그림: svg, bg, T(글자), rnd(고정 난수), clamp, f1
+//   조작: dragSvg(끌기), svgTap(그림 누르기), tapPick·onePick(카드 고르기), orderPick(차례대로 누르기), binSort(칸에 나눠 넣기), slider, numIn, guess(예상하기)
+//   화면: KSTYLE(공통 모양), stage(장면 자리), cheer(결과 글), withBtn(확인 단추 달린 직접 하는 문제 틀)
+//   문제: sortQ, orderQ, pickQ, oneQ, spotQ(그림에서 누르기), bankQ(글로 묻는 문제 묶음)
+// util.js 의 $, R 를 쓴다. 고치면 g6_sci1 ~ g6_sci6 을 모두 다시 검사한다(node tools/check.js, tools/headless.sh).
 (function () {
-  const C = window.CHILD;
-
-
-  // ===== 작은 도구 =====
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const f1 = v => (+v).toFixed(1);
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -841,6 +844,18 @@ const Voice = (function () {
         return { get sel() { return sel; }, lock() { locked = true; } };
       }, b => { if (!b.sel) return '그림에서 하나를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
+
+  window.SciLib = { clamp, f1, wait, tween, loop, jo, eun, iga, eul, svg, dragSvg, KSTYLE, stage, cheer, withBtn, tapPick, orderPick, binSort, sortQ, orderQ, pickQ, bankQ, guess, bg, slider, numIn, onePick, oneQ, T, svgTap, rnd, spotQ };
+})();
+
+//@ grade=6 | subject=과학 | order=20 | label=식물의 구조와 기능 | sub=세포, 물이 오르는 길, 광합성, 증산 작용, 꽃과 씨 | area=생명 | lib=sci
+// 6학년 과학: 식물의 구조와 기능 (무대: 초록 연구소). 4학년 식물의 생활(g4_sci1)에서 한 걸음 더
+(function () {
+  const C = window.CHILD;
+
+
+  // ===== 작은 도구: src/lib/sci.js (머리말의 lib=sci) =====
+  const { f1, wait, tween, loop, eul, svg, KSTYLE, stage, cheer, sortQ, orderQ, pickQ, bankQ, guess, bg, slider, oneQ, T, svgTap, rnd, spotQ } = window.SciLib;
 
   // ===== 식물의 구조와 기능 (무대: 초록 연구소) =====
   let UID = 0;
@@ -2009,7 +2024,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         (isWhy
           ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
           : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
-            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, 이유를 찾기보다 <b>외우면</b> 돼요.</p>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, <b>외워 두면</b> 돼요.</p>` +
             `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
             `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
             `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
