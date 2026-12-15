@@ -222,7 +222,7 @@ nav button:disabled,.cstrip button:disabled{opacity:1}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
-// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 프로필 = { id, grade: 3|4|5|6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
 // 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
 // 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
 window.Papa = (function () {
@@ -236,14 +236,21 @@ window.Papa = (function () {
   function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
   function current() { return find(get(CK)); }
   function use(id) { set(CK, id); }
-  function add(grade, name) {
-    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+  function gradeOf(g) { return g === 'y' ? 'y' : +g; }
+  function ageOf(a) { return [4, 5, 6].indexOf(+a) >= 0 ? +a : 6; }
+  function add(grade, name, age) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: gradeOf(grade), name: clean(name) };
+    if (p.grade === 'y') p.age = ageOf(age);
     var a = list(); a.push(p); saveList(a); use(p.id);
     return p;
   }
-  function update(id, grade, name) {
+  function update(id, grade, name, age) {
     var a = list();
-    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    a.forEach(function (p) {
+      if (p.id !== id) return;
+      p.grade = gradeOf(grade); p.name = clean(name);
+      if (p.grade === 'y') p.age = ageOf(age); else delete p.age;
+    });
     saveList(a);
   }
   function remove(id) {
@@ -254,12 +261,12 @@ window.Papa = (function () {
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
-  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
-  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
-  function need() {
+  function label(p) { return p ? (p.name || (p.grade === 'y' ? (p.age === 6 ? '6~7살' : p.age + '살') : p.grade + '학년')) : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다. kind 'y' = 유치원 단원)
+  function need(kind) {
     var p = current();
     if (p) return p;
-    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
     location.replace('index.html');
     throw new Error('아이를 먼저 골라 주세요');
   }

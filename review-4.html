@@ -222,7 +222,7 @@ nav button:disabled,.cstrip button:disabled{opacity:1}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
-// 프로필 = { id, grade: 3|4|5, name: ''(선택) }. 이 기기의 브라우저에만 저장한다.
+// 프로필 = { id, grade: 3|4|5|6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
 // 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
 // 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
 window.Papa = (function () {
@@ -236,14 +236,21 @@ window.Papa = (function () {
   function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
   function current() { return find(get(CK)); }
   function use(id) { set(CK, id); }
-  function add(grade, name) {
-    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: +grade, name: clean(name) };
+  function gradeOf(g) { return g === 'y' ? 'y' : +g; }
+  function ageOf(a) { return [4, 5, 6].indexOf(+a) >= 0 ? +a : 6; }
+  function add(grade, name, age) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: gradeOf(grade), name: clean(name) };
+    if (p.grade === 'y') p.age = ageOf(age);
     var a = list(); a.push(p); saveList(a); use(p.id);
     return p;
   }
-  function update(id, grade, name) {
+  function update(id, grade, name, age) {
     var a = list();
-    a.forEach(function (p) { if (p.id === id) { p.grade = +grade; p.name = clean(name); } });
+    a.forEach(function (p) {
+      if (p.id !== id) return;
+      p.grade = gradeOf(grade); p.name = clean(name);
+      if (p.grade === 'y') p.age = ageOf(age); else delete p.age;
+    });
     saveList(a);
   }
   function remove(id) {
@@ -254,12 +261,12 @@ window.Papa = (function () {
     saveList(list().filter(function (p) { return p.id !== id; }));
     if (get(CK) === id) set(CK, '');
   }
-  function label(p) { return p ? (p.name || p.grade + '학년') : ''; }
-  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다)
-  function need() {
+  function label(p) { return p ? (p.name || (p.grade === 'y' ? (p.age === 6 ? '6~7살' : p.age + '살') : p.grade + '학년')) : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다. kind 'y' = 유치원 단원)
+  function need(kind) {
     var p = current();
     if (p) return p;
-    if (/[?&]selftest=1/.test(location.search)) return { id: 'selftest', grade: 4, name: '' };
+    if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
     location.replace('index.html');
     throw new Error('아이를 먼저 골라 주세요');
   }
@@ -778,6 +785,18 @@ const Voice = (function () {
 .choice .en-cw{font-size:30px;font-weight:800;letter-spacing:.5px}
 .choice .en-cc{display:flex;flex-direction:column;align-items:center;line-height:1.2}
 .choice .en-cc small{font-size:16px;color:#665}
+.en-rail{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;touch-action:none;-webkit-user-select:none;user-select:none;max-width:100%}
+.en-rail.no{animation:enshake .4s}
+.en-rslot{min-width:118px;min-height:62px;border:3px dashed #cdbfa9;border-radius:14px;background:#fffdf8;padding:4px 8px;font:inherit;font-size:16px;font-weight:800;color:#998;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;touch-action:none;line-height:1.25}
+.en-rslot.in{border-style:solid;color:#2b2b2b;background:#fff;border-color:var(--accent);cursor:grab;font-size:19px;text-align:left}
+.en-rslot:disabled{opacity:1;cursor:default}
+.en-rfx{font-size:22px;font-weight:800;color:#1c6e3c;display:inline-flex;align-items:center}
+.en-rtray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;min-height:72px;margin-top:10px;padding:8px;border-radius:16px;background:#f6f1e8;touch-action:none;-webkit-user-select:none;user-select:none}
+.en-rcard{display:inline-flex;align-items:center;gap:6px;border:3px solid #e5ddd0;background:#fff;border-radius:14px;padding:4px 10px;font:inherit;font-size:19px;font-weight:800;line-height:1.25;text-align:left;min-height:56px;max-width:100%;color:#2b2b2b;cursor:grab;touch-action:none;box-shadow:0 3px 0 rgba(0,0,0,.08);overflow-wrap:anywhere}
+.en-rcard:disabled{cursor:default}
+.en-rcard .e,.en-rslot .e{font-size:26px;flex:none}
+.en-rcard small,.en-rslot small{display:block;font-size:14px;color:#776;font-weight:700}
+.en-rghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%) rotate(-2deg);opacity:.92;box-shadow:0 8px 18px rgba(0,0,0,.2)}
 @media (max-width:700px){
   .en-pic{font-size:56px}.en-w{font-size:36px}
   .en-card{padding:8px 12px;min-width:110px}
@@ -789,6 +808,8 @@ const Voice = (function () {
   .en-pb{gap:8px 12px}.en-pi{font-size:18px}.en-pi.h{font-size:23px}
   .en-st{font-size:24px}
   .choice .en-cw{font-size:26px}
+  .en-rslot{min-width:96px;font-size:15px}.en-rslot.in,.en-rcard{font-size:17px}
+  .en-rcard .e,.en-rslot .e{font-size:22px}
 }`;
   function addCss(css, id) {
     if (typeof document === 'undefined' || !document || !document.head) return;   // tools/check.js 에서는 화면이 없다
@@ -878,6 +899,102 @@ const Voice = (function () {
       lock() { locked = true; host.querySelectorAll('button').forEach(b => { b.disabled = true; }); },
       shake() { sl.classList.remove('no'); void sl.offsetWidth; sl.classList.add('no'); } };
   }
+
+  // ===== 카드 레일: 카드를 끌어 칸에 놓는다 (카드를 누르면 빈 칸으로, 칸을 누르면 카드가 돌아온다) =====
+  // o.slots: [{ lab, cls } | { fx: html 또는 () => html }], o.cards: [{ k, cls, face(slot번호 | -1) }], o.tail, o.onChange(), o.onDraw(railEl)
+  function rail(host, o) {
+    const at = o.slots.map(() => null);
+    let locked = false, drag = null, ghost = null, eat = 0;
+    host.innerHTML = '<div class="en-rail"></div><div class="en-rtray"></div>';
+    const rl = host.firstElementChild, tr = host.lastElementChild;
+    const isFx = i => o.slots[i].fx != null;
+    const face = (ci, si) => o.cards[ci].face(si);
+    const fire = () => { draw(); if (o.onChange) o.onChange(); };
+    function draw() {
+      rl.innerHTML = o.slots.map((s, i) => {
+        if (isFx(i)) return `<span class="en-rfx">${typeof s.fx === 'function' ? s.fx() : s.fx}</span>`;
+        const ci = at[i];
+        return ci != null ? `<button type="button" class="en-rslot in ${o.cards[ci].cls || s.cls || ''}" data-s="${i}" aria-label="${ord(i)} 칸 (누르면 빠져요)">${face(ci, i)}</button>`
+          : `<button type="button" class="en-rslot ${s.cls || ''}" data-s="${i}" aria-label="${ord(i)} 빈 칸">${s.lab || '?'}</button>`;
+      }).join('') + (o.tail ? `<span class="en-rfx">${o.tail}</span>` : '');
+      const left = o.cards.map((_, ci) => ci).filter(ci => !at.includes(ci));
+      tr.innerHTML = left.length ? left.map(ci => `<button type="button" class="en-rcard ${o.cards[ci].cls || ''}" data-c="${ci}">${face(ci, -1)}</button>`).join('')
+        : '<span class="en-kr">칸을 누르면 카드가 돌아와요</span>';
+      rl.querySelectorAll('[data-s]').forEach(b => { b.disabled = locked; b.onclick = () => { if (eat > Date.now()) return; tapSlot(+b.dataset.s); }; b.onpointerdown = down; });
+      tr.querySelectorAll('[data-c]').forEach(b => { b.disabled = locked; b.onclick = () => { if (eat > Date.now()) return; tapCard(+b.dataset.c); }; b.onpointerdown = down; });
+      if (o.onDraw) o.onDraw(rl);
+    }
+    function tapCard(ci) {
+      if (locked) return;
+      const i = at.findIndex((v, k) => v == null && !isFx(k));
+      if (i < 0) return;
+      at[i] = ci; fire();
+    }
+    function tapSlot(i) {
+      if (locked || at[i] == null) return;
+      at[i] = null; fire();
+    }
+    function down(e) {
+      if (locked) return;
+      const b = e.currentTarget, from = b.dataset.s != null ? +b.dataset.s : -1, ci = from >= 0 ? at[from] : +b.dataset.c;
+      if (ci == null) return;
+      drag = { ci, from, x: e.clientX, y: e.clientY, moved: false };
+      try { b.setPointerCapture(e.pointerId); } catch (err) {}
+      b.addEventListener('pointermove', move);
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+    }
+    function move(e) {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
+        drag.moved = true;
+        ghost = document.createElement('div');
+        ghost.className = `en-rcard en-rghost ${o.cards[drag.ci].cls || ''}`;
+        ghost.innerHTML = face(drag.ci, -1);
+        document.body.appendChild(ghost);
+      }
+      if (ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; }
+    }
+    function up(e) {
+      const b = e.currentTarget;
+      b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up);
+      if (ghost) { ghost.remove(); ghost = null; }
+      const d = drag; drag = null;
+      if (!d || !d.moved || e.type === 'pointercancel') return;
+      eat = Date.now() + 400;                                     // 끌고 난 뒤에 따라오는 눌림은 버린다
+      const hit = document.elementFromPoint(e.clientX, e.clientY), sl = hit && hit.closest ? hit.closest('.en-rslot') : null;
+      if (sl && rl.contains(sl)) {
+        const i = +sl.dataset.s;
+        if (i === d.from) return;
+        const prev = at[i];
+        if (d.from >= 0) at[d.from] = prev;                         // 칸끼리는 자리를 바꾼다
+        at[i] = d.ci;
+        fire();
+      } else if (d.from >= 0 && hit && hit.closest && hit.closest('.en-rtray') === tr) { at[d.from] = null; fire(); }
+    }
+    draw();
+    return {
+      got: () => o.slots.map((s, i) => (isFx(i) ? undefined : at[i] == null ? null : o.cards[at[i]].k)).filter(v => v !== undefined),
+      full: () => o.slots.every((s, i) => isFx(i) || at[i] != null),
+      redraw: draw,
+      swap(i, j) { if (locked) return; const t = at[i]; at[i] = at[j]; at[j] = t; fire(); },
+      shake() { rl.classList.remove('no'); void rl.offsetWidth; rl.classList.add('no'); },
+      lock() { locked = true; host.querySelectorAll('button').forEach(b => { b.disabled = true; }); }
+    };
+  }
+  // ===== 수 이름 0~999 (미국식으로 and 없이: two hundred fifty) =====
+  const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+    'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const TENS = ['', 'ten', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const en2 = n => (n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : ''));
+  const numEn = n => { const h = Math.floor(n / 100), r = n % 100; return h ? `${ONES[h]} hundred${r ? ' ' + en2(r) : ''}` : en2(r); };
+  // 한글로 적은 가까운 소리 (도움말에만)
+  const KR1 = ['제로', '원', '투', '쓰리', '포', '파이브', '식스', '세븐', '에잇', '나인', '텐', '일레븐', '트웰브',
+    '서틴', '포틴', '피프틴', '식스틴', '세븐틴', '에이틴', '나인틴'];
+  const KRT = ['', '텐', '트웬티', '서티', '포티', '피프티', '식스티', '세븐티', '에이티', '나인티'];
+  const kr2 = n => (n < 20 ? KR1[n] : KRT[Math.floor(n / 10)] + (n % 10 ? ' ' + KR1[n % 10] : ''));
+  const krNum = n => { const h = Math.floor(n / 100), r = n % 100; return h ? `${KR1[h]} 헌드레드${r ? ' ' + kr2(r) : ''}` : kr2(r); };
+  const num = { ONES, TENS, en2, en: numEn, KR1, KRT, kr2, kr: krNum };
 
   // ===== 글자 사이를 눌러 자르는 띠 =====
   // 글자 사이의 틈은 좁아서, 띠를 누르면 누른 곳에서 가장 가까운 틈이 잘린다(다시 누르면 붙는다).
@@ -1539,7 +1656,7 @@ const Voice = (function () {
       spellJudge, joinJudge, splitJudge, orderJudge };
   }
 
-  window.EngLib = { engine, spk, say, help, board, cutter, josa, addCss, ord };
+  window.EngLib = { engine, spk, say, help, board, cutter, rail, num, josa, addCss, ord };
 })();
 
 // 한자 단원이 함께 쓰는 코드. 단원 머리말에 lib=hanja 를 적으면 빌드가 단원 앞에 넣어 준다.
