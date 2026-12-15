@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>엄마 동물과 아기 동물 · 유치원 세상나라 · PAPASTUDY</title>
+<style>
+/* 유치원 틀의 모양 (src/kinder.js). 첫 화면과 같은 남색·흰색·금색 위에 단원 색(--c, --s)을 얹는다.
+   누르는 것은 64px 이상, 교실 방식은 88px 이상. 효과는 맞혔을 때만 짧게. */
+*{box-sizing:border-box}
+html{--c:#e8705a;--s:#fde6e0;--ink:#1f2a44;--gold:#ffc531;--btn:64px;font-size:20px}
+html.k-class{--btn:clamp(88px,6.5vw,150px);font-size:clamp(26px,1.75vw,38px)}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);
+  background:linear-gradient(180deg,var(--s) 0%,#fffaf3 70%);min-height:100vh;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font-family:inherit;color:var(--ink)}
+#app{max-width:1100px;margin:0 auto;padding:10px 16px 140px;min-height:100vh;display:flex;flex-direction:column}
+html.k-class #app{max-width:none;padding:12px 140px 30px}
+
+/* 위 띠 */
+.k-top{display:flex;align-items:center;gap:10px}
+.k-top button,.k-home{min-width:64px;height:64px;padding:0 12px;border-radius:16px;border:0;background:#fff;box-shadow:0 3px 0 rgba(31,42,68,.12);
+  font-size:26px;display:grid;place-items:center;text-decoration:none;cursor:pointer;color:var(--ink)}
+.k-ttl{flex:1;font-weight:900;font-size:1rem;line-height:1.2}.k-ttl small{display:block;font-weight:700;font-size:.7rem;opacity:.6}
+.k-top .k-mute,.k-top .k-ans{font-size:.75rem;font-weight:900;white-space:nowrap}
+.k-top .k-ans{background:var(--gold)}
+html.k-class .k-top button,html.k-class .k-home{min-width:88px;height:88px;border-radius:22px}
+.k-top .k-mute[aria-pressed=true]{background:var(--ink);color:#fff}
+.k-dots{display:flex;gap:7px;justify-content:center;margin:12px 0 4px}
+.k-dots i{width:12px;height:12px;border-radius:50%;background:rgba(31,42,68,.15);transition:transform .2s}
+.k-dots i.done{background:var(--ink)}.k-dots i.on{background:var(--c);transform:scale(1.35)}
+
+/* 가운데 */
+.k-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;text-align:center;width:100%}
+.k-scene,.k-play,.k-start,.k-starbox{width:100%;display:flex;flex-direction:column;align-items:center;gap:16px}
+.k-vis{width:100%;display:flex;justify-content:center;align-items:center;min-height:120px}
+.k-vis svg{max-width:min(100%,680px);height:auto;max-height:46vh}
+.k-line{font-size:1.45rem;font-weight:800;line-height:1.5;margin:0;max-width:860px;word-break:keep-all}
+.k-q{display:flex;justify-content:center;width:100%}.k-q:empty,.k-hintvis:empty{display:none}
+.k-q svg{max-height:34vh;max-width:min(100%,620px);height:auto}
+.k-hintvis{background:#fff;border:3px dashed var(--gold);border-radius:18px;padding:8px 14px;font-weight:800}
+.k-area{width:100%;display:flex;flex-direction:column;align-items:center;gap:18px}
+.k-rounds{display:flex;gap:10px;justify-content:center}
+.k-rounds i{width:26px;height:26px;border-radius:50%;background:rgba(31,42,68,.12)}
+.k-rounds i.ok{background:var(--gold);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}.k-m.peek{outline:5px dashed var(--gold)}
+.k-it.sel{outline:5px solid var(--gold);transform:translateY(-4px)}
+.k-rounds i.ok.try{background:#ffe6a3}.k-rounds i.help{background:#b9c3d6}
+
+/* 보기 · 순서 · 짝 */
+.k-choices,.k-tray,.k-slots{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+.k-c,.k-it,.k-m{position:relative;min-width:calc(var(--btn) * 1.5);min-height:calc(var(--btn) * 1.25);padding:12px 24px;border-radius:24px;
+  border:4px solid transparent;background:#fff;font-size:2.3rem;font-weight:900;line-height:1.1;box-shadow:0 6px 0 rgba(31,42,68,.15);cursor:pointer;
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .15s}
+.k-c:active,.k-it:active,.k-m:active{transform:translateY(3px)}
+.k-c small,.k-it small,.k-m small{font-size:.45em;font-weight:800;opacity:.75}
+.k-c svg,.k-it svg,.k-m svg{width:1.8em;height:1.8em}
+.k-c.no,.k-it.no,.k-m.no{animation:kwig .4s}
+.k-c.no:disabled{opacity:.3}
+.k-c.right{border-color:#2ea56b;background:#e7f8ee;animation:kpop .5s}
+.k-c:disabled{cursor:default}
+.k-key{display:none;position:absolute;left:8px;top:6px;font-size:14px;line-height:22px;background:var(--ink);color:#fff;border-radius:8px;padding:0 7px}
+html.k-class .k-key{display:block}
+.k-slot{min-width:calc(var(--btn) * 1.5);min-height:calc(var(--btn) * 1.5);padding:6px;border-radius:22px;border:4px dashed rgba(31,42,68,.25);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2.1rem;font-weight:900;line-height:1.1;background:rgba(255,255,255,.55)}
+.k-slot small{font-size:.45em;font-weight:800;opacity:.75}
+.k-slot.full{border-style:solid;border-color:var(--c);background:#fff;animation:kpop .35s}
+.k-slot.fixed{border-color:rgba(31,42,68,.2);animation:none;opacity:.85}
+.k-slot.want{border-color:var(--gold);animation:kpulse 1.2s ease-in-out infinite}
+.k-tray,.k-match{touch-action:none}
+.k-it.drag,.k-m.drag{z-index:5;transition:none;box-shadow:0 14px 24px rgba(0,0,0,.22)}
+.k-match{position:relative;display:flex;justify-content:space-between;gap:28px;width:min(100%,760px)}
+.k-col{display:flex;flex-direction:column;gap:18px;position:relative;z-index:1}
+.k-m.sel{border-color:var(--gold);transform:scale(1.07)}
+.k-m.done{border-color:var(--pc);background:#fff;cursor:default}
+.k-m:disabled{color:var(--ink)}
+.k-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+
+/* 쪽지와 다 같이 */
+.k-note{max-width:860px;width:100%;margin:12px auto 0}
+.k-tip{background:#fff;border-left:6px solid var(--gold);border-radius:14px;padding:6px 16px 10px;font-size:.8rem;text-align:left;line-height:1.55;box-shadow:0 2px 8px rgba(31,42,68,.06)}
+.k-tip summary{font-weight:900;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.k-group{background:var(--ink);color:#fff;border-radius:20px;padding:14px 24px;font-size:1.05rem;font-weight:800;text-align:center}
+
+/* 아래 단추 */
+.k-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:14px 18px;pointer-events:none}
+.k-nav button{pointer-events:auto;border:0;cursor:pointer}
+.k-nav button[hidden]{visibility:hidden;display:block}
+.k-prev{width:64px;height:64px;border-radius:50%;background:#fff;font-size:24px;box-shadow:0 4px 0 rgba(31,42,68,.15)}
+.k-next{width:100px;height:100px;border-radius:50%;background:var(--ink);color:#fff!important;font-size:42px;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.k-next:disabled{opacity:.22;cursor:default}
+.k-next.ready{background:var(--c);animation:kglow 1.3s ease-in-out infinite}
+html.k-class .k-nav{top:0;align-items:center;padding:0 16px}
+html.k-class .k-prev,html.k-class .k-next{width:100px;height:170px;border-radius:32px;font-size:50px}
+
+/* 시작과 별 */
+.k-icon{font-size:5.5rem;line-height:1}
+.k-start h1{font-size:2.3rem;margin:0}
+.k-go{width:150px;height:150px;border-radius:50%;border:0;background:var(--c);color:#fff!important;font-size:64px;cursor:pointer;
+  box-shadow:0 8px 0 rgba(0,0,0,.2);animation:kglow 1.4s ease-in-out infinite}
+.k-adult{font-size:.78rem;opacity:.8;max-width:680px;line-height:1.6;margin:0}
+.k-adult a{color:inherit;font-weight:800}
+.k-ages{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.k-ages a{min-height:64px;min-width:88px;padding:0 20px;border-radius:16px;background:#fff;display:grid;place-items:center;font-weight:900;text-decoration:none;color:var(--ink)}
+.k-ages a.on{background:var(--ink);color:#fff}
+.k-novoice{background:#fff3cd;border-radius:12px;padding:10px 14px;font-size:.78rem;margin:0}
+.k-bigstar{font-size:8rem;line-height:1;animation:kstar .9s ease-out}
+.k-end{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.k-btn{min-height:var(--btn);padding:0 28px;border-radius:20px;border:0;background:#fff;font-size:1.05rem;font-weight:900;color:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 4px 0 rgba(31,42,68,.15);cursor:pointer}
+.k-test{background:#fff;border:2px solid var(--ink);padding:10px;white-space:pre-wrap;font-size:13px;text-align:left}
+
+@keyframes kwig{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+@keyframes kpop{50%{transform:scale(1.12)}}
+@keyframes kpulse{50%{box-shadow:0 0 0 8px rgba(255,197,49,.35)}}
+@keyframes kglow{0%,100%{box-shadow:0 6px 0 rgba(0,0,0,.2),0 0 0 0 rgba(255,197,49,.85)}50%{box-shadow:0 6px 0 rgba(0,0,0,.2),0 0 0 18px rgba(255,197,49,0)}}
+@keyframes kstar{0%{transform:scale(.2) rotate(-90deg);opacity:0}70%{transform:scale(1.15)}100%{transform:none}}
+
+@media (max-width:640px){
+  html{font-size:16px}html.k-class{font-size:20px}
+  #app{padding:8px 10px 120px}
+  html.k-class #app{padding:8px 10px 120px}
+  .k-top{flex-wrap:wrap}html.k-class .k-top button,html.k-class .k-home{min-width:64px;height:64px}
+  .k-next{width:84px;height:84px}
+  .k-c,.k-it,.k-m{font-size:1.9rem;padding:10px 16px}
+  .k-match{gap:14px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div id="app"></div>
+<script>
+// 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5|6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function gradeOf(g) { return g === 'y' ? 'y' : +g; }
+  function ageOf(a) { return [4, 5, 6].indexOf(+a) >= 0 ? +a : 6; }
+  function add(grade, name, age) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: gradeOf(grade), name: clean(name) };
+    if (p.grade === 'y') p.age = ageOf(age);
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name, age) {
+    var a = list();
+    a.forEach(function (p) {
+      if (p.id !== id) return;
+      p.grade = gradeOf(grade); p.name = clean(name);
+      if (p.grade === 'y') p.age = ageOf(age); else delete p.age;
+    });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || (p.grade === 'y' ? (p.age === 6 ? '6~7살' : p.age + '살') : p.grade + '학년')) : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다. kind 'y' = 유치원 단원)
+  function need(kind) {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+
+  // 예전 판(아이마다 페이지가 따로 있던 판)의 기록을 학년 프로필로 옮긴다. 첫 화면이 한 번만 부른다.
+  // 예전 키: jayul_<아이>_<꼬리>, jayul_<아이>5_<꼬리>(5학년 단원), jayul_<아이>_g4_<꼬리>(4학년 단원을 미리 본 동생),
+  //          jayul_<아이>_review(오늘 고른 복습), jayul_rv_<아이>(복습 일정), jayul_log_YYYYMM(기록 줄, c=아이),
+  //          home_kid, home_tab_<아이>. 새 키는 papa:<프로필>:jayul_<g3|g4|g5|k>_<꼬리>.
+  // 아이의 학년은 그 아이가 공부한 수학 단원으로 정한다 (그 학년에만 있는 단원 꼬리로 투표). cat = 첫 화면의 단원 목록.
+  function migrate(cat) {
+    if (get('papa_migrated')) return 0;
+    var ids = {}, keys = [], heads = {}, SKIP = { log: 1, rv: 1, g: 1, k: 1, sound: 1, voice: 1 };
+    cat.forEach(function (c) { ids[c.id] = c; });
+    try { for (var i = 0; i < LS.length; i++) keys.push(LS.key(i)); } catch (e) { return 0; }
+    var parse = function (old) {   // 'abc5_area' → { h: 'abc', d: '5', rest: 'area' }
+      var m = /^([a-z]+?)(\d*)_(.+)$/.exec(old || '');
+      return m && !SKIP[m[1]] && !/^g\d$/.test(m[1] + m[2]) ? { h: m[1], d: m[2], rest: m[3] } : null;
+    };
+    var shared = function (rest) { return rest === 'review' || !!ids['k_' + rest]; };
+    var head = function (h) { return heads[h] = heads[h] || { votes: { 3: 0, 4: 0, 5: 0 }, any: { 3: 0, 4: 0, 5: 0 } }; };
+    var olds = keys.filter(function (k) { return k && k.indexOf('jayul_') === 0; });
+    var json = function (v) { try { return JSON.parse(v); } catch (e) { return null; } };
+    var vote = function (old) {
+      var o = parse(old);
+      if (!o) return;
+      var H = head(o.h);
+      if (o.d || /^g\d_/.test(o.rest) || shared(o.rest)) {
+        if (o.d) H.votes[4] += 1;                   // 다음 학년 단원을 미리 본 아이
+        if (/^g4_/.test(o.rest)) H.votes[3] += 1;   // 4학년 단원을 미리 본 아이
+        return;
+      }
+      var gs = [3, 4, 5].filter(function (g) { return ids['g' + g + '_' + o.rest]; });
+      gs.forEach(function (g) { H.any[g]++; });
+      if (gs.length === 1) H.votes[gs[0]] += 3;
+    };
+    olds.forEach(function (k) {
+      if (k.indexOf('jayul_rv_') === 0) { if (!SKIP[k.slice(9)] && /^[a-z]+$/.test(k.slice(9))) head(k.slice(9)); }
+      else if (k.indexOf('jayul_log_') === 0) (json(get(k)) || []).forEach(function (e) { vote(e.l); });
+      else vote(k.slice(6));
+    });
+    var names = Object.keys(heads);
+    if (!names.length) {
+      keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) { try { LS.removeItem(k); } catch (e) {} } });
+      set('papa_migrated', '1'); return 0;
+    }
+    var gradeOf = {}, sure = function (h) { var v = heads[h].votes; return v[3] + v[4] + v[5] > 0; };
+    names.filter(sure).forEach(function (h) {
+      var v = heads[h].votes, best = 4;
+      [3, 4, 5].forEach(function (g) { if (v[g] > v[best]) best = g; });
+      gradeOf[h] = best;
+    });
+    // 두 학년에 다 있는 단원만 해서 학년을 모르는 아이: 다른 아이가 쓰지 않은 학년 (4 → 3 → 5 순서)
+    names.filter(function (h) { return !sure(h); }).forEach(function (h) {
+      var used = names.map(function (x) { return gradeOf[x]; });
+      gradeOf[h] = [4, 3, 5].filter(function (g) { return used.indexOf(g) < 0; })[0] || 4;
+    });
+    var newId = function (old) {
+      var o = parse(old);
+      if (!o || !gradeOf[o.h]) return old;
+      if (o.d) return 'g' + o.d + '_' + o.rest;
+      if (/^g\d_/.test(o.rest)) return o.rest;
+      return (shared(o.rest) ? 'k_' : 'g' + gradeOf[o.h] + '_') + o.rest;
+    };
+    var made = {}, list0 = list(), writes = {}, gone = [];
+    names.sort(function (a, b) { return gradeOf[b] - gradeOf[a]; }).forEach(function (h, i) {
+      made[h] = { id: 'old' + i + Date.now().toString(36), grade: gradeOf[h], name: '' };
+    });
+    var put = function (h, k, v) { writes['papa:' + made[h].id + ':' + k] = v; };
+    olds.forEach(function (k) {
+      var v = get(k);
+      if (k.indexOf('jayul_log_') === 0) {             // 기록 줄: 아이마다 나눈다
+        (json(v) || []).forEach(function (e) {
+          var o = parse(e.l), h = String(e.c || '').replace(/\d+$/, '');
+          if (!made[h]) h = o && made[o.h] ? o.h : '';
+          if (!h) return;
+          e.c = 'k'; if (e.l) e.l = newId(e.l);
+          var nk = 'papa:' + made[h].id + ':' + k;
+          (writes[nk] = writes[nk] || []).push(e);
+        });
+        gone.push(k); return;
+      }
+      if (k.indexOf('jayul_rv_') === 0) {              // 복습 일정: 상자 안의 키도 '단원 id:유형'
+        var h0 = k.slice(9);
+        if (!made[h0]) return;
+        var box = json(v) || {}, nb = {};
+        Object.keys(box).forEach(function (x) { var i = x.indexOf(':'); if (i > 0) nb[newId(x.slice(0, i)) + x.slice(i)] = box[x]; });
+        put(h0, 'jayul_rv_k', JSON.stringify(nb)); gone.push(k); return;
+      }
+      var o = parse(k.slice(6));
+      if (!o || !made[o.h]) return;
+      var s = json(v);
+      if (s && s.meta && s.meta.child) s.meta.child = gradeOf[o.h] + '학년';
+      if (s && Array.isArray(s.plan)) s.plan = s.plan.map(function (x) { var i = String(x).indexOf(':'); return i > 0 ? newId(x.slice(0, i)) + x.slice(i) : x; });
+      put(o.h, 'jayul_' + newId(k.slice(6)), s ? JSON.stringify(s) : v); gone.push(k);
+    });
+    keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) gone.push(k); });
+    // 쓰기가 하나라도 실패하면 쓴 것을 되돌리고 예전 기록은 그대로 둔다
+    var done = [];
+    try {
+      Object.keys(writes).forEach(function (k) {
+        var v = writes[k]; LS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); done.push(k);
+      });
+      LS.setItem(PK, JSON.stringify(list0.concat(names.map(function (h) { return made[h]; }))));
+    } catch (e) {
+      done.forEach(function (k) { try { LS.removeItem(k); } catch (x) {} });
+      return 0;
+    }
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    set('papa_migrated', '1');
+    return names.length;
+  }
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function () {
+var __C = /[?&]mode=class(&|$)/.test(location.search);
+var __P = __C ? { id: 'class', grade: 'y', age: 6, name: '' } : Papa.need('y');
+(function (localStorage) {
+window.CHILD = { id: 'k', name: Papa.label(__P), age: __P.age || 6 };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Good News|Hysterical|Deranged|Pipe Organ)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
+      .replace(/["“”'‘’]/g, '').replace(/\u0001/g, "'").replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => (api.mix ? /[가-힣0-9A-Za-z]/ : /[가-힣0-9]/).test(s));
+  }
+
+  // 한 문장을 우리말 조각과 영어 조각으로 가른다 ("cat 은 고양이예요" → cat / 은 고양이예요)
+  function mixed(sen) {
+    const re = /[A-Za-z][A-Za-z' -]*[A-Za-z]|[A-Za-z]/g, out = [];
+    let last = 0, m;
+    while ((m = re.exec(sen))) {
+      if (m.index > last) out.push({ t: sen.slice(last, m.index) });
+      out.push({ t: m[0], en: 1 });
+      last = m.index + m[0].length;
+    }
+    if (last < sen.length) out.push({ t: sen.slice(last) });
+    return out.filter(x => /[가-힣0-9A-Za-z]/.test(x.t));
+  }
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, voice = pick(), ev = api.mix ? enVoice() : null;
+    // 영어 단원(api.mix)에서는 문장 속 영어 낱말·문장을 영어 목소리로 읽는다. 조각 = { t: 글, en: 영어인가, gap: 뒤에 쉴 시간 }
+    const parts = [];
+    toSentences(html).forEach(sen => {
+      const segs = api.mix ? mixed(sen) : [{ t: sen }];
+      segs.forEach((g, k) => parts.push({ t: g.t, en: g.en, gap: k === segs.length - 1 ? 220 : 40 }));
+    });
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const p = parts[i], u = new SpeechSynthesisUtterance(p.t);
+      if (p.en) { u.lang = 'en-US'; if (ev) u.voice = ev; u.rate = 0.85; }
+      else { u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 0.92; u.pitch = 1.05; }   // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), p.gap);   // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  // 영어 읽어 주기 (영어 단원). 기기에 들어 있는 영어 목소리로 낱말이나 문장을 그대로 읽는다. slow 면 또박또박 천천히.
+  function enVoice() {
+    if (!can) return null;
+    return speechSynthesis.getVoices().filter(v => /^en\b|^en[-_]/i.test(v.lang) && !ROBOT.test(v.name))   // 기계음·장난 목소리는 점수를 더하기 전에 뺀다
+      .map(v => ({ v, s: score(v) + (/^en[-_]US/i.test(v.lang) ? 20 : 0) + (/samantha|ava|allison|jenny|aria|zira/i.test(v.name) ? 10 : 0) }))
+      .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v)[0] || null;
+  }
+  function en(text, onEnd, slow) {
+    if (!can) return;
+    stop();
+    const mine = token, u = new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()), v = enVoice();
+    u.lang = 'en-US';
+    if (v) u.voice = v;
+    u.rate = slow ? 0.6 : 0.85;
+    u.onend = () => { if (mine === token && onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  }
+  const api = {
+    mix: false,   // 영어 단원이면 공통 틀이 true 로 바꾼다
+    can, say, stop, list, pick, toSentences, en, mixed,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+  return api;
+})();
+
+//@ grade=유치원 | subject=세상 | order=20 | label=엄마 동물과 아기 동물 | sub=병아리, 송아지, 올챙이, 무엇을 먹을까 | area=동물
+// 세상나라 ② 무대: 탐험가 다람쥐가 동물 가족을 찾아간다.
+// 사실로 말한 것: 닭의 아기는 병아리, 개는 강아지, 소는 송아지, 말은 망아지, 개구리는 올챙이, 나비는 애벌레 /
+// 강아지·송아지·망아지는 엄마를 닮았고 엄마 젖을 먹고 자란다 / 개구리는 알 → 올챙이 → 뒷다리가 나온 올챙이 → 개구리,
+// 나비는 알 → 애벌레 → 번데기 → 나비로 모습이 바뀌며 자란다 / 소는 풀, 판다는 대나무, 다람쥐는 도토리 같은 나무 열매,
+// 원숭이는 바나나 같은 과일, 벌은 꽃의 꿀, 개구리는 벌레, 애벌레는 나뭇잎을 먹는다.
+// 아기 이름은 약속(챈트로 외운다). 먹이 놀이는 헷갈리지 않게 비슷한 먹이(풀·대나무·나뭇잎, 열매·과일)를 한 번에 함께 내지 않는다.
+(function () {
+  const FAM = [
+    { m: '닭', me: '🐔', b: '병아리', be: '🐤' },
+    { m: '개', me: '🐕', b: '강아지', be: '🐕', small: 1 },
+    { m: '소', me: '🐄', b: '송아지', be: '🐄', small: 1 },
+    { m: '말', me: '🐎', b: '망아지', be: '🐎', small: 1 },
+    { m: '개구리', me: '🐸', b: '올챙이', svg: 'tad' },
+    { m: '나비', me: '🦋', b: '애벌레', be: '🐛' }
+  ];
+  // g: 먹이 무리. 같은 무리는 한 라운드에 함께 내지 않는다. no: 그 동물이 실제로도 먹는 것(오답으로 내지 않는다. 원숭이는 잎과 벌레도, 다람쥐는 벌레도 먹는다)
+  const FOOD = [
+    { a: '소', ae: '🐄', f: '풀', fe: '🌿', g: 'leaf' }, { a: '판다', ae: '🐼', f: '대나무', fe: '🎋', g: 'leaf' },
+    { a: '애벌레', ae: '🐛', f: '나뭇잎', fe: '🍃', g: 'leaf' }, { a: '다람쥐', ae: '🐿️', f: '도토리', fe: '🌰', g: 'fruit', no: ['벌레'] },
+    { a: '원숭이', ae: '🐒', f: '바나나', fe: '🍌', g: 'fruit', no: ['나뭇잎', '벌레'] }, { a: '벌', ae: '🐝', f: '꽃꿀', fe: '🌸', g: 'flower' },
+    { a: '개구리', ae: '🐸', f: '벌레', fe: '🦟', g: 'bug' }
+  ];
+  const bat = w => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 > 0; };
+  const eun = w => w + (bat(w) ? '은' : '는');
+  const ida = w => w + (bat(w) ? '이에요' : '예요');
+
+  // 자라는 모습 그림 (viewBox 100×100)
+  const G = {
+    egg: '<svg viewBox="0 0 100 100"><ellipse cx="50" cy="55" rx="40" ry="30" fill="#d7f0e4" stroke="#9cc9b3" stroke-width="3"/>' +
+      [[32, 48], [50, 44], [68, 50], [40, 64], [60, 65], [50, 56]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="#e9f8f0" stroke="#aac"/><circle cx="${p[0]}" cy="${p[1]}" r="3.2" fill="#223"/>`).join('') + '</svg>',
+    tad: '<svg viewBox="0 0 100 100"><path d="M48 50 C62 40 78 58 92 46" fill="none" stroke="#3c4a3f" stroke-width="7" stroke-linecap="round"/>' +
+      '<ellipse cx="36" cy="50" rx="22" ry="17" fill="#3c4a3f"/><circle cx="28" cy="44" r="4" fill="#fff"/><circle cx="27" cy="44" r="2" fill="#111"/></svg>',
+    legs: '<svg viewBox="0 0 100 100"><path d="M48 50 C62 40 78 58 92 46" fill="none" stroke="#4a6b3f" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M46 60 L54 76 L62 74 M44 40 L52 24 L60 26" fill="none" stroke="#4a6b3f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<ellipse cx="36" cy="50" rx="22" ry="17" fill="#4a6b3f"/><circle cx="28" cy="44" r="4" fill="#fff"/><circle cx="27" cy="44" r="2" fill="#111"/></svg>',
+    frog: '<svg viewBox="0 0 100 100"><text x="50" y="56" font-size="70" text-anchor="middle" dominant-baseline="central">🐸</text></svg>',
+    begg: '<svg viewBox="0 0 100 100"><path d="M10 70 Q50 10 92 40 Q60 90 10 70z" fill="#7cc36b"/><path d="M14 68 Q50 40 88 42" stroke="#5aa34c" stroke-width="3" fill="none"/>' +
+      '<circle cx="44" cy="52" r="6" fill="#fff6c8" stroke="#d9c46a" stroke-width="2"/><circle cx="58" cy="55" r="6" fill="#fff6c8" stroke="#d9c46a" stroke-width="2"/></svg>',
+    cat: '<svg viewBox="0 0 100 100"><text x="50" y="56" font-size="66" text-anchor="middle" dominant-baseline="central">🐛</text></svg>',
+    pupa: '<svg viewBox="0 0 100 100"><path d="M20 8 H80" stroke="#7a5a3a" stroke-width="6" stroke-linecap="round"/><path d="M50 8 V18" stroke="#9a8" stroke-width="3"/>' +
+      '<path d="M50 18 C70 26 68 64 50 90 C32 64 30 26 50 18z" fill="#9cc56a" stroke="#6e9a42" stroke-width="3"/><path d="M42 40 Q50 46 58 40 M40 56 Q50 62 60 56" stroke="#6e9a42" stroke-width="2.5" fill="none"/></svg>',
+    fly: '<svg viewBox="0 0 100 100"><text x="50" y="56" font-size="66" text-anchor="middle" dominant-baseline="central">🦋</text></svg>'
+  };
+  const FROG = [['알', 'egg'], ['올챙이', 'tad'], ['다리가 나온 올챙이', 'legs'], ['개구리', 'frog']];
+  const BFLY = [['알', 'begg'], ['애벌레', 'cat'], ['번데기', 'pupa'], ['나비', 'fly']];
+
+  if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>
+.ybb-fams{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;max-width:920px}
+.ybb-fam{border:0;background:#fff;border-radius:22px;padding:8px 14px;box-shadow:0 5px 0 rgba(31,42,68,.12);cursor:pointer;font-weight:900;font-size:1rem;
+  display:flex;flex-direction:column;align-items:center;min-width:6.4em;min-height:6em;color:var(--ink);opacity:.25;transition:opacity .3s,transform .3s}
+.ybb-fam.on{opacity:1}.ybb-fam.hop{transform:scale(1.12);outline:5px solid var(--gold)}
+.ybb-pair{display:flex;align-items:flex-end;gap:2px;font-size:2.4em;line-height:1.1}
+.ybb-pair .s,.ybb-s{font-size:.6em}
+.ybb-pair svg{width:1em;height:1em}
+.ybb-grow{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.ybb-st{width:6.2em;background:#fff;border-radius:20px;padding:6px;box-shadow:0 4px 0 rgba(31,42,68,.12);font-weight:900;font-size:.9rem;opacity:.15;transition:opacity .4s,transform .4s;transform:scale(.85)}
+.ybb-st.on{opacity:1;transform:none}
+.ybb-st svg{width:100%;height:auto;display:block}
+.ybb-ar{font-size:1.6rem;opacity:.5}
+.ybb-food{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.ybb-fd{background:#fff;border-radius:22px;padding:10px 16px;box-shadow:0 4px 0 rgba(31,42,68,.12);font-size:2.6rem;line-height:1.1}
+.ybb-fd small{display:block;font-size:.34em;font-weight:900}
+.ybb-o{display:block;width:1.8em;height:1.8em}.ybb-o svg{width:100%;height:100%;display:block}
+.ybb-big{font-size:5.5rem;line-height:1;background:#fff;border-radius:30px;padding:10px 30px;box-shadow:0 5px 0 rgba(31,42,68,.12)}
+</style>`);
+
+  const baby = f => f.svg ? `<span class="ybb-s" style="display:inline-block;width:1em;height:1em">${G[f.svg]}</span>` : f.small ? `<span class="ybb-s">${f.be}</span>` : f.be;
+  const famCard = (f, i) => `<button class="ybb-fam" data-i="${i}"><span class="ybb-pair">${f.me}${f.svg ? `<span style="display:inline-block;width:.75em;height:.75em">${G[f.svg]}</span>` : `<span class="${f.small ? 's' : ''}">${f.be}</span>`}</span>${f.m} · ${f.b.replace(/아지$/, '<b style="color:var(--c)">아지</b>')}</button>`;
+  const stage = (s, i) => `${i ? '<span class="ybb-ar">→</span>' : ''}<div class="ybb-st">${G[s[1]]}${s[0]}</div>`;
+
+  window.LESSON = {
+    id: 'y_animal2', title: '엄마 동물과 아기 동물', land: '세상', color: '#0e8fb3', soft: '#d8f1f8',
+    scenes: [
+      { vis: '<div class="ybb-fams">' + FAM.slice(0, 4).map(famCard).join('') + '</div>',
+        say: '동물 아기에게는 따로 부르는 이름이 있어요. 사람들이 그렇게 부르기로 한 <b>약속</b>이에요. 닭의 아기는 삐약삐약 <b>병아리</b>! 개의 아기는 <b>강아지</b>, 소의 아기는 <b>송아지</b>, 말의 아기는 <b>망아지</b>. 셋 다 끝이 “아지”예요. 아기는 “아지”! 이렇게 떠올리면 쉬워요. 손뼉 치며 불러 봐요.',
+        tip: '아기 이름은 이유를 찾기보다 소리로 외우는 약속이에요. 강아지·송아지·망아지는 끝이 모두 “아지”라서 함께 외우기 좋아요(우리말에서 끝의 “-아지”는 작은 것, 새끼를 뜻하는 말이에요). 병아리는 “삐약삐약 병아리”로 소리와 함께 불러 보세요.',
+        group: '손뼉 치며 다 같이 불러요. 병아리! 강아지! 송아지! 망아지!',
+        init(el, ctx) {
+          const cs = el.querySelectorAll('.ybb-fam');
+          cs.forEach((c, i) => setTimeout(() => { if (ctx.alive()) c.classList.add('on'); }, 300 + i * 500));
+          cs.forEach(b => { b.onclick = () => { const f = FAM[+b.dataset.i]; ctx.tone('tap'); ctx.say(`${f.m}의 아기는 ${ida(f.b)}.`); }; });
+          ctx.after(() => {   // 말이 끝나고 잠깐 쉰 뒤 챈트
+            const done = ctx.wait();
+            setTimeout(() => {
+              if (!ctx.alive()) { done(); return; }
+              ctx.chant(FAM.slice(0, 4).map(f => f.b), i => cs.forEach((c, k) => c.classList.toggle('hop', k === i)),
+                () => { cs.forEach(c => c.classList.remove('hop')); done(); });
+            }, 500);
+          });
+        } },
+      { vis: '<div class="ybb-grow">' + FROG.map(stage).join('') + '</div>',
+        say: '개구리의 아기는 <b>올챙이</b>예요. 엄마와 하나도 안 닮았죠? 올챙이는 물속에서 꼬리로 헤엄치다가, 다리가 나오고 꼬리가 짧아져서 개구리가 돼요.',
+        tip: '봄에 논이나 연못에서 올챙이를 볼 수 있어요. “올챙이 다리는 어디부터 나올까?”(뒷다리부터) 하고 같이 찾아보세요.',
+        group: '다 같이 올챙이처럼 몸을 꼬물꼬물, 다리가 쑥! 마지막엔 개구리처럼 폴짝!',
+        init(el, ctx) {
+          const ss = el.querySelectorAll('.ybb-st'), done = ctx.wait();
+          let i = 0;
+          const t = setInterval(() => { if (!ctx.alive() || i >= ss.length) { clearInterval(t); done(); return; } ss[i++].classList.add('on'); }, 1000);
+        } },
+      { vis: '<div class="ybb-grow">' + BFLY.map(stage).join('') + '</div>',
+        say: '나비도 모습이 바뀌며 자라요. 알에서 <b>애벌레</b>가 나오고, 애벌레는 잎을 먹고 쑥쑥 커서 <b>번데기</b>가 돼요. 번데기에서 나비가 나와요.',
+        tip: '그림책이나 산책길에서 애벌레를 만나면 “이 애벌레는 커서 무엇이 될까?” 하고 물어봐 주세요.',
+        group: '다 같이 몸을 동그랗게 웅크려 번데기! 하나, 둘, 셋 하면 팔을 펴고 나비처럼 훨훨!',
+        init(el, ctx) {
+          const ss = el.querySelectorAll('.ybb-st'), done = ctx.wait();
+          let i = 0;
+          const t = setInterval(() => { if (!ctx.alive() || i >= ss.length) { clearInterval(t); done(); return; } ss[i++].classList.add('on'); }, 1000);
+        } },
+      { vis: '<div class="ybb-food">' + [FOOD[0], FOOD[1], FOOD[3], FOOD[5]].map(x => `<div class="ybb-fd">${x.ae} ${x.fe}<small>${x.a} · ${x.f}</small></div>`).join('') + '</div>',
+        say: '아기 송아지와 강아지는 처음에 엄마 젖을 먹고 자라요. 크면 먹는 것이 저마다 달라요. 소는 풀, 판다는 대나무, 다람쥐는 도토리, 벌은 꽃의 꿀!',
+        tip: '“우리 집 강아지(또는 그림책 속 동물)는 무엇을 먹을까?” 하고 이야기해 보세요. 동물에게 사람 과자를 주면 안 된다는 것도 함께요.',
+        group: '선생님이 동물 이름을 말하면, 다 같이 그 동물이 먹는 흉내를 내요. 소는 풀을 냠냠!' }
+    ],
+    plays: [
+      { title: '엄마와 아기 짝 짓기', kind: 'match',
+        say: '엄마 동물을 누르고, 그 아기를 눌러요.',
+        tip: '짝을 지은 뒤 “닭의 아기는?” 하고 물으면 “병아리!”처럼 이름으로 답하게 해 주세요.',
+        group: '친구가 나와 짝을 짓고, 다 같이 아기 이름을 외쳐요!',
+        make(age) {
+          const pool = age === 4 ? FAM.filter(f => !f.small || f.m === '개') : FAM;
+          const n = age === 4 ? 2 : age === 5 ? 3 : 4, pick = R.shuffle(pool).slice(0, n);
+          return { say: '엄마와 아기를 짝 지어요.', hint: '아기는 엄마를 닮았어요. 올챙이와 애벌레만 모습이 많이 달라요.', readCards: age < 6,
+            pairs: pick.map(f => [`<span style="font-size:1.2em">${f.me}</span><small>${f.m}</small>`, `<span style="font-size:1.2em;display:inline-flex;align-items:flex-end;height:1.1em">${baby(f)}</span><small>${f.b}</small>`]) };
+        } },
+      { title: '자라는 순서대로 놓기', kind: 'order',
+        say: '아기가 자라는 순서대로 놓아요. 반짝이는 칸에 올 그림을 골라요.',
+        tip: '“처음엔 어떤 모습이었지?” 하고 물으며 장면의 그림을 떠올리게 해 주세요.',
+        group: '다 같이 몸으로 자라는 순서를 흉내 내며 다음 그림을 외쳐요.',
+        make(age) {
+          const bf = age === 6 && Math.random() < 0.5, seq = bf ? BFLY : FROG;
+          const items = (age === 4 ? seq.slice(1) : seq).map(s => ({ html: `<span class="ybb-o">${G[s[1]]}</span><small>${s[0]}</small>`, say: s[0] }));
+          const fixed = age === 4 ? [0] : age === 5 ? [R.pick([0, 3])] : [];
+          return { say: bf ? '나비는 어떻게 자랄까요?' : '개구리는 어떻게 자랄까요?', items, fixed,
+            hint: bf ? '알에서 처음 나오는 것은 무엇이었지요? 잎을 먹고 큰 애벌레는 그다음 몸을 꽁꽁 감쌌어요.' : '꼬리로 헤엄치던 올챙이에게 무엇이 생겼지요? 장면의 그림을 떠올려 봐요.' };
+        } },
+      { title: '무엇을 먹을까?', kind: 'pick',
+        say: '배고픈 동물에게 먹이를 주어요.',
+        tip: '맞히면 “다른 동물은 무엇을 먹을까?” 하고 하나 더 물어봐 주세요.',
+        group: '다 같이 정답 먹이를 손가락으로 가리키고, 냠냠 먹는 흉내!',
+        make(age) {
+          const a = R.pick(FOOD), n = age === 4 ? 2 : age === 5 ? 3 : 4;
+          const can = x => x.g !== a.g && (a.no || []).indexOf(x.f) < 0;
+          const groups = R.shuffle(['leaf', 'fruit', 'flower', 'bug'].filter(g => FOOD.some(x => x.g === g && can(x)))).slice(0, n - 1);
+          const wrong = groups.map(g => R.pick(FOOD.filter(x => x.g === g && can(x))));
+          const food = x => `<span style="font-size:1.25em">${x.fe}</span><small>${x.f}</small>`;
+          return { say: `${eun(a.a)} 무엇을 먹을까요?`, vis: `<div class="ybb-big">${a.ae}</div>`,
+            hint: { leaf: '이 동물은 초록 잎이나 풀을 먹어요.', fruit: '이 동물은 나무에 달린 열매를 좋아해요.', flower: '꽃에서 달콤한 것을 먹어요.', bug: '이 동물은 작은 벌레를 잡아먹어요.' }[a.g],
+            choices: [{ html: food(a), ok: 1, say: a.f }].concat(wrong.map(x => ({ html: food(x), say: x.f }))) };
+        } }
+    ],
+    star: '닭의 아기는 병아리, 소의 아기는 송아지! 올챙이는 개구리가 되고, 애벌레는 나비가 돼요. 동물마다 먹는 것도 달라요.',
+    after: '초등학교 3학년 과학 “동물의 생활”에서 동물을 더 자세히 만나요.'
+  };
+})();
+
+// 유치원 틀. 유치원 단원(src/y_*.js, 머리말 grade=유치원)을 혼자 하기 · 함께 하기 · 교실 세 방식으로 보여 준다.
+// 설계: docs/superpowers/specs/2026-12-15-유치원-design.md
+// 단원은 window.LESSON 에 자료만 둔다. 화면·소리·저장·기록은 이 틀이 한다.
+//
+// 단원 형식
+//   { id: 'y_…', title, land: '시간'(나라 이름), color, soft, star: '별 받을 때 읽어 줄 한 문장',
+//     scenes: [{ vis: 'SVG/HTML', say: '읽어 줄 말', init(el, ctx), tip: '함께 하기 쪽지', group: '교실 다 같이' }],   1~4개
+//     plays:  [{ title: '어른용 한 줄', say: '아이에게 읽어 줄 지시', tip, group, kind: 'pick'|'order'|'match'|'custom',
+//                rounds: 3, make(age) → 라운드, play(el, api) → { reveal() } (custom 만) }] }                          3~5개
+//   라운드 (age = 4|5|6, 부를 때마다 달라야 한다)
+//     pick : { say, vis?, choices: [{ html, ok?: 1, say? }], hint, hintVis?, readChoices? }   정답 하나, 보기 2~4개
+//            readChoices: true 면 물음 뒤에 보기를 화면 순서대로 읽어 준다(보기의 say, 없으면 html 의 글). 글을 못 읽는 아이용
+//     order: { say, vis?, items: [{ html, say? }](맞는 순서), fixed?: [칸 번호…](미리 놓인 칸), hint, readCards? }   2~7개
+//     match: { say, pairs: [[왼쪽, 오른쪽], …], hint, readCards? }   2~4쌍, 왼쪽끼리·오른쪽끼리 겹치지 않음. 카드는 html 글이나 { html, say }(읽어 줄 말을 따로)
+//            모든 라운드에 yay: '맞혔을 때 이야기 인물의 말'(없으면 '맞았어요!' 같은 칭찬)을 둘 수 있다
+//            readCards: true 면 카드를 고를 때 읽어 준다(순서 놓기는 한 번 누르면 읽고, 한 번 더 누르면 놓는다). 카드가 글자이고 아이가 못 읽는 나이면 켠다
+//     custom: api = { age, mode, el, round, rounds, ask(html), say(html, onEnd), done(firstTry?, '맞혔을 때 인물의 말'?), wrong('힌트'?), hint(html), tone(kind) }
+//   scene.ages: [4, 5] 처럼 두면 그 나이에만 나오는 장면(나이마다 장면은 1~4개)
+//            ask: 이 라운드의 물음(🔊·R 이 다시 읽음). done(false): 맞혔지만 첫 번에 맞힌 것은 아님(별 칸 회색). rounds: 2 이상이면 라운드마다 play 를 다시 부른다
+//   장면의 init 이 ctx.wait() 로 ▶ 를 붙잡는 것은 괜찮다(챈트·움직이는 그림). 말이 끝나면 ▶ 가 켜지는 것은 틀이 한다
+window.Kinder = (function () {
+  const LANDS = [['숫자', '🔢', '#f08a24'], ['모양', '🔺', '#1f9d8f'], ['시간', '⏰', '#e8705a'], ['한글', '가', '#d1477a'],
+    ['ABC', '🔤', '#2f9a57'], ['세상', '🌍', '#0e8fb3'], ['마음·생활', '💗', '#8a5cc7']];
+  const AGES = [[4, '4살'], [5, '5살'], [6, '6~7살']];
+  const KINDS = ['pick', 'order', 'match', 'custom'];
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+
+  function validate(L) {
+    const bad = [];
+    if (!L) return ['window.LESSON 이 없음'];
+    if (!/^y_[a-z0-9_]+$/.test(L.id || '')) bad.push(`id 는 y_꼬리 꼴이어야 함: ${L.id}`);
+    ['title', 'land', 'color', 'soft', 'star'].forEach(k => { if (!L[k]) bad.push('없음: ' + k); });
+    if (L.land && !LANDS.some(l => l[0] === L.land)) bad.push(`land 는 나라 이름 가운데 하나: ${L.land}`);
+    const sc = L.scenes || [], pl = L.plays || [];
+    AGES.forEach(a => { const n = sc.filter(s => !s.ages || s.ages.indexOf(a[0]) >= 0).length; if (n < 1 || n > 4) bad.push(`${a[1]}에게 보이는 장면은 1~4개: ${n}개`); });
+    sc.forEach((s, i) => { if (!s.say) bad.push(`장면 ${i + 1}: say 없음`); });
+    sc.concat(pl).forEach((x, i) => { if (!x.tip || !x.group) bad.push(`${i < sc.length ? '장면 ' + (i + 1) : '놀이 ' + (i - sc.length + 1)}: 함께 하기 쪽지(tip)와 교실 다 같이(group)가 있어야 함`); });
+    if (pl.length < 3 || pl.length > 5) bad.push(`놀이는 3~5개: ${pl.length}개`);
+    pl.forEach((p, i) => {
+      const w = `놀이 ${i + 1}`;
+      if (!p.title || !p.say) bad.push(`${w}: title, say 가 있어야 함`);
+      if (KINDS.indexOf(p.kind) < 0) bad.push(`${w}: kind 는 ${KINDS.join('/')}`);
+      if (p.kind === 'custom' ? typeof p.play !== 'function' : typeof p.make !== 'function') bad.push(`${w}: ${p.kind === 'custom' ? 'play' : 'make'} 함수가 없음`);
+    });
+    if (BAD.test(JSON.stringify([L.title, L.star, sc.map(s => [s.say, s.tip, s.group]), pl.map(p => [p.title, p.say, p.tip, p.group])]))) bad.push('글에 NaN/undefined');
+    return bad;
+  }
+
+  const uniq = a => new Set(a).size === a.length;
+  function checkRound(p, r) {
+    const bad = [];
+    if (!r || typeof r !== 'object') return ['라운드가 없음'];
+    if (!r.say) bad.push('say 없음');
+    if (!r.hint) bad.push('hint 없음');
+    if (BAD.test(JSON.stringify(r))) bad.push('NaN/undefined 가 보임');
+    if (p.kind === 'pick') {
+      const c = r.choices || [];
+      if (c.length < 2 || c.length > 4) bad.push(`보기는 2~4개: ${c.length}개`);
+      if (c.filter(x => x.ok).length !== 1) bad.push('정답이 하나가 아님');
+      if (!uniq(c.map(x => String(x.html)))) bad.push('보기가 겹침');
+    } else if (p.kind === 'order') {
+      const it = r.items || [];
+      if (it.length < 2 || it.length > 7) bad.push(`순서 놓을 것은 2~7개: ${it.length}개`);
+      if (!uniq(it.map(x => String(x.html)))) bad.push('순서 놓을 것이 겹침');
+      const fx = r.fixed || [];
+      if (fx.some(i => !(i >= 0 && i < it.length)) || fx.length >= it.length) bad.push('fixed 칸 번호가 잘못됨(아이가 놓을 칸이 하나는 있어야 함)');
+    } else if (p.kind === 'match') {
+      const pr = r.pairs || [];
+      if (pr.length < 2 || pr.length > 4) bad.push(`짝은 2~4쌍: ${pr.length}쌍`);
+      const h = c => String(c && typeof c === 'object' ? c.html : c);
+      if (!uniq(pr.map(x => h(x[0]))) || !uniq(pr.map(x => h(x[1])))) bad.push('짝 짓기 한쪽에 같은 것이 둘');
+    }
+    return bad;
+  }
+
+  const api = { LANDS, AGES, validate, checkRound };
+  return api;
+})();
+
+// ---------- 화면 (브라우저에서만. Node 검사에서는 위의 검사만 쓴다) ----------
+if (typeof document !== 'undefined' && window.LESSON) (function () {
+  const K = window.Kinder, L = window.LESSON, Q = new URLSearchParams(location.search);
+  const TEST = Q.get('selftest') === '1';
+  const ageOf = v => [4, 5, 6].indexOf(+v) >= 0 ? +v : 0;
+  K.mode = ['together', 'class'].indexOf(Q.get('mode')) >= 0 ? Q.get('mode') : 'solo';
+  K.age = ageOf(Q.get('age')) || ageOf(window.CHILD && window.CHILD.age) || 6;
+  if (L.scenes && L.scenes.some(x => x.ages)) L.scenes = L.scenes.filter(x => !x.ages || x.ages.indexOf(K.age) >= 0);   // 나이별 장면
+  const KEY = 'jayul_' + L.id;
+  const land = K.LANDS.filter(l => l[0] === L.land)[0] || ['', '⭐', L.color];
+  const ageName = a => (K.AGES.filter(x => x[0] === a)[0] || [0, ''])[1];
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const save = s => { if (K.mode === 'class' || TEST) return; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  Study.child = 'k'; Study.lesson = L.id;
+  const logOn = () => { Study.off = K.mode === 'class' || TEST; };
+  logOn();
+
+  // ----- 소리: 효과음과 챈트 가락 (Web Audio, 소리 파일 없음) -----
+  let ac = null, quiet = TEST;
+  function audio() {
+    if (quiet) return null;
+    try { if (localStorage.getItem('jayul_sound') === '0') return null; } catch (e) {}
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { return null; }
+    return ac;
+  }
+  function note(f, t, d, v) {
+    const a = audio();
+    if (!a) return;
+    const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + t;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + d + 0.05);
+  }
+  function tone(kind) {
+    ({ ok: [[659, 0, 0.14], [880, 0.12, 0.22]], try: [[330, 0, 0.2]], star: [[523, 0, 0.14], [659, 0.1, 0.14], [784, 0.2, 0.14], [1047, 0.3, 0.4]],
+      tap: [[1100, 0, 0.05]], tick: [[1568, 0, 0.04]] }[kind] || []).forEach(n => note(n[0], n[1], n[2], kind === 'tap' || kind === 'tick' ? 0.06 : 0.13));
+  }
+
+  // ----- 읽어 주기: 말이 끝나면 onEnd. 음성이 없거나 끊겨도 멈추지 않게 시간으로도 끝낸다 -----
+  // 말이 끝난 뒤에 할 일(다음 라운드, ▶ 켜기)은 절대 버리지 않는다. 새 말(🔊 다시 듣기, 카드 누르기)이 앞 말을 끊으면
+  // 그 할 일은 새 말이 끝난 뒤로 옮겨 가고, 화면을 떠나거나(go) 읽어 주기를 끄면 바로 한다.
+  let mute = false, talk = 0, pend = null;
+  const loaded = Date.now();
+  // 한국어 목소리가 하나도 없는 기기는 소리 없는 기기처럼 다룬다 (목소리 목록이 늦게 오는 브라우저를 위해 처음 2초는 기다린다)
+  const voiced = () => !mute && Voice.can && (Voice.list().length > 0 || Date.now() - loaded < 2000);
+  function say(html, onEnd) {
+    let after = onEnd || null;
+    if (pend) {
+      const old = pend.after;
+      pend.moved = true; pend = null;
+      after = after ? () => { old(); onEnd(); } : old;
+    }
+    const rec = { after, moved: false }, my = ++talk;
+    let fin = false;
+    const end = () => { if (fin || rec.moved) return; fin = true; if (pend === rec) pend = null; if (rec.after) rec.after(); };
+    if (after) pend = rec;
+    if (!voiced() || !html) { setTimeout(end, 300); return; }
+    Voice.say(html, () => { if (my === talk) end(); });
+    setTimeout(end, 1500 + Voice.toSentences(html).join('').length * 260);
+  }
+  function hush() {
+    talk++; Voice.stop();
+    if (pend) { const r = pend; pend = null; r.moved = true; if (r.after) r.after(); }
+  }
+
+  // 챈트: 이 공부방에서 만든 짧은 가락 위에 한 박에 낱말 하나. 두 박 세고 시작한다
+  const MEL = [0, 2, 4, 7, 9, 7, 4, 2, 0, 4, 7, 12], BEAT = 720;
+  let chantNow = null;
+  function chant(words, onBeat, onEnd) {
+    if (chantNow) chantNow.stop();
+    let i = -2, alive = true, timer = 0;
+    const f = st => 523.25 * Math.pow(2, st / 12);
+    const tick = () => {
+      if (!alive) return;
+      if (i < words.length) {
+        if (i < 0) tone('tick');
+        else { note(f(MEL[i % MEL.length]), 0, 0.5, 0.12); note(f(MEL[i % MEL.length]) / 2, 0, 0.5, 0.06); if (voiced()) Voice.say(words[i]); if (onBeat) onBeat(i); }
+        i++; timer = setTimeout(tick, BEAT);
+      } else { alive = false; chantNow = null; if (onEnd) onEnd(); }
+    };
+    const c = { stop() { alive = false; c.stopped = true; clearTimeout(timer); if (chantNow === c) chantNow = null; } };
+    chantNow = c; tick();
+    return c;
+  }
+  K.tone = tone; K.chant = chant; K.say = say;
+
+  // ----- 화면 뼈대 -----
+  const app = document.getElementById('app'), root = document.documentElement;
+  root.style.setProperty('--c', L.color); root.style.setProperty('--s', L.soft);
+  app.innerHTML = '<div class="k-top"></div><div class="k-dots"></div><main class="k-stage" aria-live="polite"></main><div class="k-note"></div>' +
+    '<div class="k-nav"><button class="k-prev" aria-label="앞으로">◀</button><button class="k-next" aria-label="다음">▶</button></div>';
+  const top = app.querySelector('.k-top'), dots = app.querySelector('.k-dots'), stage = app.querySelector('.k-stage'), noteEl = app.querySelector('.k-note');
+  const prev = app.querySelector('.k-prev'), next = app.querySelector('.k-next');
+  const steps = [{ t: 'start' }].concat(L.scenes.map((s, i) => ({ t: 'scene', i })), L.plays.map((p, i) => ({ t: 'play', i })), [{ t: 'star' }]);
+  let cur = 0, gen = 0, live = null, st = load();
+  st.plays = st.plays || {};
+
+  function renderTop() {
+    root.classList.remove('k-solo', 'k-together', 'k-class');
+    root.classList.add('k-' + K.mode);
+    const modeName = { solo: '', together: ' · 👪 함께 하기', class: ' · 🧑‍🏫 교실' }[K.mode];
+    top.innerHTML = '<a class="k-home" href="index.html" aria-label="처음 화면으로">🏠</a>' +
+      `<span class="k-ttl">${L.title}<small>${land[1]} ${L.land}나라 · ${ageName(K.age)}${modeName}</small></span>` +
+      (K.mode === 'class' ? '<button class="k-mute" aria-pressed="false">🔊 읽어 주기</button><button class="k-ans">정답 보기 (A)</button>' : '') +
+      '<button class="k-say" aria-label="다시 듣기">🔊</button>';
+    top.querySelector('.k-say').onclick = replay;
+    if (K.mode === 'class') {
+      const m = top.querySelector('.k-mute');
+      m.onclick = () => { mute = !mute; if (mute) hush(); m.setAttribute('aria-pressed', mute); m.textContent = mute ? '🔇 읽어 주기 끔' : '🔊 읽어 주기'; };
+      top.querySelector('.k-ans').onclick = () => { if (live) live.reveal(); };
+    }
+  }
+
+  function setReady(on) {
+    next.classList.toggle('ready', !!on);
+    const s = steps[cur];
+    next.disabled = K.mode !== 'class' && s.t === 'play' && !on;
+  }
+  function showNote(o) {
+    noteEl.innerHTML = '';
+    if (!o) return;
+    if (K.mode === 'together' && o.tip) noteEl.innerHTML = `<details class="k-tip" open><summary>👪 부모 쪽지</summary><div>${o.tip}</div></details>`;
+    if (K.mode === 'class' && o.group) noteEl.innerHTML = `<div class="k-group">🙌 ${o.group}</div>`;
+  }
+
+  function go(n) {
+    if (n < 0 || n >= steps.length) return;
+    gen++; hush(); if (chantNow) chantNow.stop();
+    live = null; cur = n; stage.innerHTML = ''; showNote(null);
+    const s = steps[n];
+    dots.innerHTML = steps.slice(1, -1).map((x, i) => `<i class="${i + 1 === n ? 'on' : i + 1 < n ? 'done' : ''}"></i>`).join('');
+    prev.hidden = n === 0; next.hidden = s.t === 'star' || s.t === 'start';
+    setReady(false);
+    if (s.t === 'start') showStart();
+    else if (s.t === 'scene') showScene(L.scenes[s.i]);
+    else if (s.t === 'play') showPlay(L.plays[s.i], s.i);
+    else showStar();
+    if (!TEST) window.scrollTo(0, 0);
+  }
+  prev.onclick = () => go(cur - 1);
+  next.onclick = () => { if (!next.disabled) { tone('tap'); go(cur + 1); } };
+  let replayText = '';
+  function replay() { if (replayText) say(replayText); }
+
+  // ----- 시작 -----
+  function showStart() {
+    replayText = '';
+    const adult = K.mode === 'solo' ? '<a href="?mode=together">👪 부모님과 함께 하기로 열기</a>'
+      : K.mode === 'together' ? '👪 함께 하기: 장면과 놀이마다 부모 쪽지가 나와요. <a href="?">혼자 하기로 열기</a>'
+      : '🧑‍🏫 교실 방식 · 키보드: → 또는 Space 다음 · ← 앞 · R 다시 듣기 · A 정답 보기 · 1~4 고르기 · 기록은 남지 않아요' +
+        '<span class="k-ages">' + K.AGES.map(a => `<a href="?mode=class&age=${a[0]}" class="${a[0] === K.age ? 'on' : ''}">${a[1]}</a>`).join('') + '</span>';
+    stage.innerHTML = `<div class="k-start"><div class="k-icon">${land[1]}</div><h1>${L.title}</h1>` +
+      `<button class="k-go" aria-label="시작">▶</button><p class="k-adult">${adult}</p><p class="k-novoice" hidden>이 기기에는 한국어 읽어 주기 목소리가 없어요. 어른이 화면의 글을 읽어 주세요.</p>` +
+      (st.done && K.mode !== 'class' ? '<p class="k-adult">⭐ 별을 받은 단원이에요. 또 해도 좋아요.</p>' : '') + '</div>';
+    stage.querySelector('.k-go').onclick = () => { audio(); go(1); };
+    const my = gen;
+    setTimeout(() => { if (my === gen && (!Voice.can || !Voice.list().length)) { const nv = stage.querySelector('.k-novoice'); if (nv) nv.hidden = false; } }, 2200);
+  }
+
+  // ----- 장면 -----
+  function showScene(s) {
+    const my = gen;
+    replayText = s.say;
+    stage.innerHTML = `<div class="k-scene"><div class="k-vis">${s.vis || ''}</div><p class="k-line">${s.say}</p>` +
+      (s.init ? '<button class="k-btn k-again">↻ 다시 보기</button>' : '') + '</div>';
+    showNote(s);
+    const vis = stage.querySelector('.k-vis');
+    let waits = 1;
+    const release = () => { if (my === gen && --waits === 0) setReady(true); };
+    const after = [];
+    const ctx = { age: K.age, mode: K.mode, say, tone, chant,
+      wait() { waits++; let d = false; return () => { if (!d) { d = true; release(); } }; },
+      after(fn) { after.push(fn); }, alive: () => my === gen && vis.isConnected };
+    if (s.init) { try { s.init(vis, ctx); } catch (e) { console.error(e); } }
+    say(s.say, () => { if (my !== gen) return; after.forEach(fn => fn()); release(); });
+    const again = stage.querySelector('.k-again');
+    if (again) again.onclick = () => go(cur);   // 돌던 챈트·말을 멈추고 이 장면을 처음부터
+  }
+
+  // ----- 놀이 -----
+  const PRAISE = ['맞았어요!', '잘했어요!', '멋져요!', '좋아요!'];
+  // 카드를 소리로: say 가 있으면 그것, 없으면 html 의 글(태그와 그림 글자는 뺀다)
+  const spoken = x => x.say || String(x.html || '').replace(/<[^>]*>/g, ' ').replace(/\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/\s+/g, ' ').trim();
+  function showPlay(p, pi) {
+    const my = gen, NR = p.rounds || (p.kind === 'custom' ? 1 : 3);
+    let r = 0, clean = true;
+    stage.innerHTML = `<div class="k-play"><div class="k-rounds">${'<i></i>'.repeat(NR)}</div><div class="k-area"></div></div>`;
+    showNote(p);
+    const area = stage.querySelector('.k-area'), marks = stage.querySelectorAll('.k-rounds i');
+    function round() {
+      if (my !== gen) return;
+      const d = p.kind === 'custom' ? null : p.make(K.age);
+      let wrong = 0, over = false, view = null;
+      area.innerHTML = '';
+      const end = (ok, words) => {
+        over = true;
+        marks[r].className = ok ? (wrong ? 'ok try' : 'ok') : 'help';   // 첫 번에 맞히면 금색, 틀린 뒤 맞히면 옅은 금색, 같이 풀면 회색
+        say(words, () => setTimeout(() => {
+          if (my !== gen) return;
+          r++;
+          if (r < NR) round(); else finish();
+        }, 500));
+      };
+      const ctl = {
+        done(first, yay) {   // custom 은 done(false) 로 '맞혔지만 첫 번은 아니었다'를 알린다 → 별 칸은 도움(회색)
+          if (over) return;
+          const okFirst = first !== false;
+          if (!okFirst) clean = false;
+          tone('ok'); end(okFirst, yay || (d && d.yay) || PRAISE[Math.floor(Math.random() * PRAISE.length)]);
+        },
+        wrong(h) {   // custom 은 wrong('이 틀림에 맞는 힌트') 로 힌트를 함께 넘길 수 있다
+          if (over) return;
+          wrong++; clean = false; tone('try');
+          if (wrong >= 2) { ctl.reveal(false); return; }
+          const hv = area.querySelector('.k-hintvis');
+          if (hv && d && d.hintVis) hv.innerHTML = d.hintVis;
+          say(h || (d ? d.hint : p.hint) || '다시 해 볼까요?');
+        },
+        reveal(byTeacher) {
+          if (over) return;
+          if (view && view.reveal) view.reveal();
+          // 교실: 다 같이 외친 뒤 선생님이 펼치는 정답이라 칭찬으로 끝낸다. 혼자·함께: 두 번 틀려 같이 해 준 것
+          if (byTeacher && K.mode === 'class') { tone('ok'); end(true, '정답은 이거예요! 잘했어요!'); }
+          else { clean = false; end(false, '같이 해 봤어요. 이렇게 하는 거예요.'); }
+        }
+      };
+      // custom: api.ask(말) = 이 라운드의 물음. play() 안에서 부르면 틀이 놀이 안내 뒤에 이어 읽고, 나중에 부르면 바로 읽는다. 🔊·R 은 이 물음을 다시 읽는다
+      let asked = '', setup = true;
+      const ask = h => { asked = h || ''; if (!setup) { replayText = asked; say(asked); } };
+      if (p.kind === 'custom') {
+        view = p.play(area, { age: K.age, mode: K.mode, el: area, round: r, rounds: NR, say, ask, tone, done: (f, w) => ctl.done(f, w), wrong: h => ctl.wrong(h),
+          hint: h => say(h) }) || {};
+      } else view = KIND[p.kind](area, d, ctl);
+      setup = false;
+      const words = (r === 0 ? p.say + ' ' : '') + (d ? d.say + (view.spoken ? ' ' + view.spoken : '') : asked);
+      replayText = words;
+      live = { reveal: () => ctl.reveal(true), key: n => view.key && view.key(n), okAt: () => view.okAt ? view.okAt() : -1 };
+      say(words);
+    }
+    function finish() {
+      st.plays[pi] = 1; save(st);
+      Study.log('kplay', { p: pi, ok: clean ? 1 : 0 });
+      live = null; setReady(true);
+      say('다 했어요! 다음으로 가요.');
+    }
+    round();
+  }
+
+  // 끌기와 누르기를 함께: 짧게 누르면 onTap, 끌어서 놓으면 onDrop(놓은 곳의 요소)
+  function dragTap(el, onTap, onDrop) {
+    el.setAttribute('data-drag', '');
+    let sx = 0, sy = 0, moved = false, on = false;
+    el.addEventListener('pointerdown', e => { if (el.disabled) return; on = true; moved = false; sx = e.clientX; sy = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (x) {} });
+    el.addEventListener('pointermove', e => {
+      if (!on) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) > 12) { moved = true; el.classList.add('drag'); }
+      if (moved) el.style.transform = `translate(${dx}px,${dy}px) scale(1.06)`;
+    });
+    const up = e => {
+      if (!on) return;
+      on = false; el.classList.remove('drag');
+      el.style.transition = 'none'; el.style.transform = ''; void el.offsetWidth; el.style.transition = '';   // 제자리로 바로 (선을 그릴 때 위치가 맞게)
+      if (!moved) return;
+      el.style.visibility = 'hidden';
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      el.style.visibility = '';
+      onDrop(under);
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', () => { on = false; el.classList.remove('drag'); el.style.transform = ''; });
+    el.addEventListener('click', e => { if (moved) { e.preventDefault(); moved = false; return; } onTap(); });
+  }
+
+  const KIND = {
+    pick(area, d, ctl) {
+      const list = d.noShuffle ? d.choices.slice() : R.shuffle(d.choices);
+      area.innerHTML = `<div class="k-q">${d.vis || ''}</div><div class="k-hintvis"></div><div class="k-choices">` +
+        list.map((c, i) => `<button class="k-c"><b class="k-key">${i + 1}</b>${c.html}</button>`).join('') + '</div>';
+      const bs = [].slice.call(area.querySelectorAll('.k-c'));
+      const lock = () => bs.forEach(b => { b.disabled = true; });
+      const tap = i => {
+        const b = bs[i];
+        if (!b || b.disabled) return;
+        if (list[i].ok) { b.classList.add('right'); lock(); ctl.done(); }
+        else { b.classList.add('no'); b.disabled = true; ctl.wrong(); }
+      };
+      bs.forEach((b, i) => { b.onclick = () => tap(i); });
+      // readChoices: 글을 못 읽는 아이를 위해 보기를 화면 순서대로 읽어 준다(보기마다 say, 없으면 html 의 글)
+      const spoken = d.readChoices ? list.map(c => c.say || c.html.replace(/<[^>]*>/g, '')).join(', ') + '?' : '';
+      return { spoken, key: tap, okAt: () => list.findIndex(c => c.ok), reveal() { lock(); bs[list.findIndex(c => c.ok)].classList.add('right'); } };
+    },
+    order(area, d, ctl) {
+      const n = d.items.length, fixed = d.fixed || [], full = d.items.map((x, i) => fixed.indexOf(i) >= 0);
+      const loose = R.shuffle(d.items.map((x, i) => i).filter(i => !full[i]));
+      area.innerHTML = `<div class="k-q">${d.vis || ''}</div><div class="k-hintvis"></div><div class="k-slots">` +
+        d.items.map((x, i) => `<div class="k-slot${full[i] ? ' full fixed' : ''}">${full[i] ? x.html : ''}</div>`).join('') + '</div>' +
+        '<div class="k-tray">' + loose.map((k, j) => `<button class="k-it" data-k="${k}"><b class="k-key">${j + 1}</b>${d.items[k].html}</button>`).join('') + '</div>';
+      const slots = area.querySelectorAll('.k-slot'), tray = [].slice.call(area.querySelectorAll('.k-it'));
+      const want = () => full.indexOf(false);
+      const mark = () => { slots.forEach((s, i) => s.classList.toggle('want', i === want())); };
+      const left = () => tray.filter(b => b.isConnected);
+      const place = k => { full[k] = true; slots[k].innerHTML = d.items[k].html; slots[k].classList.add('full'); const b = area.querySelector(`.k-it[data-k="${k}"]`); if (b) b.remove(); left().forEach((x, j) => { x.querySelector('.k-key').textContent = j + 1; }); };
+      const tryPut = b => {
+        if (!b.isConnected || b.disabled) return;
+        const k = +b.dataset.k;
+        if (k === want()) { tone('tap'); place(k); mark(); if (d.items[k].say) say(d.items[k].say); if (want() < 0) ctl.done(); }
+        else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); ctl.wrong(); }
+      };
+      // readCards: 글을 못 읽는 아이용. 카드를 한 번 누르면 읽어 주고(골라 둠), 한 번 더 누르거나 반짝이는 칸을 누르면 놓는다
+      let pickd = null;
+      const choose = b => { pickd = b; tray.forEach(x => x.classList.toggle('sel', x === b)); say(spoken(d.items[+b.dataset.k])); };
+      const tapCard = b => { if (d.readCards && pickd !== b) choose(b); else { pickd = null; tray.forEach(x => x.classList.remove('sel')); tryPut(b); } };
+      if (d.readCards) slots.forEach(sl => { sl.onclick = () => { if (pickd && sl.classList.contains('want')) tapCard(pickd); }; });
+      tray.forEach(b => dragTap(b, () => tapCard(b), under => { if (under && under.closest('.k-slots')) tryPut(b); }));
+      mark();
+      return { key: j => { const b = left()[j]; if (b) tryPut(b); }, reveal() { d.items.forEach((x, i) => { if (!full[i]) place(i); }); mark(); } };
+    },
+    match(area, d, ctl) {
+      const COL = ['#ffc531', '#5fb4f5', '#ff8fab', '#7ed37e'];
+      const card = (k, side) => { const c = d.pairs[k][side]; return c && typeof c === 'object' ? c : { html: c }; };
+      const ls = R.shuffle(d.pairs.map((x, i) => i)), rs = R.shuffle(d.pairs.map((x, i) => i));
+      area.innerHTML = '<div class="k-match"><svg class="k-lines" aria-hidden="true"></svg><div class="k-col">' +
+        ls.map((k, j) => `<button class="k-m" data-s="L" data-k="${k}"><b class="k-key">${j + 1}</b>${card(k, 0).html}</button>`).join('') + '</div><div class="k-col">' +
+        rs.map((k, j) => `<button class="k-m" data-s="R" data-k="${k}"><b class="k-key">${j + 1}</b>${card(k, 1).html}</button>`).join('') + '</div></div>';
+      const box = area.querySelector('.k-match'), svg = area.querySelector('.k-lines'), bs = [].slice.call(area.querySelectorAll('.k-m'));
+      const done = {};
+      let sel = null, peek = null, nDone = 0;
+      const read = b => { const t = spoken(card(+b.dataset.k, b.dataset.s === 'L' ? 0 : 1)); if (t) say(t); };   // 글이 없는 그림 카드는 읽던 말을 끊지 않는다
+      const draw = () => {
+        if (!box.isConnected) { window.removeEventListener('resize', draw); return; }
+        const o = box.getBoundingClientRect();
+        svg.innerHTML = Object.keys(done).map(k => {
+          const a = box.querySelector(`.k-m[data-s="L"][data-k="${k}"]`).getBoundingClientRect(), b = box.querySelector(`.k-m[data-s="R"][data-k="${k}"]`).getBoundingClientRect();
+          return `<line x1="${a.right - o.left}" y1="${a.top + a.height / 2 - o.top}" x2="${b.left - o.left}" y2="${b.top + b.height / 2 - o.top}" stroke="${done[k]}" stroke-width="8" stroke-linecap="round"/>`;
+        }).join('');
+      };
+      window.addEventListener('resize', draw);
+      const join = k => {
+        const c = COL[nDone++ % COL.length];
+        done[k] = c;
+        bs.filter(b => +b.dataset.k === k).forEach(b => { b.classList.remove('sel'); b.classList.add('done'); b.disabled = true; b.style.setProperty('--pc', c); });
+        draw();
+      };
+      const tryPair = (a, b) => {
+        sel = null; peek = null; bs.forEach(x => x.classList.remove('sel', 'peek'));
+        if (a.dataset.k === b.dataset.k) { tone('tap'); join(+a.dataset.k); if (nDone === d.pairs.length) ctl.done(); }
+        else { [a, b].forEach(x => { x.classList.remove('no'); void x.offsetWidth; x.classList.add('no'); }); ctl.wrong(); }
+      };
+      const tap = b => {
+        if (b.disabled) return;
+        if (sel && sel.dataset.s !== b.dataset.s) {
+          // readCards: 짝 쪽 카드도 먼저 한 번 읽어 준다. 한 번 더 누르면 짝을 맞춰 본다
+          if (d.readCards && peek !== b) { bs.forEach(x => x.classList.remove('peek')); peek = b; b.classList.add('peek'); tone('tap'); read(b); return; }
+          tryPair(sel, b); return;
+        }
+        const was = sel === b;
+        bs.forEach(x => x.classList.remove('sel', 'peek')); peek = null;
+        sel = was ? null : b;
+        if (sel) { sel.classList.add('sel'); tone('tap'); if (d.readCards) read(sel); }
+      };
+      bs.forEach(b => dragTap(b, () => tap(b), under => {
+        const t = under && under.closest('.k-m');
+        if (t && !t.disabled && t.dataset.s !== b.dataset.s) tryPair(b, t);
+      }));
+      return {
+        key(j) {   // 1~4: 먼저 왼쪽을 고르고, 그다음 오른쪽을 고른다
+          const side = sel && sel.dataset.s === 'L' ? 'R' : 'L';
+          const b = bs.filter(x => x.dataset.s === side)[j];
+          if (!b) return;
+          if (sel && side === 'R') tryPair(sel, b); else tap(b);   // 키보드(선생님)는 읽기 단계 없이 바로
+        },
+        reveal() { d.pairs.forEach((x, k) => { if (!done[k]) join(k); }); }
+      };
+    }
+  };
+
+  // ----- 별 받기 -----
+  function showStar() {
+    replayText = L.star;
+    stage.innerHTML = `<div class="k-starbox"><div class="k-bigstar">⭐</div><p class="k-line">${L.star}</p>${L.after ? `<p class="k-adult">${L.after}</p>` : ''}` +
+      '<div class="k-end"><a class="k-btn" href="index.html">🏠 처음으로</a><button class="k-btn k-redo">↻ 다시 하기</button></div></div>';
+    stage.querySelector('.k-redo').onclick = () => go(1);
+    if (K.mode !== 'class') { st.done = 1; st.last = Date.now(); save(st); Study.log('kdone', {}); }
+    tone('star');
+    say((K.mode === 'class' ? '모두 잘했어요! ' : '별을 받았어요! ') + L.star);
+  }
+
+  // ----- 키보드 (교실에서 선생님이 쓴다. 다른 방식에서도 된다) -----
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'ArrowRight' || k === ' ') { e.preventDefault(); if (cur === 0) { audio(); go(1); } else if (!next.hidden && !next.disabled) go(cur + 1); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
+    else if (/^[rRㄱ]$/.test(k)) replay();
+    else if (/^[aAㅁ]$/.test(k)) { if (K.mode === 'class' && live) live.reveal(); }
+    else if (/^[1-4]$/.test(k)) { if (live) live.key(+k - 1); }
+  });
+
+  // ----- 자가 검사 (?selftest=1): 세 방식 × 세 나이로 모든 장면·놀이를 띄우고 정답 보기까지 -----
+  async function selftest() {
+    const errors = [], BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+    let where = '시작';
+    const once = {};   // 같은 문제는 한 번만 (어디서 났는지는 처음 것)
+    const bad = m => { if (once[m] || errors.length >= 40) return; once[m] = 1; errors.push(`[${where}] ${m}`); };
+    window.addEventListener('error', e => bad('오류: ' + e.message));
+    const cerr = console.error; console.error = function () { bad('console.error: ' + [].join.call(arguments, ' ').slice(0, 160)); cerr.apply(console, arguments); };
+    Voice.say = (h, cb) => { if (cb) setTimeout(cb, 0); }; Voice.stop = () => {};
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const seen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    const touchNone = el => { for (let x = el; x; x = x.parentElement) if (getComputedStyle(x).touchAction === 'none') return true; return false; };
+    for (const m of ['solo', 'together', 'class']) for (const a of [4, 5, 6]) {
+      K.mode = m; K.age = a; renderTop();
+      const min = m === 'class' ? 88 : 64;
+      for (let n = 0; n < steps.length; n++) {
+        where = `${m} ${a}살 ${steps[n].t}${steps[n].i != null ? ' ' + (steps[n].i + 1) : ''}`;
+        try { go(n); } catch (e) { bad(e.message); continue; }
+        await wait(30);
+        const t = app.textContent, hit = t.match(BAD);
+        if (hit) bad(`화면에 "${hit[0]}"`);
+        app.querySelectorAll('.k-stage button, .k-nav button, .k-stage .k-btn, .k-top button, .k-top .k-home').forEach(b => {
+          if (!seen(b)) return;
+          const r = b.getBoundingClientRect();
+          if (Math.min(r.width, r.height) < min - 0.5) bad(`누르는 것이 작음 ${Math.round(r.width)}×${Math.round(r.height)} (${min}px 이상): ${b.textContent.trim().slice(0, 12)}`);
+        });
+        app.querySelectorAll('[data-drag]').forEach(el => { if (!touchNone(el)) bad('끄는 것에 touch-action:none 이 없음'); });
+        if (m === 'together' && (steps[n].t === 'scene' || steps[n].t === 'play') && !noteEl.querySelector('.k-tip')) bad('함께 하기 쪽지(tip)가 없음');
+        if (m === 'class' && (steps[n].t === 'scene' || steps[n].t === 'play') && !noteEl.querySelector('.k-group')) bad('교실 다 같이(group)가 없음');
+        if (live) { try { live.reveal(); } catch (e) { bad('정답 보기 오류: ' + e.message); } }
+      }
+    }
+    // 두 번 틀리면 같이 해 주고, 그 라운드는 더 누를 수 없다 (보기가 셋 이상인 고르기 놀이, 6~7살)
+    K.mode = 'solo'; K.age = 6; renderTop();
+    const pi = L.plays.findIndex(p => p.kind === 'pick' && p.make(6).choices.length >= 3);
+    if (pi >= 0) {
+      where = `두 번 틀리기 (놀이 ${pi + 1})`;
+      go(1 + L.scenes.length + pi); await wait(20);
+      const ok = live.okAt();
+      const wr = [0, 1, 2, 3].filter(i => i !== ok).slice(0, 2);
+      wr.forEach(i => live.key(i));
+      await wait(20);
+      const bs = [].slice.call(stage.querySelectorAll('.k-c'));
+      if (bs.some(b => !b.disabled)) bad('두 번 틀린 뒤에도 보기를 누를 수 있음');
+      if (!bs[ok].classList.contains('right')) bad('두 번 틀린 뒤 정답을 보여 주지 않음');
+    }
+    // [검토 #1] 맞힌 뒤 칭찬이 나오는 동안 🔊 를 눌러도 다음 라운드로 간다
+    K.mode = 'solo'; K.age = 6; renderTop();
+    if (pi >= 0) {
+      where = '칭찬 중 다시 듣기';
+      go(1 + L.scenes.length + pi); await wait(20);
+      live.key(live.okAt()); replay();
+      let moved = false;
+      for (let k = 0; k < 20 && !moved; k++) { await wait(150); moved = [].slice.call(stage.querySelectorAll('.k-c')).some(b => !b.disabled); }
+      if (!moved) bad('칭찬이 나오는 동안 다시 듣기를 누르면 다음 라운드로 가지 않음');
+    }
+    // [검토 #2] 장면 말이 끝나기 전에 🔊 를 눌러도 ▶ 가 켜진다
+    where = '장면 중 다시 듣기';
+    { const keep = Voice.say; Voice.say = (h, cb) => { setTimeout(() => { if (cb) cb(); }, 300); };
+      go(L.scenes.length); replay();
+      let ok = false;
+      for (let k = 0; k < 60 && !ok; k++) { await wait(200); ok = next.classList.contains('ready'); }
+      if (!ok) bad('장면 말 중에 다시 듣기를 누르면 ▶ 가 켜지지 않음');
+      Voice.say = keep; }
+    // [검토 #3] 다시 보기는 돌던 챈트를 멈춘다
+    where = '다시 보기와 챈트';
+    { const si = L.scenes.findIndex(x => x.init);
+      if (si >= 0) { go(1 + si); await wait(20); const c = chant(['월', '화', '수'], null, null); const again = stage.querySelector('.k-again'); if (again) again.click(); await wait(20);
+        if (!c.stopped) bad('다시 보기를 눌러도 챈트가 계속 돎'); } }
+    // [검토 #6] 교실에서 정답 보기는 칭찬으로 끝난다
+    where = '교실 정답 보기';
+    K.mode = 'class'; renderTop();
+    if (pi >= 0) { go(1 + L.scenes.length + pi); await wait(20); live.reveal(); await wait(20);
+      if (!stage.querySelector('.k-rounds i.ok')) bad('교실에서 정답 보기를 눌렀는데 칭찬(별 칸 채우기)이 아님'); }
+    // 교실에서도 두 번 틀려 펼친 것은 칭찬이 아니다
+    if (pi >= 0) { go(1 + L.scenes.length + pi); await wait(20);
+      const w = [0, 1, 2, 3].find(n => n !== live.okAt()); live.key(w); await wait(20);
+      const w2 = [0, 1, 2, 3].find(n => n !== live.okAt() && n !== w); if (w2 !== undefined) live.key(w2); await wait(20);
+      if (stage.querySelector('.k-rounds i.ok')) bad('교실에서 두 번 틀렸는데 칭찬으로 셈'); }
+    K.mode = 'solo'; renderTop();
+    // [검토 #7] 한국어 목소리가 하나도 없는 기기: 말을 기다리지 않고 ▶ 가 곧 켜진다
+    where = '한국어 목소리 없음';
+    { const keepS = Voice.say, keepL = Voice.list; Voice.say = () => {}; Voice.list = () => [];
+      // 말만 본다: 움직이는 그림(init)은 ▶ 를 붙잡아도 되므로 잠깐 빼고 마지막 장면을 연다
+      const sc = L.scenes[L.scenes.length - 1], keepI = sc.init; sc.init = null;
+      go(L.scenes.length);
+      let ok = false;
+      for (let k = 0; k < 15 && !ok; k++) { await wait(200); ok = next.classList.contains('ready'); }
+      sc.init = keepI;
+      if (!ok) bad('한국어 목소리가 없을 때 3초 안에 ▶ 가 켜지지 않음');
+      Voice.say = keepS; Voice.list = keepL; }
+    // 음성이 없을 때 ▶ 가 바로 켜진다
+    where = '음성 없음';
+    const can = Voice.can; Voice.can = false;
+    // 모든 장면을 끝까지(▶ 가 켜질 때까지) 기다린다: 움직이는 그림이 늦게 내는 오류도 잡는다 (나이 4·6)
+    K.mode = 'solo';
+    for (const ag of [4, 6]) {
+      K.age = ag; renderTop();
+      for (let i = 0; i < L.scenes.length; i++) {
+        where = `음성 없음 ${ag}살 scene ${i + 1}`;
+        go(1 + i);
+        for (let k = 0; k < 200 && !next.classList.contains('ready'); k++) await wait(200);   // 장면의 움직이는 그림(26글자 챈트 ≈ 20초)이 끝날 때까지는 기다린다
+        if (!next.classList.contains('ready')) bad('음성이 없을 때 40초가 지나도 ▶ 가 켜지지 않음');
+      }
+    }
+    Voice.can = can;
+    const res = { selftest: 1, pass: !errors.length, errors, counts: { scenes: L.scenes.length, activities: L.plays.length, questions: 0, custom: 0 } };
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    document.title = (res.pass ? '통과 ' : '문제 ') + document.title;
+    app.insertAdjacentHTML('afterbegin', `<div class="k-test">${res.pass ? '✅ 자가 검사 ' + '통과' : '❌ 자가 검사에서 문제 ' + `${errors.length}건<ul>${errors.map(e => `<li>${e.replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;')}</li>`).join('')}</ul>`}</div>`);   // tools/headless.sh 가 읽는 글과 같게
+    window.__RESULT = res;
+  }
+
+  renderTop();
+  go(0);
+  if (TEST) setTimeout(selftest, 50);
+})();
+
+})(Papa.store(__C ? { id: 'class' } : __P));
+})();
+</script></body></html>
