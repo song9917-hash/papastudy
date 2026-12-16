@@ -1,0 +1,2282 @@
+<!doctype html>
+<html lang="ko"><head>
+<script>
+// 검사할 때는 소리만 끈다. 빌드가 모든 화면의 <head> 맨 앞에 넣는다 (build.py, build_hangul.py 의 write).
+// 끄는 때: Claude 의 검사 브라우저(UA 에 "Claude/"), 헤드리스 크롬, 자동 조종 브라우저, 127.0.0.1 서버, 주소에 ?selftest= 나 ?mute=.
+// 집에서 쓰는 localhost:8765 와 공개 판은 그대로 소리가 난다. 검사 브라우저에서도 소리를 듣고 싶으면 주소에 ?sound=1.
+// 읽어 주기는 실제로 말하지 않고 말하는 데 걸릴 만큼 기다렸다가 끝남 신호(onend)를 보내고,
+// 효과음(WebAudio)·녹음(Audio)은 그대로 재생하되 소리 크기만 0 이라서, 화면 흐름과 검사는 똑같이 돈다.
+(function () {
+  var q = location.search, ua = navigator.userAgent || '';
+  if (/[?&]sound=1(&|$)/.test(q)) return;
+  if (!(/[?&](selftest|mute)=/.test(q) || / Claude\/| HeadlessChrome\//.test(ua) ||
+        location.hostname === '127.0.0.1' || navigator.webdriver)) return;
+  window.__QUIET = true;
+
+  var ss = window.speechSynthesis;
+  if (ss && window.SpeechSynthesisUtterance) {
+    var queue = [], timer = 0;
+    var fire = function (u, type) { var f = u['on' + type]; try { if (f) f.call(u, { type: type, utterance: u }); u.dispatchEvent(new Event(type)); } catch (e) {} };
+    var next = function () {
+      timer = 0;
+      if (!queue.length) return;
+      var u = queue[0];
+      fire(u, 'start');
+      var ms = Math.min(8000, 200 + String(u.text || '').length * 70 / (u.rate || 1));   // 소리 내어 읽는 데 걸릴 만한 시간
+      timer = setTimeout(function () { queue.shift(); fire(u, 'end'); next(); }, ms);
+    };
+    ss.speak = function (u) { queue.push(u); if (!timer) timer = setTimeout(next, 0); };
+    ss.cancel = function () { clearTimeout(timer); timer = 0; var old = queue; queue = []; old.forEach(function (u) { fire(u, 'error'); }); };
+    ss.pause = ss.resume = function () {};
+  }
+
+  ['AudioContext', 'webkitAudioContext'].forEach(function (k) {
+    var A = window[k];
+    if (!A) return;
+    var Q = function (o) {
+      var c = o === undefined ? new A() : new A(o), g = c.createGain();
+      g.gain.value = 0;
+      g.connect(c.destination);
+      Object.defineProperty(c, 'destination', { value: g });
+      return c;
+    };
+    Q.prototype = A.prototype;
+    window[k] = Q;
+  });
+
+  if (window.HTMLMediaElement) {
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
+  }
+})();
+</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>촌락과 도시 · 4학년 사회 · PAPASTUDY</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+[hidden]{display:none!important}   /* 단원의 display:flex 가 hidden 을 이기지 않게 */
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+
+/* 첫 화면으로 돌아가는 버튼, 제목 줄 */
+header{flex-wrap:nowrap}
+header .ttl{flex:1;min-width:0}
+a.home{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:#fff;border:2px solid #ddd3c4;font-size:24px;text-decoration:none}
+a.home:active{transform:translateY(1px)}
+/* 개념 길잡이: 번호 동그라미 + 이름 */
+.cstrip button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}
+.cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
+.cstrip button.on .n{background:var(--accent);color:#fff}
+.cstrip button.done .n{background:#cfeeda;color:#17683a}
+/* 잠긴 '다음' 버튼의 까닭 */
+.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{display:block}
+/* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
+@media (max-width:700px){
+  #app{padding:10px 10px 32px}
+  h1{font-size:20px;line-height:1.3}
+  .who{font-size:15px}
+  header{gap:8px}
+  a.home{width:44px;height:44px;font-size:22px}
+  .hbtn{gap:4px}
+  .hbtn #rec{padding:6px 10px;font-size:14px}
+  #stars{font-size:16px}
+  nav{gap:5px;margin:10px 0}
+  nav button{padding:8px 2px;font-size:15px;border-radius:12px}
+  .cstrip{flex-wrap:nowrap;gap:5px;margin-bottom:8px}
+  .cstrip button{padding:4px}
+  .cstrip button .t{display:none}
+  .cstrip button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+  .cstrip button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card{padding:16px 14px;border-radius:18px;min-height:0}
+  .say{font-size:20px}
+  .q{font-size:20px}
+  .vis{min-height:160px;gap:14px}
+  .ghint{text-align:center;font-size:16px}
+}
+.cstrip button:disabled .n{color:#a59c8d}
+
+/* 단원 화면 윗부분 줄이기·가림 막기 (2026-12-08). 노트북·가로 태블릿에서 활동 단추가 아래 단추 줄에 가리던 것 */
+html{scroll-padding-bottom:110px}
+nav{margin:10px 0}
+nav button{padding:7px 6px;font-size:17px}
+nav button:disabled{color:#9d9586;background:#f4efe6;border-style:dashed}
+/* 단추 줄의 흐려지는 띠는 눌러도 아래 그림이 눌리게 (띠가 활동 단추를 덮지 않게) */
+.btns:not(:empty){pointer-events:none}
+.btns:not(:empty)>*{pointer-events:auto}
+/* 개념 길잡이는 늘 한 줄. 이름이 다 들어가지 않으면(.tight) 지금 개념만 이름을 보이고 나머지는 번호만 */
+.cstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.cstrip::-webkit-scrollbar{display:none}
+.cstrip button{flex:none;white-space:nowrap}
+.cstrip button:disabled{background:#f4efe6;border-style:dashed;color:#9d9586}
+.cstrip.tight button{padding:4px}
+.cstrip.tight button .t{display:none}
+.cstrip.tight button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+.cstrip.tight button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 첫 화면의 블록 모양과 맞추기: 아래·오른쪽에 두꺼운 그림자를 둔 쌓기 블록 단추 (2026-12-08) */
+button.big,a.big{border-radius:12px;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.22)}
+button.big:active,a.big:active{transform:translateY(3px);box-shadow:inset -4px -4px 0 rgba(0,0,0,.18)}
+button.big:disabled{box-shadow:inset -4px -4px 0 rgba(0,0,0,.08);transform:none}
+button.ghost{border-radius:12px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.05),0 3px 0 #ddd3c4}
+button.ghost:active{transform:translateY(2px);box-shadow:inset -3px -3px 0 rgba(0,0,0,.05)}
+nav button{border-radius:12px}
+nav button.on{box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.18)}
+.card{border-radius:18px;box-shadow:0 4px 0 #e9e0d2,0 2px 10px rgba(0,0,0,.04)}
+.choice{border-radius:14px;box-shadow:0 3px 0 #e5ddd0}
+.choice:active{transform:translateY(2px);box-shadow:none}
+.choice.right{box-shadow:0 3px 0 #2e9e5b}
+.choice.wrong{box-shadow:0 3px 0 #e2574c}
+.missions li{border-radius:10px}
+.missions li.ok{box-shadow:inset -3px -3px 0 rgba(23,104,58,.12)}
+nav button:disabled,.cstrip button:disabled{opacity:1}
+/* 시험 뒤 '다시 보면 좋은 부분': 개념마다 바로 돌아가는 단추 (2026-12-14) */
+.fb li.wk{list-style:none;margin:8px 0 8px -22px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.fb li.wk span{font-size:16px;color:#7a6a3a}
+</style></head><body><div id="app"></div>
+<script>
+// 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 1~6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function gradeOf(g) { return g === 'y' ? 'y' : +g; }
+  function ageOf(a) { return [4, 5, 6].indexOf(+a) >= 0 ? +a : 6; }
+  function add(grade, name, age) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: gradeOf(grade), name: clean(name) };
+    if (p.grade === 'y') p.age = ageOf(age);
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name, age) {
+    var a = list();
+    a.forEach(function (p) {
+      if (p.id !== id) return;
+      p.grade = gradeOf(grade); p.name = clean(name);
+      if (p.grade === 'y') p.age = ageOf(age); else delete p.age;
+    });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || (p.grade === 'y' ? (p.age === 6 ? '6~7살' : p.age + '살') : p.grade + '학년')) : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다. kind 'y' = 유치원 단원)
+  function need(kind) {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+
+  // 예전 판(아이마다 페이지가 따로 있던 판)의 기록을 학년 프로필로 옮긴다. 첫 화면이 한 번만 부른다.
+  // 예전 키: jayul_<아이>_<꼬리>, jayul_<아이>5_<꼬리>(5학년 단원), jayul_<아이>_g4_<꼬리>(4학년 단원을 미리 본 동생),
+  //          jayul_<아이>_review(오늘 고른 복습), jayul_rv_<아이>(복습 일정), jayul_log_YYYYMM(기록 줄, c=아이),
+  //          home_kid, home_tab_<아이>. 새 키는 papa:<프로필>:jayul_<g3|g4|g5|k>_<꼬리>.
+  // 아이의 학년은 그 아이가 공부한 수학 단원으로 정한다 (그 학년에만 있는 단원 꼬리로 투표). cat = 첫 화면의 단원 목록.
+  function migrate(cat) {
+    if (get('papa_migrated')) return 0;
+    var ids = {}, keys = [], heads = {}, SKIP = { log: 1, rv: 1, g: 1, k: 1, sound: 1, voice: 1 };
+    cat.forEach(function (c) { ids[c.id] = c; });
+    try { for (var i = 0; i < LS.length; i++) keys.push(LS.key(i)); } catch (e) { return 0; }
+    var parse = function (old) {   // 'abc5_area' → { h: 'abc', d: '5', rest: 'area' }
+      var m = /^([a-z]+?)(\d*)_(.+)$/.exec(old || '');
+      return m && !SKIP[m[1]] && !/^g\d$/.test(m[1] + m[2]) ? { h: m[1], d: m[2], rest: m[3] } : null;
+    };
+    var shared = function (rest) { return rest === 'review' || !!ids['k_' + rest]; };
+    var head = function (h) { return heads[h] = heads[h] || { votes: { 3: 0, 4: 0, 5: 0 }, any: { 3: 0, 4: 0, 5: 0 } }; };
+    var olds = keys.filter(function (k) { return k && k.indexOf('jayul_') === 0; });
+    var json = function (v) { try { return JSON.parse(v); } catch (e) { return null; } };
+    var vote = function (old) {
+      var o = parse(old);
+      if (!o) return;
+      var H = head(o.h);
+      if (o.d || /^g\d_/.test(o.rest) || shared(o.rest)) {
+        if (o.d) H.votes[4] += 1;                   // 다음 학년 단원을 미리 본 아이
+        if (/^g4_/.test(o.rest)) H.votes[3] += 1;   // 4학년 단원을 미리 본 아이
+        return;
+      }
+      var gs = [3, 4, 5].filter(function (g) { return ids['g' + g + '_' + o.rest]; });
+      gs.forEach(function (g) { H.any[g]++; });
+      if (gs.length === 1) H.votes[gs[0]] += 3;
+    };
+    olds.forEach(function (k) {
+      if (k.indexOf('jayul_rv_') === 0) { if (!SKIP[k.slice(9)] && /^[a-z]+$/.test(k.slice(9))) head(k.slice(9)); }
+      else if (k.indexOf('jayul_log_') === 0) (json(get(k)) || []).forEach(function (e) { vote(e.l); });
+      else vote(k.slice(6));
+    });
+    var names = Object.keys(heads);
+    if (!names.length) {
+      keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) { try { LS.removeItem(k); } catch (e) {} } });
+      set('papa_migrated', '1'); return 0;
+    }
+    var gradeOf = {}, sure = function (h) { var v = heads[h].votes; return v[3] + v[4] + v[5] > 0; };
+    names.filter(sure).forEach(function (h) {
+      var v = heads[h].votes, best = 4;
+      [3, 4, 5].forEach(function (g) { if (v[g] > v[best]) best = g; });
+      gradeOf[h] = best;
+    });
+    // 두 학년에 다 있는 단원만 해서 학년을 모르는 아이: 다른 아이가 쓰지 않은 학년 (4 → 3 → 5 순서)
+    names.filter(function (h) { return !sure(h); }).forEach(function (h) {
+      var used = names.map(function (x) { return gradeOf[x]; });
+      gradeOf[h] = [4, 3, 5].filter(function (g) { return used.indexOf(g) < 0; })[0] || 4;
+    });
+    var newId = function (old) {
+      var o = parse(old);
+      if (!o || !gradeOf[o.h]) return old;
+      if (o.d) return 'g' + o.d + '_' + o.rest;
+      if (/^g\d_/.test(o.rest)) return o.rest;
+      return (shared(o.rest) ? 'k_' : 'g' + gradeOf[o.h] + '_') + o.rest;
+    };
+    var made = {}, list0 = list(), writes = {}, gone = [];
+    names.sort(function (a, b) { return gradeOf[b] - gradeOf[a]; }).forEach(function (h, i) {
+      made[h] = { id: 'old' + i + Date.now().toString(36), grade: gradeOf[h], name: '' };
+    });
+    var put = function (h, k, v) { writes['papa:' + made[h].id + ':' + k] = v; };
+    olds.forEach(function (k) {
+      var v = get(k);
+      if (k.indexOf('jayul_log_') === 0) {             // 기록 줄: 아이마다 나눈다
+        (json(v) || []).forEach(function (e) {
+          var o = parse(e.l), h = String(e.c || '').replace(/\d+$/, '');
+          if (!made[h]) h = o && made[o.h] ? o.h : '';
+          if (!h) return;
+          e.c = 'k'; if (e.l) e.l = newId(e.l);
+          var nk = 'papa:' + made[h].id + ':' + k;
+          (writes[nk] = writes[nk] || []).push(e);
+        });
+        gone.push(k); return;
+      }
+      if (k.indexOf('jayul_rv_') === 0) {              // 복습 일정: 상자 안의 키도 '단원 id:유형'
+        var h0 = k.slice(9);
+        if (!made[h0]) return;
+        var box = json(v) || {}, nb = {};
+        Object.keys(box).forEach(function (x) { var i = x.indexOf(':'); if (i > 0) nb[newId(x.slice(0, i)) + x.slice(i)] = box[x]; });
+        put(h0, 'jayul_rv_k', JSON.stringify(nb)); gone.push(k); return;
+      }
+      var o = parse(k.slice(6));
+      if (!o || !made[o.h]) return;
+      var s = json(v);
+      if (s && s.meta && s.meta.child) s.meta.child = gradeOf[o.h] + '학년';
+      if (s && Array.isArray(s.plan)) s.plan = s.plan.map(function (x) { var i = String(x).indexOf(':'); return i > 0 ? newId(x.slice(0, i)) + x.slice(i) : x; });
+      put(o.h, 'jayul_' + newId(k.slice(6)), s ? JSON.stringify(s) : v); gone.push(k);
+    });
+    keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) gone.push(k); });
+    // 쓰기가 하나라도 실패하면 쓴 것을 되돌리고 예전 기록은 그대로 둔다
+    var done = [];
+    try {
+      Object.keys(writes).forEach(function (k) {
+        var v = writes[k]; LS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); done.push(k);
+      });
+      LS.setItem(PK, JSON.stringify(list0.concat(names.map(function (h) { return made[h]; }))));
+    } catch (e) {
+      done.forEach(function (k) { try { LS.removeItem(k); } catch (x) {} });
+      return 0;
+    }
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    set('papa_migrated', '1');
+    return names.length;
+  }
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Good News|Hysterical|Deranged|Pipe Organ)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
+      .replace(/["“”'‘’]/g, '').replace(/\u0001/g, "'").replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => (api.mix ? /[가-힣0-9A-Za-z]/ : /[가-힣0-9]/).test(s));
+  }
+
+  // 한 문장을 우리말 조각과 영어 조각으로 가른다 ("cat 은 고양이예요" → cat / 은 고양이예요)
+  function mixed(sen) {
+    const re = /[A-Za-z][A-Za-z' -]*[A-Za-z]|[A-Za-z]/g, out = [];
+    let last = 0, m;
+    while ((m = re.exec(sen))) {
+      if (m.index > last) out.push({ t: sen.slice(last, m.index) });
+      out.push({ t: m[0], en: 1 });
+      last = m.index + m[0].length;
+    }
+    if (last < sen.length) out.push({ t: sen.slice(last) });
+    return out.filter(x => /[가-힣0-9A-Za-z]/.test(x.t));
+  }
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, voice = pick(), ev = api.mix ? enVoice() : null;
+    // 영어 단원(api.mix)에서는 문장 속 영어 낱말·문장을 영어 목소리로 읽는다. 조각 = { t: 글, en: 영어인가, gap: 뒤에 쉴 시간 }
+    const parts = [];
+    toSentences(html).forEach(sen => {
+      const segs = api.mix ? mixed(sen) : [{ t: sen }];
+      segs.forEach((g, k) => parts.push({ t: g.t, en: g.en, gap: k === segs.length - 1 ? 220 : 40 }));
+    });
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const p = parts[i], u = new SpeechSynthesisUtterance(p.t);
+      if (p.en) { u.lang = 'en-US'; if (ev) u.voice = ev; u.rate = 0.85; }
+      else { u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 0.92; u.pitch = 1.05; }   // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), p.gap);   // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  // 영어 읽어 주기 (영어 단원). 기기에 들어 있는 영어 목소리로 낱말이나 문장을 그대로 읽는다. slow 면 또박또박 천천히.
+  function enVoice() {
+    if (!can) return null;
+    return speechSynthesis.getVoices().filter(v => /^en\b|^en[-_]/i.test(v.lang) && !ROBOT.test(v.name))   // 기계음·장난 목소리는 점수를 더하기 전에 뺀다
+      .map(v => ({ v, s: score(v) + (/^en[-_]US/i.test(v.lang) ? 20 : 0) + (/samantha|ava|allison|jenny|aria|zira/i.test(v.name) ? 10 : 0) }))
+      .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v)[0] || null;
+  }
+  function en(text, onEnd, slow) {
+    if (!can) return;
+    stop();
+    const mine = token, u = new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()), v = enVoice();
+    u.lang = 'en-US';
+    if (v) u.voice = v;
+    u.rate = slow ? 0.6 : 0.85;
+    u.onend = () => { if (mine === token && onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  }
+  const api = {
+    mix: false,   // 영어 단원이면 공통 틀이 true 로 바꾼다
+    can, say, stop, list, pick, toSentences, en, mixed,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+  return api;
+})();
+
+//@ grade=4 | subject=사회 | order=40 | label=촌락과 도시 | sub=자연을 이용하는 마을, 사람이 모이는 도시 | area=지리
+// 4학년 사회: 촌락과 도시 (무대: 바람 고장을 달리는 꼬마 기차, 안내: 곰 기관사)
+// 마을(솔숲 마을·들빛 마을·물결 마을)과 도시(구름시)는 모두 지어낸 곳이다. 놀이 속 숫자(가족 수, 차 수, 걸린 시간)는 흉내 낸 값이다.
+(function () {
+  const C = window.CHILD;
+
+  // ===== 작은 도구 =====
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function tween(el, ms, fn) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function f(t) {
+        if (!el.isConnected) return res(false);
+        const k = Math.min(1, Math.max(0, (t - t0) / ms));
+        fn(k);
+        k < 1 ? requestAnimationFrame(f) : res(true);
+      })(t0);
+    });
+  }
+  async function loop(el, ms, draw, hold) {
+    while (el.isConnected) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); }
+  }
+  const jo = (w, a, b) => { const s = String(w).replace(/<[^>]+>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  const eun = w => jo(w, '은', '는'), iga = w => jo(w, '이', '가'), eul = w => jo(w, '을', '를');
+  const f1 = n => Math.round(n * 10) / 10;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}">${s}</svg>`;
+  const t = (x, y, s, o) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${(o && o.a) || 'middle'}" font-size="${(o && o.f) || 15}" font-weight="${(o && o.w) || 800}" fill="${(o && o.c) || '#555'}">${s}</text>`;
+  const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#fbf4e6'}"/>`;
+  const em = (x, y, e, f) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${f || 26}">${e}</text>`;
+  const along = (pts, k) => {
+    const seg = []; let tot = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+    let r = k * tot;
+    for (let i = 0; i < seg.length; i++) { if (r <= seg[i] || i === seg.length - 1) { const u = seg[i] ? Math.min(1, r / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; } r -= seg[i]; }
+    return pts[pts.length - 1];
+  };
+  function dragSvg(box, W, H, h) {
+    box.style.touchAction = 'none';
+    let on = false;
+    const at = e => { const r = box.querySelector('svg').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    box.onpointerdown = e => {
+      const p = at(e);
+      if (h.down && h.down(p) === false) return;
+      on = true; e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (x) {}
+      if (h.move) h.move(p);
+    };
+    box.onpointermove = e => { if (on && h.move) h.move(at(e)); };
+    box.onpointerup = box.onpointercancel = () => { if (on) { on = false; if (h.up) h.up(); } };
+  }
+
+  // ===== 그림 조각 =====
+  const mtn = (x, y, w, h, c) => `<path d="M${f1(x)} ${f1(y)}L${f1(x + w / 2)} ${f1(y - h)}L${f1(x + w)} ${f1(y)}Z" fill="${c || '#6fa864'}"/>`;
+  const tree = (x, y) => `<path d="M${f1(x)} ${f1(y - 22)}L${f1(x - 9)} ${f1(y)}L${f1(x + 9)} ${f1(y)}Z" fill="#3f8a4a"/><rect x="${f1(x - 2)}" y="${f1(y)}" width="4" height="6" fill="#8a5a2b"/>`;
+  const house = (x, y, c, roof) => `<rect x="${f1(x - 11)}" y="${f1(y - 13)}" width="22" height="15" fill="${c || '#f4e1c1'}" stroke="#a8661f"/><path d="M${f1(x - 14)} ${f1(y - 13)}L${f1(x)} ${f1(y - 25)}L${f1(x + 14)} ${f1(y - 13)}Z" fill="${roof || '#c0563b'}"/><rect x="${f1(x - 3)}" y="${f1(y - 7)}" width="6" height="9" fill="#a8661f"/>`;
+  const paddy = (x, y, w, h, c) => { let s = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${c || '#bfe08a'}" stroke="#8fb85c"/>`; for (let i = x + 8; i < x + w - 2; i += 10) s += `<line x1="${f1(i)}" y1="${f1(y + 3)}" x2="${f1(i)}" y2="${f1(y + h - 3)}" stroke="#7fa94e" stroke-width="1.5"/>`; return s; };
+  const ghouse = (x, y, w, h) => `<path d="M${f1(x)} ${f1(y)}Q${f1(x + w / 2)} ${f1(y - h * 1.6)} ${f1(x + w)} ${f1(y)}Z" fill="#eef7fb" stroke="#9ab4c2" stroke-width="1.5"/><line x1="${f1(x + w / 2)}" y1="${f1(y)}" x2="${f1(x + w / 2)}" y2="${f1(y - h * 0.8)}" stroke="#9ab4c2"/>`;
+  const bldg = (x, base, w, fl, c) => { const h = fl * 16; let s = `<rect x="${f1(x)}" y="${f1(base - h)}" width="${w}" height="${h}" fill="${c || '#b9c6d6'}" stroke="#7d8ea3"/>`; for (let f = 0; f < fl; f++) for (let i = x + 5; i + 6 <= x + w - 3; i += 11) s += `<rect x="${f1(i)}" y="${f1(base - h + f * 16 + 4)}" width="6" height="7" fill="#fff6c8"/>`; return s; };
+  const waves = (x, y, w, h) => { let s = ''; for (let j = y + 14; j < y + h - 4; j += 22) for (let i = x + 8; i < x + w - 16; i += 34) s += `<path d="M${f1(i)} ${f1(j)}q6 -5 12 0t12 0" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>`; return s; };
+  // 땅 한 조각: k = mtn(산과 숲) | field(넓은 들) | sea(바닷가)
+  function zoneArt(k, x, y, w, h) {
+    let s = '';
+    if (k === 'mtn') {
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#dbeccb"/>`;
+      s += mtn(x - w * 0.05, y + h * 0.72, w * 0.62, h * 0.55, '#6fa864') + mtn(x + w * 0.35, y + h * 0.72, w * 0.7, h * 0.66, '#5f9e52') + mtn(x + w * 0.15, y + h * 0.8, w * 0.5, h * 0.36, '#86bd74');
+      for (let i = 0; i < 5; i++) s += tree(x + w * (0.1 + i * 0.2), y + h * (0.9 - (i % 2) * 0.06));
+    } else if (k === 'field') {
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f1f7dc"/>`;
+      s += paddy(x + w * 0.06, y + h * 0.42, w * 0.4, h * 0.22) + paddy(x + w * 0.54, y + h * 0.42, w * 0.4, h * 0.22, '#cfe6a0') + paddy(x + w * 0.06, y + h * 0.7, w * 0.4, h * 0.22, '#cfe6a0');
+      s += ghouse(x + w * 0.56, y + h * 0.9, w * 0.36, h * 0.13);
+    } else {
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#9fd3f0"/>` + waves(x + w * 0.38, y, w * 0.62, h);
+      s += `<path d="M${f1(x)} ${y}L${f1(x + w * 0.42)} ${y}Q${f1(x + w * 0.3)} ${f1(y + h / 2)} ${f1(x + w * 0.44)} ${f1(y + h)}L${f1(x)} ${f1(y + h)}Z" fill="#f3e3b0"/>`;
+      s += em(x + w * 0.72, y + h * 0.45, '⛵', 24);
+    }
+    return s;
+  }
+  function cityArt(x, y, w, h) {
+    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e6e9f0"/>`;
+    const hs = [5, 8, 6, 9, 4, 7, 5], bw = w / hs.length;
+    hs.forEach((fl, i) => { s += bldg(x + i * bw + 2, y + h - 18, Math.max(14, bw - 4), Math.min(fl, Math.floor((h - 26) / 16)), i % 2 ? '#c7d2e0' : '#b4c2d4'); });
+    s += `<rect x="${x}" y="${f1(y + h - 18)}" width="${w}" height="18" fill="#8d8d8d"/><line x1="${x}" y1="${f1(y + h - 9)}" x2="${x + w}" y2="${f1(y + h - 9)}" stroke="#fff" stroke-dasharray="8 6"/>`;
+    return s;
+  }
+
+  const KSTYLE = '<style>' +
+    '.sx{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;animation:none;width:100%}.sx>*{animation:none}' +
+    '.cheer{min-height:34px;text-align:center;font-size:18px;font-weight:800;color:var(--accent);margin:4px 0}' +
+    '.sbtn{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0;align-items:center;font-size:16px;font-weight:800;color:#665}' +
+    '.sbtn button{min-height:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 14px;font-size:16px;font-weight:800;color:#555;cursor:pointer}' +
+    '.sbtn button.on{background:var(--accent);border-color:var(--accent);color:#fff}.sbtn button:disabled{opacity:.45}' +
+    '.gs{border:2px dashed var(--accent);border-radius:14px;padding:8px 10px;margin:6px 0;background:#fff}' +
+    '.gs-q{font-size:17px;font-weight:800;color:#444;text-align:center}.gs-o{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}' +
+    '.gs-o button{min-height:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 12px;font-size:16px;font-weight:700;color:#444;cursor:pointer}' +
+    '.gs-o button.on{background:var(--soft);border-color:var(--accent)}.gs-r{text-align:center;font-size:16px;font-weight:700;color:var(--accent);min-height:22px}' +
+    '.vw{width:100%;max-width:560px;margin:0 auto}.mp{touch-action:none;text-align:center;cursor:pointer}.mp svg{max-width:100%;height:auto}' +
+    '.cnt{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}.cnt span{background:#fff;border:2px solid #e5ddd0;border-radius:12px;padding:6px 10px;font-size:16px;font-weight:800;color:#555}' +
+    '.cnt span.bad{border-color:#e2574c;color:#c0392b}.cnt span.ok{border-color:#3aa655;color:#2e7d32}' +
+    '.gcards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.gcards>div{flex:1 1 130px;min-width:0;box-sizing:border-box;max-width:240px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;padding:8px 10px;text-align:center;font-size:15px;font-weight:700;color:#444}' +
+    '.gcards b{display:block;font-size:17px;color:var(--accent)}.gcards .e{font-size:34px;line-height:1.2}' +
+    '.bs-tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:64px;margin:8px 0;padding:8px;border-radius:14px;background:#faf6ee}' +
+    '.bs-card{min-height:48px;max-width:240px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:16px;font-weight:700;color:#333;cursor:pointer;padding:6px 10px;display:inline-flex;align-items:center;gap:6px;text-align:left}' +
+    '.bs-card .e{font-size:26px;line-height:1}.bs-card.sel{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 3px var(--soft)}' +
+    '.bs-bins{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}' +
+    '.bs-bin{flex:1 1 150px;min-width:0;box-sizing:border-box;max-width:280px;min-height:120px;border:3px dashed #cfc5b4;border-radius:16px;padding:6px;cursor:pointer;background:#fff}' +
+    '.bs-bin.ready{border-color:var(--accent);background:var(--soft)}' +
+    '.bs-h{text-align:center;font-size:17px;font-weight:800;color:#554;margin-bottom:6px}.bs-in{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}' +
+    // 교류 기차
+    '.ex{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}' +
+    '.ex-st{flex:1 1 200px;min-width:0;box-sizing:border-box;max-width:270px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;padding:8px;cursor:pointer;text-align:center}' +
+    '.ex-st.ready{border-color:var(--accent);background:var(--soft)}.ex-st .h{font-size:18px;font-weight:800;color:#554}.ex-st .f{font-size:36px;line-height:1.2}' +
+    '.ex-st ul{list-style:none;padding:0;margin:4px 0;text-align:left;font-size:15px;font-weight:700;color:#555}.ex-st li{padding:3px 4px;border-radius:8px}.ex-st li.ok{background:#e4f5e1;color:#2e7d32}' +
+    '</style>';
+  const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
+  const cheer = el => {
+    const d = document.createElement('div'); d.className = 'cheer'; el.appendChild(d);
+    const show = () => {
+      if (!d.isConnected || !d.textContent.trim()) return;
+      const bar = document.querySelector('#main > .btns'), lim = bar ? bar.getBoundingClientRect().top : innerHeight, r = d.getBoundingClientRect();
+      if (r.bottom > lim && r.top < innerHeight + 400) window.scrollBy({ top: r.bottom - lim + 12, behavior: 'smooth' });
+    };
+    let tm = 0;
+    if (window.MutationObserver) new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(show, 250); }).observe(d, { childList: true, subtree: true, characterData: true });
+    return d;
+  };
+  function withBtn(el, mk, onCheck) {
+    const wrap = document.createElement('div'), btn = document.createElement('div'), note = document.createElement('p');
+    el.appendChild(wrap); el.appendChild(note); el.appendChild(btn);
+    btn.className = 'center'; note.className = 'tip';
+    btn.innerHTML = '<button class="big">확인</button>';
+    const b = mk(wrap);
+    $('button', btn).onclick = () => { const r = onCheck(b); note.innerHTML = typeof r === 'string' ? '👉 ' + r : ''; };
+    return { lock() { b.lock(); $('button', btn).disabled = true; } };
+  }
+  // 카드를 칸에 나눠 넣기: 카드를 누르고 → 칸을 누른다
+  function binSort(el, items, bins) {
+    el.innerHTML = KSTYLE + '<div class="bs-tray"></div><div class="bs-bins">' +
+      bins.map(b => `<div class="bs-bin" data-b="${b.key}"><div class="bs-h">${b.html}</div><div class="bs-in"></div></div>`).join('') +
+      '</div><p class="tip">카드를 누른 다음, 넣을 칸을 눌러요. 칸 안의 카드를 누르면 다시 나와요.</p>';
+    const tray = $('.bs-tray', el), map = {}, cards = {};
+    let cur = null, locked = false;
+    const pick = k => {
+      cur = k;
+      Object.keys(cards).forEach(x => cards[x].classList.toggle('sel', x === k));
+      el.querySelectorAll('.bs-bin').forEach(d => d.classList.toggle('ready', !!k));
+    };
+    R.shuffle(items).forEach(it => {
+      const b = document.createElement('button');
+      b.className = 'bs-card';
+      b.innerHTML = (it.emo ? `<span class="e">${it.emo}</span>` : '') + `<span>${it.name}</span>`;
+      b.onclick = e => {
+        e.stopPropagation();
+        if (locked) return;
+        if (map[it.key]) { delete map[it.key]; tray.appendChild(b); return pick(null); }
+        pick(cur === it.key ? null : it.key);
+      };
+      cards[it.key] = b; tray.appendChild(b);
+    });
+    el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
+    return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
+  }
+  // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
+  function sortQ(type, prompt, items, bins, solution) {
+    const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
+    return { type, prompt, solution, judge, data: { items, bins },
+      custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
+  }
+  // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…] }
+  function bankQ(BANK, SOL, type, lv) {
+    const B = R.pick(BANK[type].filter(b => b.lv.includes(lv)));
+    return {
+      type, prompt: B.q,
+      choices: [{ html: B.ok, ok: 1 }].concat(B.w.map(([html, msg]) => ({ html, msg }))),
+      solution: (B.sol || SOL[type]) + `<br>그래서 답은 👉 “<b>${B.ok}</b>”`
+    };
+  }
+  // 예상하기: 해 보기 전에 먼저 고른다. g.reveal(맞는 번호)
+  function guess(host, q, opts) {
+    const d = document.createElement('div');
+    d.className = 'gs';
+    d.innerHTML = `<div class="gs-q">🔮 먼저 예상해 봐요: ${q}</div><div class="gs-o">${opts.map((o, i) => `<button data-i="${i}">${o}</button>`).join('')}</div><div class="gs-r"></div>`;
+    host.appendChild(d);
+    const g = { pick: -1, shown: false,
+      need(fx) { if (g.pick >= 0) return false; fx.innerHTML = '👆 먼저 위에서 예상을 하나 골라요.'; return true; },
+      reveal(i) {
+        if (g.pick < 0 || g.shown) return;
+        g.shown = true;
+        $('.gs-r', d).innerHTML = g.pick === i ? '🎯 예상이 맞았어요!' : '🙂 예상과 달랐어요. 괜찮아요, 그래서 직접 해 보는 거예요.';
+      } };
+    d.querySelectorAll('button').forEach(b => { b.onclick = () => {
+      if (g.shown) return;
+      g.pick = +b.dataset.i;
+      d.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      $('.gs-r', d).innerHTML = '좋아요! 이제 직접 해 보고 확인해요. 👇';
+    }; });
+    return g;
+  }
+
+  // ===== 바람 고장의 세 촌락 =====
+  const ZK = ['mtn', 'field', 'sea'];
+  const VIL = {
+    mtn: { n: '솔숲 마을', kind: '산지촌', e: '⛰️', land: '산과 숲', good: '산과 숲이 가까워 나무와 버섯, 약초를 얻어요.' },
+    field: { n: '들빛 마을', kind: '농촌', e: '🌾', land: '넓은 들', good: '넓고 평평한 들이 있어 논밭에서 곡식과 채소, 과일을 길러요.' },
+    sea: { n: '물결 마을', kind: '어촌', e: '🐟', land: '바닷가', good: '바다가 가까워 고기를 잡고 굴과 김을 길러요.' }
+  };
+  const NEED = { mtn: '이 일은 산과 숲이 있어야 해요.', field: '이 일은 넓고 평평한 들이 있어야 해요.', sea: '이 일은 바다가 있어야 해요.' };
+  const LACK = { mtn: '솔숲 마을은 산과 숲으로 둘러싸여 있어요.', field: '들빛 마을은 넓은 들이라 바다도 깊은 숲도 멀어요.', sea: '물결 마을은 바닷가예요. 넓은 논밭이나 깊은 숲은 없어요.' };
+  // 촌락에서 하는 일: [key, 그림, 이름, 땅, 쉬운 것이면 1, 도움말]
+  const JOBS = [
+    ['j_rice', '🌾', '논에서 벼 기르기', 'field', 1], ['j_berry', '🍓', '비닐하우스에서 딸기 기르기', 'field', 1], ['j_barley', '🌱', '넓은 들에서 보리 기르기', 'field', 0],
+    ['j_fish', '🐟', '배를 타고 고기잡이', 'sea', 1], ['j_oyster', '🦪', '바다에서 굴 기르기', 'sea', 1], ['j_clam', '🐚', '갯벌에서 조개 캐기', 'sea', 0], ['j_salt', '🧂', '바닷물을 말려 소금 얻기', 'sea', 0], ['j_kim', '🌊', '바다에서 김과 미역 기르기', 'sea', 0],
+    ['j_wood', '🪵', '산에서 나무 베기', 'mtn', 1], ['j_mush', '🍄', '숲에서 버섯 기르기', 'mtn', 1], ['j_herb', '🌿', '산에서 약초 캐기', 'mtn', 0],
+    ['j_cab', '🥬', '높고 서늘한 산비탈에서 배추 기르기', 'mtn', 2]
+  ];
+  const job = a => ({ key: a[0], emo: a[1], name: a[2], bin: a[3], z: a[3],
+    msg: a[0] === 'j_cab' ? '여름에도 서늘한 곳은 낮은 들일까요, 높은 산일까요? 그곳을 이용하는 촌락을 찾아봐요.'
+      : { mtn: '이 일은 산과 숲이 있어야 해요. 산을 이용하는 촌락은 어디일까요?', field: '이 일은 넓고 평평한 들이 있어야 해요. 들을 이용하는 촌락은 어디일까요?', sea: '이 일은 바다가 있어야 해요. 바다를 이용하는 촌락은 어디일까요?' }[a[3]] });
+  const VBINS = [{ key: 'field', html: '🌾 농촌' }, { key: 'sea', html: '🐟 어촌' }, { key: 'mtn', html: '⛰️ 산지촌' }];
+
+  // ===== 활동 1: 일하는 사람을 알맞은 마을로 =====
+  const W0 = [['rice', '🌾', '벼농사', 'field'], ['berry', '🍓', '비닐하우스 딸기', 'field'], ['fish', '🐟', '고기잡이', 'sea'], ['oyster', '🦪', '굴 기르기', 'sea'], ['wood', '🪵', '나무 베기', 'mtn'], ['mush', '🍄', '버섯 기르기', 'mtn']];
+  function playVillage(el, update) {
+    el.innerHTML = KSTYLE + '<p class="tip">위 칸의 일하는 사람을 끌어 알맞은 마을에 내려놓아요. 마을 둘레의 자연을 잘 봐요.</p>';
+    const g = guess(el, '🐟 고기잡이를 하는 사람은 어느 마을에서 일하기 좋을까요?', ['바다 옆 마을', '산속 마을', '넓은 들 마을']);
+    el.insertAdjacentHTML('beforeend', '<div class="vw"><div class="mp"></div></div><div class="sbtn"><button data-a="reset">처음으로</button></div>');
+    const fx = cheer(el), mp = $('.mp', el);
+    const W = 560, H = 340, ZX = { mtn: 0, field: 187, sea: 374 }, ZW = 186;
+    let tok, drag = null;
+    const S = { n: 0, zones: 0, wrongSea: false };
+    const reset = () => {
+      tok = W0.map((w, i) => ({ k: w[0], e: w[1], n: w[2], z: w[3], hx: 48 + i * 93, hy: 36, x: 48 + i * 93, y: 36, at: null }));
+    };
+    const draw = () => {
+      let s = bg(W, H, '#fff');
+      ZK.forEach(k => { s += zoneArt(k, ZX[k], 92, ZW, H - 92); });
+      ZK.forEach(k => {
+        const done = tok.some(o => o.at === k), cx = ZX[k] + ZW / 2;
+        s += `<rect x="${cx - 74}" y="100" width="148" height="${done ? 46 : 26}" rx="10" fill="#fff" opacity=".92"/>` + t(cx, 119, VIL[k].n, { f: 16 });
+        if (done) s += t(cx, 140, `= ${VIL[k].kind}`, { f: 16, c: '#a8661f' });
+        s += house(cx - 30, 320) + house(cx + 30, 320);
+      });
+      s += `<rect x="4" y="4" width="${W - 8}" height="82" rx="12" fill="#faf6ee" stroke="#e5ddd0" stroke-width="2"/>`;
+      tok.forEach(o => {
+        s += `<circle cx="${f1(o.x)}" cy="${f1(o.y)}" r="24" fill="#fff8e6" stroke="#a8661f" stroke-width="3"/>` + em(o.x, o.y + 10, o.e, 26);
+        s += `<rect x="${f1(o.x - 44)}" y="${f1(o.y + 26)}" width="88" height="18" rx="6" fill="#fff" opacity=".9"/>` + t(o.x, o.y + 40, o.n, { f: 13, c: '#444' });
+      });
+      mp.innerHTML = svg(W, H, s);
+    };
+    dragSvg(mp, W, H, {
+      down(p) {
+        const o = tok.slice().reverse().find(x => !x.at && Math.hypot(x.x - p[0], x.y - p[1]) < 30);
+        if (!o) return false;
+        if (g.need(fx)) return false;
+        drag = o;
+      },
+      move(p) { if (!drag) return; drag.x = clamp(p[0], 24, W - 24); drag.y = clamp(p[1], 24, H - 24); draw(); },
+      up() {
+        if (!drag) return;
+        const o = drag; drag = null;
+        if (o.y < 100) { o.x = o.hx; o.y = o.hy; draw(); return; }
+        const k = ZK.find(z => o.x >= ZX[z] && o.x < ZX[z] + ZW + 1) || 'sea';
+        if (k !== o.z) {
+          o.x = o.hx; o.y = o.hy; draw();
+          if (o.z === 'sea') S.wrongSea = true;
+          fx.innerHTML = `${o.e} ${o.n}: ${LACK[k]} ${NEED[o.z]}`;
+          update(Object.assign({}, S));
+          return;
+        }
+        const i = tok.filter(x => x.at === k).length;
+        o.at = k; o.x = ZX[k] + 48 + i * 90; o.y = 226;
+        draw();
+        S.n = tok.filter(x => x.at).length;
+        S.zones = ZK.filter(z => tok.some(x => x.at === z)).length;
+        if (o.k === 'fish') g.reveal(0);
+        fx.innerHTML = S.n === tok.length
+          ? '🎉 세 마을에 일하는 사람이 모두 왔어요! 이렇게 둘레의 자연을 이용해 일하며 사는 마을을 <b>촌락</b>이라고 해요.'
+          : `${o.e} 좋아요! ${eun(VIL[k].n)} ${VIL[k].good} 그래서 <b>${VIL[k].kind}</b>이에요.`;
+        update(Object.assign({}, S));
+      }
+    });
+    $('button[data-a=reset]', el).onclick = () => { reset(); draw(); fx.innerHTML = '처음으로 돌아왔어요.'; };
+    reset(); draw();
+  }
+
+  // ===== 활동 2: 사람이 모이면 =====
+  const LOTS = Array.from({ length: 8 }, (_, i) => ({ x: 92 + (i % 4) * 100, base: i < 4 ? 128 : 290 }));
+  function cityPic(N) {
+    const W = 560, H = 300;
+    let s = bg(W, H, '#eef6e4');
+    s += mtn(-30, 300, 120, 230, '#6fa864') + mtn(-10, 300, 90, 150, '#86bd74');
+    s += `<path d="M520 0 Q500 150 530 300 L560 300 L560 0Z" fill="#9fd3f0"/>` + t(536, 22, '강', { f: 13, c: '#2a6f97' }) + t(36, 22, '산', { f: 13, c: '#2f6b3a' });
+    s += `<rect x="50" y="136" width="460" height="22" fill="#9a9a9a"/><line x1="50" y1="147" x2="510" y2="147" stroke="#fff" stroke-dasharray="10 8"/>`;
+    const fl = LOTS.map((_, i) => N <= 8 ? (i < N ? 1 : 0) : Math.floor(N / 8) + (i < N % 8 ? 1 : 0));
+    LOTS.forEach((L, i) => {
+      s += `<rect x="${L.x - 38}" y="${L.base - 2}" width="76" height="8" fill="${fl[i] ? '#c9b48f' : '#cfe6a0'}"/>`;
+      if (!fl[i]) s += `<rect x="${L.x - 36}" y="${L.base - 40}" width="72" height="38" fill="none" stroke="#a8661f" stroke-dasharray="5 4" stroke-width="2"/>` + t(L.x, L.base - 16, '빈 땅', { f: 13, c: '#8a6a3c' });
+      else if (fl[i] === 1) s += house(L.x, L.base - 2);
+      else s += bldg(L.x - 26, L.base - 2, 52, fl[i], i % 2 ? '#c7d2e0' : '#b4c2d4') + t(L.x, L.base - 2 - fl[i] * 16 - 5, fl[i] + '층', { f: 13, c: '#465' });
+    });
+    if (N >= 16) s += `<circle cx="34" cy="182" r="20" fill="#fff"/>` + em(34, 192, '🏪', 26);
+    if (N >= 24) s += em(300, 156, '🚌', 24);
+    if (N >= 32) s += `<circle cx="34" cy="232" r="20" fill="#fff"/>` + em(34, 242, '🏥', 26);
+    if (N >= 40) s += `<rect x="120" y="137" width="90" height="20" rx="8" fill="#3b6fb6"/>` + t(165, 152, '🚇 지하철', { f: 13, c: '#fff' });
+    return svg(W, H, s);
+  }
+  function playCity(el, update) {
+    el.innerHTML = KSTYLE + '<p class="tip">둘레가 산과 강이라 땅을 더 넓힐 수 없는 곳이에요. 가족을 더 오게 해 봐요.</p>';
+    const g = guess(el, '땅은 그대로인데 사람이 아주 많아지면 집은 어떻게 될까요?', ['위로 높아져요', '더 작아져요', '그대로예요']);
+    el.insertAdjacentHTML('beforeend', '<div class="cnt"></div><div class="vw"><div class="pic"></div></div><div class="sbtn"><button data-d="4">👨‍👩‍👧 네 가족 더 와요</button><button data-d="-4">네 가족 떠나요</button></div>');
+    const fx = cheer(el), cnt = $('.cnt', el), pic = $('.pic', el);
+    let N = 4, maxSeen = 4;
+    const S = { full: false, high: false, subway: false };
+    const floors = n => n <= 8 ? 1 : Math.ceil(n / 8);
+    const draw = () => {
+      const empty = Math.max(0, 8 - N);
+      cnt.innerHTML = `<span>🏠 사는 가족 ${N}집</span><span class="${empty ? '' : 'bad'}">빈 땅 ${empty}칸</span><span>가장 높은 건물 ${floors(N)}층</span>`;
+      pic.innerHTML = cityPic(N);
+    };
+    el.querySelectorAll('.sbtn button').forEach(b => { b.onclick = () => {
+      if (g.need(fx)) return;
+      const d = +b.dataset.d, nN = clamp(N + d, 4, 48);
+      if (nN === N) { fx.innerHTML = d > 0 ? '이 놀이에서는 여기까지예요. 이제 줄여 보아도 좋아요.' : '처음 모습이에요. 가족을 더 오게 해 봐요.'; return; }
+      N = nN; draw();
+      if (N >= 8) S.full = true;
+      if (floors(N) >= 3) S.high = true;
+      if (N >= 40) S.subway = true;
+      if (floors(N) >= 2) g.reveal(0);
+      let msg;
+      if (d < 0) msg = `가족이 떠나 ${N}집이 되었어요. 가장 높은 건물은 ${floors(N)}층이에요.`;
+      else if (N === 8) msg = '빈 땅이 모두 찼어요! 둘레가 산과 강이라 땅을 더 넓힐 수 없어요. 또 오면 어떻게 될까요?';
+      else if (N === 12) msg = '땅이 없으니 집을 <b>위로</b> 쌓아 2층으로 지었어요!';
+      else if (N === 16 && maxSeen < 16) msg = '사람이 많아지니 🏪 가게와 회사가 생겼어요. 일자리도 늘어요.';
+      else if (N === 24 && maxSeen < 24) msg = '사람이 더 많아져 🚌 버스가 다니기 시작해요.';
+      else if (N === 32 && maxSeen < 32) msg = '🏥 큰 병원도 생겼어요.';
+      else if (N === 40 && maxSeen < 40) msg = '🚇 지하철까지 생겼어요! 이제 이곳은 사람이 많이 모여 사는 <b>도시</b>예요.';
+      else msg = `같은 땅에 ${N}집이 살아요. 가장 높은 건물은 ${floors(N)}층이에요.`;
+      maxSeen = Math.max(maxSeen, N);
+      fx.innerHTML = msg;
+      update(Object.assign({}, S));
+    }; });
+    draw();
+  }
+
+  // ===== 활동 3: 이사 놀이 =====
+  function movePic(m, fam) {
+    const W = 560, H = 300;
+    let s = bg(W, H, '#fff');
+    s += `<rect x="6" y="6" width="266" height="${H - 12}" rx="14" fill="#f1f7dc"/><rect x="288" y="6" width="266" height="${H - 12}" rx="14" fill="#e6e9f0"/>`;
+    s += t(139, 30, '🌾 들빛 마을', { f: 17 }) + t(421, 30, '🏙️ 구름시', { f: 17 });
+    s += `<path d="M272 150 L288 150" stroke="#a8661f" stroke-width="4"/>`;
+    // 들빛 마을: 집 8채 (할머니·할아버지 3집, 젊은 가족 5집)
+    const HP = [[40, 80], [90, 80], [140, 80], [190, 80], [240, 80], [65, 128], [140, 128], [215, 128]];
+    HP.forEach((p, i) => {
+      const old = i >= 5, gone = !old && i < m;
+      s += house(p[0], p[1], gone ? '#ddd' : '#f4e1c1', gone ? '#aaa' : '#c0563b');
+      s += gone ? t(p[0], p[1] + 16, '빈집', { f: 11, c: '#888' }) : em(p[0], p[1] + 21, old ? '👵' : '👨‍👩‍👧', 18);
+    });
+    const tended = [4, 4, 3, 2, 1, 0][m];
+    for (let i = 0; i < 4; i++) {
+      const x = 22 + (i % 2) * 120, y = 168 + Math.floor(i / 2) * 50;
+      s += i < tended ? paddy(x, y, 110, 40) : `<rect x="${x}" y="${y}" width="110" height="40" fill="#d8c9a3" stroke="#b9a77c"/>` + em(x + 30, y + 28, '🌿', 18) + em(x + 80, y + 30, '🌿', 16) + t(x + 55, y + 26, '빈 논', { f: 12, c: '#7a6040' });
+    }
+    const kids = (5 - m) * 2;
+    s += `<rect x="22" y="272" width="230" height="20" rx="6" fill="${kids ? '#fff' : '#eee'}" stroke="#c9b48f"/>` + t(137, 287, kids ? `🏫 학교 학생 ${kids}명` : '🏫 학생이 없어 문을 닫았어요', { f: 13, c: kids ? '#555' : '#c0392b' });
+    // 구름시
+    s += bldg(300, 150, 40, 6) + bldg(346, 150, 40, 8, '#c7d2e0') + bldg(392, 150, 40, 5) + bldg(438, 150, 40, 7, '#c7d2e0') + bldg(484, 150, 56, 6);
+    if (m >= 3) s += `<rect x="330" y="40" width="182" height="24" rx="8" fill="#fff" stroke="#e2574c" stroke-width="2"/>` + t(421, 57, '🏢 살 집이 모자라요', { f: 13, c: '#c0392b' });
+    s += `<rect x="290" y="160" width="262" height="58" fill="#8d8d8d"/><line x1="290" y1="189" x2="552" y2="189" stroke="#fff" stroke-dasharray="8 6"/>`;
+    const cars = 4 + m * 3;
+    for (let i = 0; i < cars; i++) s += em(304 + (i % 10) * 25, 182 + Math.floor(i / 10) * 28, '🚗', 18);
+    if (m >= 3) s += t(421, 236, '길이 꽉 막혀요!', { f: 14, c: '#c0392b' });
+    s += t(320, 268, '🗑️'.repeat(1 + m), { f: 18, a: 'start' });
+    if (m >= 4) s += t(421, 290, '쓰레기가 많이 나와요', { f: 13, c: '#c0392b' });
+    if (fam) s += em(fam[0], fam[1], '👨‍👩‍👧', 24);
+    return svg(W, H, s);
+  }
+  function playMove(el, update) {
+    el.innerHTML = KSTYLE;
+    const g = guess(el, '젊은 가족들이 도시로 떠나면 들빛 마을의 논은 어떻게 될까요?', ['일할 사람이 모자라 비어 가요', '더 잘 가꾸어져요', '아무것도 바뀌지 않아요']);
+    el.insertAdjacentHTML('beforeend', '<div class="cnt"></div><div class="vw"><div class="pic"></div></div><div class="sbtn"><button data-a="go">🚂 한 가족이 도시로 이사 가요</button><button data-a="reset">처음으로</button></div>');
+    const fx = cheer(el), cnt = $('.cnt', el), pic = $('.pic', el);
+    let m = 0, busy = false;
+    const S = { empty: false, jam: false, all: false };
+    const MSG = ['',
+      '한 가족이 일자리를 찾아 구름시로 떠났어요. 들빛 마을에 빈집이 하나 생겼어요.',
+      '또 한 가족이 떠났어요. 논을 돌볼 사람이 모자라 <b>빈 논</b>이 생겼어요.',
+      '들빛 마을에는 이제 할머니·할아버지 집이 더 많아요. 구름시는 차가 늘어 <b>길이 막히고</b>, 살 집이 모자라요.',
+      '구름시에는 쓰레기도 많이 나와요. 들빛 마을 학교의 학생은 2명뿐이에요.',
+      '젊은 가족이 모두 떠났어요. 학생이 없어 학교가 문을 닫았어요. 실제로도 학생이 줄어 문을 닫은 학교들이 있어요.'];
+    const draw = fam => {
+      cnt.innerHTML = `<span>🌾 들빛 마을 젊은 가족 ${5 - m}집</span><span>👵 할머니·할아버지 3집</span><span>🏙️ 구름시로 간 가족 ${m}집</span>`;
+      pic.innerHTML = movePic(m, fam);
+    };
+    el.querySelectorAll('.sbtn button').forEach(b => { b.onclick = async () => {
+      if (busy) return;
+      if (b.dataset.a === 'reset') { m = 0; draw(); fx.innerHTML = '처음으로 돌아왔어요.'; return; }
+      if (g.need(fx)) return;
+      if (m >= 5) { fx.innerHTML = '젊은 가족이 모두 떠났어요. “처음으로”를 눌러 다시 해 볼 수 있어요.'; return; }
+      busy = true;
+      const from = [[40, 100], [90, 100], [140, 100], [190, 100], [240, 100]][m];
+      if (!await tween(el, 900, k => draw(along([from, [272, 150], [420, 120]], k)))) return;
+      busy = false;
+      m++; draw();
+      if (m >= 2) { S.empty = true; g.reveal(0); }
+      if (m >= 3) S.jam = true;
+      if (m >= 5) S.all = true;
+      fx.innerHTML = MSG[m];
+      update(Object.assign({}, S));
+    }; });
+    draw();
+  }
+
+  // ===== 활동 4: 출근길 30명 =====
+  function busPic(b, k) {
+    const W = 560, H = 210, cars = 30 - b, buses = b ? 1 : 0;
+    let s = bg(W, H, '#eef6e4') + `<rect x="0" y="96" width="${W}" height="84" fill="#8d8d8d"/><line x1="0" y1="138" x2="${W}" y2="138" stroke="#fff" stroke-dasharray="12 8"/>`;
+    // 차 그림(🚗🚌)이 왼쪽을 보고 있어서, 회사를 왼쪽에 두고 차들이 왼쪽으로 가게 그린다
+    s += em(30, 80, '🏢', 40) + t(30, 32, '회사', { f: 13 });
+    const sh = (1 - (k == null ? 1 : k)) * 200;
+    let x = 90;
+    if (buses) { s += em(x + sh, 130, '🚌', 34); x += 46; }
+    for (let i = 0; i < cars; i++) s += em(x + Math.floor(i / 2) * 31 + sh, i % 2 ? 172 : 130, '🚗', 24);
+    s += t(280, 204, '자동차 한 대에 한 명, 버스 한 대에 30명까지 탄다고 해 볼게요.', { f: 12, c: '#776', w: 700 });
+    return svg(W, H, s);
+  }
+  function playBus(el, update) {
+    el.innerHTML = KSTYLE + '<p class="tip">구름시 사람 30명이 아침에 회사로 가요. 자동차와 버스, 무엇을 타고 갈지 바꿔 봐요.</p>';
+    const g = guess(el, '30명이 모두 버스를 타면 길 위의 차는 몇 대가 될까요?', ['1대', '15대', '30대']);
+    el.insertAdjacentHTML('beforeend', '<div class="cnt"></div><div class="vw"><div class="pic"></div></div><div class="sbtn"><button data-d="6">🚗→🚌 6명 버스로</button><button data-d="-6">🚌→🚗 6명 자동차로</button></div>');
+    const fx = cheer(el), cnt = $('.cnt', el), pic = $('.pic', el);
+    let b = 12, busy = false;
+    const seen = {};
+    const S = { car: false, bus: false, both: false };
+    const mins = x => 10 + (30 - x);   // 흉내 낸 걸린 시간
+    const draw = k => {
+      const cars = 30 - b, n = cars + (b ? 1 : 0);
+      cnt.innerHTML = `<span>🚗 자동차 ${cars}명</span><span>🚌 버스 ${b}명</span><span class="${n > 15 ? 'bad' : n <= 1 ? 'ok' : ''}">길 위의 차 ${n}대</span><span>⏱️ 걸린 시간(흉내) ${mins(b)}분</span>`;
+      pic.innerHTML = busPic(b, k);
+    };
+    el.querySelectorAll('.sbtn button').forEach(btn => { btn.onclick = async () => {
+      if (busy) return;
+      if (g.need(fx)) return;
+      const nb = clamp(b + (+btn.dataset.d), 0, 30);
+      if (nb === b) { fx.innerHTML = b === 30 ? '30명이 모두 버스를 탔어요. 더 바꿀 사람이 없어요.' : '30명이 모두 자동차를 탔어요. 더 바꿀 사람이 없어요.'; return; }
+      b = nb; busy = true;
+      if (!await tween(el, 700, k => draw(k))) return;
+      busy = false;
+      seen[b] = 1;
+      if (b === 0) S.car = true;
+      if (b === 30) { S.bus = true; g.reveal(0); }
+      if (S.car && S.bus) S.both = true;
+      const n = 30 - b + (b ? 1 : 0);
+      fx.innerHTML = b === 0 ? '30명이 모두 자동차를 타니 길 위에 차가 <b>30대</b>나 돼요. 길이 꽉 막혀요.' + (S.both ? ' 모두 버스일 때(1대, 10분)와 견줘 봐요.' : '')
+        : b === 30 ? '30명이 모두 버스 한 대에 탔어요! 길 위의 차는 <b>1대</b>뿐이에요.' + (S.both ? ' 모두 자동차일 때(30대, 40분)와 견줘 봐요.' : '')
+          : `버스를 탄 사람이 ${b}명이에요. 길 위의 차는 ${n}대예요.`;
+      update(Object.assign({}, S));
+    }; });
+    draw(1);
+  }
+
+  // ===== 활동 5: 교류 기차 =====
+  const XV = [['hosp', '🏥', '큰 병원의 진료'], ['show', '🎭', '공연과 전시'], ['goods', '📺', '공장에서 만든 물건']];
+  const XC = [['veg', '🥬', '신선한 쌀과 채소'], ['fish', '🐟', '싱싱한 물고기'], ['nature', '🌳', '자연 체험과 쉼']];
+  function playExchange(el, update) {
+    el.innerHTML = KSTYLE + '<p class="tip">기차에 실을 것을 누른 다음, 그것이 모자란 곳을 눌러 보내요.</p><div class="bs-tray"></div><div class="ex"></div><div class="sbtn"><button data-a="stop">🚫 기차를 멈추면?</button><button data-a="reset">처음으로</button></div>';
+    const fx = cheer(el), tray = $('.bs-tray', el), ex = $('.ex', el);
+    let cur = null, got;
+    const S = { v: 0, c: 0, all: false, stop: false };
+    const reset = () => { got = new Set(); cur = null; };
+    const face = n => ['😟', '🙂', '😊', '😄'][n];
+    const draw = () => {
+      tray.innerHTML = '';
+      R.shuffle(XV.concat(XC)).forEach(a => {
+        if (got.has(a[0])) return;
+        const b = document.createElement('button');
+        b.className = 'bs-card' + (cur === a[0] ? ' sel' : '');
+        b.innerHTML = `<span class="e">${a[1]}</span><span>${a[2]}</span>`;
+        b.onclick = () => { cur = cur === a[0] ? null : a[0]; draw(); };
+        tray.appendChild(b);
+      });
+      if (!tray.children.length) tray.innerHTML = '<span style="font-weight:800;color:#2e7d32;align-self:center">🚂 모두 보냈어요!</span>';
+      const nv = XV.filter(a => got.has(a[0])).length, nc = XC.filter(a => got.has(a[0])).length;
+      ex.innerHTML = [['v', '🏡 촌락 (들빛·물결·솔숲 마을)', XV, nv], ['c', '🏙️ 구름시', XC, nc]].map(([k, h, L, n]) =>
+        `<div class="ex-st${cur ? ' ready' : ''}" data-k="${k}"><div class="h">${h}</div><div class="f">${face(n)}</div><div style="font-size:14px;font-weight:800;color:#887">이곳에 모자란 것</div><ul>${L.map(a => `<li class="${got.has(a[0]) ? 'ok' : ''}">${got.has(a[0]) ? '✅' : '⬜'} ${a[1]} ${a[2]}</li>`).join('')}</ul></div>`).join('');
+      ex.querySelectorAll('.ex-st').forEach(d => { d.onclick = () => send(d.dataset.k); });
+    };
+    const send = k => {
+      if (!cur) { fx.innerHTML = '먼저 위에서 실을 것을 하나 눌러요.'; return; }
+      const isV = XV.some(a => a[0] === cur), a = XV.concat(XC).find(x => x[0] === cur);
+      if ((k === 'v') !== isV) {
+        fx.innerHTML = k === 'c' ? `구름시에는 ${a[1]} ${iga(a[2])} 가까이에 이미 있어요. 이것이 멀어서 모자란 곳은 어디일까요?`
+          : `촌락에는 ${a[1]} ${iga(a[2])} 넉넉해요. 논밭과 바다, 숲이 먼 곳은 어디일까요?`;
+        cur = null; draw(); return;
+      }
+      got.add(cur); cur = null; draw();
+      S.v = XV.filter(x => got.has(x[0])).length; S.c = XC.filter(x => got.has(x[0])).length;
+      if (got.size === 6) { S.all = true; fx.innerHTML = '🎉 촌락도 구름시도 모두 웃어요! 서로 필요한 것을 주고받아요.'; }
+      else fx.innerHTML = k === 'v' ? `🚂 기차로 오가며 촌락 사람들도 ${a[1]} ${eul(a[2])} 누려요.` : `🚂 기차로 오가며 구름시 사람들도 ${a[1]} ${eul(a[2])} 누려요.`;
+      update(Object.assign({}, S));
+    };
+    el.querySelectorAll('.sbtn button').forEach(b => { b.onclick = () => {
+      if (b.dataset.a === 'reset') { reset(); draw(); fx.innerHTML = '처음으로 돌아왔어요.'; return; }
+      reset(); draw(); S.stop = true;
+      fx.innerHTML = '🚫 기차가 멈췄어요.<br><b>구름시</b>: 신선한 채소와 물고기를 구하기 어렵고, 자연 속에서 쉴 곳도 멀어요.<br><b>촌락</b>: 큰 병원과 공연, 공장에서 만든 물건이 멀어 불편해요.';
+      update(Object.assign({}, S));
+    }; });
+    reset(); draw();
+  }
+
+  const activities = [
+    { title: '일하는 사람을 끌어 알맞은 마을에 데려다줘요.', play: playVillage,
+      missions: [
+        { text: '세 마을에 한 사람씩 데려다 놓기', test: s => s.zones >= 3 },
+        { text: '여섯 사람을 모두 데려다 놓기', test: s => s.n >= 6 },
+        { text: '바다에서 하는 일을 바다가 없는 마을에 놓아 보기', test: s => s.wrongSea }
+      ] },
+    { title: '땅이 좁은 곳에 가족들이 모여들면 어떻게 될까요?', play: playCity,
+      missions: [
+        { text: '빈 땅이 모두 차는 것 보기', test: s => s.full },
+        { text: '건물이 3층까지 올라가는 것 보기', test: s => s.high },
+        { text: '지하철이 생길 때까지 가족 모으기', test: s => s.subway }
+      ] },
+    { title: '젊은 가족들이 촌락에서 도시로 이사 가면 두 곳은 어떻게 될까요?', play: playMove,
+      missions: [
+        { text: '촌락에 빈집과 빈 논이 생기는 것 보기', test: s => s.empty },
+        { text: '도시의 길이 꽉 막히는 것 보기', test: s => s.jam },
+        { text: '젊은 가족이 모두 떠난 뒤의 학교 보기', test: s => s.all }
+      ] },
+    { title: '30명이 자동차와 버스 가운데 무엇을 타고 가는지 바꿔 봐요.', play: playBus,
+      missions: [
+        { text: '30명이 모두 자동차로 가 보기', test: s => s.car },
+        { text: '30명이 모두 버스로 가 보기', test: s => s.bus },
+        { text: '두 가지의 차 수와 걸린 시간을 견줘 보기', test: s => s.both }
+      ] },
+    { title: '교류 기차로 촌락과 도시에 모자란 것을 보내 줘요.', play: playExchange,
+      missions: [
+        { text: '촌락과 구름시에 하나씩 보내기', test: s => s.v >= 1 && s.c >= 1 },
+        { text: '모두 보내 두 곳을 다 웃게 하기', test: s => s.all },
+        { text: '기차를 멈추면 어떻게 되는지 보기', test: s => s.stop }
+      ] }
+  ];
+
+  // ===== 장면 =====
+  const TRACK = [[10, 268], [560, 268]];
+  const mapPic = k => {
+    const W = 560, H = 290;
+    let s = bg(W, H, '#fff');
+    s += zoneArt('mtn', 0, 40, 140, 210) + zoneArt('field', 140, 40, 140, 210) + zoneArt('sea', 280, 40, 140, 210) + cityArt(420, 40, 140, 210);
+    [['솔숲 마을', 70], ['들빛 마을', 210], ['물결 마을', 350], ['구름시', 490]].forEach(([n, x]) => { s += `<rect x="${x - 56}" y="8" width="112" height="26" rx="10" fill="#fff" stroke="#e5ddd0" stroke-width="2"/>` + t(x, 27, n, { f: 15 }); });
+    s += `<rect x="0" y="256" width="${W}" height="10" fill="#8a6a3c"/>`;
+    for (let x = 6; x < W; x += 16) s += `<rect x="${x}" y="252" width="5" height="18" fill="#6d5230"/>`;
+    const p = along(TRACK, k == null ? 0.3 : k);
+    s += em(p[0], 262, '🚂', 34);
+    return svg(W, H, s);
+  };
+  const twoPic = (a, b, la, lb, ea, eb) => {
+    let s = bg(520, 240, '#fff') + zoneArt(a, 8, 36, 248, 196) + zoneArt(b, 264, 36, 248, 196);
+    s += t(132, 26, la, { f: 16 }) + t(388, 26, lb, { f: 16 });
+    ea.forEach((e, i) => { s += `<circle cx="${50 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + em(50 + i * 80, 206, e, 28); });
+    eb.forEach((e, i) => { s += `<circle cx="${306 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + em(306 + i * 80, 206, e, 28); });
+    return svg(520, 240, s);
+  };
+  const cards = list => KSTYLE + '<div class="gcards">' + list.map(([e, b, s]) => `<div><div class="e">${e}</div><b>${b}</b>${s || ''}</div>`).join('') + '</div>';
+
+  const scenes = [
+    { say: '🐻 곰 기관사의 꼬마 기차를 타고 바람 고장 여행을 떠나요. 기차는 <b>산</b>, <b>들</b>, <b>바다</b> 옆 마을을 지나 큰 도시 <b>구름시</b>까지 가요.',
+      init: el => { const b = stage(el); loop(el, 5200, k => { b.innerHTML = mapPic(k); }, 900); } },
+    { say: '첫 번째 역 <b>들빛 마을</b>이에요. 넓고 평평한 <b>들</b>에 논과 밭, 비닐하우스가 있어요. 사람들은 들을 이용해 벼와 채소, 과일을 길러요.',
+      vis: svg(520, 240, bg(520, 240, '#fff') + zoneArt('field', 8, 8, 504, 224) + em(120, 120, '🧑‍🌾', 34) + em(330, 130, '🚜', 34) + em(440, 196, '🍓', 26) + em(90, 220, '🌾', 26)) },
+    { say: '<b>물결 마을</b> 사람들은 <b>바다</b>에서 고기를 잡고 굴과 김을 길러요. <b>솔숲 마을</b> 사람들은 <b>산</b>에서 나무를 베고 버섯과 약초를 길러요. 이렇게 둘레의 자연을 이용해 일하며 사는 마을을 <b>촌락</b>이라고 해요.',
+      vis: twoPic('sea', 'mtn', '🐟 물결 마을', '⛰️ 솔숲 마을', ['🎣', '🦪', '🐚'], ['🪵', '🍄', '🌿']),
+      check: { q: '솔숲 마을 사람들이 주로 이용하는 자연은 무엇일까요?', a: ['산과 숲', '넓은 들', '바다'], hint: '솔숲 마을 그림 둘레에 무엇이 있었는지 떠올려 봐요.' } },
+    { say: '마지막 역 <b>구름시</b>에 왔어요. 높은 아파트와 건물이 빽빽하고, 버스와 지하철이 바쁘게 다녀요. 이렇게 사람이 많이 모여 사는 큰 고장을 <b>도시</b>라고 해요.',
+      vis: svg(520, 240, bg(520, 240, '#fff') + cityArt(8, 8, 504, 224) + em(120, 226, '🚌', 26) + em(260, 226, '🚗', 22) + em(330, 226, '🚕', 22) + `<rect x="380" y="200" width="110" height="20" rx="6" fill="#3b6fb6"/>` + t(435, 215, '🚇 지하철역', { f: 12, c: '#fff' })),
+      check: { q: '구름시에서 많이 볼 수 있는 것은 무엇일까요?', a: ['높은 건물과 지하철', '넓은 논과 비닐하우스', '갯벌과 고깃배'], hint: '사람이 많이 모여 사는 곳의 그림을 다시 떠올려 봐요.' } },
+    { say: '도시에는 회사, 공장, 큰 병원, 백화점, 공연장이 많아요. 그래서 사람들이 <b>여러 가지 일</b>을 하고, 일자리를 찾아 사람들이 더 모여들어요.',
+      vis: cards([['🏢', '회사'], ['🏭', '공장'], ['🏥', '큰 병원'], ['🏬', '백화점'], ['🎭', '공연장'], ['🚇', '지하철']]) },
+    { say: '그런데 들빛 마을의 젊은 사람들이 일자리를 찾아 하나둘 <b>도시로 떠나요</b>. 마을에는 할머니, 할아버지가 많이 남고, 빈집도 생겨요.',
+      init: el => { const b = stage(el); loop(el, 2600, k => { b.innerHTML = movePic(k < 1 ? 1 : 2, k < 1 ? along([[90, 100], [272, 150], [420, 120]], k) : null); }, 1400); },
+      check: { q: '젊은 사람들이 떠난 촌락에서는 어떤 일이 생길까요?', a: ['농사지을 일손이 모자라요', '차가 많아 길이 자주 막혀요', '높은 건물이 자꾸 생겨요'], hint: '사람이 줄어든 마을의 논밭은 누가 돌볼까요?' } },
+    { say: '사람이 몰린 구름시에도 걱정이 생겼어요. <b>길이 막히고</b>, 차 세울 곳과 살 집이 모자라고, 쓰레기도 많이 나와요.',
+      init: el => { const b = stage(el); loop(el, 2400, k => { b.innerHTML = movePic(k < 0.5 ? 2 : k < 0.9 ? 4 : 5); }, 1600); } },
+    { say: '사람들은 문제를 풀려고 힘을 모아요. 도시에서는 <b>버스와 지하철</b>을 타고 분리배출을 해요. 촌락에서는 <b>농기계</b>로 함께 일하고, 의사가 마을로 <b>찾아가 진료</b>해요.',
+      vis: cards([['🚌', '버스·지하철 타기', '길이 덜 막혀요'], ['♻️', '분리배출', '쓰레기가 줄어요'], ['🚜', '농기계로 함께 일하기', '일손을 덜어요'], ['🩺', '찾아가는 진료', '병원이 멀어도 괜찮아요']]),
+      check: { q: '도시의 길이 덜 막히게 하는 방법은 무엇일까요?', a: ['버스와 지하철 타기', '자동차 더 많이 사기', '길가에 차 세워 두기'], hint: '한 번에 많은 사람이 함께 타는 것은 무엇일까요?' } },
+    { say: '들빛 마을의 쌀과 채소, 물결 마을의 물고기는 기차를 타고 <b>도시</b>로 가요. 도시의 공장에서 만든 물건과 큰 병원, 공연은 <b>촌락</b> 사람들을 도와요.',
+      init: el => { const b = stage(el); loop(el, 4400, k => {
+        let s = bg(540, 200, '#fff') + zoneArt('field', 6, 6, 170, 188) + cityArt(364, 6, 170, 188);
+        s += `<rect x="176" y="150" width="188" height="10" fill="#8a6a3c"/>` + t(91, 30, '🏡 촌락', { f: 16 }) + t(449, 30, '🏙️ 구름시', { f: 16, c: '#334' });
+        const go = k < 0.5, u = go ? k * 2 : (k - 0.5) * 2, x = go ? 190 + u * 150 : 340 - u * 150;
+        s += em(x, 150, '🚂', 32) + em(x, 112, go ? '🥬🍚🐟' : '📺🩺🎭', 22);
+        s += t(270, 190, go ? '촌락 → 도시' : '도시 → 촌락', { f: 14, c: '#a8661f' });
+        b.innerHTML = svg(540, 200, s);
+      }, 400); } },
+    { say: '주말에는 구름시 광장에 <b>직거래 장터</b>가 열려요. 농부가 기른 사과를 가게를 거치지 않고 바로 팔아요. 도시 아이들은 들빛 마을에 가서 모내기를 해 봐요.',
+      vis: svg(520, 220, bg(520, 220, '#fff') + `<rect x="20" y="40" width="230" height="160" rx="14" fill="#fdf3e1"/>` + t(135, 66, '🍎 직거래 장터', { f: 16 }) + em(80, 140, '🧑‍🌾', 40) + em(135, 140, '🍎', 30) + em(190, 140, '🙋', 40) + t(135, 186, '농부 → 도시 사람', { f: 13 })
+        + `<rect x="270" y="40" width="230" height="160" rx="14" fill="#eef7dc"/>` + t(385, 66, '🌾 모내기 체험', { f: 16 }) + paddy(300, 110, 170, 50) + em(340, 132, '🧒', 30) + em(420, 132, '👧', 30) + t(385, 186, '도시 아이 → 촌락', { f: 13 })),
+      check: { q: '직거래 장터에서는 누가 사과를 팔까요?', a: ['사과를 기른 농부', '도시의 큰 백화점', '기차의 곰 기관사'], hint: '가게를 거치지 않고 바로 팔아요.' } }
+  ];
+
+  // ===== 글로 묻는 문제 =====
+  const BANK = {
+    vname: [
+      { lv: [1, 2], q: '바닷가에서 고기를 잡거나 김과 미역을 기르며 사는 촌락은 무엇일까요?', ok: '어촌',
+        w: [['농촌', '농촌은 넓은 들에서 농사를 지어요. 바다를 이용하는 촌락의 이름은 무엇일까요?'], ['산지촌', '산지촌은 산을 이용해 살아요. 바다를 이용하는 촌락의 이름은 무엇일까요?']] },
+      { lv: [1, 2], q: '넓은 들에서 논밭을 일구어 농사를 짓는 촌락은 무엇일까요?', ok: '농촌',
+        w: [['어촌', '어촌은 바다를 이용해 살아요. 들을 이용해 농사짓는 촌락의 이름은 무엇일까요?'], ['산지촌', '산지촌은 산을 이용해 살아요. 들을 이용해 농사짓는 촌락의 이름은 무엇일까요?']] },
+      { lv: [1, 2], q: '산에서 나무를 베고 버섯이나 약초를 기르는 촌락은 무엇일까요?', ok: '산지촌',
+        w: [['어촌', '어촌은 바다를 이용해 살아요. 산을 이용하는 촌락의 이름은 무엇일까요?'], ['농촌', '농촌은 넓은 들에서 농사를 지어요. 산을 이용하는 촌락의 이름은 무엇일까요?']] },
+      { lv: [2, 3], q: '촌락 사람들이 하는 일은 무엇에 따라 달라질까요?', ok: '둘레의 자연환경',
+        w: [['마을의 이름', '마을 이름이 바뀌어도 하는 일은 그대로예요. 바다, 들, 산 가운데 무엇이 가까운지를 떠올려 봐요.'], ['마을 사람들의 나이', '나이가 같아도 사는 곳에 따라 하는 일이 달라요. 마을 둘레에 무엇이 있는지 떠올려 봐요.'], ['마을 회관의 크기', '회관의 크기와 하는 일은 상관이 없어요. 마을 둘레에 무엇이 있는지 떠올려 봐요.']] },
+      { lv: [2, 3], q: '농촌의 비닐하우스는 무엇을 하는 곳일까요?', ok: '채소나 과일을 기르는 곳',
+        w: [['바닷물고기를 기르는 곳', '비닐하우스는 들에 있어요. 물고기는 물속에서 길러요.'], ['나무를 말려 두는 창고', '비닐하우스 안에는 따뜻한 햇빛이 들어요. 무엇이 잘 자랄까요?']] },
+      { lv: [3], q: '산지촌에서 높은 산비탈에 배추를 기르는 까닭은 무엇일까요?', ok: '여름에도 날씨가 서늘해서',
+        w: [['땅이 넓고 평평해서', '산비탈은 기울어 있어요. 높은 곳의 날씨는 어떨지 떠올려 봐요.'], ['바닷바람이 세게 불어서', '높은 산은 바다에서 멀어요. 높은 곳의 날씨는 어떨지 떠올려 봐요.'], ['도시와 아주 가까워서', '산골은 도시에서 먼 편이에요. 높은 곳의 날씨는 어떨지 떠올려 봐요.']] },
+      { lv: [3], q: '어촌에서 바닷물이 빠졌을 때 드러나는 넓은 땅(갯벌)에서 하는 일은 무엇일까요?', ok: '조개 캐기',
+        w: [['벼 베기', '벼는 논에서 길러요. 갯벌에는 무엇이 살까요?'], ['나무 베기', '나무는 숲에서 자라요. 갯벌에는 무엇이 살까요?']] }
+    ],
+    cityq: [
+      { lv: [1], q: '지하철과 버스가 많이 다니는 곳은 어디일까요?', ok: '도시',
+        w: [['산지촌', '산지촌은 산을 이용해 사는 촌락이에요. 사람이 많이 모여 사는 큰 고장을 떠올려 봐요.'], ['어촌', '어촌은 바다를 이용해 사는 촌락이에요. 사람이 많이 모여 사는 큰 고장을 떠올려 봐요.']] },
+      { lv: [1, 2], q: '도시의 모습으로 알맞은 것은 무엇일까요?', ok: '사람이 많고 교통이 발달했어요',
+        w: [['논밭과 숲이 대부분이에요', '이것은 자연을 이용하는 촌락의 모습이에요.'], ['사람이 적어 길이 한산해요', '도시는 사람이 많이 모여 사는 곳이에요. 길은 어떨까요?']] },
+      { lv: [2], q: '도시에 높은 아파트와 건물이 많은 까닭은 무엇일까요?', ok: '좁은 땅에 사람이 많아서',
+        w: [['경치를 멀리 보려고', '경치 때문만이라면 도시에만 많을 까닭이 없어요. 땅과 사람 수를 견줘 봐요.'], ['높은 건물이 값이 싸서', '높은 건물을 짓는 데는 돈이 많이 들어요. 땅과 사람 수를 견줘 봐요.']] },
+      { lv: [2, 3], q: '도시에 회사, 병원, 백화점이 많은 까닭은 무엇일까요?', ok: '사람이 많이 모여 살아서',
+        w: [['땅이 넓고 비어 있어서', '도시는 빈 땅이 적은 곳이에요. 그곳에 누가 많이 있는지 떠올려 봐요.'], ['도시에는 산이 없어서', '산이 있는 도시도 많아요. 그곳에 누가 많이 있는지 떠올려 봐요.']] },
+      { lv: [2, 3], q: '촌락보다 도시에서 더 많이 볼 수 있는 일은 무엇일까요?', ok: '회사에서 일하기',
+        w: [['갯벌에서 조개 캐기', '갯벌은 바닷가 촌락에 있어요. 회사와 공장이 많은 곳의 일을 떠올려 봐요.'], ['산에서 약초 캐기', '약초는 산을 이용하는 촌락의 일이에요. 회사와 공장이 많은 곳의 일을 떠올려 봐요.']] },
+      { lv: [3], q: '조용하던 마을에 사람이 많이 모여들면 어떻게 바뀌어 갈까요?', ok: '논밭에 건물이 들어서요',
+        w: [['사람 수가 점점 줄어요', '사람이 모여드는 중이에요. 늘어난 사람들은 어디에 살까요?'], ['높은 건물이 점점 사라져요', '사람이 늘면 살 곳이 더 필요해요. 땅에 무엇이 생길까요?']] }
+    ],
+    probq: [
+      { lv: [1, 2], q: '젊은 가족들이 도시로 떠난 촌락에서 늘어나는 것은 무엇일까요?', ok: '비어 있는 집',
+        w: [['높은 아파트', '높은 아파트는 사람이 많이 모이는 곳에 생겨요. 가족이 떠난 집은 어떻게 될까요?'], ['꽉 막히는 길', '길이 막히는 것은 차가 많이 모이는 곳이에요. 가족이 떠난 집은 어떻게 될까요?']] },
+      { lv: [1, 2], q: '도시의 길이 자주 막히는 까닭은 무엇일까요?', ok: '차가 너무 많이 모여서',
+        w: [['길이 너무 넓어서', '길이 넓으면 덜 막혀요. 길 위에 무엇이 많은지 봐요.'], ['도시에 사람이 적어서', '도시는 사람이 많이 모여 사는 곳이에요. 길 위에 무엇이 많을까요?']] },
+      { lv: [2, 3], q: '촌락에서 문을 닫는 학교가 생기는 까닭은 무엇일까요?', ok: '아이들 수가 줄어서',
+        w: [['학교 건물이 너무 커서', '건물이 커서 문을 닫지는 않아요. 학교에 다닐 사람이 어떻게 되었을까요?'], ['방학이 길어져서', '방학이 끝나면 다시 학교에 가요. 학교에 다닐 사람이 어떻게 되었을까요?']] },
+      { lv: [2, 3], q: '도시에 쓰레기 문제가 큰 까닭은 무엇일까요?', ok: '사람이 많아 쓰레기도 많아서',
+        w: [['쓰레기통이 너무 많아서', '쓰레기통이 많다고 쓰레기가 늘지는 않아요. 쓰레기를 내놓는 사람이 몇 명일까요?'], ['바람이 쓰레기를 날라 와서', '쓰레기는 사람이 생활하며 내놓아요. 쓰레기를 내놓는 사람이 몇 명일까요?']] },
+      { lv: [3], q: '촌락에 할머니, 할아버지가 많아 보이는 까닭은 무엇일까요?', ok: '젊은 사람이 많이 떠나서',
+        w: [['노인이 되면 꼭 촌락에 살아야 해서', '그런 규칙은 없어요. 촌락에 남은 사람과 떠난 사람을 떠올려 봐요.'], ['아이들이 모두 학교에 가 있어서', '학교가 끝나도 아이들은 적어요. 촌락을 떠난 사람은 누구였나요?']] },
+      { lv: [3], q: '도시에서 살 집이 모자란 까닭은 무엇일까요?', ok: '살려는 사람이 아주 많아서',
+        w: [['집이 너무 넓어서', '집이 넓어서 모자라지는 않아요. 그곳에 살려는 사람이 몇 명일까요?'], ['사람들이 이사를 안 해서', '도시로는 오히려 많은 사람이 이사 와요. 그곳에 살려는 사람이 몇 명일까요?']] }
+    ],
+    fixq: [
+      { lv: [1, 2], q: '도시의 길이 덜 막히게 하려면 어떻게 하면 좋을까요?', ok: '버스나 지하철을 타요',
+        w: [['자동차를 한 대씩 더 사요', '차가 늘면 길은 어떻게 될까요? 한 번에 많이 타는 것을 떠올려 봐요.'], ['길에 차를 세워 둬요', '세워 둔 차가 길을 좁게 만들어요. 한 번에 많이 타는 것을 떠올려 봐요.']] },
+      { lv: [1, 2], q: '도시의 쓰레기를 줄이려면 어떻게 하면 좋을까요?', ok: '분리배출하고 아껴 써요',
+        w: [['쓰레기를 길에 모아 둬요', '길에 모아도 쓰레기는 줄지 않아요. 다시 쓸 수 있게 나누는 방법을 떠올려 봐요.'], ['한 번 쓰고 바로 버려요', '바로 버리면 쓰레기가 더 늘어요. 다시 쓸 수 있게 나누는 방법을 떠올려 봐요.']] },
+      { lv: [2, 3], q: '일손이 모자란 촌락을 돕는 방법은 무엇일까요?', ok: '농기계로 함께 일해요',
+        w: [['논밭을 모두 비워 둬요', '비워 두면 먹을거리를 기를 수 없어요. 적은 사람이 많은 일을 하는 방법을 떠올려 봐요.'], ['도시로 모두 이사 가요', '그러면 촌락의 일손은 더 모자라요. 적은 사람이 많은 일을 하는 방법을 떠올려 봐요.']] },
+      { lv: [2, 3], q: '큰 병원이 먼 촌락을 돕는 방법은 무엇일까요?', ok: '의사가 찾아가 진료해요',
+        w: [['아파도 참고 기다려요', '참으면 더 아플 수 있어요. 병원이 멀면 누가 와 줄 수 있을까요?'], ['병원을 모두 도시로 옮겨요', '그러면 병원이 더 멀어져요. 병원이 멀면 누가 와 줄 수 있을까요?']] },
+      { lv: [3], q: '촌락이 체험 마을이나 축제를 여는 까닭은 무엇일까요?', ok: '손님이 찾아오게 하려고',
+        w: [['마을 사람끼리만 즐기려고', '축제에는 멀리서도 손님이 와요. 손님이 오면 마을에 무엇이 좋을까요?'], ['도시로 이사 가기 위해서', '축제는 마을에서 열려요. 손님이 오면 마을에 무엇이 좋을까요?']] },
+      { lv: [3], q: '버스 전용 차로를 만드는 까닭은 무엇일까요?', ok: '버스가 막히지 않게',
+        w: [['자동차가 더 많이 다니게', '그 길에는 버스만 다녀요. 버스가 빨라지면 사람들은 무엇을 더 탈까요?'], ['버스가 천천히 가게', '버스만 다니는 길이에요. 그 길에서 버스는 어떻게 달릴까요?']] }
+    ],
+    tradeq: [
+      { lv: [1, 2], q: '촌락과 도시를 잇는 기차가 멈추면, 도시 사람들은 무엇이 어려워질까요?', ok: '싱싱한 채소 구하기',
+        w: [['큰 병원 가기', '큰 병원은 도시에 가까이 있어요. 기차가 촌락에서 싣고 오던 것을 떠올려 봐요.'], ['공연 보러 가기', '공연장은 도시에 많아요. 기차가 촌락에서 싣고 오던 것을 떠올려 봐요.']] },
+      { lv: [1, 2], q: '도시 사람들이 촌락에서 얻는 것은 무엇일까요?', ok: '신선한 농산물과 수산물',
+        w: [['큰 병원과 넓은 공연장', '큰 병원과 공연장은 어디에 더 많을까요? 논밭과 바다에서 나는 것을 떠올려 봐요.'], ['높은 아파트와 지하철', '높은 아파트와 지하철은 도시에 많아요. 논밭과 바다에서 나는 것을 떠올려 봐요.']] },
+      { lv: [2, 3], q: '촌락 사람들이 도시에서 얻는 것은 무엇일까요?', ok: '큰 병원 진료와 공연',
+        w: [['갯벌 체험과 맑은 공기', '갯벌과 맑은 공기는 촌락에 더 많아요. 도시에 많은 시설을 떠올려 봐요.'], ['논에서 기른 쌀', '쌀은 촌락의 논에서 길러요. 도시에 많은 시설을 떠올려 봐요.']] },
+      { lv: [2, 3], q: '농부가 기른 사과를 가게를 거치지 않고 도시 사람에게 바로 파는 것은 무엇일까요?', ok: '직거래',
+        w: [['대중교통', '대중교통은 여럿이 함께 타는 버스나 지하철이에요. 곧바로 사고파는 것의 이름을 떠올려 봐요.'], ['분리배출', '분리배출은 쓰레기를 나눠 내놓는 거예요. 곧바로 사고파는 것의 이름을 떠올려 봐요.']] },
+      { lv: [3], q: '직거래 장터의 좋은 점은 무엇일까요?', ok: '사고파는 사람 모두 좋아요',
+        w: [['파는 사람만 손해를 봐요', '가게를 거치지 않으면 파는 사람에게 돌아가는 돈은 어떨까요?'], ['물건이 더 오래되어 와요', '농부에게서 곧바로 오면 물건은 어떨까요?']] },
+      { lv: [3], q: '도시 학생들이 촌락에 가서 모내기를 해 보면 무엇을 얻을까요?', ok: '자연과 농사를 배워요',
+        w: [['큰 병원 진료를 받아요', '큰 병원은 도시에 더 많아요. 논에서 무엇을 해 보았는지 떠올려 봐요.'], ['공장 물건을 사요', '공장 물건은 도시에서 많이 만들어요. 논에서 무엇을 해 보았는지 떠올려 봐요.']] }
+    ]
+  };
+  const SOL = {
+    vname: '촌락은 둘레의 자연에 따라 이름이 달라요. 들을 이용하면 <b>농촌</b>, 바다를 이용하면 <b>어촌</b>, 산을 이용하면 <b>산지촌</b>이에요.',
+    cityq: '<b>도시</b>는 사람이 많이 모여 사는 큰 고장이에요. 좁은 땅에 사람이 많아 높은 건물이 많고, 회사·병원·교통이 발달했어요.',
+    probq: '젊은 사람들이 일자리를 찾아 도시로 떠나면, <b>촌락</b>은 일손과 아이들이 줄고 <b>도시</b>는 길이 막히고 집과 쓰레기 걱정이 생겨요.',
+    fixq: '도시는 <b>버스·지하철</b> 타기와 분리배출로, 촌락은 <b>농기계</b>와 찾아가는 진료, 체험 마을로 문제를 풀어요.',
+    tradeq: '촌락은 농산물·수산물과 자연 체험을, 도시는 큰 병원·공연·공장 물건을 나눠요. 서로 필요한 것이 달라 <b>주고받아요</b>.'
+  };
+
+  // ===== 나눠 넣기 문제 자료 =====
+  const CITYF = [['c1', '🏢', '높은 아파트와 건물이 많아요'], ['c2', '🚇', '지하철과 버스가 많이 다녀요'], ['c3', '🏥', '큰 병원과 회사가 많아요'], ['c4', '👥', '사람이 아주 많이 살아요'], ['c5', '🎭', '공연장과 백화점이 있어요']];
+  const VILF = [['v1', '🌾', '논밭이나 바다, 숲이 가까워요'], ['v2', '🧑‍🌾', '자연을 이용하는 일을 많이 해요'], ['v3', '🏡', '사람이 비교적 적게 살아요']];
+  const CVBINS = [{ key: 'v', html: '🏡 촌락' }, { key: 'c', html: '🏙️ 도시' }];
+  const VPROB = [['p1', '👴', '일할 젊은 사람이 모자라요'], ['p2', '🏚️', '빈집이 늘어나요'], ['p3', '🏫', '학생이 줄어 학교가 문을 닫아요'], ['p4', '🏥', '큰 병원이 멀리 있어요']];
+  const CPROB = [['q1', '🚗', '길이 자주 막혀요'], ['q2', '🅿️', '차 세울 곳이 모자라요'], ['q3', '🗑️', '쓰레기가 많이 나와요'], ['q4', '🏢', '살 집이 모자라요'], ['q5', '🔊', '시끄러운 소리가 심해요']];
+  const PBINS = [{ key: 'v', html: '🏡 촌락의 문제' }, { key: 'c', html: '🏙️ 도시의 문제' }];
+  const FIX = {
+    jam: ['🚗 길이 자주 막혀요', [['f_bus', '🚌', '버스와 지하철 타기', '이 방법을 쓰면 길 위의 차가 어떻게 될까요?'], ['f_lane', '🛣️', '버스 전용 차로 만들기', '버스가 빨리 달리면 길 위의 무엇이 줄어들까요?']]],
+    trash: ['🗑️ 쓰레기가 많아요', [['f_sep', '♻️', '분리배출하기', '나눠 내놓으면 다시 쓰는 것이 늘어요. 그러면 무엇이 줄어들까요?'], ['f_bag', '🛍️', '장바구니 들고 다니기', '비닐봉지를 덜 쓰면 무엇이 줄어들까요?']]],
+    hands: ['👴 일손이 모자라요', [['f_mach', '🚜', '농기계로 함께 일하기', '기계가 여러 사람 몫의 일을 해 주면 무엇이 덜 모자랄까요?'], ['f_help', '🤝', '일손 돕기 봉사하기', '여러 사람이 와서 일을 도우면 무엇이 덜 모자랄까요?']]],
+    doc: ['🏥 병원이 멀어요', [['f_doc', '🩺', '의사가 마을로 찾아가 진료하기', '의사가 직접 찾아오면 어떤 걱정이 줄어들까요?']]]
+  };
+  const TC = [['t_rice', '🍚', '쌀과 채소'], ['t_fish', '🐟', '물고기와 김'], ['t_mush', '🍄', '버섯과 약초'], ['t_fruit', '🍎', '과일'], ['t_camp', '🌳', '자연 체험과 쉼']];
+  const CT = [['t_hosp', '🏥', '큰 병원의 진료'], ['t_tv', '📺', '공장에서 만든 물건'], ['t_show', '🎭', '공연과 전시'], ['t_mach', '🚜', '공장에서 만든 농기계']];
+  const TBINS = [{ key: 'tc', html: '🏡→🏙️ 촌락이 도시에 주는 것' }, { key: 'ct', html: '🏙️→🏡 도시가 촌락에 주는 것' }];
+
+  // 지도에서 촌락 자리 누르기
+  const ZN = { mtn: '산과 숲', field: '넓은 들', sea: '바닷가' }, LB = ['가', '나', '다'];
+  function zonePick(el, order) {
+    el.innerHTML = KSTYLE + '<div class="vw"><div class="mp"></div></div>';
+    const mp = $('.mp', el);
+    let cur = -1, locked = false;
+    const draw = () => {
+      let s = bg(540, 230, '#fff');
+      order.forEach((k, i) => {
+        s += zoneArt(k, i * 180, 30, 180, 200);
+        s += `<circle cx="${i * 180 + 90}" cy="18" r="14" fill="${cur === i ? '#a8661f' : '#fff'}" stroke="#a8661f" stroke-width="2"/>` + t(i * 180 + 90, 24, LB[i], { f: 15, c: cur === i ? '#fff' : '#a8661f' });
+        if (cur === i) s += `<rect x="${i * 180 + 3}" y="33" width="174" height="194" fill="none" stroke="#a8661f" stroke-width="5" rx="6"/>` + `<circle cx="${i * 180 + 90}" cy="190" r="26" fill="#fff" opacity=".9"/>` + em(i * 180 + 90, 200, '🏠', 30);
+      });
+      mp.innerHTML = svg(540, 230, s);
+    };
+    mp.onclick = e => {
+      if (locked) return;
+      const r = mp.querySelector('svg').getBoundingClientRect(), x = (e.clientX - r.left) * 540 / r.width;
+      cur = clamp(Math.floor(x / 180), 0, 2); draw();
+    };
+    draw();
+    return { get sel() { return cur; }, pick(i) { cur = i; draw(); }, lock() { locked = true; } };
+  }
+  function placeQ(lv) {
+    const order = R.shuffle(ZK.slice());
+    let prompt, z, name;
+    if (lv === 3 && Math.random() < 0.5) {
+      z = R.pick(ZK); name = VIL[z].kind;
+      prompt = `<b>${name}</b>이 들어서기에 알맞은 곳을 지도에서 눌러 보세요.`;
+    } else {
+      const pool = JOBS.filter(a => lv === 1 ? a[4] === 1 : lv === 2 ? a[4] < 2 : a[4] !== 1);
+      const a = R.pick(pool);
+      z = a[3]; name = a[2];
+      prompt = `${a[1]} <b>${eul(a[2])}</b> 하며 사는 촌락이 들어서기에 알맞은 곳을 지도에서 눌러 보세요.`;
+    }
+    const want = order.indexOf(z);
+    const judge = i => i === want ? { ok: true } : { ok: false, msg: `‘${LB[i]}’ 자리는 ${jo(ZN[order[i]], '이에요', '예요')}. ${name}에는 무엇이 가까이 있어야 할까요?` };
+    return { type: 'vplace', prompt, judge, data: { want, order },
+      solution: `${name}에는 <b>${iga(ZN[z])}</b> 가까이 있어야 해요. 지도에서 ${ZN[z]}인 곳은 <b>${LB[want]}</b>예요. ${VIL[z].kind}은 ${eul(VIL[z].land)} 이용해 살아요.`,
+      custom: (el, submit) => withBtn(el, w => zonePick(w, order), b => { if (b.sel < 0) return '지도에서 한 곳을 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, 'vplace', r.msg); }) };
+  }
+
+  function make(type, level) {
+    const lv = level || 2;
+    const pick = (arr, n) => R.shuffle(arr).slice(0, n);
+    switch (type) {
+      case 'vname': case 'cityq': case 'probq': case 'fixq': case 'tradeq': return bankQ(BANK, SOL, type, lv);
+      case 'vplace': return placeQ(lv);
+      case 'vsort': {
+        const by = z => JOBS.filter(a => a[3] === z && a[0] !== 'j_cab');
+        let items;
+        if (lv === 1) items = ZK.map(z => job(R.pick(by(z).filter(a => a[4] === 1))));
+        else if (lv === 2) { const n = R.shuffle([2, 2, 1]); items = ZK.flatMap((z, i) => pick(by(z), n[i]).map(job)); }
+        else items = [job(JOBS.find(a => a[0] === 'j_cab'))].concat(pick(by('mtn'), 1).map(job), pick(by('field'), 2).map(job), pick(by('sea').filter(a => a[4] === 0), 2).map(job));
+        return sortQ('vsort', '이 일을 하며 사는 촌락에 카드를 나눠 넣어 보세요.', items, VBINS,
+          VBINS.map(b => `${b.html}: ` + (items.filter(x => x.bin === b.key).map(x => x.name).join(', ') || '없음')).join('<br>') + '<br>들을 이용하면 농촌, 바다를 이용하면 어촌, 산을 이용하면 산지촌이에요.');
+      }
+      case 'citysort': {
+        const nc = lv === 1 ? 2 : lv === 2 ? R.pick([2, 3]) : 3, nv = lv === 1 ? 2 : lv === 2 ? 5 - nc : 3;
+        const items = pick(CITYF, nc).map(a => ({ key: a[0], emo: a[1], name: a[2], bin: 'c', msg: '사람이 많이 모여 사는 곳에서 볼 수 있는 모습이에요. 어느 쪽일까요?' }))
+          .concat(pick(VILF, nv).map(a => ({ key: a[0], emo: a[1], name: a[2], bin: 'v', msg: '자연을 가까이에서 이용하며 사는 곳의 모습이에요. 어느 쪽일까요?' })));
+        return sortQ('citysort', '카드를 <b>촌락</b>의 모습과 <b>도시</b>의 모습으로 나눠 넣어 보세요.', items, CVBINS,
+          '촌락: ' + items.filter(x => x.bin === 'v').map(x => x.name).join(' / ') + '<br>도시: ' + items.filter(x => x.bin === 'c').map(x => x.name).join(' / '));
+      }
+      case 'probsort': {
+        const nv = lv === 1 ? 2 : lv === 2 ? R.pick([2, 3]) : 3, nc = lv === 1 ? 2 : lv === 2 ? 5 - nv : 3;
+        const items = pick(VPROB, nv).map(a => ({ key: a[0], emo: a[1], name: a[2], bin: 'v', msg: '사람이 떠나 줄어드는 곳에서 생기는 걱정이에요. 어느 쪽일까요?' }))
+          .concat(pick(CPROB, nc).map(a => ({ key: a[0], emo: a[1], name: a[2], bin: 'c', msg: '사람이 너무 많이 모인 곳에서 생기는 걱정이에요. 어느 쪽일까요?' })));
+        return sortQ('probsort', '카드를 <b>촌락의 문제</b>와 <b>도시의 문제</b>로 나눠 넣어 보세요.', items, PBINS,
+          '사람이 떠나는 촌락: ' + items.filter(x => x.bin === 'v').map(x => x.name).join(' / ') + '<br>사람이 몰리는 도시: ' + items.filter(x => x.bin === 'c').map(x => x.name).join(' / '));
+      }
+      case 'fix': {
+        const ks = lv === 1 ? pick(['jam', 'trash', 'hands', 'doc'], 2) : lv === 2 ? pick(['jam', 'trash', 'hands', 'doc'], 3) : ['jam', 'trash', 'hands', 'doc'];
+        const items = [];
+        ks.forEach((k, i) => {
+          const L = FIX[k][1], n = lv === 1 ? 1 : lv === 2 ? (i === 0 ? 2 : 1) : 2;
+          pick(L, Math.min(n, L.length)).forEach(a => items.push({ key: a[0], emo: a[1], name: a[2], bin: k, msg: a[3] }));
+        });
+        const bins = ks.map(k => ({ key: k, html: FIX[k][0] }));
+        return sortQ('fix', '해결 방법 카드를 알맞은 문제 칸에 넣어 보세요.', items, bins,
+          ks.map(k => `${FIX[k][0]} → ` + items.filter(x => x.bin === k).map(x => x.emo + ' ' + x.name).join(', ')).join('<br>'));
+      }
+      case 'trade': {
+        const nt = lv === 1 ? 2 : lv === 2 ? R.pick([2, 3]) : 3, nc = lv === 1 ? 2 : lv === 2 ? 5 - nt : 3;
+        const items = pick(TC, nt).map(a => ({ key: a[0], emo: a[1], name: a[2], bin: 'tc', msg: a[0] === 't_camp' ? '맑은 공기와 숲, 논밭은 어디에 많을까요?' : '논밭과 바다, 숲에서 얻는 것이에요. 이것이 많은 곳은 어디일까요?' }))
+          .concat(pick(CT, nc).map(a => ({ key: a[0], emo: a[1], name: a[2], bin: 'ct', msg: '공장과 큰 시설이 많은 곳에서 오는 것이에요. 그런 곳은 어디일까요?' })));
+        return sortQ('trade', '촌락과 도시가 서로 주는 것이에요. 알맞은 칸에 나눠 넣어 보세요.', items, TBINS,
+          '촌락 → 도시: ' + items.filter(x => x.bin === 'tc').map(x => x.name).join(', ') + '<br>도시 → 촌락: ' + items.filter(x => x.bin === 'ct').map(x => x.name).join(', ') + '<br>서로 필요한 것이 달라 주고받아요.');
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: 'g4_soc4', child: C.name, title: '촌락과 도시', subject: '사회',
+    color: '#a8661f', soft: '#f6ead6',
+    levels: true,
+    concepts: [
+      { title: '촌락은 자연을 이용해 살아요', scenes: [0, 1, 2], activity: 0, types: ['vsort', 'vname'], quiz: 2,
+        why: { q: '물결 마을 사람들은 왜 고기잡이와 굴 기르기를 많이 할까요?',
+          a: ['마을 가까이에 바다가 있어서', '물고기를 가장 좋아해서', '마을 이름에 물결이 들어가서'],
+          hint: '고기잡이를 바다가 없는 마을에 놓았을 때 어떤 말이 나왔나요?', say: '촌락 사람들은 마을 둘레의 자연을 이용해 일해요.' },
+        promise: { what: '자연을 이용하며 사는 촌락은 <b>농촌</b>, <b>어촌</b>, <b>산지촌</b>으로 나눠 불러요.',
+          tip: '끝 글자 ‘촌’은 마을 촌(村)이에요. 🌾 농사(農)짓는 마을 <b>농촌</b>, 🐟 고기 잡는(漁) 마을 <b>어촌</b>, ⛰️ 산지(山地)에 있는 마을 <b>산지촌</b>. 앞 글자를 보면 무엇을 이용하는지 떠올라요.',
+          q: '산에서 버섯과 약초를 기르는 촌락의 이름은 무엇일까요?', a: ['산지촌', '어촌'], hint: '앞 글자를 보면 무엇을 이용하는 마을인지 알 수 있어요.' },
+        sum: '둘레의 자연을 이용해 사는 마을을 <b>촌락</b>이라고 해요. 들을 이용하면 <b>농촌</b>, 바다를 이용하면 <b>어촌</b>, 산을 이용하면 <b>산지촌</b>이에요.' },
+      { title: '도시에는 사람과 일이 모여요', scenes: [3, 4], activity: 1, types: ['citysort', 'cityq'], quiz: 2,
+        why: { q: '구름시에는 왜 높은 건물이 많을까요?',
+          a: ['좁은 땅에 많은 사람이 살아서', '높은 곳에서 경치를 보려고', '도시의 땅은 아주 단단해서'],
+          hint: '가족 모으기 놀이에서 빈 땅이 다 찬 뒤에 집이 어떻게 바뀌었나요?', say: '땅은 그대로인데 사람이 많아지니 집을 위로 높이 지어요.' },
+        sum: '사람이 많이 모여 사는 큰 고장을 <b>도시</b>라고 해요. 좁은 땅에 사람이 많아 높은 건물이 많고, 회사·병원·교통이 발달해 여러 가지 일을 해요.' },
+      { title: '촌락은 비어 가고, 도시는 붐벼요', scenes: [5, 6], activity: 2, types: ['probsort', 'probq'], quiz: 2,
+        why: { q: '들빛 마을에는 왜 농사지을 일손이 모자랄까요?',
+          a: ['젊은이들이 도시로 떠나서', '농사지을 땅이 하나도 없어서', '마을에 아이들이 너무 많아서'],
+          hint: '이사 놀이에서 가족이 떠날 때마다 들빛 마을의 논은 어떻게 되었나요?', say: '젊은 사람들이 일자리를 찾아 도시로 떠나서 촌락에는 일손이 모자라요.' },
+        sum: '젊은 사람들이 도시로 떠나면 <b>촌락</b>은 일손과 아이들이 줄고 빈집이 늘어요. 사람이 몰린 <b>도시</b>는 길이 막히고 집과 쓰레기 걱정이 생겨요.' },
+      { title: '문제를 함께 풀어요', scenes: [7], activity: 3, types: ['fix', 'fixq'], quiz: 2,
+        why: { q: '버스를 타면 왜 길이 덜 막힐까요?',
+          a: ['한 대에 많은 사람이 함께 타서', '버스가 자동차보다 빨리 달려서', '버스 기사님이 운전을 잘해서'],
+          hint: '출근길 놀이에서 30명이 모두 버스를 탔을 때 길 위의 차는 몇 대였나요?', say: '버스와 지하철은 한 번에 많은 사람을 태워 길 위의 차를 줄여요.' },
+        promise: { what: '여러 사람이 함께 타는 버스, 지하철, 기차를 <b>대중교통</b>이라고 해요.',
+          tip: '🚌 大(큰 <b>대</b>) 衆(무리 <b>중</b>) → <b>큰 무리</b>, 곧 많은 사람이 함께 타는 교통이에요. “대~ 중~ 다 같이 타요!”',
+          q: '다음 가운데 대중교통은 무엇일까요?', a: ['지하철', '자전거'], hint: '많은 사람이 함께 타는 것이에요.' },
+        sum: '도시는 <b>대중교통</b> 타기와 분리배출로, 촌락은 <b>농기계</b>와 찾아가는 진료, 체험 마을로 문제를 풀어요.' },
+      { title: '촌락과 도시는 서로 주고받아요', scenes: [8, 9], activity: 4, types: ['trade', 'tradeq'], quiz: 2,
+        why: { q: '들빛 마을과 구름시는 왜 서로 오가며 주고받을까요?',
+          a: ['서로에게 필요한 것이 달라서', '기차를 타는 게 재미있어서', '원래 옛날부터 그래 와서'],
+          hint: '교류 기차 놀이에서 기차를 멈추면 두 곳에 무엇이 모자랐나요?', say: '촌락과 도시는 서로 필요한 것을 가지고 있어서 주고받으며 도와요.' },
+        promise: { what: '만든 사람과 사는 사람이 가게를 거치지 않고 <b>곧바로</b> 사고파는 것을 <b>직거래</b>라고 해요.',
+          tip: '直(곧을 <b>직</b>)은 ‘곧바로’라는 뜻도 있어요. 농부 손에서 내 손으로 <b>곧바로</b> → <b>직</b>거래! 🧑‍🌾🍎➡️🙋',
+          q: '농부가 기른 감자를 가게를 거치지 않고 도시 사람에게 바로 파는 것은 무엇일까요?', a: ['직거래', '대중교통'], hint: '곧바로 사고판다는 뜻의 낱말이에요.' },
+        sum: '촌락은 농산물·수산물과 자연 체험을, 도시는 큰 병원·공연·공장 물건을 나눠요. <b>서로 필요한 것이 달라</b> 직거래 장터나 체험으로 주고받아요.' }
+    ],
+    scenes, activities, make,
+    practice: ['vplace', 'vsort', 'vname', 'citysort', 'cityq', 'probsort', 'probq', 'fix', 'fixq', 'trade', 'tradeq', 'vplace'],
+    test: ['vsort', 'vplace', 'vname', 'citysort', 'cityq', 'probsort', 'probq', 'fix', 'trade', 'tradeq'],
+    typeNames: {
+      vsort: '촌락에서 하는 일 나누기', vplace: '지도에서 촌락 자리 찾기', vname: '농촌·어촌·산지촌',
+      citysort: '촌락과 도시의 모습 나누기', cityq: '도시의 모습과 까닭', probsort: '촌락과 도시의 문제 나누기', probq: '문제가 생긴 까닭',
+      fix: '문제와 해결 방법 잇기', fixq: '문제를 푸는 노력', trade: '촌락과 도시가 주고받는 것', tradeq: '촌락과 도시의 교류'
+    }
+  };
+})();
+
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || 'k';   // 아이는 프로필 저장소로 나뉘므로 기록 줄의 아이는 늘 'k'
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  // 이름 자리에 학년이 올 때("4학년")는 "4학년 수학", 이름이면 "○○이의 수학"
+  // 학년으로 보일 때는 프로필 학년이 아니라 그 단원의 학년을 쓴다(다른 학년 단원을 열었을 때). 모든 학년이 함께 쓰는 단원은 과목만.
+  const ug = (/^g([1-6])_/.exec(L.id || '') || [])[1];
+  const own = /학년$/.test(L.child) ? (L.review ? L.child + ' ' : ug ? ug + '학년 ' : '') : L.child + '의 ';
+  Voice.mix = L.subject === '영어';   // 영어 단원: 읽어 주기가 글 속 영어를 영어 목소리로 읽는다
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><a class="home" href="index.html" title="첫 화면으로" aria-label="첫 화면으로">🏠</a>` +
+    `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  // 아래에 붙은 단추 줄(.btns)에 가리지 않게: el 의 아래 끝이 단추 줄 위로 오도록 살짝 내린다.
+  // keep(방금 만진 것)은 화면 위로 사라지지 않게 한다
+  function reveal(el, keep) {
+    if (!el || !el.isConnected) return;
+    let lim = innerHeight;
+    main.querySelectorAll('.btns:not(:empty)').forEach(b => {
+      const r = b.getBoundingClientRect();
+      if (r.bottom >= innerHeight - 2 && r.top < lim) lim = r.top + 18;   // 위쪽 18px 은 흐려지는 띠라 가려도 된다
+    });
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= lim || r.top > innerHeight + 300) return;
+    const k = keep && keep.isConnected ? keep : el;
+    const dy = Math.min(r.bottom - lim + 12, k.getBoundingClientRect().top - 12);
+    if (dy > 4) window.scrollBy({ top: dy, behavior: 'smooth' });
+  }
+  // 활동에서 아이가 만진 뒤 바뀐 글·그림이 단추 줄 뒤에 있으면 보이게 내려 준다 (단원마다 따로 만들지 않아도 된다)
+  function watchReveal(box) {
+    if (!window.MutationObserver) return;
+    let armed = 0, target = null, changed = [], t = 0;
+    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
+    new MutationObserver(ms => {
+      if (!armed || Date.now() - armed > 1500) return;
+      ms.forEach(m => { const n = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (n) changed.push(n); });
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!box.isConnected) return;
+        let low = null, lb = -1;
+        changed.forEach(n => {
+          const el = n.ownerSVGElement || n;
+          if (!el.isConnected || el === box) return;
+          const r = el.getBoundingClientRect();
+          if (!r.height || r.height > innerHeight * 0.6) return;   // 통째로 다시 그린 큰 틀은 빼고, 바뀐 작은 것만
+          if (r.bottom > lb) { lb = r.bottom; low = el; }
+        });
+        armed = 0; changed = [];
+        if (low) reveal(low, target);
+      }, 200);
+    }).observe(box, { childList: true, subtree: true, characterData: true });
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+  // 1·2학년 단원(L.young): 글을 아직 잘 못 읽으니 장면·물음·오답 설명을 저절로 읽어 주고, 물음마다 🔊 단추를 단다.
+  // 그림(svg)과 단원 안 <style> 은 읽지 않는다. 검사 중에는 src/quiet.js 가 소리를 끈다.
+  const YOUNG = !!L.young && canSpeak;
+  const plain = html => String(html || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ');
+  const youngSay = html => { if (YOUNG) speak(plain(html)); };
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (sc.check) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 잠깐 퀴즈를 풀면 다음으로 갈 수 있어요.</p>');
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    const scText = (sc.speak || sc.say) + (YOUNG && sc.check ? '\n' + sc.check.q : '');
+    if (canSpeak) $('#tts').onclick = () => speak(plain(scText));   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    youngSay(scText);
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+            setTimeout(() => reveal($('#ckfb')), 30);
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+            setTimeout(() => reveal($('#ckfb')), 30);
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul>` +
+      `${YOUNG ? '<div class="center"><button class="ghost small" id="ptts">🔊 할 일 듣기</button></div>' : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
+    const lis = main.querySelectorAll('.missions li');
+    const playText = A.title + '\n' + ms.map(m => m.text).join('\n');
+    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText); youngSay(playText); }
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    watchReveal($('#play'));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  // 개념 길잡이가 한 줄에 다 들어가지 않으면 지금 개념만 이름을 보인다
+  function fitStrip() {
+    const cs = main.querySelector('.cstrip');
+    if (!cs) return;
+    cs.classList.remove('tight');
+    if (cs.scrollWidth > cs.clientWidth + 1) cs.classList.add('tight');
+  }
+  window.addEventListener('resize', fitStrip);
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}${i < S.cdone ? ' done' : ''}"${i > S.cdone ? ' disabled' : ''} title="${String(x.title).replace(/<[^>]+>/g, '').replace(/"/g, '')}">` +
+      `<span class="n">${i < S.cdone ? '✓' : i + 1}</span><span class="t">${x.title}</span></button>`).join('')}</div>`;
+    const bind = () => { main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; }); fitStrip(); };
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : d.kind === 'fact'   // 정한 것이 아니라 외워 둘 사실(연도, 자리, 순서): 머리말만 다르다
+          ? `<div class="tagl">📌 외워 둘 사실이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">이유를 찾기보다 <b>외워 두면</b> 좋은 사실이에요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, <b>외워 두면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && (!isWhy || YOUNG) ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      if (hasQ) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 위에서 하나를 골라 봐요. 맞히면 다음으로 갈 수 있어요.</p>');
+      let tries = 0;
+      const cardText = isWhy ? d.q : d.what + '. ' + d.tip + (YOUNG && hasQ ? '\n' + d.q : '');
+      if ($('#tts')) $('#tts').onclick = () => speak(plain(cardText));
+      youngSay(cardText);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+            setTimeout(() => reveal($('#wfb')), 30);
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+            setTimeout(() => reveal($('#wfb')), 30);
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why, msg);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        youngSay(fb.innerHTML);
+        setTimeout(() => reveal(fb), 30);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+      youngSay(fb.innerHTML);
+      setTimeout(() => reveal(fb), 30);
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+    // 종이 연습지: 고르는 문제 유형이 둘 이상인 단원만
+    if (sheetTypes().length >= 2) {
+      main.querySelector('.card').insertAdjacentHTML('beforeend', '<p class="center" style="margin:18px 0 0"><button class="ghost small" id="pr">🖨 종이 연습지 만들기</button></p>' +
+        '<p class="center" style="font-size:15px;color:#998;margin:4px 0 0">고르는 문제로 12문제를 새로 만들어요. 정답은 마지막 장에 있어요.</p>');
+      $('#pr').onclick = printSheet;
+    }
+  }
+
+  // 종이로도 연습 (부모의 손글씨 숙제용): 고르는 문제만 모아 인쇄할 수 있는 새 창을 연다. 끌기 같은 직접 하는 문제는 넣지 않는다
+  const isSheetQ = q => q && Array.isArray(q.choices) && q.choices.length > 1 && !q.custom;
+  let sheetT = null;
+  function sheetTypes() {
+    if (sheetT) return sheetT;
+    sheetT = [...new Set([...(L.practice || []), ...(L.test || [])])].filter(t => {
+      for (let k = 0; k < 3; k++) { try { if (!isSheetQ(L.make(t, 2))) return false; } catch (e) { return false; } }
+      return true;
+    });
+    return sheetT;
+  }
+  function printSheet() {
+    const ts = sheetTypes(), qs = [];
+    for (let i = 0; qs.length < 12 && i < 40; i++) {
+      let q = null;
+      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      if (isSheetQ(q)) qs.push(q);
+    }
+    const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
+    const keys = [];
+    const body = qs.map((q, i) => {
+      const cs = q.noShuffle ? q.choices : R.shuffle(q.choices);
+      keys.push(`${i + 1}. ${mark[cs.findIndex(c => c.ok)] || '?'}`);
+      return `<section class="q"><div class="qn">${i + 1}</div><div class="qb"><div class="qp">${q.prompt || ''}</div>` +
+        `${q.visual ? `<div class="qv">${q.visual}</div>` : ''}` +
+        `<ol class="cs">${cs.map((c, k) => `<li><span class="m">${mark[k] || ''}</span><span class="c">${c.html}</span></li>`).join('')}</ol></div></section>`;
+    }).join('');
+    const css = getComputedStyle(document.documentElement);
+    // 단원 화면의 모양(분수 글자, 그림 꾸밈 등)을 그대로 가져가고, 그 위에 연습지 모양을 덮는다
+    const base = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').replace(/<\/style/gi, '');
+    const doc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${L.title} 연습지 ${no}</title><style>${base}</style><style>` +
+      `body{background:#fff}#app{max-width:none;padding:0}` +
+      `:root{--accent:${css.getPropertyValue('--accent')};--soft:${css.getPropertyValue('--soft')}}` +
+      `body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;margin:24px auto;max-width:760px;font-size:17px;line-height:1.6;word-break:keep-all}` +
+      `h1{font-size:24px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--accent);padding-bottom:8px;margin-bottom:14px}` +
+      `.who{font-size:16px;color:#555}.who span{display:inline-block;min-width:110px;border-bottom:1px solid #999;margin-left:4px}` +
+      `.q{display:flex;gap:10px;padding:12px 0;border-bottom:1px dashed #ccc;break-inside:avoid}.qn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}` +
+      `.qb{flex:1;min-width:0}.qp{font-weight:700}.qv{margin:6px 0;text-align:center}.qv svg{max-width:100%;height:auto}` +
+      `.cs{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 22px}.cs li{display:flex;align-items:center;gap:6px}.cs .m{font-size:19px}.cs svg{max-height:110px;width:auto}` +
+      `.ans{break-before:page;page-break-before:always;margin-top:30px}.ans h2{font-size:20px}.ans p{columns:3;font-size:18px}` +
+      `.pbar{margin:0 0 16px}.pbar button{font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:800;cursor:pointer}` +
+      `@media print{.pbar{display:none}body{margin:0}}</style></head><body>` +
+      `<div class="pbar"><button onclick="print()">🖨 인쇄하기</button></div>` +
+      `<div class="top"><div><div style="color:#777;font-size:15px">우리 집 공부방 · 연습지 ${no}</div><h1>${L.title}</h1></div>` +
+      `<div class="who">이름<span></span> 날짜<span></span></div></div>` +
+      `<p style="margin:0 0 6px;color:#555">알맞은 것을 골라 번호에 ○ 해요. 다 풀면 마지막 장에서 맞춰 봐요.</p>` +
+      body + `<div class="ans"><h2>정답 (연습지 ${no})</h2><p>${keys.join('<br>')}</p></div></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { alert('새 창이 막혀 있어요. 브라우저에서 팝업을 허용하면 연습지를 열 수 있어요.'); return; }
+    w.document.open(); w.document.write(doc); w.document.close();
+    log('sheet', { n: qs.length });
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      // 틀린 유형을 그 유형을 가르친 개념으로 묶어, 개념마다 바로 돌아가는 단추를 단다 (약한 개념으로 바로 가기)
+      const weakC = new Map(), loose = [];
+      [...new Set(wrong)].forEach(t => {
+        const ci = C ? C.findIndex(c => c.types.includes(t)) : -1;
+        if (ci < 0) loose.push(t);
+        else weakC.set(ci, (weakC.get(ci) || []).concat(t));
+      });
+      const kinds = [...weakC].sort((a, b) => a[0] - b[0]).map(([ci, ts]) =>
+        `<li class="wk"><button class="ghost small" data-ci="${ci}">📖 ${ci + 1}. ${C[ci].title} 다시 보기</button>` +
+        `<span>${ts.map(t => L.typeNames[t]).join(', ')}</span></li>`).join('') +
+        loose.map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      main.querySelectorAll('[data-ci]').forEach(b => { b.onclick = () => { S.ci = +b.dataset.ci; S.cs = 0; go(0); }; });
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${own}기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns end"><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>
