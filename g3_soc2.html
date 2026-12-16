@@ -1,0 +1,2126 @@
+<!doctype html>
+<html lang="ko"><head>
+<script>
+// 검사할 때는 소리만 끈다. 빌드가 모든 화면의 <head> 맨 앞에 넣는다 (build.py, build_hangul.py 의 write).
+// 끄는 때: Claude 의 검사 브라우저(UA 에 "Claude/"), 헤드리스 크롬, 자동 조종 브라우저, 127.0.0.1 서버, 주소에 ?selftest= 나 ?mute=.
+// 집에서 쓰는 localhost:8765 와 공개 판은 그대로 소리가 난다. 검사 브라우저에서도 소리를 듣고 싶으면 주소에 ?sound=1.
+// 읽어 주기는 실제로 말하지 않고 말하는 데 걸릴 만큼 기다렸다가 끝남 신호(onend)를 보내고,
+// 효과음(WebAudio)·녹음(Audio)은 그대로 재생하되 소리 크기만 0 이라서, 화면 흐름과 검사는 똑같이 돈다.
+(function () {
+  var q = location.search, ua = navigator.userAgent || '';
+  if (/[?&]sound=1(&|$)/.test(q)) return;
+  if (!(/[?&](selftest|mute)=/.test(q) || / Claude\/| HeadlessChrome\//.test(ua) ||
+        location.hostname === '127.0.0.1' || navigator.webdriver)) return;
+  window.__QUIET = true;
+
+  var ss = window.speechSynthesis;
+  if (ss && window.SpeechSynthesisUtterance) {
+    var queue = [], timer = 0;
+    var fire = function (u, type) { var f = u['on' + type]; try { if (f) f.call(u, { type: type, utterance: u }); u.dispatchEvent(new Event(type)); } catch (e) {} };
+    var next = function () {
+      timer = 0;
+      if (!queue.length) return;
+      var u = queue[0];
+      fire(u, 'start');
+      var ms = Math.min(8000, 200 + String(u.text || '').length * 70 / (u.rate || 1));   // 소리 내어 읽는 데 걸릴 만한 시간
+      timer = setTimeout(function () { queue.shift(); fire(u, 'end'); next(); }, ms);
+    };
+    ss.speak = function (u) { queue.push(u); if (!timer) timer = setTimeout(next, 0); };
+    ss.cancel = function () { clearTimeout(timer); timer = 0; var old = queue; queue = []; old.forEach(function (u) { fire(u, 'error'); }); };
+    ss.pause = ss.resume = function () {};
+  }
+
+  ['AudioContext', 'webkitAudioContext'].forEach(function (k) {
+    var A = window[k];
+    if (!A) return;
+    var Q = function (o) {
+      var c = o === undefined ? new A() : new A(o), g = c.createGain();
+      g.gain.value = 0;
+      g.connect(c.destination);
+      Object.defineProperty(c, 'destination', { value: g });
+      return c;
+    };
+    Q.prototype = A.prototype;
+    window[k] = Q;
+  });
+
+  if (window.HTMLMediaElement) {
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
+  }
+})();
+</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교통과 통신의 변화 · 3학년 사회 · PAPASTUDY</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+[hidden]{display:none!important}   /* 단원의 display:flex 가 hidden 을 이기지 않게 */
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+
+/* 첫 화면으로 돌아가는 버튼, 제목 줄 */
+header{flex-wrap:nowrap}
+header .ttl{flex:1;min-width:0}
+a.home{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:#fff;border:2px solid #ddd3c4;font-size:24px;text-decoration:none}
+a.home:active{transform:translateY(1px)}
+/* 개념 길잡이: 번호 동그라미 + 이름 */
+.cstrip button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}
+.cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
+.cstrip button.on .n{background:var(--accent);color:#fff}
+.cstrip button.done .n{background:#cfeeda;color:#17683a}
+/* 잠긴 '다음' 버튼의 까닭 */
+.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{display:block}
+/* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
+@media (max-width:700px){
+  #app{padding:10px 10px 32px}
+  h1{font-size:20px;line-height:1.3}
+  .who{font-size:15px}
+  header{gap:8px}
+  a.home{width:44px;height:44px;font-size:22px}
+  .hbtn{gap:4px}
+  .hbtn #rec{padding:6px 10px;font-size:14px}
+  #stars{font-size:16px}
+  nav{gap:5px;margin:10px 0}
+  nav button{padding:8px 2px;font-size:15px;border-radius:12px}
+  .cstrip{flex-wrap:nowrap;gap:5px;margin-bottom:8px}
+  .cstrip button{padding:4px}
+  .cstrip button .t{display:none}
+  .cstrip button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+  .cstrip button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card{padding:16px 14px;border-radius:18px;min-height:0}
+  .say{font-size:20px}
+  .q{font-size:20px}
+  .vis{min-height:160px;gap:14px}
+  .ghint{text-align:center;font-size:16px}
+}
+.cstrip button:disabled .n{color:#a59c8d}
+
+/* 단원 화면 윗부분 줄이기·가림 막기 (2026-12-08). 노트북·가로 태블릿에서 활동 단추가 아래 단추 줄에 가리던 것 */
+html{scroll-padding-bottom:110px}
+nav{margin:10px 0}
+nav button{padding:7px 6px;font-size:17px}
+nav button:disabled{color:#9d9586;background:#f4efe6;border-style:dashed}
+/* 단추 줄의 흐려지는 띠는 눌러도 아래 그림이 눌리게 (띠가 활동 단추를 덮지 않게) */
+.btns:not(:empty){pointer-events:none}
+.btns:not(:empty)>*{pointer-events:auto}
+/* 개념 길잡이는 늘 한 줄. 이름이 다 들어가지 않으면(.tight) 지금 개념만 이름을 보이고 나머지는 번호만 */
+.cstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.cstrip::-webkit-scrollbar{display:none}
+.cstrip button{flex:none;white-space:nowrap}
+.cstrip button:disabled{background:#f4efe6;border-style:dashed;color:#9d9586}
+.cstrip.tight button{padding:4px}
+.cstrip.tight button .t{display:none}
+.cstrip.tight button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+.cstrip.tight button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 첫 화면의 블록 모양과 맞추기: 아래·오른쪽에 두꺼운 그림자를 둔 쌓기 블록 단추 (2026-12-08) */
+button.big,a.big{border-radius:12px;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.22)}
+button.big:active,a.big:active{transform:translateY(3px);box-shadow:inset -4px -4px 0 rgba(0,0,0,.18)}
+button.big:disabled{box-shadow:inset -4px -4px 0 rgba(0,0,0,.08);transform:none}
+button.ghost{border-radius:12px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.05),0 3px 0 #ddd3c4}
+button.ghost:active{transform:translateY(2px);box-shadow:inset -3px -3px 0 rgba(0,0,0,.05)}
+nav button{border-radius:12px}
+nav button.on{box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.18)}
+.card{border-radius:18px;box-shadow:0 4px 0 #e9e0d2,0 2px 10px rgba(0,0,0,.04)}
+.choice{border-radius:14px;box-shadow:0 3px 0 #e5ddd0}
+.choice:active{transform:translateY(2px);box-shadow:none}
+.choice.right{box-shadow:0 3px 0 #2e9e5b}
+.choice.wrong{box-shadow:0 3px 0 #e2574c}
+.missions li{border-radius:10px}
+.missions li.ok{box-shadow:inset -3px -3px 0 rgba(23,104,58,.12)}
+nav button:disabled,.cstrip button:disabled{opacity:1}
+/* 시험 뒤 '다시 보면 좋은 부분': 개념마다 바로 돌아가는 단추 (2026-12-14) */
+.fb li.wk{list-style:none;margin:8px 0 8px -22px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.fb li.wk span{font-size:16px;color:#7a6a3a}
+</style></head><body><div id="app"></div>
+<script>
+// 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 3|4|5|6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function gradeOf(g) { return g === 'y' ? 'y' : +g; }
+  function ageOf(a) { return [4, 5, 6].indexOf(+a) >= 0 ? +a : 6; }
+  function add(grade, name, age) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: gradeOf(grade), name: clean(name) };
+    if (p.grade === 'y') p.age = ageOf(age);
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name, age) {
+    var a = list();
+    a.forEach(function (p) {
+      if (p.id !== id) return;
+      p.grade = gradeOf(grade); p.name = clean(name);
+      if (p.grade === 'y') p.age = ageOf(age); else delete p.age;
+    });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || (p.grade === 'y' ? (p.age === 6 ? '6~7살' : p.age + '살') : p.grade + '학년')) : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다. kind 'y' = 유치원 단원)
+  function need(kind) {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  function store(p) {
+    p = p || current();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+
+  // 예전 판(아이마다 페이지가 따로 있던 판)의 기록을 학년 프로필로 옮긴다. 첫 화면이 한 번만 부른다.
+  // 예전 키: jayul_<아이>_<꼬리>, jayul_<아이>5_<꼬리>(5학년 단원), jayul_<아이>_g4_<꼬리>(4학년 단원을 미리 본 동생),
+  //          jayul_<아이>_review(오늘 고른 복습), jayul_rv_<아이>(복습 일정), jayul_log_YYYYMM(기록 줄, c=아이),
+  //          home_kid, home_tab_<아이>. 새 키는 papa:<프로필>:jayul_<g3|g4|g5|k>_<꼬리>.
+  // 아이의 학년은 그 아이가 공부한 수학 단원으로 정한다 (그 학년에만 있는 단원 꼬리로 투표). cat = 첫 화면의 단원 목록.
+  function migrate(cat) {
+    if (get('papa_migrated')) return 0;
+    var ids = {}, keys = [], heads = {}, SKIP = { log: 1, rv: 1, g: 1, k: 1, sound: 1, voice: 1 };
+    cat.forEach(function (c) { ids[c.id] = c; });
+    try { for (var i = 0; i < LS.length; i++) keys.push(LS.key(i)); } catch (e) { return 0; }
+    var parse = function (old) {   // 'abc5_area' → { h: 'abc', d: '5', rest: 'area' }
+      var m = /^([a-z]+?)(\d*)_(.+)$/.exec(old || '');
+      return m && !SKIP[m[1]] && !/^g\d$/.test(m[1] + m[2]) ? { h: m[1], d: m[2], rest: m[3] } : null;
+    };
+    var shared = function (rest) { return rest === 'review' || !!ids['k_' + rest]; };
+    var head = function (h) { return heads[h] = heads[h] || { votes: { 3: 0, 4: 0, 5: 0 }, any: { 3: 0, 4: 0, 5: 0 } }; };
+    var olds = keys.filter(function (k) { return k && k.indexOf('jayul_') === 0; });
+    var json = function (v) { try { return JSON.parse(v); } catch (e) { return null; } };
+    var vote = function (old) {
+      var o = parse(old);
+      if (!o) return;
+      var H = head(o.h);
+      if (o.d || /^g\d_/.test(o.rest) || shared(o.rest)) {
+        if (o.d) H.votes[4] += 1;                   // 다음 학년 단원을 미리 본 아이
+        if (/^g4_/.test(o.rest)) H.votes[3] += 1;   // 4학년 단원을 미리 본 아이
+        return;
+      }
+      var gs = [3, 4, 5].filter(function (g) { return ids['g' + g + '_' + o.rest]; });
+      gs.forEach(function (g) { H.any[g]++; });
+      if (gs.length === 1) H.votes[gs[0]] += 3;
+    };
+    olds.forEach(function (k) {
+      if (k.indexOf('jayul_rv_') === 0) { if (!SKIP[k.slice(9)] && /^[a-z]+$/.test(k.slice(9))) head(k.slice(9)); }
+      else if (k.indexOf('jayul_log_') === 0) (json(get(k)) || []).forEach(function (e) { vote(e.l); });
+      else vote(k.slice(6));
+    });
+    var names = Object.keys(heads);
+    if (!names.length) {
+      keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) { try { LS.removeItem(k); } catch (e) {} } });
+      set('papa_migrated', '1'); return 0;
+    }
+    var gradeOf = {}, sure = function (h) { var v = heads[h].votes; return v[3] + v[4] + v[5] > 0; };
+    names.filter(sure).forEach(function (h) {
+      var v = heads[h].votes, best = 4;
+      [3, 4, 5].forEach(function (g) { if (v[g] > v[best]) best = g; });
+      gradeOf[h] = best;
+    });
+    // 두 학년에 다 있는 단원만 해서 학년을 모르는 아이: 다른 아이가 쓰지 않은 학년 (4 → 3 → 5 순서)
+    names.filter(function (h) { return !sure(h); }).forEach(function (h) {
+      var used = names.map(function (x) { return gradeOf[x]; });
+      gradeOf[h] = [4, 3, 5].filter(function (g) { return used.indexOf(g) < 0; })[0] || 4;
+    });
+    var newId = function (old) {
+      var o = parse(old);
+      if (!o || !gradeOf[o.h]) return old;
+      if (o.d) return 'g' + o.d + '_' + o.rest;
+      if (/^g\d_/.test(o.rest)) return o.rest;
+      return (shared(o.rest) ? 'k_' : 'g' + gradeOf[o.h] + '_') + o.rest;
+    };
+    var made = {}, list0 = list(), writes = {}, gone = [];
+    names.sort(function (a, b) { return gradeOf[b] - gradeOf[a]; }).forEach(function (h, i) {
+      made[h] = { id: 'old' + i + Date.now().toString(36), grade: gradeOf[h], name: '' };
+    });
+    var put = function (h, k, v) { writes['papa:' + made[h].id + ':' + k] = v; };
+    olds.forEach(function (k) {
+      var v = get(k);
+      if (k.indexOf('jayul_log_') === 0) {             // 기록 줄: 아이마다 나눈다
+        (json(v) || []).forEach(function (e) {
+          var o = parse(e.l), h = String(e.c || '').replace(/\d+$/, '');
+          if (!made[h]) h = o && made[o.h] ? o.h : '';
+          if (!h) return;
+          e.c = 'k'; if (e.l) e.l = newId(e.l);
+          var nk = 'papa:' + made[h].id + ':' + k;
+          (writes[nk] = writes[nk] || []).push(e);
+        });
+        gone.push(k); return;
+      }
+      if (k.indexOf('jayul_rv_') === 0) {              // 복습 일정: 상자 안의 키도 '단원 id:유형'
+        var h0 = k.slice(9);
+        if (!made[h0]) return;
+        var box = json(v) || {}, nb = {};
+        Object.keys(box).forEach(function (x) { var i = x.indexOf(':'); if (i > 0) nb[newId(x.slice(0, i)) + x.slice(i)] = box[x]; });
+        put(h0, 'jayul_rv_k', JSON.stringify(nb)); gone.push(k); return;
+      }
+      var o = parse(k.slice(6));
+      if (!o || !made[o.h]) return;
+      var s = json(v);
+      if (s && s.meta && s.meta.child) s.meta.child = gradeOf[o.h] + '학년';
+      if (s && Array.isArray(s.plan)) s.plan = s.plan.map(function (x) { var i = String(x).indexOf(':'); return i > 0 ? newId(x.slice(0, i)) + x.slice(i) : x; });
+      put(o.h, 'jayul_' + newId(k.slice(6)), s ? JSON.stringify(s) : v); gone.push(k);
+    });
+    keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) gone.push(k); });
+    // 쓰기가 하나라도 실패하면 쓴 것을 되돌리고 예전 기록은 그대로 둔다
+    var done = [];
+    try {
+      Object.keys(writes).forEach(function (k) {
+        var v = writes[k]; LS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); done.push(k);
+      });
+      LS.setItem(PK, JSON.stringify(list0.concat(names.map(function (h) { return made[h]; }))));
+    } catch (e) {
+      done.forEach(function (k) { try { LS.removeItem(k); } catch (x) {} });
+      return 0;
+    }
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    set('papa_migrated', '1');
+    return names.length;
+  }
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Good News|Hysterical|Deranged|Pipe Organ)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
+      .replace(/["“”'‘’]/g, '').replace(/\u0001/g, "'").replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => (api.mix ? /[가-힣0-9A-Za-z]/ : /[가-힣0-9]/).test(s));
+  }
+
+  // 한 문장을 우리말 조각과 영어 조각으로 가른다 ("cat 은 고양이예요" → cat / 은 고양이예요)
+  function mixed(sen) {
+    const re = /[A-Za-z][A-Za-z' -]*[A-Za-z]|[A-Za-z]/g, out = [];
+    let last = 0, m;
+    while ((m = re.exec(sen))) {
+      if (m.index > last) out.push({ t: sen.slice(last, m.index) });
+      out.push({ t: m[0], en: 1 });
+      last = m.index + m[0].length;
+    }
+    if (last < sen.length) out.push({ t: sen.slice(last) });
+    return out.filter(x => /[가-힣0-9A-Za-z]/.test(x.t));
+  }
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, voice = pick(), ev = api.mix ? enVoice() : null;
+    // 영어 단원(api.mix)에서는 문장 속 영어 낱말·문장을 영어 목소리로 읽는다. 조각 = { t: 글, en: 영어인가, gap: 뒤에 쉴 시간 }
+    const parts = [];
+    toSentences(html).forEach(sen => {
+      const segs = api.mix ? mixed(sen) : [{ t: sen }];
+      segs.forEach((g, k) => parts.push({ t: g.t, en: g.en, gap: k === segs.length - 1 ? 220 : 40 }));
+    });
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const p = parts[i], u = new SpeechSynthesisUtterance(p.t);
+      if (p.en) { u.lang = 'en-US'; if (ev) u.voice = ev; u.rate = 0.85; }
+      else { u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 0.92; u.pitch = 1.05; }   // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), p.gap);   // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  // 영어 읽어 주기 (영어 단원). 기기에 들어 있는 영어 목소리로 낱말이나 문장을 그대로 읽는다. slow 면 또박또박 천천히.
+  function enVoice() {
+    if (!can) return null;
+    return speechSynthesis.getVoices().filter(v => /^en\b|^en[-_]/i.test(v.lang) && !ROBOT.test(v.name))   // 기계음·장난 목소리는 점수를 더하기 전에 뺀다
+      .map(v => ({ v, s: score(v) + (/^en[-_]US/i.test(v.lang) ? 20 : 0) + (/samantha|ava|allison|jenny|aria|zira/i.test(v.name) ? 10 : 0) }))
+      .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v)[0] || null;
+  }
+  function en(text, onEnd, slow) {
+    if (!can) return;
+    stop();
+    const mine = token, u = new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()), v = enVoice();
+    u.lang = 'en-US';
+    if (v) u.voice = v;
+    u.rate = slow ? 0.6 : 0.85;
+    u.onend = () => { if (mine === token && onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  }
+  const api = {
+    mix: false,   // 영어 단원이면 공통 틀이 true 로 바꾼다
+    can, say, stop, list, pick, toSentences, en, mixed,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+  return api;
+})();
+
+//@ grade=3 | subject=사회 | order=20 | label=교통과 통신의 변화 | sub=가마에서 비행기까지, 봉수에서 영상 통화까지 | area=사회·문화
+// 3학년 · 사회 · 교통과 통신의 변화 — 무대: 바람 고장의 거북 할머니가 들려주는 옛날과 오늘
+(function () {
+  const C = window.CHILD;
+
+  // ===== 작은 도구 =====
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const f1 = v => (+v).toFixed(1);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function tween(el, ms, fn) {
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function f(t) {
+        if (!el.isConnected) return res(false);
+        const k = Math.min(1, Math.max(0, (t - t0) / ms));
+        fn(k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+        k < 1 ? requestAnimationFrame(f) : res(true);
+      })(t0);
+    });
+  }
+  // 받침에 따라 조사 고르기
+  const jo = (w, a, b) => { const s = String(w).replace(/<[^>]*>/g, '').replace(/[^가-힣]+$/, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+  const eun = w => jo(w, '은', '는'), iga = w => jo(w, '이', '가'), eul = w => jo(w, '을', '를');
+  const euro = w => { const s = String(w).replace(/<[^>]*>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 && c % 28 !== 8 ? '으로' : '로'); };
+  const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}" style="max-width:100%;height:auto">${s}</svg>`;
+  // 끌기: box 안 svg 좌표로 down/move/up 을 알려 준다
+  function dragSvg(box, W, H, h) {
+    box.style.touchAction = 'none';
+    let on = false;
+    const at = e => { const r = box.querySelector('svg').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    box.onpointerdown = e => {
+      const p = at(e);
+      if (h.down && h.down(p) === false) return;
+      on = true; e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (x) {}
+      if (h.move) h.move(p);
+    };
+    box.onpointermove = e => { if (on && h.move) h.move(at(e)); };
+    box.onpointerup = box.onpointercancel = () => { if (on) { on = false; if (h.up) h.up(); } };
+  }
+  // 확인 버튼이 달린 직접 하는 문제 틀. onCheck 가 글을 돌려주면 아직 답을 고르지 않은 것(채점하지 않는다)
+  function withBtn(el, mk, onCheck) {
+    const wrap = document.createElement('div'), btn = document.createElement('div'), note = document.createElement('p');
+    el.appendChild(wrap); el.appendChild(note); el.appendChild(btn);
+    btn.className = 'center'; note.className = 'tip';
+    btn.innerHTML = '<button class="big">확인</button>';
+    const b = mk(wrap);
+    $('button', btn).onclick = () => { const r = onCheck(b); note.innerHTML = typeof r === 'string' ? '👉 ' + r : ''; };
+    return { lock() { b.lock(); $('button', btn).disabled = true; } };
+  }
+  // 눌러 고르기 (카드). one 이면 하나만
+  function tapPick(el, items, one) {
+    el.innerHTML = STYLE + '<div class="tp"></div>';
+    const box = $('.tp', el), sel = new Set();
+    let locked = false;
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.innerHTML = (it.emo ? `<span class="e">${it.emo}</span>` : '') + `<span>${it.name}</span>`;
+      b.onclick = () => {
+        if (locked) return;
+        if (one) { sel.clear(); box.querySelectorAll('button').forEach(x => x.classList.remove('sel')); sel.add(it.key); b.classList.add('sel'); return; }
+        sel.has(it.key) ? sel.delete(it.key) : sel.add(it.key); b.classList.toggle('sel', sel.has(it.key));
+      };
+      box.appendChild(b);
+    });
+    return { get sel() { return [...sel]; }, lock() { locked = true; } };
+  }
+  // 줄마다 하나씩 고르기. rows: [{ label, opts: [{ key, html }] }]
+  function rowPick(el, rows) {
+    el.innerHTML = STYLE + rows.map((r, i) => `<div class="rowp"><div class="rl">${r.label}</div><div class="mg-btns" data-r="${i}">${r.opts.map(o => `<button data-k="${o.key}">${o.html}</button>`).join('')}</div></div>`).join('');
+    const sel = rows.map(() => null);
+    let locked = false;
+    el.querySelectorAll('.mg-btns').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
+      if (locked) return;
+      sel[+g.dataset.r] = b.dataset.k;
+      g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    }));
+    return { get sel() { return sel.slice(); }, lock() { locked = true; } };
+  }
+  // 결과 글. 글이 바뀌었는데 아래 단추 줄 뒤에 가려 있으면 보이게 살짝 내린다
+  const cheer = el => {
+    const d = document.createElement('div'); d.className = 'cheer'; el.appendChild(d);
+    const show = () => {
+      if (!d.isConnected || !d.textContent.trim()) return;
+      const bar = document.querySelector('#main > .btns'), lim = bar ? bar.getBoundingClientRect().top : innerHeight, r = d.getBoundingClientRect();
+      if (r.bottom > lim && r.top < innerHeight + 400) window.scrollBy({ top: r.bottom - lim + 12, behavior: 'smooth' });
+    };
+    let t = 0;
+    if (window.MutationObserver) new MutationObserver(() => { clearTimeout(t); t = setTimeout(show, 250); }).observe(d, { childList: true, subtree: true, characterData: true });
+    return d;
+  };
+  const STYLE = '<style>' +
+    '.mg-row{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;animation:none}.mg-row>*{animation:none;max-width:100%}' +
+    '.tp{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}' +
+    '.tp button{width:118px;min-height:76px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:17px;font-weight:700;color:#333;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}' +
+    '.tp button .e{font-size:34px;line-height:1.1}.tp button.sel{border-color:var(--accent);background:var(--soft)}' +
+    '.cheer{min-height:34px;text-align:center;font-size:19px;font-weight:800;color:var(--accent);margin:4px 0}' +
+    '.mg-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0;align-items:center;font-size:16px;font-weight:800;color:#665}' +
+    '.mg-btns button{min-height:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 14px;font-size:16px;font-weight:800;color:#555;cursor:pointer}' +
+    '.mg-btns button.on{background:var(--accent);border-color:var(--accent);color:#fff}.mg-btns button:disabled{opacity:.45}' +
+    '.rowp{margin:10px 0;padding:10px;border-radius:16px;background:var(--soft)}.rowp .rl{text-align:center;font-weight:800;font-size:18px}' +
+    '.clue{text-align:center;font-weight:700;font-size:18px;margin:4px 0;padding:8px;border-radius:12px;background:#f6f1e8}' +
+    '.clues{margin:6px auto;max-width:560px;font-size:16px;font-weight:700;line-height:1.5}.clues div{padding:4px 10px;border-radius:10px}.clues div.ok{color:#9a8f80;text-decoration:line-through}' +
+    '.drag{touch-action:none;user-select:none;-webkit-user-select:none}' +
+    '</style>';
+  const box = el => { el.innerHTML = STYLE + '<div class="mg-row"></div>'; return el.lastChild; };
+
+  const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#f6ead6'}"/>`;
+  const lbl = (x, y, t, fs = 14, c = '#4a3a28') => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}" stroke="#fff" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${t}</text>`;
+  const emo = (x, y, e, fs = 30, flip) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs}"${flip ? ` transform="translate(${f1(2 * x)} 0) scale(-1 1)"` : ''}>${e}</text>`;
+  const GRAN = '🐢';
+
+  // ===== 그림: 가마, 소달구지, 봉수대 =====
+  // 가마: 사람이 타는 작은 집 모양 상자를 두 사람이 메고 가요
+  const gamaG = (x, y, s = 1) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${s})">` +
+    '<path d="M-46 -8 H46" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/>' +
+    '<rect x="-20" y="-40" width="40" height="34" rx="3" fill="#c0392b" stroke="#6e2318" stroke-width="2.5"/><path d="M-26 -40 L0 -56 L26 -40Z" fill="#8e2a1e" stroke="#6e2318" stroke-width="2.5"/>' +
+    '<rect x="-9" y="-32" width="18" height="16" fill="#f6d77a" stroke="#6e2318" stroke-width="1.5"/>' +
+    '<text x="-50" y="34" text-anchor="middle" font-size="48">🧍</text><text x="50" y="34" text-anchor="middle" font-size="48">🧍</text></g>';
+  // 소달구지: 소가 수레를 끌어요
+  const cartG = (x, y, s = 1) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${s})">` +
+    '<rect x="2" y="-26" width="52" height="22" rx="3" fill="#b07d4a" stroke="#6b4a26" stroke-width="2.5"/><path d="M-10 -14 H4" stroke="#6b4a26" stroke-width="4"/>' +
+    '<circle cx="28" cy="0" r="12" fill="#fff" stroke="#6b4a26" stroke-width="3"/><path d="M28 -12 V12 M16 0 H40" stroke="#6b4a26" stroke-width="2"/>' +
+    '<rect x="10" y="-40" width="14" height="14" rx="2" fill="#e7c27a" stroke="#6b4a26" stroke-width="1.5"/><rect x="28" y="-38" width="16" height="12" rx="2" fill="#e7c27a" stroke="#6b4a26" stroke-width="1.5"/>' +
+    '<text x="-30" y="10" text-anchor="middle" font-size="34">🐂</text></g>';
+  // 봉수대가 있는 산. n: 피운 수, kind: 'fire' | 'smoke' | null, t: 시간(연기 흔들림)
+  const mountG = (x, base, n, kind, night, t = 0, dim) => {
+    let s = `<path d="M${x - 90} ${base} Q${x - 40} ${base - 120} ${x} ${base - 128} Q${x + 40} ${base - 120} ${x + 90} ${base} Z" fill="${night ? '#3f5a3a' : '#7ab168'}" stroke="${night ? '#2c3f29' : '#5a8a4a'}" stroke-width="2"/>`;
+    for (let i = 0; i < 5; i++) {
+      const cx = x - 28 + i * 14, cy = base - 128;
+      s += `<rect x="${cx - 5}" y="${cy - 14}" width="10" height="16" rx="2" fill="${night ? '#8a7f70' : '#c9b9a0'}" stroke="#5b5045" stroke-width="1.5"/>`;
+      if (i < n && kind === 'fire') s += `<text x="${cx}" y="${cy - 12}" text-anchor="middle" font-size="${dim ? 9 : 22}" opacity="${dim ? .45 : 1}">🔥</text>` + (night && !dim ? `<circle cx="${cx}" cy="${cy - 22}" r="15" fill="#ffd36a" opacity=".35"/>` : '');
+      if (i < n && kind === 'smoke') for (let j = 0; j < 3; j++) { const yy = cy - 22 - j * 16 - (t * 16) % 16, xx = cx + Math.sin(t * 3 + j + i) * 4; s += `<circle cx="${f1(xx)}" cy="${f1(yy)}" r="${6 + j * 2}" fill="#8a8a8a" opacity="${dim ? .07 : .55 - j * .12}"/>`; }
+    }
+    return s;
+  };
+
+  // ===== 활동 1: 먼 도시까지 여행 =====
+  const VEH = [
+    { k: 'walk', e: '🚶', n: '걸어서', old: 1, pw: '사람의 다리', night: 8, cap: '나 혼자, 짐은 등에 조금' },
+    { k: 'gama', e: '', n: '가마', old: 1, pw: '메고 가는 사람의 힘', night: 8, cap: '한 사람' },
+    { k: 'cart', e: '', n: '소달구지', old: 1, pw: '소의 힘', night: 7, cap: '짐을 한 수레' },
+    { k: 'horse', e: '🐎', n: '말', old: 1, pw: '말의 힘', night: 3, cap: '한 사람과 짐 조금' },
+    { k: 'sail', e: '⛵', n: '돛단배', old: 1, pw: '바람의 힘', night: 4, cap: '사람 몇 명과 짐 조금', water: 1 },
+    { k: 'car', e: '🚗', n: '자동차', pw: '기계(엔진)의 힘', night: 0, time: '반나절', cap: '사람 네다섯 명' },
+    { k: 'train', e: '🚆', n: '기차', pw: '기계(전기)의 힘', night: 0, time: '몇 시간', cap: '사람과 짐을 아주 많이' },
+    { k: 'plane', e: '✈️', n: '비행기', pw: '기계(엔진)의 힘', night: 0, time: '한 시간쯤', cap: '사람과 짐을 많이', fly: 1 },
+    { k: 'ship', e: '🚢', n: '큰 배', pw: '기계(엔진)의 힘', night: 1, cap: '사람과 짐을 아주 많이', water: 1 }
+  ];
+  const vehG = (v, x, y, s = 1) => v.k === 'gama' ? gamaG(x, y - 6, .7 * s) : v.k === 'cart' ? cartG(x, y - 4, .8 * s) : emo(x, y, v.e, 40 * s);
+  function playTrip(el, update) {
+    const W = 560, H = 230;
+    el.innerHTML = STYLE + `<p class="tip">탈것을 하나 골라 <b>바람 고장</b>에서 <b>먼 도시</b>까지 가 봐요. (이야기 속 여행이에요)</p>` +
+      `<div class="mg-btns"><span>옛날:</span>${VEH.filter(v => v.old).map(v => `<button data-k="${v.k}">${v.e || (v.k === 'gama' ? '' : '🐂')} ${v.n}</button>`).join('')}</div>` +
+      `<div class="mg-btns"><span>오늘날:</span>${VEH.filter(v => !v.old).map(v => `<button data-k="${v.k}">${v.e} ${v.n}</button>`).join('')}</div>` +
+      `<div class="mg-row"><div id="tr"></div></div>`;
+    const fx = cheer(el), tr = $('#tr', el), card = document.createElement('div');
+    card.className = 'clue'; el.appendChild(card);
+    const tried = new Set(), S = { old: 0, now: 0, plane: false };
+    let busy = false;
+    const draw = (v, k, nights, night) => {
+      const x = 500 - 430 * k, y = v && v.fly ? 120 - Math.sin(k * Math.PI) * 70 : 168;
+      let s = bg(W, H, night ? '#2d3a5c' : '#cfe9ff') + `<rect x="0" y="176" width="${W}" height="54" fill="${night ? '#4a5a3a' : '#a8d47e'}"/>`;
+      s += v && v.water ? `<rect x="0" y="172" width="${W}" height="24" fill="${night ? '#3b5f86' : '#7cc4ec'}"/>` : `<rect x="0" y="180" width="${W}" height="10" fill="${night ? '#6a6252' : '#d7c29a'}"/>`;
+      s += emo(520, 170, '🏡', 34) + lbl(520, 205, '바람 고장', 12) + emo(42, 170, '🏙️', 40) + lbl(42, 205, '먼 도시', 12);
+      s += emo(night ? 460 : 90, 50, night ? '🌙' : '☀️', 30);
+      s += `<text x="280" y="34" text-anchor="middle" font-size="18">${'🌙'.repeat(nights)}</text>`;
+      if (v) s += vehG(v, x, y);
+      tr.innerHTML = svg(W, H, s);
+    };
+    async function go(v) {
+      busy = true;
+      card.innerHTML = `${v.e || ''} <b>${v.n}</b> · 움직이는 힘: <b>${v.pw}</b> · 태울 수 있는 것: ${v.cap}`;
+      fx.innerHTML = '출발!';
+      const ms = v.night ? 900 + v.night * 520 : 900;
+      let lastN = -1;
+      const ok = await tween(el, ms, k => {
+        const t = k * (v.night + .5), nights = Math.min(v.night, Math.floor(t)), night = v.night ? (t % 1) > .55 : false;
+        draw(v, k, nights, night); lastN = nights;
+      });
+      busy = false;
+      if (!ok) return;
+      draw(v, 1, v.night, false);
+      tried.add(v.k);
+      S.old = VEH.filter(u => u.old && tried.has(u.k)).length; S.now = VEH.filter(u => !u.old && tried.has(u.k)).length; if (v.k === 'plane') S.plane = true;
+      fx.innerHTML = v.night ? `${euro(v.n)} 가니 밤을 <b>${v.night}번</b> 자고서야 도착했어요.` : `${euro(v.n)} 가니 <b>${v.time}</b> 만에 도착했어요! 하루도 안 걸렸어요.`;
+      if (v.k === 'walk') fx.innerHTML = `걸어서 가니 밤을 <b>${v.night}번</b> 자고서야 도착했어요. 다리가 아파요!`;
+      if (v.k === 'ship') fx.innerHTML = '큰 배로 강과 바다를 따라가니 밤을 한 번 자고 도착했어요. 사람과 짐을 아주 많이 실었어요!';
+      update(Object.assign({}, S));
+    }
+    el.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
+      if (busy) return;
+      el.querySelectorAll('button[data-k]').forEach(x => x.classList.toggle('on', x === b));
+      go(VEH.find(v => v.k === b.dataset.k));
+    });
+    draw(null, 0, 0, false);
+    card.innerHTML = '탈것을 고르면 움직이는 힘과 걸린 날을 알려 줘요.';
+  }
+
+  // ===== 활동 2: 봉수 놀이 =====
+  function playBeacon(el, update) {
+    const W = 560, H = 260, MX = [90, 280, 470], BASE = 250;
+    el.innerHTML = STYLE + `<div class="mg-btns"><span>때:</span><button data-t="day">☀️ 낮</button><button data-t="night">🌙 밤</button></div>` +
+      `<div class="mg-btns"><span>피울 것:</span><button data-f="fire">🔥 불(횃불)</button><button data-f="smoke">💨 연기</button></div>` +
+      `<div class="mg-btns"><span>몇 개:</span>${[1, 2, 3, 4, 5].map(n => `<button data-n="${n}">${n}개</button>`).join('')}</div>` +
+      `<div class="mg-row"><div id="bs"></div></div><div class="center"><button class="big" id="go">🔥 첫째 봉수대에서 피우기</button></div>`;
+    const fx = cheer(el), bs = $('#bs', el);
+    let night = false, kind = null, n = 1, lit = [0, 0, 0], busy = false, dimAt = -1, tt = 0;
+    const S = { day: false, night: false, fail: false };
+    const draw = () => {
+      let s = bg(W, H, night ? '#1f2a48' : '#cfe9ff') + (night ? '<circle cx="520" cy="34" r="14" fill="#f4f1c9"/>' + [[60, 30], [200, 50], [330, 24], [420, 60]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`).join('') : emo(520, 46, '☀️', 34));
+      MX.forEach((x, i) => { s += mountG(x, BASE, lit[i] ? n : 0, lit[i] ? kind : null, night, tt, i === dimAt); s += night ? lbl(x, BASE - 4, ['첫째', '둘째', '셋째'][i] + ' 봉수대', 12, '#fff').replace('stroke="#fff"', 'stroke="#2c3f29"') : lbl(x, BASE - 4, ['첫째', '둘째', '셋째'][i] + ' 봉수대', 12); });
+      bs.innerHTML = svg(W, H, s);
+    };
+    const sync = () => {
+      el.querySelectorAll('button[data-t]').forEach(b => b.classList.toggle('on', (b.dataset.t === 'night') === night));
+      el.querySelectorAll('button[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === kind));
+      el.querySelectorAll('button[data-n]').forEach(b => b.classList.toggle('on', +b.dataset.n === n));
+    };
+    const reset = () => { lit = [0, 0, 0]; dimAt = -1; draw(); };
+    el.querySelectorAll('button[data-t]').forEach(b => b.onclick = () => { if (busy) return; night = b.dataset.t === 'night'; sync(); reset(); });
+    el.querySelectorAll('button[data-f]').forEach(b => b.onclick = () => { if (busy) return; kind = b.dataset.f; sync(); reset(); });
+    el.querySelectorAll('button[data-n]').forEach(b => b.onclick = () => { if (busy) return; n = +b.dataset.n; sync(); reset(); });
+    $('#go', el).onclick = async () => {
+      if (busy) return;
+      if (!kind) { fx.innerHTML = '먼저 <b>불</b>을 피울지 <b>연기</b>를 피울지 골라요.'; return; }
+      busy = true; reset();
+      const seen = night ? kind === 'fire' : kind === 'smoke';
+      lit[0] = 1; fx.innerHTML = '첫째 봉수대에서 피웠어요. 둘째 봉수대의 사람이 볼 수 있을까요?';
+      const anim = async ms => { const t0 = performance.now(); while (performance.now() - t0 < ms) { if (!el.isConnected) return false; tt = (performance.now() - t0) / 400; draw(); await wait(60); } return true; };
+      if (!await anim(1200)) return;
+      if (!seen) {
+        dimAt = 0; draw(); busy = false; S.fail = true;
+        fx.innerHTML = night ? '👀 둘째 봉수대: “깜깜해서 아무것도 안 보여요!” 밤에는 연기가 어둠에 묻혀 보이지 않아요.' : '👀 둘째 봉수대: “잘 안 보여요!” 낮에는 햇빛이 밝아서 멀리 있는 작은 불빛이 잘 보이지 않아요.';
+        update(Object.assign({}, S)); return;
+      }
+      for (let i = 1; i < 3; i++) { lit[i] = 1; fx.innerHTML = `👀 ${['', '둘째', '셋째'][i]} 봉수대: “보여요! 우리도 ${n}개 피워요!”`; if (!await anim(1100)) return; }
+      busy = false;
+      if (night) S.night = true; else S.day = true;
+      fx.innerHTML = `🎉 셋째 봉수대까지 소식이 갔어요! ${n === 1 ? '<b>1개</b> → “평소처럼 아무 일 없어요.”' : `<b>${n}개</b> → “위험이 다가와요! 조심해요!” (위험이 가까울수록 더 많이 피웠어요)`}`;
+      update(Object.assign({}, S));
+    };
+    sync(); draw();
+    fx.innerHTML = '낮인지 밤인지, 무엇을 몇 개 피울지 골라서 소식을 보내 봐요.';
+  }
+
+  // ===== 활동 3: 옛날과 오늘 짝 짓기 =====
+  const PAIRS = [
+    { o: { k: 'gama', n: '가마', d: '사람을 태워 메고 가요' }, w: { k: 'car', e: '🚗', n: '자동차', d: '사람을 태워 달려요' }, msg: '가마는 사람이 메고 걸었지만, 자동차는 엔진으로 달려서 빠르고 덜 힘들어요.' },
+    { o: { k: 'cart', n: '소달구지', d: '짐을 실어 소가 끌어요' }, w: { k: 'truck', e: '🚚', n: '트럭', d: '짐을 실어 달려요' }, msg: '소달구지는 짐을 한 수레, 트럭은 훨씬 많은 짐을 훨씬 빨리 옮겨요.' },
+    { o: { k: 'sail', e: '⛵', n: '돛단배', d: '바람으로 물을 건너요' }, w: { k: 'ship', e: '🚢', n: '여객선', d: '엔진으로 물을 건너요' }, msg: '돛단배는 바람이 없으면 멈췄지만, 여객선은 바람이 없어도 많은 사람을 태우고 가요.' },
+    { o: { k: 'bong', e: '🔥', n: '봉수', d: '위험을 빨리 알려요' }, w: { k: 'alert', e: '📳', n: '재난 문자', d: '위험을 빨리 알려요' }, msg: '봉수는 불의 수로만 알렸지만, 재난 문자는 무슨 일인지 글로 자세히 알려 줘요.' },
+    { o: { k: 'letter', e: '✉️', n: '편지', d: '사람이 들고 가 전해요' }, w: { k: 'mail', e: '📧', n: '전자 우편', d: '인터넷으로 글을 보내요' }, msg: '편지는 며칠씩 걸렸지만, 전자 우편은 보내자마자 바로 닿아요.' }
+  ];
+  const icon = o => o.e || (o.k === 'gama' ? '' : '🐂');
+  function playPair(el, update) {
+    const W = 560, RH = 66, H = PAIRS.length * RH + 20;
+    el.innerHTML = STYLE + '<p class="tip">왼쪽 <b>옛날</b> 카드의 ● 를 끌어, <b>하는 일이 같은</b> 오른쪽 <b>오늘날</b> 카드에 이어요.</p><div class="mg-row"><div id="pp" class="drag"></div></div>';
+    const fx = cheer(el), pp = $('#pp', el);
+    let right = R.shuffle(PAIRS.map((p, i) => i));
+    while (right.some((j, i) => j === i)) right = R.shuffle(right);   // 같은 줄에 짝이 오지 않게
+    const done = new Set();
+    let drag = null;
+    const S = { done: 0, wrong: 0, total: PAIRS.length };
+    const LY = i => 20 + i * RH, RY = j => 20 + right.indexOf(j) * RH;
+    const cardG = (x, y, o, side, ok) => `<rect x="${x}" y="${y}" width="200" height="54" rx="12" fill="${ok ? '#eef8e6' : '#fff'}" stroke="${ok ? '#6a9a5a' : '#c9b48f'}" stroke-width="2.5"/>` +
+      (o.k === 'gama' ? gamaG(x + 26, y + 38, .36) : `<text x="${x + 26}" y="${y + 36}" text-anchor="middle" font-size="26">${icon(o)}</text>`) + `<text x="${x + 50}" y="${y + 24}" font-size="16" font-weight="800" fill="#4a3a28">${o.n}</text>` +
+      `<text x="${x + 50}" y="${y + 44}" font-size="12" fill="#776">${o.d}</text><circle cx="${side ? x : x + 200}" cy="${y + 27}" r="9" fill="${ok ? '#6a9a5a' : '#a8661f'}"/>`;
+    const draw = () => {
+      let s = lbl(110, 14, '옛날', 13) + lbl(450, 14, '오늘날', 13);
+      done.forEach(i => { s += `<path d="M210 ${LY(i) + 27} L350 ${RY(i) + 27}" stroke="#6a9a5a" stroke-width="4"/>`; });
+      PAIRS.forEach((p, i) => { s += cardG(10, LY(i), p.o, 0, done.has(i)); s += cardG(350, RY(i), p.w, 1, done.has(i)); });
+      if (drag) s += `<path d="M210 ${LY(drag.i) + 27} L${f1(drag.x)} ${f1(drag.y)}" stroke="#a8661f" stroke-width="4" stroke-dasharray="8 5"/><circle cx="${f1(drag.x)}" cy="${f1(drag.y)}" r="9" fill="#a8661f"/>`;
+      pp.innerHTML = svg(W, H, s);
+    };
+    dragSvg(pp, W, H, {
+      down(p) {
+        const i = PAIRS.findIndex((q, k) => p[0] >= 10 && p[0] <= 222 && p[1] >= LY(k) && p[1] <= LY(k) + 54);
+        if (i < 0) return false;
+        if (done.has(i)) { fx.innerHTML = '벌써 이었어요. 다른 카드를 이어요.'; return false; }
+        drag = { i, x: p[0], y: p[1] };
+      },
+      move(p) { if (drag) { drag.x = p[0]; drag.y = p[1]; draw(); } },
+      up() {
+        if (!drag) return;
+        const { i, x, y } = drag; drag = null;
+        const j = right.find(k => x >= 330 && y >= RY(k) - 4 && y <= RY(k) + 58);
+        if (j == null) { fx.innerHTML = '오른쪽 카드 위에서 손을 떼요.'; draw(); return; }
+        if (j === i) { done.add(i); S.done = done.size; fx.innerHTML = `${icon(PAIRS[i].o)}↔${icon(PAIRS[i].w)} 짝! ${PAIRS[i].msg}` + (S.done >= S.total ? ' 🎉 모두 이었어요!' : ''); }
+        else { S.wrong++; fx.innerHTML = `${eun(PAIRS[i].o.n)} “${PAIRS[i].o.d}”, ${eun(PAIRS[j].w.n)} “${PAIRS[j].w.d}”. 하는 일이 같나요?`; }
+        update(Object.assign({}, S)); draw();
+      }
+    });
+    draw();
+  }
+
+  // ===== 활동 4: 길이 막혀요! =====
+  function playTraffic(el, update) {
+    const W = 560, H = 250;
+    el.innerHTML = STYLE + `<div class="mg-btns"><span>어떻게 갈까요?</span><button data-m="car">🚗 저마다 자동차로</button><button data-m="bus">🚌 함께 버스로</button></div>` +
+      '<p class="tip">아래 막대의 손잡이를 끌어 <b>길을 가는 사람 수</b>를 바꿔요. (이야기 속 어림: 자동차 한 대에 2명, 버스 한 대에 30명)</p><div class="mg-row"><div id="tf" class="drag"></div></div>';
+    const fx = cheer(el), tf = $('#tf', el), rec = document.createElement('div');
+    rec.className = 'clue'; el.appendChild(rec);
+    let mode = 'car', ppl = 10, t = 0, grab = false;
+    const S = { jam: false, bus: false, tries: 0 }, seenBusN = new Set();
+    const nVeh = () => Math.ceil(ppl / (mode === 'car' ? 2 : 30));
+    const state = () => { const v = nVeh(); return v > 14 ? 2 : v > 7 ? 1 : 0; };
+    const draw = () => {
+      const v = nVeh(), st = state(), sp = [1, .45, .08][st];
+      let s = bg(W, H, '#e3f0d6') + '<rect x="0" y="70" width="560" height="96" fill="#8f8f8f"/><path d="M0 118 H560" stroke="#fff" stroke-width="3" stroke-dasharray="18 14"/>';
+      const slots = Math.min(v, 22);
+      for (let i = 0; i < slots; i++) {
+        const lane = i % 2, gap = st === 2 ? 50 : st === 1 ? 70 : 560 / Math.max(1, Math.ceil(slots / 2));
+        const x = ((Math.floor(i / 2) * gap + t * 60 * sp + lane * 30) % 600) - 20;
+        s += emo(x, lane ? 158 : 110, mode === 'car' ? '🚗' : '🚌', mode === 'car' ? 30 : 38);
+      }
+      const smoke = Math.min(10, Math.round(v * .6));
+      for (let i = 0; i < smoke; i++) s += `<circle cx="${30 + i * 52 + Math.sin(t + i) * 6}" cy="${48 - (i % 3) * 8}" r="${12 + (i % 2) * 5}" fill="#777" opacity=".35"/>`;
+      s += '<rect x="40" y="196" width="480" height="12" rx="6" fill="#d9cdb6"/>' + `<rect x="40" y="196" width="${f1((ppl - 10) / 50 * 480)}" height="12" rx="6" fill="#a8661f"/>`;
+      const kx = 40 + (ppl - 10) / 50 * 480;
+      s += `<circle cx="${f1(kx)}" cy="202" r="18" fill="#fff" stroke="#a8661f" stroke-width="4"/><text x="${f1(kx)}" y="208" text-anchor="middle" font-size="16">🧑</text>` + lbl(280, 240, `길을 가는 사람: ${ppl}명`, 15);
+      tf.innerHTML = svg(W, H, s);
+      rec.innerHTML = `${mode === 'car' ? '🚗 자동차' : '🚌 버스'} <b>${v}대</b> · 길: <b>${['씽씽 잘 달려요', '느릿느릿', '꽉 막혔어요!'][st]}</b> · 매연 구름: ${'☁️'.repeat(Math.max(1, Math.min(10, Math.round(v * .6))))}`;
+    };
+    const after = () => {
+      const st = state();
+      if (mode === 'car' && st === 2) { S.jam = true; fx.innerHTML = `${ppl}명이 자동차로 가니 <b>${nVeh()}대</b>! 꽉 막혀서 거의 움직이지 못해요. 매연도 가득해요.`; }
+      else if (mode === 'bus') { if (ppl >= 40) S.bus = true; fx.innerHTML = `똑같은 ${ppl}명이 자동차로는 <b>${Math.ceil(ppl / 2)}대</b>, 버스로는 <b>${nVeh()}대</b>면 돼요! 길이 씽씽, 매연도 훨씬 적어요.`; }
+      else fx.innerHTML = `${ppl}명이 자동차로 가니 <b>${nVeh()}대</b>가 길을 달려요.` + (st === 2 ? ' 꽉 막혔어요!' : st === 1 ? ' 조금 느려졌어요.' : '');
+      if (mode === 'bus') { seenBusN.add(nVeh()); S.tries = seenBusN.size; }
+      update(Object.assign({}, S));
+    };
+    el.querySelectorAll('button[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; el.querySelectorAll('button[data-m]').forEach(x => x.classList.toggle('on', x === b)); draw(); after(); });
+    el.querySelector('button[data-m="car"]').classList.add('on');
+    dragSvg(tf, W, H, {
+      down(p) { if (p[1] < 176) return false; grab = true; },
+      move(p) { if (!grab) return; ppl = clamp(Math.round(10 + (p[0] - 40) / 480 * 50), 10, 60); draw(); },
+      up() { grab = false; after(); }
+    });
+    (async () => { while (el.isConnected) { t += .05; draw(); await wait(60); } })();
+    fx.innerHTML = '사람 수를 늘려 보고, 버스로도 바꿔 봐요.';
+  }
+
+  const activities = [
+    { title: '옛날 탈것과 오늘날 탈것을 타고 먼 도시까지 가 봐요.', play: playTrip,
+      missions: [
+        { text: '옛날 탈것 두 가지 타 보기', test: s => s.old >= 2 },
+        { text: '오늘날 탈것 두 가지 타 보기', test: s => s.now >= 2 },
+        { text: '가장 빠른 탈것을 찾아 타 보기', test: s => s.plane }
+      ] },
+    { title: '봉수대에서 불과 연기를 피워 소식을 보내 봐요.', play: playBeacon,
+      missions: [
+        { text: '낮에 셋째 봉수대까지 소식 보내기', test: s => s.day },
+        { text: '밤에 셋째 봉수대까지 소식 보내기', test: s => s.night },
+        { text: '소식이 안 보이는 때도 한 번 겪어 보기', test: s => s.fail }
+      ] },
+    { title: '옛날 것과 하는 일이 같은 오늘날 것을 이어요.', play: playPair,
+      missions: [
+        { text: '짝 두 개 잇기', test: s => s.done >= 2 },
+        { text: '짝을 모두 잇기', test: s => s.done >= s.total }
+      ] },
+    { title: '사람들이 자동차로 갈 때와 버스로 갈 때를 견주어 봐요.', play: playTraffic,
+      missions: [
+        { text: '자동차로 길을 꽉 막히게 해 보기', test: s => s.jam },
+        { text: '40명 넘는 사람을 버스로 옮겨 보기', test: s => s.bus },
+        { text: '버스로 사람 수를 바꿔 가며 버스가 몇 대 필요한지 보기', test: s => s.tries >= 2 }
+      ] }
+  ];
+
+  // ===== ① 보기 =====
+  const roadOld = k => {
+    let s = bg(560, 200, '#e8f2dc') + '<rect x="0" y="140" width="560" height="22" fill="#d7c29a"/>' + emo(60, 120, '🏯', 40) + emo(510, 124, '🌳', 40);
+    s += gamaG(120 + k * 300, 140, .9) + cartG(470 - k * 260, 150, .9) + emo(300 + Math.sin(k * 6) * 10, 150, '🐎', 40);
+    return s;
+  };
+  const roadNew = k => {
+    let s = bg(560, 200, '#e3eef8') + '<rect x="0" y="130" width="560" height="34" fill="#8f8f8f"/><path d="M0 147 H560" stroke="#fff" stroke-width="3" stroke-dasharray="16 12"/>' + emo(60, 110, '🏢', 44) + emo(500, 110, '🏬', 44);
+    s += '<path d="M0 182 H560" stroke="#6b5d4b" stroke-width="4"/>' + emo(560 - k * 700, 186, '🚆', 36) + emo(80 + k * 420, 150, '🚗', 30) + emo(500 - k * 300, 150, '🚌', 34) + emo(40 + k * 520, 56 - k * 20, '✈️', 30);
+    return s;
+  };
+  const scenes = [
+    { say: `바람 고장의 <b>거북 할머니</b> ${GRAN}는 아주 오래 사셨대요. “내가 어렸을 적에는 가마랑 소달구지가 다녔단다.” 옛날 길과 오늘날 길을 견주어 봐요.`,
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 3500, k => { b.innerHTML = svg(560, 200, roadOld(k) + lbl(280, 30, '옛날 길', 18), 480); })) return;
+          if (!await tween(el, 3500, k => { b.innerHTML = svg(560, 200, roadNew(k) + lbl(280, 30, '오늘날 길', 18), 480); })) return;
+        }
+      } },
+    { say: '사람이나 물건을 실어 옮겨 주는 것을 <b>교통수단</b>이라고 해요. 옛날 교통수단은 <b>사람, 소, 말, 바람</b>의 힘으로 움직였어요.',
+      vis: svg(560, 190, bg(560, 190) + gamaG(80, 120, .9) + lbl(80, 170, '가마: 사람', 14) + cartG(210, 126, .9) + lbl(220, 170, '소달구지: 소', 14) +
+        emo(350, 128, '🐎', 50) + lbl(350, 170, '말: 말', 14) + emo(480, 128, '⛵', 50) + lbl(480, 170, '돛단배: ?', 14)),
+      check: { q: '돛단배는 무엇의 힘으로 나아갈까요?', a: ['바람', '소', '엔진'], hint: '돛은 커다란 천이에요. 천을 부풀게 하는 것은?' } },
+    { say: '오늘날에는 <b>자동차, 기차, 비행기, 큰 배</b>를 타요. 이 탈것들은 무엇의 힘으로 움직일까요? 옛날 탈것과 함께 직접 타 보며 견주어 봐요.',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 4000, k => { b.innerHTML = svg(560, 200, roadNew(k), 480); })) return;
+        }
+      } },
+    { say: '멀리 있는 사람에게 소식을 전하는 것도 큰일이었어요. 옛날에는 <b>편지</b>를 쓰면 사람이 직접 들고 며칠씩 걸어가서 전했어요.',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 4500, k => {
+            b.innerHTML = svg(560, 190, bg(560, 190, '#e8f2dc') + '<rect x="0" y="140" width="560" height="18" fill="#d7c29a"/>' + emo(40, 132, '🏠', 40) + emo(520, 132, '🏡', 40) +
+              emo(70 + k * 400, 140, '🚶', 36, 1) + emo(90 + k * 400, 118, '✉️', 18) + `<text x="280" y="40" text-anchor="middle" font-size="20">${'🌙'.repeat(Math.floor(k * 4))}</text>`, 480);
+          })) return;
+          await wait(1000);
+        }
+      } },
+    { say: '급한 소식은 <b>봉수</b>로 전했어요. 산꼭대기 봉수대에서 불이나 연기를 피우면, 다음 산의 사람이 보고 똑같이 피워요. 이렇게 산에서 산으로 이어 가며 멀리 전했어요.',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          for (let i = 0; i <= 3; i++) {
+            const t0 = performance.now();
+            while (performance.now() - t0 < 1100) {
+              if (!el.isConnected) return;
+              let s = bg(560, 250, '#1f2a48') + '<circle cx="520" cy="34" r="14" fill="#f4f1c9"/>';
+              [90, 280, 470].forEach((x, j) => { s += mountG(x, 245, j < i ? 2 : 0, 'fire', true); });
+              b.innerHTML = svg(560, 250, s, 460);
+              await wait(200);
+            }
+          }
+          await wait(800);
+        }
+      },
+      check: { q: '봉수는 어떻게 소식을 전했을까요?', a: ['산에서 산으로 불과 연기를 이어서', '편지를 비둘기 발에 묶어서', '높은 곳에서 큰 소리로 외쳐서'], hint: '그림에서 봉수대의 불이 어떻게 옮겨 가나요?' } },
+    { say: '나라의 급한 글은 <b>파발</b>로 전했어요. 사람이 말을 타고 힘껏 달려 다음 곳에 넘겨주면, 그곳 사람이 새 말을 타고 또 달렸어요. 걸어서 이어 달리는 파발도 있었어요.',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 3000, k => {
+            const x = 60 + k * 440;
+            b.innerHTML = svg(560, 180, bg(560, 180, '#e8f2dc') + '<rect x="0" y="130" width="560" height="18" fill="#d7c29a"/>' + emo(280, 122, '🏚️', 34) + lbl(280, 170, '말을 바꿔 타는 곳', 13) +
+              emo(x, 130, '🐎', 44) + emo(x + 4, 92, '📜', 20), 480);
+          })) return;
+          await wait(700);
+        }
+      } },
+    { say: '오늘날에는 <b>전화, 휴대 전화, 인터넷</b>으로 소식을 전해요. 멀리 사는 할머니와 얼굴을 보며 <b>영상 통화</b>도 해요. 소식이 순식간에 닿아요.',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 2400, k => {
+            const ph = (x, e) => `<rect x="${x - 50}" y="30" width="100" height="160" rx="16" fill="#333"/><rect x="${x - 42}" y="46" width="84" height="126" rx="6" fill="#e8f4ff"/>` + emo(x, 128, e, 56);
+            b.innerHTML = svg(560, 220, bg(560, 220) + ph(110, '🧒') + ph(450, GRAN) + [0, 1, 2].map(i => `<circle cx="${f1(200 + ((k * 160 + i * 53) % 160))}" cy="110" r="6" fill="#a8661f" opacity=".7"/>`).join('') +
+              lbl(280, 70, '안녕하세요, 할머니!', 15) + lbl(280, 200, '영상 통화', 14), 460);
+          })) return;
+        }
+      } },
+    { say: '옛날의 <b>가마</b>와 오늘날의 <b>자동차</b>는 생김새가 전혀 달라요. 그런데 둘은 짝꿍이래요. 왜 짝일까요? 옛날 것과 오늘날 것을 이어 보며 알아봐요.',
+      vis: svg(560, 180, bg(560, 180) + gamaG(150, 120, 1.2) + lbl(150, 168, '가마', 16) + '<text x="280" y="104" text-anchor="middle" font-size="40" font-weight="800" fill="#a8661f">↔</text>' + emo(410, 120, '🚗', 70) + lbl(410, 168, '자동차', 16)) },
+    { say: '교통과 통신이 발달하면서 생활이 달라졌어요. 먼 곳도 하루 만에 가고, 먼 곳의 물건도 며칠 만에 받아요. 멀리 사는 가족과 날마다 얼굴을 보며 이야기해요.',
+      vis: svg(560, 170, bg(560, 170) + emo(90, 100, '🚆', 54) + lbl(90, 150, '먼 곳도 하루 만에', 13) + emo(280, 100, '📦', 54) + lbl(280, 150, '먼 곳 물건도 빨리', 13) + emo(470, 100, '📱', 54) + lbl(470, 150, '멀리서도 얼굴 보며', 13)),
+      check: { q: '교통이 발달해서 좋아진 점으로 알맞은 것은?', a: ['먼 곳에도 빨리 갈 수 있어요', '길이 모두 없어졌어요', '편지가 더 오래 걸려요'], hint: '옛날 탈것과 오늘날 탈것으로 먼 도시에 갈 때 걸린 날을 떠올려요.' } },
+    { say: '하지만 <b>새로운 문제</b>도 생겼어요. 자동차가 아주 많아지면 길이 막히고, 매연으로 공기가 나빠져요. 휴대 전화를 너무 오래 보면 눈이 피곤하고 가족과 이야기할 시간이 줄어요.',
+      init: async el => {
+        const b = box(el);
+        while (el.isConnected) {
+          if (!await tween(el, 3000, k => {
+            let s = bg(560, 190, '#e3f0d6') + '<rect x="0" y="80" width="560" height="80" fill="#8f8f8f"/>';
+            for (let i = 0; i < 14; i++) s += emo(20 + i * 40 + k * 6, i % 2 ? 150 : 112, '🚗', 30);
+            for (let i = 0; i < 8; i++) s += `<circle cx="${40 + i * 66 + Math.sin(k * 6 + i) * 6}" cy="${50 - (i % 3) * 8}" r="16" fill="#777" opacity=".35"/>`;
+            b.innerHTML = svg(560, 190, s, 480);
+          })) return;
+        }
+      },
+      check: { q: '자동차가 아주 많아지면 어떤 문제가 생길까요?', a: ['길이 막히고 공기가 나빠져요', '길이 저절로 넓어져요', '비가 덜 내려요'], hint: '그림에서 차가 빽빽할 때 무엇이 보였나요?' } }
+  ];
+
+  // ===== 문제 =====
+  const BANK = {
+    transq: [
+      { lv: [1], q: '가마는 무엇의 힘으로 움직였을까요?', ok: '사람의 힘',
+        w: [['엔진의 힘', '옛날 가마에는 엔진이 없었어요. 가마를 누가 메고 갔나요?'], ['바람의 힘', '바람의 힘으로 가는 것은 돛단배예요. 가마를 누가 메고 갔나요?']] },
+      { lv: [1, 2], q: '먼 곳까지 하루도 안 걸려 갈 수 있는 탈것은?', ok: '비행기',
+        w: [['소달구지', '소달구지는 소가 천천히 끌어요. 여행에서 밤을 몇 번이나 잤나요?'], ['가마', '가마는 사람이 메고 걸어서 아주 오래 걸려요.']] },
+      { lv: [2], q: '많은 사람과 짐을 한꺼번에 먼 곳까지 옮기기 좋은 것은?', ok: '기차',
+        w: [['가마', '가마에는 한 사람만 탈 수 있어요.'], ['말', '말에는 한두 사람과 짐 조금만 실을 수 있어요.']] },
+      { lv: [2, 3], q: '돛단배가 가장 가기 힘든 날은 언제일까요?', ok: '바람이 하나도 없는 날',
+        w: [['해가 쨍쨍한 날', '돛단배는 햇빛이 아니라 바람의 힘으로 가요.'], ['짐이 하나도 없는 날', '짐이 없으면 더 가벼워요. 돛단배를 움직이는 힘은 무엇이었나요?']] },
+      { lv: [3], q: '오늘날 탈것이 옛날 탈것과 가장 크게 다른 점은?', ok: '기계의 힘으로 움직여요',
+        w: [['사람이 메고 다녀요', '사람이 메고 다닌 것은 옛날의 가마예요.'], ['동물이 끌고 다녀요', '동물이 끈 것은 옛날의 소달구지와 말이에요.']] },
+      { lv: [3], q: '교통수단이 발달하면서 달라진 생활로 알맞은 것은?', ok: '먼 곳의 물건도 쉽게 받아요',
+        w: [['먼 친척을 만나기 더 어려워졌어요', '오늘날에는 먼 곳도 하루 만에 가요. 만나기 더 쉬워졌어요.'], ['모두 걸어서만 다녀요', '오늘날에는 자동차, 기차, 비행기가 있어요.']] }
+    ],
+    oldmsg: [
+      { lv: [1], q: '옛날에는 멀리 편지를 어떻게 보냈을까요?', ok: '사람이 직접 들고 갔어요',
+        w: [['휴대 전화로 보냈어요', '휴대 전화는 오늘날의 통신수단이에요.'], ['바람에 날려 보냈어요', '바람에 날리면 어디로 갈지 몰라요. 편지를 누가 들고 갔나요?']] },
+      { lv: [1, 2], q: '봉수는 어디에서 피웠을까요?', ok: '높은 산꼭대기',
+        w: [['깊은 골짜기', '골짜기에서 피우면 다른 산에서 보기 어려워요.'], ['집 안 부엌', '집 안에서 피우면 멀리 있는 사람이 볼 수 없어요.']] },
+      { lv: [2], q: '파발은 어떻게 소식을 전했을까요?', ok: '말을 타고 달려서',
+        w: [['산에서 불을 피워서', '불과 연기로 전한 것은 봉수예요.'], ['비둘기를 날려서', '파발은 새가 아니라 사람이 이어 달려 전했어요. 그림에서 사람은 무엇을 바꿔 탔나요?']] },
+      { lv: [2, 3], q: '봉수가 편지보다 좋은 점은 무엇일까요?', ok: '먼 곳까지 아주 빨리 전해요',
+        w: [['자세한 이야기를 길게 전해요', '봉수는 불과 연기의 수로만 알려요. 자세한 이야기는 전할 수 없어요.'], ['비가 오는 날에도 잘 보여요', '비가 오거나 안개가 끼면 불과 연기가 잘 보이지 않아요.']] },
+      { lv: [3], q: '봉수가 편지보다 불편한 점은 무엇일까요?', ok: '자세한 내용은 전할 수 없어요',
+        w: [['편지보다 훨씬 느려요', '봉수는 산에서 산으로 아주 빨리 전했어요.'], ['산이 없는 곳에서만 쓸 수 있어요', '봉수대는 높은 산꼭대기에 있었어요.']] },
+      { lv: [3], q: '봉수대에서 불을 하나만 피웠어요. 무슨 뜻일까요?', ok: '평소처럼 아무 일 없어요',
+        w: [['위험이 아주 가까이 왔어요', '위험이 가까울수록 더 많이 피웠어요. 하나는 어떤 때일까요?'], ['오늘은 쉬는 날이에요', '봉수는 날마다 피워서 아무 일 없다는 것도 알렸어요.']] }
+    ],
+    lifeq: [
+      { lv: [1], q: '멀리 사는 할머니 얼굴을 보며 이야기하려면?', ok: '영상 통화를 해요',
+        w: [['봉수를 피워요', '봉수는 불의 수로만 알려서 얼굴을 볼 수 없어요.'], ['편지를 써요', '편지로는 얼굴을 보며 이야기할 수 없어요.']] },
+      { lv: [1, 2], q: '가마와 짝이 되는 오늘날의 교통수단은?', ok: '자동차',
+        w: [['전화', '전화는 소식을 전하는 통신수단이에요. 가마는 사람을 태워 옮겨요.'], ['트럭', '트럭은 짐을 실어 나르는 차예요. 가마는 무엇을 태웠나요?']] },
+      { lv: [2], q: '편지와 짝이 되는 오늘날의 통신수단은?', ok: '전자 우편',
+        w: [['자동차', '자동차는 사람을 태워 옮기는 교통수단이에요.'], ['재난 문자', '재난 문자는 위험을 빨리 알려 줘요. 봉수와 짝이에요.']] },
+      { lv: [2, 3], q: '통신수단이 발달해서 달라진 생활로 알맞은 것은?', ok: '먼 곳 소식도 바로 알아요',
+        w: [['소식을 알려면 며칠 기다려요', '며칠씩 기다린 것은 편지를 들고 걸어가던 옛날이에요.'], ['급한 일은 봉수로 알려요', '봉수는 옛날의 통신수단이에요. 오늘날에는?']] },
+      { lv: [3], q: '봉수와 재난 문자가 짝인 까닭은 무엇일까요?', ok: '둘 다 위험을 빨리 알려서',
+        w: [['둘 다 불을 피워서', '재난 문자는 불을 피우지 않아요. 둘이 하는 일을 견주어 봐요.'], ['둘 다 산꼭대기에서 보내서', '재난 문자는 휴대 전화로 와요. 둘이 하는 일이 무엇인지 봐요.']] }
+    ],
+    probq: [
+      { lv: [1], q: '같은 사람들이 자동차 대신 버스를 타면 어떻게 될까요?', ok: '길이 덜 막혀요',
+        w: [['길이 더 막혀요', '버스 한 대에는 많은 사람이 타요. 차의 수가 어떻게 되었나요?'], ['아무것도 달라지지 않아요', '활동에서 버스로 바꾸었을 때 차의 수가 어떻게 되었나요?']] },
+      { lv: [1, 2], q: '자동차 매연이 많아지면 어떻게 될까요?', ok: '공기가 나빠져요',
+        w: [['공기가 깨끗해져요', '매연은 차가 내뿜는 더러운 연기예요.'], ['길이 넓어져요', '매연과 길의 넓이는 상관없어요. 매연은 무엇을 더럽힐까요?']] },
+      { lv: [2], q: '휴대 전화를 너무 오래 쓰면 생길 수 있는 문제는?', ok: '눈이 피곤하고 잠이 부족해요',
+        w: [['키가 갑자기 커져요', '휴대 전화를 오래 보는 것과 키는 상관없어요. 눈과 몸이 어떨까요?'], ['친구가 저절로 많아져요', '화면만 보면 오히려 함께 노는 시간이 줄어요.']] },
+      { lv: [2, 3], q: '가까운 학교에 갈 때 공기를 덜 더럽히는 방법은?', ok: '걷거나 자전거를 타요',
+        w: [['자동차를 두 대 타고 가요', '자동차가 늘면 매연도 늘어요.'], ['자동차를 오래 세워 두고 시동을 켜 둬요', '시동을 켜 두면 매연이 계속 나와요.']] },
+      { lv: [3], q: '교통과 통신의 발달을 바르게 말한 것은?', ok: '편리해졌지만 새 문제도 생겼어요',
+        w: [['좋은 점만 있고 문제는 없어요', '길 막힘, 매연, 휴대 전화를 너무 오래 보기 같은 문제도 생겼어요.'], ['나쁜 점만 생겼어요', '먼 곳도 빨리 가고 소식도 바로 전해요. 좋은 점도 많아요.']] }
+    ]
+  };
+  const SOL = {
+    transq: () => '옛날 교통수단은 <b>사람, 소, 말, 바람</b>의 힘으로, 오늘날 교통수단은 <b>기계(엔진·전기)</b>의 힘으로 움직여요. 그래서 오늘날에는 더 빠르고, 더 많이 실어요.',
+    oldmsg: () => '옛날에는 <b>편지</b>를 사람이 들고 가고, 급한 일은 <b>봉수</b>(산꼭대기의 불·연기)나 <b>파발</b>(말 타고 달리기)로 전했어요. 봉수는 빠르지만 자세한 내용은 못 전했어요.',
+    lifeq: () => '옛날 것과 오늘날 것은 <b>하는 일</b>이 같으면 짝이에요. 가마↔자동차, 소달구지↔트럭, 돛단배↔여객선, 봉수↔재난 문자, 편지↔전자 우편.',
+    probq: () => '교통과 통신이 발달해 편리해졌지만 <b>길 막힘, 매연, 휴대 전화를 너무 오래 보기</b> 같은 새 문제도 생겼어요. 버스·지하철 타기, 걷기, 쓰는 시간 정하기로 줄일 수 있어요.'
+  };
+  function bankQ(type, lv) {
+    const B = R.pick(BANK[type].filter(b => b.lv.includes(lv)));
+    return { type, prompt: B.q, choices: [{ html: B.ok, ok: 1 }].concat(B.w.map(([html, msg]) => ({ html, msg }))), solution: SOL[type]() + `<br>그래서 답은 👉 “<b>${B.ok}</b>”` };
+  }
+
+  const TOLD = [['가마', '옛날', '사람'], ['🐂 소달구지', '옛날', '동물'], ['🐎 말', '옛날', '동물'], ['⛵ 돛단배', '옛날', '바람'], ['🪵 뗏목', '옛날', null]];
+  const TNEW = [['🚗 자동차', '오늘날', '기계'], ['🚆 기차', '오늘날', '기계'], ['✈️ 비행기', '오늘날', '기계'], ['🚌 버스', '오늘날', '기계'], ['🚇 지하철', '오늘날', '기계'], ['🚢 여객선', '오늘날', '기계']];
+  const nm = t => t.replace(/^\S+ /, '');
+  const PW = { 사람: '사람의 힘', 동물: '동물의 힘', 바람: '바람의 힘', 기계: '기계의 힘' };
+  const FIX = [
+    { p: '자동차가 너무 많아 길이 꽉 막혀요', ok: '버스나 지하철을 타요', w: [['자동차를 한 대 더 사요', '자동차가 늘면 길이 더 막혀요.'], ['길 한가운데에 차를 세워 둬요', '차를 세워 두면 길이 더 좁아져요.']] },
+    { p: '자동차 매연 때문에 공기가 나빠져요', ok: '가까운 곳은 걷거나 자전거를 타요', w: [['가까운 곳도 자동차로 가요', '자동차를 타면 매연이 더 나와요.'], ['차를 세워 두고 시동을 켜 둬요', '시동을 켜 두면 매연이 계속 나와요.']] },
+    { p: '휴대 전화를 너무 오래 봐서 눈이 아파요', ok: '쓰는 시간을 정해서 지켜요', w: [['잠자기 전까지 계속 봐요', '오래 볼수록 눈이 더 피곤해요.'], ['화면을 눈 가까이 대고 봐요', '가까이 볼수록 눈이 더 힘들어요.']] },
+    { p: '모르는 사람이 인터넷에서 내 주소를 물어봐요', ok: '알려 주지 않고 어른께 말씀드려요', w: [['친절하게 바로 알려 줘요', '모르는 사람에게 내 정보를 알려 주면 위험할 수 있어요.'], ['친구 주소까지 함께 알려 줘요', '친구의 정보도 함부로 알려 주면 안 돼요.']] }
+  ];
+  const GOODS = ['먼 곳도 하루 만에 가요', '멀리 사는 가족과 얼굴 보며 이야기해요', '먼 곳의 물건을 빨리 받아요', '위험한 일을 재난 문자로 빨리 알아요'];
+  const BADS = ['길이 꽉 막혀요', '매연으로 공기가 나빠져요', '휴대 전화를 너무 오래 봐요'];
+  const BEAT = { day: { q: '☀️ <b>낮</b>에 봉수로 소식을 보내요. 무엇을 피울까요?', ok: 'smoke' }, night: { q: '🌙 <b>밤</b>에 봉수로 소식을 보내요. 무엇을 피울까요?', ok: 'fire' } };
+
+  function make(type, level) {
+    const lv = level || 2;
+    switch (type) {
+      case 'transq': case 'oldmsg': case 'lifeq': case 'probq': return bankQ(type, lv);
+      case 'trans': {
+        if (lv === 3) {
+          const items = R.shuffle(R.shuffle(TOLD.filter(t => t[2])).slice(0, 2).concat([R.pick(TNEW)]));
+          const opts = ['사람', '동물', '바람', '기계'];
+          const rows = items.map(t => ({ t, label: `${t[0]} — 움직이는 힘은?`, opts: opts.map(o => ({ key: o, html: PW[o] })) }));
+          return {
+            type, prompt: '탈것마다 <b>움직이는 힘</b>을 하나씩 골라 보세요.',
+            solution: items.map(t => `${t[0]} 👉 <b>${PW[t[2]]}</b>`).join('<br>') + '<br>옛날 탈것은 사람·동물·바람의 힘, 오늘날 탈것은 기계의 힘으로 움직여요.',
+            custom: (el, submit) => withBtn(el, w => rowPick(w, rows), b => {
+              if (b.sel.includes(null)) return '탈것마다 하나씩 골라요.';
+              const i = b.sel.findIndex((s, j) => s !== rows[j].t[2]);
+              if (i < 0) return submit(true, 'trans');
+              const t = rows[i].t, s = b.sel[i];
+              submit(false, 'trans', s === '기계' ? `${nm(t[0])}에는 엔진 같은 기계가 없어요. 무엇이 움직이게 했을까요?` : t[2] === '기계' ? `${eun(nm(t[0]))} 사람이나 동물이 끌지 않고, 바람으로 가지도 않아요. 무엇이 움직이게 할까요?` : `${eul(nm(t[0]))} 다시 떠올려요. ${t[2] === '바람' ? '돛을 부풀게 하는 것은?' : t[2] === '사람' ? '누가 메고 갔나요?' : '무엇이 끌고 갔나요?'}`);
+            })
+          };
+        }
+        const n = lv === 1 ? 2 : 3, nOld = lv === 1 ? 1 : R.pick([1, 2]);
+        const items = R.shuffle(R.shuffle(TOLD).slice(0, nOld).concat(R.shuffle(TNEW).slice(0, n - nOld)));
+        const rows = items.map(t => ({ t, label: t[0], opts: [{ key: '옛날', html: '🏯 옛날' }, { key: '오늘날', html: '🏙️ 오늘날' }] }));
+        return {
+          type, prompt: '거북 할머니가 어렸을 적 <b>옛날</b>에 탄 것일까요, <b>오늘날</b> 타는 것일까요? 하나씩 골라 보세요.',
+          solution: items.map(t => `${t[0]} 👉 <b>${t[1]}</b>`).join('<br>') + '<br>사람·동물·바람의 힘으로 가면 옛날 교통수단, 기계의 힘으로 가면 오늘날 교통수단이에요.',
+          custom: (el, submit) => withBtn(el, w => rowPick(w, rows), b => {
+            if (b.sel.includes(null)) return '하나씩 골라요.';
+            const i = b.sel.findIndex((s, j) => s !== rows[j].t[1]);
+            if (i < 0) return submit(true, 'trans');
+            const t = rows[i].t;
+            submit(false, 'trans', t[1] === '옛날' ? `${nm(t[0])}에는 엔진이 없어요. 무엇의 힘으로 움직였는지 떠올려 봐요.` : `${eun(nm(t[0]))} 엔진이나 전기의 힘으로 움직여요. 거북 할머니가 어렸을 적에도 있었을까요?`);
+          })
+        };
+      }
+      case 'beacon': {
+        const ts = lv === 1 ? [R.pick(['day', 'night'])] : R.shuffle(['day', 'night']);
+        const rows = ts.map(t => ({ t, label: BEAT[t].q, opts: R.shuffle([{ key: 'fire', html: '🔥 불(횃불)' }, { key: 'smoke', html: '💨 연기' }]) }));
+        if (lv === 3) rows.push({ t: 'n', label: '오늘은 <b>아무 일 없이 평소와 같아요</b>. 몇 개를 피울까요?', opts: [{ key: '1', html: '1개' }, { key: '3', html: '3개' }, { key: '5', html: '5개' }] });
+        return {
+          type, prompt: '봉수대 지기가 되어 소식을 보내요. 알맞은 것을 골라 보세요.',
+          solution: '낮에는 <b>연기</b>, 밤에는 <b>불(횃불)</b>이 멀리서 잘 보여요.' + (lv === 3 ? ' 평소에는 <b>1개</b>, 위험이 다가올수록 더 많이 피웠어요.' : '') +
+            svg(560, 140, bg(560, 140, '#cfe9ff') + mountG(140, 136, 1, 'smoke', false, 0) + lbl(140, 132, '낮: 연기', 13) + `<rect x="280" y="0" width="280" height="140" fill="#1f2a48"/>` + mountG(420, 136, 1, 'fire', true) + lbl(420, 132, '밤: 불', 13, '#fff').replace('stroke="#fff"', 'stroke="#2c3f29"'), 320),
+          custom: (el, submit) => withBtn(el, w => rowPick(w, rows), b => {
+            if (b.sel.includes(null)) return '줄마다 하나씩 골라요.';
+            const i = b.sel.findIndex((s, j) => s !== (rows[j].t === 'n' ? '1' : BEAT[rows[j].t].ok));
+            if (i < 0) return submit(true, 'beacon');
+            const r = rows[i];
+            submit(false, 'beacon', r.t === 'n' ? '불의 수가 많을수록 위험이 가깝다는 뜻이었어요. 아무 일 없을 때는 가장 적게!' : r.t === 'day' ? '낮에는 햇빛이 밝아서 멀리 있는 작은 불빛이 잘 안 보여요. 낮에 잘 보이는 것은?' : '깜깜한 밤에는 연기가 어둠에 묻혀 안 보여요. 밤에 잘 보이는 것은?');
+          })
+        };
+      }
+      case 'pair': {
+        const ps = R.shuffle(PAIRS).slice(0, lv === 1 ? 1 : 2);
+        const rev = lv === 3;
+        const rows = ps.map(p => {
+          const others = R.shuffle(PAIRS.filter(q => q !== p)).slice(0, lv === 1 ? 2 : 3);
+          const cand = [p].concat(others).map(q => rev ? q.o : q.w);
+          const me = rev ? p.w : p.o;
+          return { p, label: `${icon(me)} <b>${me.n}</b> — ${me.d}`, opts: R.shuffle(cand).map(o => ({ key: o.k, html: `${icon(o)} ${o.n}` })) };
+        });
+        return {
+          type, prompt: rev ? '오늘날의 것과 <b>하는 일이 같은 옛날의 것</b>을 골라 보세요.' : '옛날의 것과 <b>하는 일이 같은 오늘날의 것</b>을 골라 보세요.',
+          solution: ps.map(p => `${icon(p.o)} ${p.o.n}(${p.o.d}) ↔ ${icon(p.w)} ${p.w.n}(${p.w.d})`).join('<br>') + '<br>생김새가 달라도 <b>하는 일</b>이 같으면 짝이에요.',
+          custom: (el, submit) => withBtn(el, w => rowPick(w, rows), b => {
+            if (b.sel.includes(null)) return '줄마다 하나씩 골라요.';
+            const i = b.sel.findIndex((k, j) => k !== (rev ? rows[j].p.o.k : rows[j].p.w.k));
+            if (i < 0) return submit(true, 'pair');
+            const picked = PAIRS.map(q => rev ? q.o : q.w).find(o => o.k === b.sel[i]), me = rev ? rows[i].p.w : rows[i].p.o;
+            submit(false, 'pair', `${eun(picked.n)} “${picked.d}”. ${eun(me.n)} “${me.d}”. 하는 일이 같은 것을 찾아요.`);
+          })
+        };
+      }
+      case 'fix': {
+        if (lv === 3) {
+          const g = R.shuffle(GOODS).slice(0, 3), bd = R.shuffle(BADS).slice(0, 2), all = R.shuffle(g.concat(bd));
+          const items = all.map((t, i) => ({ key: String(i), name: t }));
+          return {
+            type, prompt: '교통과 통신이 발달하면서 생긴 일이에요. <b>새로 생긴 문제</b>를 모두 눌러 보세요.',
+            solution: `새로 생긴 문제 👉 <b>${bd.join(' / ')}</b><br>나머지는 편리해진 점이에요.`,
+            custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => {
+              if (!b.sel.length) return '카드를 눌러 골라요.';
+              const good = b.sel.map(i => all[+i]).find(t => GOODS.includes(t));
+              if (good) return submit(false, 'fix', `“${good}”는 편리해진 점이에요. 불편하거나 걱정되는 것만 골라요.`);
+              if (b.sel.length < bd.length) return submit(false, 'fix', '새로 생긴 문제가 하나 더 있어요.');
+              submit(true, 'fix');
+            })
+          };
+        }
+        const fs = R.shuffle(FIX).slice(0, lv === 1 ? 1 : 2);
+        const rows = fs.map(f => ({ f, label: `😟 ${f.p}`, opts: R.shuffle([{ key: 'ok', html: f.ok }].concat(f.w.map((w, i) => ({ key: 'w' + i, html: w[0] })))) }));
+        return {
+          type, prompt: '새로 생긴 문제예요. 문제를 줄이는 <b>알맞은 방법</b>을 골라 보세요.',
+          solution: fs.map(f => `${f.p} 👉 <b>${f.ok}</b>`).join('<br>'),
+          custom: (el, submit) => withBtn(el, w => rowPick(w, rows), b => {
+            if (b.sel.includes(null)) return '문제마다 하나씩 골라요.';
+            const i = b.sel.findIndex(k => k !== 'ok');
+            if (i < 0) return submit(true, 'fix');
+            submit(false, 'fix', rows[i].f.w[+b.sel[i].slice(1)][1] + ' 문제를 줄이는 방법을 찾아요.');
+          })
+        };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: 'g3_soc2', child: C.name, title: '교통과 통신의 변화 — 거북 할머니의 옛날과 오늘', subject: '사회',
+    color: '#a8661f', soft: '#f6ead6',
+    levels: true,
+    concepts: [
+      { title: '옛날 탈것, 오늘날 탈것', scenes: [0, 1, 2], activity: 0, types: ['trans', 'transq'],
+        why: { q: '오늘날 탈것이 옛날 탈것보다 훨씬 빠른 까닭은 무엇일까요?',
+          a: ['사람·동물·바람 대신 기계 힘으로 가서', '먼 도시까지 가는 길이 짧아져서', '옛날 사람들은 천천히 가는 걸 좋아해서'],
+          hint: '여행에서 탈것마다 “움직이는 힘”이 무엇이었나요?', say: '오늘날 탈것은 기계의 힘으로 움직여서 빠르고 많이 실어요.' },
+        promise: { what: '사람이나 물건을 실어 옮겨 주는 것을 <b>교통수단</b>이라고 불러요.',
+          tip: '버스 탈 때 찍는 <b>교통</b>카드를 떠올려요! 탈 때 쓰는 카드 → <b>교통</b>, 탈것 → <b>교통수단</b>.',
+          q: '기차처럼 사람과 짐을 실어 옮겨 주는 것을 뭐라고 부를까요?', a: ['교통수단', '교통카드'], hint: '카드는 탈 때 찍는 것이에요. 실어 옮겨 주는 탈것은 교통○○!' },
+        sum: '사람이나 물건을 옮겨 주는 것이 <b>교통수단</b>이에요. 옛날에는 사람·소·말·바람의 힘으로, 오늘날에는 <b>기계의 힘</b>으로 움직여서 더 빠르고 많이 실어요.' },
+      { title: '불과 연기로 전한 소식, 봉수', scenes: [3, 4, 5], activity: 1, types: ['beacon', 'oldmsg'],
+        why: { q: '봉수는 왜 낮에는 연기, 밤에는 불을 피웠을까요?',
+          a: ['낮엔 연기가, 밤엔 불빛이 잘 보여서', '밤에 연기를 피우면 냄새가 심해서', '낮에 불을 피우면 벌을 받아서'],
+          hint: '소식이 안 보였던 때를 떠올려요. 깜깜한 밤의 연기, 밝은 낮의 작은 불빛은 어땠나요?', say: '낮에는 연기, 밤에는 불빛이 멀리서 잘 보여요.' },
+        promise: { what: '산꼭대기에서 불과 연기를 이어 피워 소식을 전하던 것을 <b>봉수</b>라고 불러요.',
+          tip: '산<b>봉</b>우리에서 피우는 불 → <b>봉</b>수! (한자 뜻과는 다른, 외우기 위한 말놀이예요)',
+          vis: svg(200, 150, bg(200, 150, '#1f2a48') + mountG(100, 148, 2, 'fire', true), 160),
+          q: '산꼭대기에서 불과 연기로 소식을 이어 전하던 것은?', a: ['봉수', '파발'], hint: '산봉우리의 “봉”!' },
+        sum: '옛날에는 편지를 사람이 들고 갔고, 급한 소식은 <b>봉수</b>(낮에는 연기, 밤에는 불)와 <b>파발</b>(말 타고 달리기)로 전했어요.' },
+      { title: '옛날과 오늘, 하는 일이 같은 짝', scenes: [6, 7], activity: 2, types: ['pair', 'lifeq'],
+        why: { q: '가마와 자동차는 생김새가 전혀 다른데 왜 짝일까요?',
+          a: ['둘 다 사람을 태워 옮겨 주니까', '둘 다 바퀴가 달려 있으니까', '둘 다 나무로 만들었으니까'],
+          hint: '가마에 바퀴가 있었나요? 둘이 하는 일을 떠올려요.', say: '생김새는 달라도 하는 일이 같으면 짝이에요.' },
+        promise: { what: '소식이나 생각을 전해 주는 것을 <b>통신수단</b>이라고 불러요. (사람·물건을 옮기면 교통수단)',
+          tip: '통<b>신</b>의 “신”은 <b>신</b>호의 “신”! 신호(소식)가 오가면 <b>통신</b>, 몸과 짐이 오가면 <b>교통</b>.',
+          q: '할머니와 영상 통화를 하는 휴대 전화는 무엇일까요?', a: ['통신수단', '교통수단'], hint: '오가는 것이 몸일까요, 소식일까요?' },
+        sum: '옛날 것과 오늘날 것은 <b>하는 일</b>이 같으면 짝이에요. 소식을 전하는 것은 <b>통신수단</b>이고, 오늘날에는 전화·인터넷으로 소식이 순식간에 닿아요.' },
+      { title: '편리해진 생활과 새로운 문제', scenes: [8, 9], activity: 3, types: ['fix', 'probq'],
+        why: { q: '같은 사람들이 버스를 타면 왜 길이 덜 막힐까요?',
+          a: ['한 대에 여럿이 타서 차 수가 줄어서', '버스가 다른 차보다 길을 넓게 써서', '버스는 언제나 가장 빨리 달려서'],
+          hint: '40명이 갈 때 자동차는 몇 대, 버스는 몇 대였나요?', say: '버스 한 대에 여러 사람이 타면 길 위의 차가 줄어요.' },
+        sum: '교통과 통신이 발달해 생활이 편리해졌지만 <b>길 막힘, 매연, 휴대 전화를 너무 오래 보기</b> 같은 새 문제도 생겼어요. 버스·지하철 타기, 걷기, 쓰는 시간 정하기로 줄여요.' }
+    ],
+    scenes, activities, make,
+    practice: ['trans', 'transq', 'beacon', 'oldmsg', 'pair', 'lifeq', 'fix', 'probq', 'trans', 'beacon', 'pair', 'fix'],
+    test: ['trans', 'transq', 'beacon', 'oldmsg', 'pair', 'lifeq', 'fix', 'probq', 'pair', 'fix'],
+    typeNames: {
+      trans: '옛날·오늘날 탈것과 움직이는 힘', transq: '교통수단의 변화', beacon: '봉수: 낮엔 연기, 밤엔 불', oldmsg: '옛날의 통신(편지·봉수·파발)',
+      pair: '하는 일이 같은 옛날·오늘날 짝', lifeq: '달라진 생활과 오늘날 통신', fix: '새로 생긴 문제와 해결 방법', probq: '교통·통신 발달로 생긴 문제'
+    }
+  };
+})();
+
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || 'k';   // 아이는 프로필 저장소로 나뉘므로 기록 줄의 아이는 늘 'k'
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  // 이름 자리에 학년이 올 때("4학년")는 "4학년 수학", 이름이면 "○○이의 수학"
+  // 학년으로 보일 때는 프로필 학년이 아니라 그 단원의 학년을 쓴다(다른 학년 단원을 열었을 때). 모든 학년이 함께 쓰는 단원은 과목만.
+  const ug = (/^g([3-6])_/.exec(L.id || '') || [])[1];
+  const own = /학년$/.test(L.child) ? (L.review ? L.child + ' ' : ug ? ug + '학년 ' : '') : L.child + '의 ';
+  Voice.mix = L.subject === '영어';   // 영어 단원: 읽어 주기가 글 속 영어를 영어 목소리로 읽는다
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><a class="home" href="index.html" title="첫 화면으로" aria-label="첫 화면으로">🏠</a>` +
+    `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  // 아래에 붙은 단추 줄(.btns)에 가리지 않게: el 의 아래 끝이 단추 줄 위로 오도록 살짝 내린다.
+  // keep(방금 만진 것)은 화면 위로 사라지지 않게 한다
+  function reveal(el, keep) {
+    if (!el || !el.isConnected) return;
+    let lim = innerHeight;
+    main.querySelectorAll('.btns:not(:empty)').forEach(b => {
+      const r = b.getBoundingClientRect();
+      if (r.bottom >= innerHeight - 2 && r.top < lim) lim = r.top + 18;   // 위쪽 18px 은 흐려지는 띠라 가려도 된다
+    });
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= lim || r.top > innerHeight + 300) return;
+    const k = keep && keep.isConnected ? keep : el;
+    const dy = Math.min(r.bottom - lim + 12, k.getBoundingClientRect().top - 12);
+    if (dy > 4) window.scrollBy({ top: dy, behavior: 'smooth' });
+  }
+  // 활동에서 아이가 만진 뒤 바뀐 글·그림이 단추 줄 뒤에 있으면 보이게 내려 준다 (단원마다 따로 만들지 않아도 된다)
+  function watchReveal(box) {
+    if (!window.MutationObserver) return;
+    let armed = 0, target = null, changed = [], t = 0;
+    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
+    new MutationObserver(ms => {
+      if (!armed || Date.now() - armed > 1500) return;
+      ms.forEach(m => { const n = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (n) changed.push(n); });
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!box.isConnected) return;
+        let low = null, lb = -1;
+        changed.forEach(n => {
+          const el = n.ownerSVGElement || n;
+          if (!el.isConnected || el === box) return;
+          const r = el.getBoundingClientRect();
+          if (!r.height || r.height > innerHeight * 0.6) return;   // 통째로 다시 그린 큰 틀은 빼고, 바뀐 작은 것만
+          if (r.bottom > lb) { lb = r.bottom; low = el; }
+        });
+        armed = 0; changed = [];
+        if (low) reveal(low, target);
+      }, 200);
+    }).observe(box, { childList: true, subtree: true, characterData: true });
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (sc.check) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 잠깐 퀴즈를 풀면 다음으로 갈 수 있어요.</p>');
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    if (canSpeak) $('#tts').onclick = () => speak(sc.speak || sc.say);   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+            setTimeout(() => reveal($('#ckfb')), 30);
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+            setTimeout(() => reveal($('#ckfb')), 30);
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul></div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
+    const lis = main.querySelectorAll('.missions li');
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    watchReveal($('#play'));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  // 개념 길잡이가 한 줄에 다 들어가지 않으면 지금 개념만 이름을 보인다
+  function fitStrip() {
+    const cs = main.querySelector('.cstrip');
+    if (!cs) return;
+    cs.classList.remove('tight');
+    if (cs.scrollWidth > cs.clientWidth + 1) cs.classList.add('tight');
+  }
+  window.addEventListener('resize', fitStrip);
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}${i < S.cdone ? ' done' : ''}"${i > S.cdone ? ' disabled' : ''} title="${String(x.title).replace(/<[^>]+>/g, '').replace(/"/g, '')}">` +
+      `<span class="n">${i < S.cdone ? '✓' : i + 1}</span><span class="t">${x.title}</span></button>`).join('')}</div>`;
+    const bind = () => { main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; }); fitStrip(); };
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : d.kind === 'fact'   // 정한 것이 아니라 외워 둘 사실(연도, 자리, 순서): 머리말만 다르다
+          ? `<div class="tagl">📌 외워 둘 사실이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">이유를 찾기보다 <b>외워 두면</b> 좋은 사실이에요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, <b>외워 두면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && !isWhy ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      if (hasQ) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 위에서 하나를 골라 봐요. 맞히면 다음으로 갈 수 있어요.</p>');
+      let tries = 0;
+      if ($('#tts')) $('#tts').onclick = () => speak(d.what + '. ' + d.tip);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+            setTimeout(() => reveal($('#wfb')), 30);
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+            setTimeout(() => reveal($('#wfb')), 30);
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why, msg);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        setTimeout(() => reveal(fb), 30);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+      setTimeout(() => reveal(fb), 30);
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+    // 종이 연습지: 고르는 문제 유형이 둘 이상인 단원만
+    if (sheetTypes().length >= 2) {
+      main.querySelector('.card').insertAdjacentHTML('beforeend', '<p class="center" style="margin:18px 0 0"><button class="ghost small" id="pr">🖨 종이 연습지 만들기</button></p>' +
+        '<p class="center" style="font-size:15px;color:#998;margin:4px 0 0">고르는 문제로 12문제를 새로 만들어요. 정답은 마지막 장에 있어요.</p>');
+      $('#pr').onclick = printSheet;
+    }
+  }
+
+  // 종이로도 연습 (부모의 손글씨 숙제용): 고르는 문제만 모아 인쇄할 수 있는 새 창을 연다. 끌기 같은 직접 하는 문제는 넣지 않는다
+  const isSheetQ = q => q && Array.isArray(q.choices) && q.choices.length > 1 && !q.custom;
+  let sheetT = null;
+  function sheetTypes() {
+    if (sheetT) return sheetT;
+    sheetT = [...new Set([...(L.practice || []), ...(L.test || [])])].filter(t => {
+      for (let k = 0; k < 3; k++) { try { if (!isSheetQ(L.make(t, 2))) return false; } catch (e) { return false; } }
+      return true;
+    });
+    return sheetT;
+  }
+  function printSheet() {
+    const ts = sheetTypes(), qs = [];
+    for (let i = 0; qs.length < 12 && i < 40; i++) {
+      let q = null;
+      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      if (isSheetQ(q)) qs.push(q);
+    }
+    const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
+    const keys = [];
+    const body = qs.map((q, i) => {
+      const cs = q.noShuffle ? q.choices : R.shuffle(q.choices);
+      keys.push(`${i + 1}. ${mark[cs.findIndex(c => c.ok)] || '?'}`);
+      return `<section class="q"><div class="qn">${i + 1}</div><div class="qb"><div class="qp">${q.prompt || ''}</div>` +
+        `${q.visual ? `<div class="qv">${q.visual}</div>` : ''}` +
+        `<ol class="cs">${cs.map((c, k) => `<li><span class="m">${mark[k] || ''}</span><span class="c">${c.html}</span></li>`).join('')}</ol></div></section>`;
+    }).join('');
+    const css = getComputedStyle(document.documentElement);
+    // 단원 화면의 모양(분수 글자, 그림 꾸밈 등)을 그대로 가져가고, 그 위에 연습지 모양을 덮는다
+    const base = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').replace(/<\/style/gi, '');
+    const doc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${L.title} 연습지 ${no}</title><style>${base}</style><style>` +
+      `body{background:#fff}#app{max-width:none;padding:0}` +
+      `:root{--accent:${css.getPropertyValue('--accent')};--soft:${css.getPropertyValue('--soft')}}` +
+      `body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;margin:24px auto;max-width:760px;font-size:17px;line-height:1.6;word-break:keep-all}` +
+      `h1{font-size:24px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--accent);padding-bottom:8px;margin-bottom:14px}` +
+      `.who{font-size:16px;color:#555}.who span{display:inline-block;min-width:110px;border-bottom:1px solid #999;margin-left:4px}` +
+      `.q{display:flex;gap:10px;padding:12px 0;border-bottom:1px dashed #ccc;break-inside:avoid}.qn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}` +
+      `.qb{flex:1;min-width:0}.qp{font-weight:700}.qv{margin:6px 0;text-align:center}.qv svg{max-width:100%;height:auto}` +
+      `.cs{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 22px}.cs li{display:flex;align-items:center;gap:6px}.cs .m{font-size:19px}.cs svg{max-height:110px;width:auto}` +
+      `.ans{break-before:page;page-break-before:always;margin-top:30px}.ans h2{font-size:20px}.ans p{columns:3;font-size:18px}` +
+      `.pbar{margin:0 0 16px}.pbar button{font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:800;cursor:pointer}` +
+      `@media print{.pbar{display:none}body{margin:0}}</style></head><body>` +
+      `<div class="pbar"><button onclick="print()">🖨 인쇄하기</button></div>` +
+      `<div class="top"><div><div style="color:#777;font-size:15px">우리 집 공부방 · 연습지 ${no}</div><h1>${L.title}</h1></div>` +
+      `<div class="who">이름<span></span> 날짜<span></span></div></div>` +
+      `<p style="margin:0 0 6px;color:#555">알맞은 것을 골라 번호에 ○ 해요. 다 풀면 마지막 장에서 맞춰 봐요.</p>` +
+      body + `<div class="ans"><h2>정답 (연습지 ${no})</h2><p>${keys.join('<br>')}</p></div></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { alert('새 창이 막혀 있어요. 브라우저에서 팝업을 허용하면 연습지를 열 수 있어요.'); return; }
+    w.document.open(); w.document.write(doc); w.document.close();
+    log('sheet', { n: qs.length });
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      // 틀린 유형을 그 유형을 가르친 개념으로 묶어, 개념마다 바로 돌아가는 단추를 단다 (약한 개념으로 바로 가기)
+      const weakC = new Map(), loose = [];
+      [...new Set(wrong)].forEach(t => {
+        const ci = C ? C.findIndex(c => c.types.includes(t)) : -1;
+        if (ci < 0) loose.push(t);
+        else weakC.set(ci, (weakC.get(ci) || []).concat(t));
+      });
+      const kinds = [...weakC].sort((a, b) => a[0] - b[0]).map(([ci, ts]) =>
+        `<li class="wk"><button class="ghost small" data-ci="${ci}">📖 ${ci + 1}. ${C[ci].title} 다시 보기</button>` +
+        `<span>${ts.map(t => L.typeNames[t]).join(', ')}</span></li>`).join('') +
+        loose.map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      main.querySelectorAll('[data-ci]').forEach(b => { b.onclick = () => { S.ci = +b.dataset.ci; S.cs = 0; go(0); }; });
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${own}기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns end"><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>

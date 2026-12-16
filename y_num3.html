@@ -1,5 +1,55 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8">
+<html lang="ko"><head>
+<script>
+// 검사할 때는 소리만 끈다. 빌드가 모든 화면의 <head> 맨 앞에 넣는다 (build.py, build_hangul.py 의 write).
+// 끄는 때: Claude 의 검사 브라우저(UA 에 "Claude/"), 헤드리스 크롬, 자동 조종 브라우저, 127.0.0.1 서버, 주소에 ?selftest= 나 ?mute=.
+// 집에서 쓰는 localhost:8765 와 공개 판은 그대로 소리가 난다. 검사 브라우저에서도 소리를 듣고 싶으면 주소에 ?sound=1.
+// 읽어 주기는 실제로 말하지 않고 말하는 데 걸릴 만큼 기다렸다가 끝남 신호(onend)를 보내고,
+// 효과음(WebAudio)·녹음(Audio)은 그대로 재생하되 소리 크기만 0 이라서, 화면 흐름과 검사는 똑같이 돈다.
+(function () {
+  var q = location.search, ua = navigator.userAgent || '';
+  if (/[?&]sound=1(&|$)/.test(q)) return;
+  if (!(/[?&](selftest|mute)=/.test(q) || / Claude\/| HeadlessChrome\//.test(ua) ||
+        location.hostname === '127.0.0.1' || navigator.webdriver)) return;
+  window.__QUIET = true;
+
+  var ss = window.speechSynthesis;
+  if (ss && window.SpeechSynthesisUtterance) {
+    var queue = [], timer = 0;
+    var fire = function (u, type) { var f = u['on' + type]; try { if (f) f.call(u, { type: type, utterance: u }); u.dispatchEvent(new Event(type)); } catch (e) {} };
+    var next = function () {
+      timer = 0;
+      if (!queue.length) return;
+      var u = queue[0];
+      fire(u, 'start');
+      var ms = Math.min(8000, 200 + String(u.text || '').length * 70 / (u.rate || 1));   // 소리 내어 읽는 데 걸릴 만한 시간
+      timer = setTimeout(function () { queue.shift(); fire(u, 'end'); next(); }, ms);
+    };
+    ss.speak = function (u) { queue.push(u); if (!timer) timer = setTimeout(next, 0); };
+    ss.cancel = function () { clearTimeout(timer); timer = 0; var old = queue; queue = []; old.forEach(function (u) { fire(u, 'error'); }); };
+    ss.pause = ss.resume = function () {};
+  }
+
+  ['AudioContext', 'webkitAudioContext'].forEach(function (k) {
+    var A = window[k];
+    if (!A) return;
+    var Q = function (o) {
+      var c = o === undefined ? new A() : new A(o), g = c.createGain();
+      g.gain.value = 0;
+      g.connect(c.destination);
+      Object.defineProperty(c, 'destination', { value: g });
+      return c;
+    };
+    Q.prototype = A.prototype;
+    window[k] = Q;
+  });
+
+  if (window.HTMLMediaElement) {
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
+  }
+})();
+</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>많다·적다·같다 · 유치원 숫자나라 · PAPASTUDY</title>
 <style>
@@ -728,7 +778,7 @@ const Voice = (function () {
 //   장면의 init 이 ctx.wait() 로 ▶ 를 붙잡는 것은 괜찮다(챈트·움직이는 그림). 말이 끝나면 ▶ 가 켜지는 것은 틀이 한다
 window.Kinder = (function () {
   const LANDS = [['숫자', '🔢', '#f08a24'], ['모양', '🔺', '#1f9d8f'], ['시간', '⏰', '#e8705a'], ['한글', '가', '#d1477a'],
-    ['ABC', '🔤', '#2f9a57'], ['세상', '🌍', '#0e8fb3'], ['마음·생활', '💗', '#8a5cc7']];
+    ['ABC', '🔤', '#2f9a57'], ['세상', '🌍', '#0e8fb3'], ['마음·생활', '💗', '#8a5cc7'], ['안전', '🚨', '#d23c3c']];
   const AGES = [[4, '4살'], [5, '5살'], [6, '6~7살']];
   const KINDS = ['pick', 'order', 'match', 'custom'];
   const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
