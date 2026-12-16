@@ -272,7 +272,7 @@ nav button:disabled,.cstrip button:disabled{opacity:1}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
-// 프로필 = { id, grade: 3|4|5|6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
+// 프로필 = { id, grade: 1~6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
 // 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
 // 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
 window.Papa = (function () {
@@ -2320,7 +2320,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   })() : null;
   // 이름 자리에 학년이 올 때("4학년")는 "4학년 수학", 이름이면 "○○이의 수학"
   // 학년으로 보일 때는 프로필 학년이 아니라 그 단원의 학년을 쓴다(다른 학년 단원을 열었을 때). 모든 학년이 함께 쓰는 단원은 과목만.
-  const ug = (/^g([3-6])_/.exec(L.id || '') || [])[1];
+  const ug = (/^g([1-6])_/.exec(L.id || '') || [])[1];
   const own = /학년$/.test(L.child) ? (L.review ? L.child + ' ' : ug ? ug + '학년 ' : '') : L.child + '의 ';
   Voice.mix = L.subject === '영어';   // 영어 단원: 읽어 주기가 글 속 영어를 영어 목소리로 읽는다
   const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
@@ -2454,6 +2454,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   const canSpeak = Voice.can;
   const stopSpeak = Voice.stop;
   const speak = html => Voice.say(html);
+  // 1·2학년 단원(L.young): 글을 아직 잘 못 읽으니 장면·물음·오답 설명을 저절로 읽어 주고, 물음마다 🔊 단추를 단다.
+  // 그림(svg)과 단원 안 <style> 은 읽지 않는다. 검사 중에는 src/quiet.js 가 소리를 끈다.
+  const YOUNG = !!L.young && canSpeak;
+  const plain = html => String(html || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ');
+  const youngSay = html => { if (YOUNG) speak(plain(html)); };
 
   // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
   function viewIntro(o) {
@@ -2480,7 +2485,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
     let ckTries = 0;
     if (sc.init) sc.init($('#vis'));
-    if (canSpeak) $('#tts').onclick = () => speak(sc.speak || sc.say);   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    const scText = (sc.speak || sc.say) + (YOUNG && sc.check ? '\n' + sc.check.q : '');
+    if (canSpeak) $('#tts').onclick = () => speak(plain(scText));   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    youngSay(scText);
     if (sc.init) $('#replay').onclick = () => viewIntro(given);
     if (sc.check) {
       const done = () => S.checked[si];
@@ -2530,11 +2537,14 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       (o.label ? `<div class="count">${o.label}</div>` : '') +
       (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
       `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
-      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul>` +
+      `${YOUNG ? '<div class="center"><button class="ghost small" id="ptts">🔊 할 일 듣기</button></div>' : ''}</div>` +
       `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
       `<button class="big" id="next">${o.nextLabel}</button></div>`;
     if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
     const lis = main.querySelectorAll('.missions li');
+    const playText = A.title + '\n' + ms.map(m => m.text).join('\n');
+    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText); youngSay(playText); }
     main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
     // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
     let touched = false;
@@ -2631,11 +2641,13 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
             `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
             `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
         `<div class="choices" id="wk"></div><div id="wfb"></div>` +
-        `${canSpeak && !isWhy ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `${canSpeak && (!isWhy || YOUNG) ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
         `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
       if (hasQ) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 위에서 하나를 골라 봐요. 맞히면 다음으로 갈 수 있어요.</p>');
       let tries = 0;
-      if ($('#tts')) $('#tts').onclick = () => speak(d.what + '. ' + d.tip);
+      const cardText = isWhy ? d.q : d.what + '. ' + d.tip + (YOUNG && hasQ ? '\n' + d.q : '');
+      if ($('#tts')) $('#tts').onclick = () => speak(plain(cardText));
+      youngSay(cardText);
       $('#next').disabled = hasQ && !done();
       if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
         const b = document.createElement('button');
@@ -2688,9 +2700,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
 
     function lock() {
       locked = true;
@@ -2717,6 +2731,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
         ding();
         finish(tries === 0, two && tries > 0);
+        youngSay(fb.innerHTML);
         setTimeout(() => reveal(fb), 30);
         return;
       }
@@ -2731,6 +2746,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
         finish(false, true);
       }
+      youngSay(fb.innerHTML);
       setTimeout(() => reveal(fb), 30);
     }
 
