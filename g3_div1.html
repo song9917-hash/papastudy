@@ -317,11 +317,43 @@ window.Papa = (function () {
     var p = current();
     if (p) return p;
     if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
+    // 둘러보기: 이 기기에 프로필이 하나도 없는 사람(검색으로 단원 주소에 바로 온 부모)은 단원을 그대로 보여 준다. 기록은 남기지 않는다.
+    // 프로필이 있는데 고르지 않은 경우(집에서 쓰는 형제)는 전처럼 첫 화면에서 고르게 한다.
+    var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
+    if (!list().length && /^(g\d_|k_|y_)/.test(page)) {
+      guestBar();
+      var g = /^g(\d)_/.exec(page);
+      return kind === 'y' ? { id: 'guest', grade: 'y', age: 6, name: '' } : { id: 'guest', grade: g ? +g[1] : 3, name: '' };
+    }
     location.replace('index.html');
     throw new Error('아이를 먼저 골라 주세요');
   }
+  var guestShown = false;
+  function guestBar() {   // 둘러보기 중이라는 띠. 단원 화면 맨 위에 한 번만
+    if (guestShown) return; guestShown = true;
+    var put = function () {
+      var b = document.createElement('div');
+      b.setAttribute('role', 'note');
+      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
+      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      document.body.insertBefore(b, document.body.firstChild);
+    };
+    if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+  }
+  var mem = {};   // 둘러보기의 저장소: 화면을 닫으면 사라진다
+  function memStore() {
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function (k, v) { mem[String(k)] = String(v); },
+      removeItem: function (k) { delete mem[String(k)]; },
+      key: function (i) { return Object.keys(mem)[i] || null; },
+      get length() { return Object.keys(mem).length; },
+      clear: function () { mem = {}; }
+    };
+  }
   function store(p) {
     p = p || current();
+    if (p && p.id === 'guest') return memStore();
     var pre = 'papa:' + (p ? p.id : 'none') + ':';
     var real = function (k) { return GLOBAL[k] ? k : pre + k; };
     var mine = function () {
@@ -1613,6 +1645,17 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const m = t.match(BAD);
     if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
   }
+  // 공통 틀(common.js)이 같은 화면에 함께 띄우는 id. 단원이 같은 id 를 쓰면 $('#next') 같은 찾기가 단원 것을 집어
+  // 다음 단추·잠깐 퀴즈·오답 설명이 조용히 꼬인다. 화면마다 함께 있는 것만 본다(활동의 #nx 는 문제 화면의 #nx 와 만나지 않는다)
+  const HEAD = 'app stars snd auto rec warn steps main modal cls'.split(' ');
+  const TAKEN = { 장면: HEAD.concat('vis tts replay ck ckfb prev next'.split(' ')), 활동: HEAD.concat('play ptts prev next'.split(' ')),
+    문제: HEAD.concat('qh qtts ans fb qb nx rl'.split(' ')) };
+  const told = new Set();
+  function ids(host, what, frame) {
+    const hit = [...new Set([...host.querySelectorAll('[id]')].filter(e => e !== frame && TAKEN[what].includes(e.id)).map(e => '#' + e.id))];
+    const msg = `${what}: 공통 틀의 id 와 겹침 (${hit.join(', ')}) → 단원 안 id 에는 단원 접두사를 붙여요 (예: n9-ok)`;
+    if (hit.length && !told.has(where + msg)) { told.add(where + msg); note(msg); }
+  }
   async function guard(what, fn) {
     where = what;
     try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
@@ -1628,6 +1671,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       if (sc.init) sc.init(host.querySelector('#vis'));
       await wait(sc.init ? 120 : 0);
       scan(host, '장면');
+      ids(host, '장면', host.querySelector('#vis'));
       if (!sc.say) note('say 가 비어 있음');
       if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
       host.remove();
@@ -1643,6 +1687,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       A.play(host.querySelector('#play'), s => { st = s; });
       await wait(150);
       scan(host, '활동');
+      ids(host, '활동', host.querySelector('#play'));
       (A.missions || []).forEach((m, j) => {
         if (!m.text) note(`미션 ${j + 1} 글이 없음`);
         if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
@@ -1672,6 +1717,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
           (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
         }
         scan(host, '문제');
+        ids(host, '문제', ans);
         host.remove();
         counts.questions++;
         if (n % 5 === 4) await wait(0);
@@ -1756,7 +1802,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   app.innerHTML =
     `<header><a class="home" href="index.html" title="첫 화면으로" aria-label="첫 화면으로">🏠</a>` +
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
-    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
     `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
@@ -1871,7 +1917,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   // 그림(svg)과 단원 안 <style> 은 읽지 않는다. 검사 중에는 src/quiet.js 가 소리를 끈다.
   const YOUNG = !!L.young && canSpeak;
   const plain = html => String(html || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ');
-  const youngSay = html => { if (YOUNG) speak(plain(html)); };
+  // 저절로 읽기는 머리의 🗣️/🤫 단추로 끄고 켠다. 아이(프로필)마다 기억한다(jayul_young 은 프로필 저장소에 들어간다). now: 🔊 단추로 부를 때
+  let autoOn = true;
+  try { autoOn = localStorage.getItem('jayul_young') !== 'off'; } catch (e) {}
+  const youngSay = (html, now) => { if (YOUNG && (now || autoOn)) speak(plain(html)); };
 
   // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
   function viewIntro(o) {
@@ -1957,7 +2006,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
     const lis = main.querySelectorAll('.missions li');
     const playText = A.title + '\n' + ms.map(m => m.text).join('\n');
-    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText); youngSay(playText); }
+    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText, 1); youngSay(playText); }
     main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
     // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
     let touched = false;
@@ -2117,7 +2166,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
-    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt, 1); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
 
     function lock() {
       locked = true;
@@ -2372,6 +2421,18 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     if (soundOn) ding();
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (YOUNG) {
+    // 좁은 화면에서는 글을 숨기고 그림 글자만(머리의 단원 제목이 찌그러지지 않게)
+    const ab = $('#auto'), show = () => { ab.innerHTML = autoOn ? '🗣️<span class="al"> 읽어 줘요</span>' : '🤫<span class="al"> 조용히</span>'; ab.setAttribute('aria-pressed', autoOn); ab.setAttribute('aria-label', autoOn ? '저절로 읽어 주기 켜짐' : '저절로 읽어 주기 꺼짐'); };
+    document.head.insertAdjacentHTML('beforeend', '<style>@media (max-width:560px){#auto .al{display:none}}</style>');
+    ab.hidden = false; show();
+    ab.onclick = () => {
+      autoOn = !autoOn;
+      try { localStorage.setItem('jayul_young', autoOn ? 'on' : 'off'); } catch (e) {}
+      if (!autoOn) stopSpeak();
+      show();
+    };
+  }
   if (L.review) $('#stars').hidden = true; else showStars();
   // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
   const jump = /[#&]c=(\d+)/.exec(location.hash || '');

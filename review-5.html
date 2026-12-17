@@ -317,11 +317,43 @@ window.Papa = (function () {
     var p = current();
     if (p) return p;
     if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
+    // 둘러보기: 이 기기에 프로필이 하나도 없는 사람(검색으로 단원 주소에 바로 온 부모)은 단원을 그대로 보여 준다. 기록은 남기지 않는다.
+    // 프로필이 있는데 고르지 않은 경우(집에서 쓰는 형제)는 전처럼 첫 화면에서 고르게 한다.
+    var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
+    if (!list().length && /^(g\d_|k_|y_)/.test(page)) {
+      guestBar();
+      var g = /^g(\d)_/.exec(page);
+      return kind === 'y' ? { id: 'guest', grade: 'y', age: 6, name: '' } : { id: 'guest', grade: g ? +g[1] : 3, name: '' };
+    }
     location.replace('index.html');
     throw new Error('아이를 먼저 골라 주세요');
   }
+  var guestShown = false;
+  function guestBar() {   // 둘러보기 중이라는 띠. 단원 화면 맨 위에 한 번만
+    if (guestShown) return; guestShown = true;
+    var put = function () {
+      var b = document.createElement('div');
+      b.setAttribute('role', 'note');
+      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
+      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      document.body.insertBefore(b, document.body.firstChild);
+    };
+    if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+  }
+  var mem = {};   // 둘러보기의 저장소: 화면을 닫으면 사라진다
+  function memStore() {
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function (k, v) { mem[String(k)] = String(v); },
+      removeItem: function (k) { delete mem[String(k)]; },
+      key: function (i) { return Object.keys(mem)[i] || null; },
+      get length() { return Object.keys(mem).length; },
+      clear: function () { mem = {}; }
+    };
+  }
   function store(p) {
     p = p || current();
+    if (p && p.id === 'guest') return memStore();
     var pre = 'papa:' + (p ? p.id : 'none') + ':';
     var real = function (k) { return GLOBAL[k] ? k : pre + k; };
     var mine = function () {
@@ -21999,7 +22031,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
     return svg(W, H, s + T(14, 26, `속력: 시속 ${o.v} km${o.wet ? ' · 비 오는 날' : ''}`, 16, '#445', 'start'));
   }
   function playBrake(el, update) {
-    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>속력:</span><button data-v="30" class="on">시속 30 km</button><button data-v="50">시속 50 km</button><button data-v="70">시속 70 km</button><button data-a="wet">🌧 비 오는 날</button><button data-a="go">▶ 출발</button></div><div class="sx-row"><div id="bk"></div></div><p class="tip">공이 굴러 나오면 운전하는 곰 아저씨가 노란 선에서 브레이크를 밟아요. 거리는 가상 실험의 어림값이에요.</p><div class="sx-box" id="rec"></div>';
+    el.innerHTML = STYLE + '<div id="pp"></div><div class="sx-btns"><span>속력:</span><button data-v="30" class="on">시속 30 km</button><button data-v="50">시속 50 km</button><button data-v="70">시속 70 km</button><button data-a="wet">🌧 비 오는 날</button><button data-a="go">▶ 출발</button></div><div class="sx-row"><div id="bk"></div></div><p class="tip">공이 굴러 나오면 운전하는 곰 아저씨가 노란 선에서 브레이크를 밟아요. 거리는 가상 실험의 어림값이에요.</p><div class="sx-box" id="s54-rec"></div>';
     const fx = cheer(el), bk = $('#bk', el), S = { safe: false, fast: false, wet: false }, rec = {};
     const pr = predict($('#pp', el), '속력이 빨라지면, 브레이크를 밟고 나서 멈출 때까지 가는 거리는?', ['더 길어져요', '더 짧아져요', '똑같아요']);
     let v = 30, wet = false, busy = false, st = { x: -12, v, wet };
@@ -22015,7 +22047,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
       busy = false; if (!el.isConnected) return;
       st = { x: d, v, wet, ball: 1, stopped: true }; draw();
       rec[(wet ? '비 오는 날 ' : '') + '시속 ' + v + ' km'] = d;
-      $('#rec', el).innerHTML = Object.keys(rec).map(k => `${k} → <b>${rec[k]} m</b>`).join(' &nbsp;|&nbsp; ');
+      $('#s54-rec', el).innerHTML = Object.keys(rec).map(k => `${k} → <b>${rec[k]} m</b>`).join(' &nbsp;|&nbsp; ');
       fx.innerHTML = d < 20 ? `${d} m를 더 가서 횡단보도 <b>앞에서</b> 멈췄어요. 휴, 다행이에요!` : `${d} m나 더 가서 횡단보도를 <b>지나서야</b> 멈췄어요. 병아리가 깜짝 놀랐어요!`;
       if (v === 30 && d < 20) S.safe = true;
       if (v > 30) { S.fast = true; pr.reveal(0, '속력이 클수록 멈출 때까지 훨씬 더 멀리 가요.'); }
@@ -65338,7 +65370,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=30 | label=상식 ③ | sub=자석은 왜 붙을까
+//@ grade=공통 | subject=상식 | order=30 | label=상식 ③ | sub=자석은 왜 붙을까 | min=2
 // 상식 ③ 자석은 왜 붙을까
 (function () {
   const C = window.CHILD;
@@ -66933,7 +66965,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=50 | label=상식 ⑤ | sub=그림자와 거울
+//@ grade=공통 | subject=상식 | order=50 | label=상식 ⑤ | sub=그림자와 거울 | min=2
 // 상식 ⑤ 그림자와 거울
 (function () {
   const C = window.CHILD;
@@ -67656,7 +67688,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=60 | label=상식 ⑥ | sub=소리는 어떻게 들릴까
+//@ grade=공통 | subject=상식 | order=60 | label=상식 ⑥ | sub=소리는 어떻게 들릴까 | min=2
 // 상식 ⑥ 소리는 어떻게 들릴까
 // 떨림 → 소리, 세기(떨림의 크기), 높낮이(떨림의 빠르기: 줄 길이·굵기, 막대 길이), 전달(공기·물·고체, 우주에서는 안 됨), 소음 줄이기
 (function () {
@@ -68263,7 +68295,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=70 | label=상식 ⑦ | sub=동물과 식물의 한살이
+//@ grade=공통 | subject=상식 | order=70 | label=상식 ⑦ | sub=동물과 식물의 한살이 | min=2
 // 상식 ⑦ 동물과 식물의 한살이
 // 배추흰나비(알-애벌레-번데기-어른벌레, 완전탈바꿈), 번데기 없는 곤충(잠자리·메뚜기, 불완전탈바꿈), 개구리(알-올챙이-뒷다리-앞다리-개구리),
 // 강낭콩(씨-뿌리-떡잎-본잎-꽃-꼬투리 속 씨), 동물마다 다른 한살이(닮은 새끼, 많이 다른 새끼, 알과 새끼)
@@ -70932,7 +70964,7 @@ window.LESSON = (function () {
   app.innerHTML =
     `<header><a class="home" href="index.html" title="첫 화면으로" aria-label="첫 화면으로">🏠</a>` +
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
-    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
     `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
@@ -71047,7 +71079,10 @@ window.LESSON = (function () {
   // 그림(svg)과 단원 안 <style> 은 읽지 않는다. 검사 중에는 src/quiet.js 가 소리를 끈다.
   const YOUNG = !!L.young && canSpeak;
   const plain = html => String(html || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ');
-  const youngSay = html => { if (YOUNG) speak(plain(html)); };
+  // 저절로 읽기는 머리의 🗣️/🤫 단추로 끄고 켠다. 아이(프로필)마다 기억한다(jayul_young 은 프로필 저장소에 들어간다). now: 🔊 단추로 부를 때
+  let autoOn = true;
+  try { autoOn = localStorage.getItem('jayul_young') !== 'off'; } catch (e) {}
+  const youngSay = (html, now) => { if (YOUNG && (now || autoOn)) speak(plain(html)); };
 
   // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
   function viewIntro(o) {
@@ -71133,7 +71168,7 @@ window.LESSON = (function () {
     if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
     const lis = main.querySelectorAll('.missions li');
     const playText = A.title + '\n' + ms.map(m => m.text).join('\n');
-    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText); youngSay(playText); }
+    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText, 1); youngSay(playText); }
     main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
     // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
     let touched = false;
@@ -71293,7 +71328,7 @@ window.LESSON = (function () {
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
-    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
+    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt, 1); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
 
     function lock() {
       locked = true;
@@ -71548,6 +71583,18 @@ window.LESSON = (function () {
     if (soundOn) ding();
   };
   $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (YOUNG) {
+    // 좁은 화면에서는 글을 숨기고 그림 글자만(머리의 단원 제목이 찌그러지지 않게)
+    const ab = $('#auto'), show = () => { ab.innerHTML = autoOn ? '🗣️<span class="al"> 읽어 줘요</span>' : '🤫<span class="al"> 조용히</span>'; ab.setAttribute('aria-pressed', autoOn); ab.setAttribute('aria-label', autoOn ? '저절로 읽어 주기 켜짐' : '저절로 읽어 주기 꺼짐'); };
+    document.head.insertAdjacentHTML('beforeend', '<style>@media (max-width:560px){#auto .al{display:none}}</style>');
+    ab.hidden = false; show();
+    ab.onclick = () => {
+      autoOn = !autoOn;
+      try { localStorage.setItem('jayul_young', autoOn ? 'on' : 'off'); } catch (e) {}
+      if (!autoOn) stopSpeak();
+      show();
+    };
+  }
   if (L.review) $('#stars').hidden = true; else showStars();
   // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
   const jump = /[#&]c=(\d+)/.exec(location.hash || '');
