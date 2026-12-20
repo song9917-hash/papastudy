@@ -578,7 +578,155 @@ const Voice = (function () {
   return api;
 })();
 
-//@ grade=유치원 | subject=시간 | order=50 | label=몇 시 30분 | sub=긴바늘이 반 바퀴, 짧은바늘은 지나온 숫자 | area=시계
+// 시계와 자 그림 (window.ClockRuler). 단원 머리말에 `lib=clockruler` 를 적어 쓴다.
+// 약속: 짧은바늘(시)은 빨강, 긴바늘(분)은 파랑, 초바늘은 초록(3학년). 시계판·눈금·숫자 색과 크기, 자의 1 cm 간격(CM px)은 모든 단원이 같다.
+// 시계는 viewBox 0 0 240 240(가운데 120,120)에 그린다. 바늘을 움직이는 법은 두 가지:
+//   ① 기본: 바늘이 <line data-h="h|m"> 이고 setHands 가 끝점을 다시 놓는다(깜빡이지 않게).
+//   ② rot: true: 바늘이 <g data-h> 안의 세로 막대이고 setHands 가 CSS rotate 로 돌린다(부드럽게 돌릴 때. 유치원 시계).
+(function () {
+  const C = 120, R = 108, NUM_R = 76;
+  const COLOR = { hour: '#e0533d', min: '#2f6fd0', sec: '#2e9e5b', ink: '#5a4632', num: '#2b2b2b', wedge: '#ffe0b8', hi: '#e0533d', ruler: '#fff6d8', rulerLine: '#d9b85c' };
+  const HAND = { h: { len: 56, w: 10, big: 13 }, m: { len: 88, w: 6, big: 7 }, s: { len: 98, w: 2.5, big: 3, tail: 20 } };
+  const TAIL = 12;
+  const CM = 30;   // 화면 속 자의 1 cm (px). 1·2학년과 유치원 단원이 모두 이 간격을 쓴다
+  const fx = v => Math.round(v * 10) / 10;
+  const pt = (a, r) => [fx(C + r * Math.sin(a * Math.PI / 180)), fx(C - r * Math.cos(a * Math.PI / 180))];
+  // 바늘 각도(도). 나머지를 하지 않아 12를 지나도 이어진다(부드럽게 돌릴 때 거꾸로 돌지 않게). s: 초(3학년)
+  const angles = (h, m, s) => { s = s || 0; return { h: h * 30 + m / 2 + s / 120, m: m * 6 + s / 10, s: s * 6 }; };
+
+  // 시계판: 테두리, 60 눈금, (바늘 아래에 둘) 숫자
+  // o.nums: false 면 숫자 없이, 'few' 면 3·6·9·12만. o.num(k, x, y): 숫자 하나를 직접 그릴 때(빛내기 등)
+  // o.outer: 바깥에 분 숫자(0, 5, 10 …) 띠
+  function dial(o) {
+    o = o || {};
+    let g = `<circle cx="${C}" cy="${C}" r="${R}" fill="#fff" stroke="${COLOR.ink}" stroke-width="7"/>`;
+    if (o.wedge && o.wedge[1] > o.wedge[0]) {
+      const a1 = o.wedge[0] * 6, a2 = Math.min(o.wedge[1] * 6, a1 + 359.9), [x1, y1] = pt(a1, R - 5), [x2, y2] = pt(a2, R - 5);
+      g += `<path data-w="1" d="M${C} ${C} L${x1} ${y1} A${R - 5} ${R - 5} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${o.wcol || COLOR.wedge}"/>`;
+    }
+    if (o.under) g += o.under;
+    for (let i = 0; i < 60; i++) {
+      const [x1, y1] = pt(i * 6, R - 4), [x2, y2] = pt(i * 6, R - (i % 5 ? 10 : 17));
+      g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COLOR.ink}" stroke-width="${i % 5 ? 1.5 : 3.5}"/>`;
+    }
+    g += numbers(o)[0];
+    if (o.outer) for (let i = 0; i < 12; i++) {
+      const [x, y] = pt(i * 30, R + 15);
+      g += `<text x="${x}" y="${fx(y + 1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="900" fill="${COLOR.min}">${i * 5}</text>`;
+    }
+    return g;
+  }
+
+  // 숫자 1~12: [바늘 아래, 바늘 위]. 숫자는 바늘 위에 흰 테를 둘러 그려 바늘이 지나가도 가려지지 않는다.
+  // o.num(k, x, y) 가 문자열을 돌려주면 바늘 아래에, [아래, 위] 를 돌려주면 나눠 그린다(빛내는 동그라미는 아래, 글자는 위)
+  function numbers(o) {
+    let lo = '', hi = '';
+    if (o.nums !== false) for (let k = 1; k <= 12; k++) {
+      if (o.nums === 'few' && k % 3) continue;
+      const [x, y] = pt(k * 30, NUM_R), r = o.num ? o.num(k, x, y) : ['', `<text x="${x}" y="${fx(y + 1)}" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="900" fill="${COLOR.num}" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${k}</text>`];
+      if (Array.isArray(r)) { lo += r[0]; hi += r[1]; } else lo += r;
+    }
+    return [lo, hi];
+  }
+
+  // 바늘 하나. k: 'h' | 'm'. o.hi: 굵게(강조), o.big: 유치원용 굵은 바늘, o.rot: CSS 로 돌리는 바늘, o.cls: 바늘 묶음 class
+  function hand(k, a, o) {
+    o = o || {};
+    const H = HAND[k], w = o.hi ? H.w + 2 : o.big ? H.big : H.w, col = COLOR[{ h: 'hour', m: 'min', s: 'sec' }[k]];
+    if (o.rot) {
+      return `<g data-h="${k}" class="${o.cls || ''}" style="transform-origin:${C}px ${C}px;transform:rotate(${fx(a)}deg)">` +
+        `<line x1="${C}" y1="${C + TAIL}" x2="${C}" y2="${C - H.len}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>${o.extra || ''}</g>`;
+    }
+    const [x, y] = pt(a, H.len), [tx, ty] = pt(a + 180, H.tail || TAIL);
+    return `<line data-h="${k}" x1="${tx}" y1="${ty}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+  }
+
+  // 긴바늘 손잡이(끌 수 있다는 표시). 기본은 긴바늘 끝 바로 바깥(숫자를 가리지 않게). o.grabR: 손잡이 자리(가운데에서), o.grabSize: 동그라미 반지름
+  const knobR = o => o.grabR || 98;
+  // o.grab === 's' 면 초바늘 손잡이(초바늘 끝, 초록)
+  const knobAt = (a, o) => { const k = o.grab === 's' ? 's' : 'm', r = k === 's' ? HAND.s.len : knobR(o), [x, y] = pt(a, r); return `<circle data-knob="${k}" data-r="${r}" cx="${x}" cy="${y}" r="${o.grabSize || 11}" fill="${k === 's' ? COLOR.sec : COLOR.min}" stroke="#fff" stroke-width="3" style="cursor:grab"/>`; };
+  const knobUp = o => (knobR(o) > HAND.m.len ? `<line x1="${C}" y1="${C - HAND.m.len}" x2="${C}" y2="${C - knobR(o)}" stroke="${COLOR.min}" stroke-width="${o.big ? HAND.m.big : HAND.m.w}" stroke-linecap="round"/>` : '') +
+    `<circle data-knob="1" cx="${C}" cy="${C - knobR(o)}" r="${o.grabSize || 11}" fill="${COLOR.min}" stroke="#fff" stroke-width="3"/>`;
+
+  // 시계 전체 SVG. h: 시(0~12, 소수도 됨), m: 분.
+  // o: { size, id, cls, label(읽어 줄 이름. 없으면 aria-hidden), attrs(svg 에 붙일 속성 문자열),
+  //      nums, num, outer, wedge:[분1, 분2], wcol, under(바늘 아래 그림), over(바늘 위 그림),
+  //      noHour, noMin, hi: 'h'|'m', big, rot, hcls, mcls, grab(true|'m'|'s'), grabR, grabSize,
+  //      s: 초, sec: 초바늘 보이기 }
+  function clock(h, m, o) {
+    o = o || {};
+    const a = angles(h, m || 0, o.s), size = o.size || 240, pad = o.outer ? 26 : 4;
+    let g = dial(o);
+    if (!o.noHour) g += hand('h', a.h, { hi: o.hi === 'h', big: o.big, rot: o.rot, cls: o.hcls });
+    if (!o.noMin) g += hand('m', a.m, { hi: o.hi === 'm', big: o.big, rot: o.rot, cls: o.mcls, extra: o.rot && o.grab ? knobUp(o) : '' });
+    if (o.sec) g += hand('s', a.s, {});
+    if (o.grab && !o.rot && (o.grab === 's' ? o.sec : !o.noMin)) g += knobAt(o.grab === 's' ? a.s : a.m, o);
+    g += numbers(o)[1];
+    if (o.over) g += o.over;
+    g += `<circle cx="${C}" cy="${C}" r="8" fill="${COLOR.num}"/>`;
+    const lab = o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"';
+    return `<svg ${o.id ? `id="${o.id}" ` : ''}class="cr-clock ${o.cls || ''}" ${o.size === 0 ? '' : `width="${size}" height="${size}" `}viewBox="${-pad} ${-pad} ${2 * C + pad * 2} ${2 * C + pad * 2}" ${lab} ${o.attrs || ''}>${g}</svg>`;
+  }
+
+  // 바늘만 다시 놓기. opt: true 면 rot 바늘을 부드럽게 돌린다. { smooth, s(초) } 로도 준다
+  function setHands(svg, h, m, opt) {
+    const o = opt && typeof opt === 'object' ? opt : { smooth: opt }, smooth = o.smooth, a = angles(h, m || 0, o.s);
+    svg.querySelectorAll('[data-h]').forEach(l => {
+      const k = l.dataset.h;
+      if (l.tagName.toLowerCase() === 'g') { l.style.transition = smooth ? 'transform .45s ease-out' : 'none'; l.style.transform = `rotate(${fx(a[k])}deg)`; return; }
+      const [x, y] = pt(a[k], HAND[k].len), [tx, ty] = pt(a[k] + 180, HAND[k].tail || TAIL);
+      l.setAttribute('x1', tx); l.setAttribute('y1', ty); l.setAttribute('x2', x); l.setAttribute('y2', y);
+    });
+    const kn = svg.querySelector('[data-knob]');
+    if (kn && !kn.closest('g[data-h]')) { const [x, y] = pt(a[kn.dataset.knob === 's' ? 's' : 'm'], +kn.dataset.r || HAND.m.len); kn.setAttribute('cx', x); kn.setAttribute('cy', y); }
+  }
+  // 색칠한 부채꼴만 다시 그리기 (dial 의 wedge 와 같은 모양)
+  function wedgePath(m1, m2) {
+    if (!(m2 > m1)) return '';
+    const a1 = m1 * 6, a2 = Math.min(m2 * 6, a1 + 359.9), [x1, y1] = pt(a1, R - 5), [x2, y2] = pt(a2, R - 5);
+    return `M${C} ${C} L${x1} ${y1} A${R - 5} ${R - 5} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
+  }
+
+  // 자: 0 ~ cm. SVG 안에 넣을 조각을 돌려준다.
+  // o: { x: 0 눈금 자리(기본 20), y, px: 1 cm 간격(기본 CM. mm 를 읽는 3학년은 더 크게), hi: [강조할 눈금],
+  //      half: 0.5 cm 눈금(기본 있음), mm: mm 눈금, h: 높이(기본 44), fs: 숫자 크기(기본 14) }
+  function ruler(cm, o) {
+    o = o || {};
+    const x0 = o.x != null ? o.x : 20, y = o.y || 0, k = o.px || CM, H = o.h || 44, hi = o.hi || [], fs = o.fs || 14;
+    const L = o.mm ? { cm: .42, half: .3, mm: .2 } : { cm: .36, half: .2 };
+    let s = `<rect x="${fx(x0 - 14)}" y="${y}" width="${fx(cm * k + 28)}" height="${H}" rx="6" fill="${COLOR.ruler}" stroke="${COLOR.rulerLine}" stroke-width="2"/>`;
+    for (let i = 0; i <= cm; i++) {
+      const x = fx(x0 + i * k), on = hi.includes(i);
+      s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${fx(y + H * L.cm)}" stroke="${on ? COLOR.hi : COLOR.ink}" stroke-width="${on ? 3 : 2}"/>`;
+      s += `<text x="${x}" y="${fx(y + H * 0.82)}" font-size="${on ? fs + 3 : fs}" font-weight="${on ? 900 : 700}" fill="${on ? COLOR.hi : COLOR.ink}" text-anchor="middle">${i}</text>`;
+      if (i === cm) break;
+      if (o.mm) for (let j = 1; j < 10; j++) if (j !== 5 || o.half === false) s += `<line x1="${fx(x + j * k / 10)}" y1="${y}" x2="${fx(x + j * k / 10)}" y2="${fx(y + H * L.mm)}" stroke="${COLOR.ink}" stroke-width="1.2"/>`;
+      if (o.half !== false) s += `<line x1="${fx(x + k / 2)}" y1="${y}" x2="${fx(x + k / 2)}" y2="${fx(y + H * L.half)}" stroke="${o.mm ? COLOR.ink : '#b39b6a'}" stroke-width="${o.mm ? 1.2 : 1}"/>`;
+    }
+    return s;
+  }
+  // 자 그림의 너비 (양쪽 여백 포함)
+  const rulerW = (cm, o) => { o = o || {}; return (o.x != null ? o.x : 20) * 2 + cm * (o.px || CM); };
+
+  // 줄자: 0 ~ max cm 를 1 cm = k px 로 줄여 그린다(m 단위). upto: 풀린 길이.
+  // opt: { step: 눈금 간격 cm(기본 10), all: 모든 눈금에 수, x: 0 자리(기본 16) }. 100 cm(1 m)마다 빨간 큰 눈금
+  function tape(max, k, upto, y, opt) {
+    opt = opt || {};
+    const x0 = opt.x != null ? opt.x : 16;
+    let h = `<rect x="${x0}" y="${y}" width="${fx(upto * k)}" height="34" fill="#f7d046" stroke="#c99a1a" stroke-width="1.5"/>`;
+    for (let c = 0; c <= Math.min(max, upto); c += (opt.step || 10)) {
+      const x = fx(x0 + c * k), big = c % 100 === 0, mid = c % 50 === 0;
+      h += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + (big ? 22 : mid ? 16 : 9)}" stroke="${big ? COLOR.hi : COLOR.ink}" stroke-width="${big ? 3 : 1.5}"/>`;
+      if (mid || opt.all) h += `<text x="${x}" y="${y + 31}" font-size="${big ? 13 : 11}" font-weight="900" fill="${big ? COLOR.hi : COLOR.ink}" text-anchor="middle">${c}</text>`;
+    }
+    h += `<rect x="${x0 - 14}" y="${y - 6}" width="16" height="46" rx="5" fill="${COLOR.hi}"/>`;
+    return h;
+  }
+
+  window.ClockRuler = { C, R, NUM_R, CM, COLOR, HAND, fx, pt, angles, dial, numbers, hand, clock, setHands, wedgePath, ruler, rulerW, tape };
+})();
+
+//@ grade=유치원 | subject=시간 | order=50 | label=몇 시 30분 | sub=긴바늘이 반 바퀴, 짧은바늘은 지나온 숫자 | area=시계 | lib=clockruler
 // 유치원 시간나라 ⑤. 긴바늘이 반 바퀴(12 → 6) 가면 30분, 그동안 짧은바늘은 두 숫자의 한가운데까지 간다.
 // 읽는 법(약속): 짧은바늘이 지나온 숫자 + 긴바늘 6 → "○시 30분"(○시 반). 4시 30분으로 읽는 착각(다음 숫자 읽기)을 짚는다.
 // 디지털 시계와 짝 짓기는 6~7살만. 정각과 30분까지만 한다(몇 분·초·시간 계산은 3학년 g3_time). 시계 그림과 바늘 돌리기 틀은 y_clock1 과 같다.
@@ -589,26 +737,17 @@ const Voice = (function () {
 
   // ───── 시계 그림 (y_clock1 과 같은 모양) ─────
   // min: 0시부터 지난 분. o: { cls, glow: [빛낼 숫자…], nums: false 면 숫자 없이, quiet: true 면 숫자를 글자 대신 <use> 로(카드 읽어 주기가 숫자 1~12를 읽지 않게. quietNums() 먼저) }
+  // 시계판·바늘 모양은 공통 lib(ClockRuler)에서 온다(짧은바늘 빨강, 긴바늘 파랑). 바늘은 .yc-h/.yc-m 묶음을 CSS 로 돌린다.
+  // o.grab: 긴바늘 끝에 동그란 손잡이(반지름 104 자리)
   function face(min, o = {}) {
-    let g = '<circle cx="120" cy="120" r="112" fill="#fff" stroke="#1f2a44" stroke-width="6"/>';
-    for (let i = 0; i < 60; i++) {
-      const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 104 : 99;
-      g += `<line x1="${(120 + Math.sin(a) * r1).toFixed(1)}" y1="${(120 - Math.cos(a) * r1).toFixed(1)}" x2="${(120 + Math.sin(a) * 108).toFixed(1)}" y2="${(120 - Math.cos(a) * 108).toFixed(1)}" stroke="#1f2a44" stroke-width="${i % 5 ? 1.5 : 3.5}" opacity="${i % 5 ? .35 : .8}"/>`;
-    }
-    if (o.nums !== false) for (let k = 1; k <= 12; k++) {
-      const a = k * 30 * Math.PI / 180, x = 120 + Math.sin(a) * 82, y = 120 - Math.cos(a) * 82;
-      g += `<circle class="yc-g yc-g${k}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="18" fill="#ffc531" opacity="${(o.glow || []).indexOf(k) >= 0 ? 1 : 0}"/>` +
-        (o.quiet ? `<use href="#ycN${k}" x="${x.toFixed(1)}" y="${(y + 1).toFixed(1)}"/>` : `<text class="yc-n yc-n${k}" x="${x.toFixed(1)}" y="${(y + 1).toFixed(1)}">${k}</text>`);
-    }
-    g += `<g class="yc-m" style="transform:rotate(${(min * 6) % 360}deg)"><line x1="120" y1="134" x2="120" y2="28" stroke="#3f7fd6" stroke-width="7" stroke-linecap="round"/></g>` +
-      `<g class="yc-h" style="transform:rotate(${(min / 2) % 360}deg)"><line x1="120" y1="132" x2="120" y2="64" stroke="#e8705a" stroke-width="13" stroke-linecap="round"/></g>` +
-      '<circle cx="120" cy="120" r="9" fill="#1f2a44"/>';
-    return `<svg class="yc-face ${o.cls || ''}" viewBox="0 0 240 240" role="img" aria-label="${o.label || '시계'}">${g}</svg>`;
+    const num = (k, x, y) => [`<circle class="yc-g yc-g${k}" cx="${x}" cy="${y}" r="18" fill="#ffc531" opacity="${(o.glow || []).indexOf(k) >= 0 ? 1 : 0}"/>`,
+      o.quiet ? `<use href="#ycN${k}" x="${x}" y="${(y + 1).toFixed(1)}"/>` : `<text class="yc-n yc-n${k}" x="${x}" y="${(y + 1).toFixed(1)}">${k}</text>`];   // 빛은 바늘 아래, 숫자는 바늘 위
+    return window.ClockRuler.clock(0, min, { size: 0, cls: 'yc-face ' + (o.cls || ''), label: o.label || '시계', nums: o.nums, num, rot: true, big: true, hcls: 'yc-h', mcls: 'yc-m', grab: o.grab, grabR: 104, grabSize: 8 });
   }
   const quietNums = () => {   // face({ quiet: true }) 가 쓰는 숫자 1~12 (문서에 한 번만)
     if (typeof document === 'undefined' || document.getElementById('ycN1')) return;
     document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
-      [...Array(12).keys()].map(i => `<text id="ycN${i + 1}" font-size="27" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#1f2a44">${i + 1}</text>`).join('') + '</defs></svg>');
+      [...Array(12).keys()].map(i => `<text id="ycN${i + 1}" font-size="26" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#2b2b2b" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${i + 1}</text>`).join('') + '</defs></svg>');
   };
   const setHands = (svg, min, smooth) => {
     const m = svg.querySelector('.yc-m'), h = svg.querySelector('.yc-h');
@@ -632,12 +771,11 @@ const Voice = (function () {
       '<div class="yc-wrap"><svg class="yc-sky" viewBox="0 0 200 64" aria-hidden="true"><rect class="bg" width="200" height="64" rx="14"/>' +
       '<path d="M0 54 Q50 44 100 54 T200 52 V64 H0z" fill="#7cc46b"/><g class="sun"><circle r="9" fill="#ffcf3a"/></g>' +
       '<g class="moon"><circle r="8" fill="#ffe98a"/><circle cx="4" cy="-3" r="7" class="cut"/></g></svg>' +
-      face(t, { cls: 'yc-big' }) + '</div>' +
+      face(t, { cls: 'yc-big', grab: c.step === 30 }) + '</div>' +
       '<div class="yc-btns"><button class="k-btn yc-b" data-a="0" aria-label="거꾸로 한 칸"><b class="k-key">1</b>↺</button>' +
       '<button class="k-btn yc-b" data-a="1" aria-label="앞으로 한 칸"><b class="k-key">2</b>↻</button>' +
       '<button class="k-btn yc-b yc-ok" data-a="2" aria-label="다 됐어요"><b class="k-key">3</b>✔ 다 됐어요</button></div>';
     const svg = el.querySelector('.yc-big'), sky = el.querySelector('.yc-sky');
-    if (c.step === 30) svg.querySelector('.yc-m').insertAdjacentHTML('beforeend', '<line x1="120" y1="30" x2="120" y2="16" stroke="#3f7fd6" stroke-width="7" stroke-linecap="round"/><circle cx="120" cy="16" r="8" fill="#3f7fd6" stroke="#fff" stroke-width="2.5"/>');
     let over = false, down = false, moved = false, hand = 'h', lastA = 0, tried = false, knob = false;
     const sun = sky.querySelector('.sun'), moon = sky.querySelector('.moon'), bg = sky.querySelector('.bg');
     const arc = f => [20 + f * 160, 50 - Math.sin(Math.PI * f) * 36];
@@ -663,7 +801,7 @@ const Voice = (function () {
       down = true; moved = false; lastA = ang(p);
       hand = c.step === 30 && Math.hypot(p.x - 120, p.y - 120) > 72 ? 'm' : 'h';
       const ka = md(t, 60) * 6 * Math.PI / 180;   // 긴바늘 손잡이 자리
-      knob = c.step === 30 && Math.hypot(p.x - (120 + Math.sin(ka) * 104), p.y - (120 - Math.cos(ka) * 104)) < 12;   // 숫자(반지름 82)를 누른 것과 섞이지 않게 좁게
+      knob = c.step === 30 && Math.hypot(p.x - (120 + Math.sin(ka) * 104), p.y - (120 - Math.cos(ka) * 104)) < 12;   // 숫자(반지름 76, lib NUM_R)를 누른 것과 섞이지 않게 좁게
       try { svg.setPointerCapture(e.pointerId); } catch (x) {}
     });
     svg.addEventListener('pointermove', e => {
@@ -705,7 +843,7 @@ const Voice = (function () {
 
   if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>
 .yc-face{display:block;width:min(320px,74vw);height:auto;touch-action:none}
-.yc-face .yc-n{font-size:27px;font-weight:900;text-anchor:middle;dominant-baseline:central;fill:#1f2a44;pointer-events:none}
+.yc-face .yc-n{font-size:26px;font-weight:900;text-anchor:middle;dominant-baseline:central;fill:#2b2b2b;stroke:#fff;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 .yc-face .yc-g{transition:opacity .3s}
 .yc-face .yc-m,.yc-face .yc-h{transform-origin:120px 120px}
 .yc-face .yc-m line,.yc-face .yc-h line{transition:stroke-width .25s}
@@ -727,7 +865,7 @@ html.k-class .yc-big{width:min(560px,40vw,44vh)}
 .yc-leg{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-weight:900;font-size:1rem}
 .yc-leg span{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:4px 12px}
 .yc-hs,.yc-ms{display:inline-block;border-radius:9px}
-.yc-hs{width:30px;height:12px;background:#e8705a}.yc-ms{width:56px;height:6px;background:#3f7fd6}
+.yc-hs{width:30px;height:12px;background:#e0533d}.yc-ms{width:56px;height:6px;background:#2f6fd0}
 .yc-col{display:flex;flex-direction:column;align-items:center;gap:10px}
 .yc-row{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap}
 .yc-big3{font-size:2.6rem;font-weight:900;background:#fff;border-radius:20px;padding:4px 24px;box-shadow:0 4px 0 rgba(31,42,68,.12);opacity:0;transition:opacity .5s}
@@ -747,9 +885,9 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
   // 긴바늘이 12에서 a 도까지 지나간 자리(피자 조각)
   const pie = a => {
     if (a <= 0) return '';
-    if (a >= 359.9) return 'M120 14 A106 106 0 1 1 119.9 14Z';
+    if (a >= 359.9) return 'M120 17 A103 103 0 1 1 119.9 17Z';   // 시계판(ClockRuler.R 108) 테두리 안쪽
     const r = a * Math.PI / 180;
-    return `M120 120 L120 14 A106 106 0 ${a > 180 ? 1 : 0} 1 ${(120 + Math.sin(r) * 106).toFixed(1)} ${(120 - Math.cos(r) * 106).toFixed(1)}Z`;
+    return `M120 120 L120 17 A103 103 0 ${a > 180 ? 1 : 0} 1 ${(120 + Math.sin(r) * 103).toFixed(1)} ${(120 - Math.cos(r) * 103).toFixed(1)}Z`;
   };
   const addPie = svg => { svg.querySelector('circle').insertAdjacentHTML('afterend', '<path class="yc-pie" d=""/>'); return svg.querySelector('.yc-pie'); };
   let prevWant = -1;   // 바늘 돌리기에서 바로 앞 라운드의 시각
@@ -884,7 +1022,7 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
 //            readCards: true 면 카드를 고를 때 읽어 준다(순서 놓기는 한 번 누르면 읽고, 한 번 더 누르면 놓는다). 카드가 글자이고 아이가 못 읽는 나이면 켠다
 //     custom: api = { age, mode, el, round, rounds, ask(html), say(html, onEnd), done(firstTry?, '맞혔을 때 인물의 말'?), wrong('힌트'?), hint(html), tone(kind) }
 //   scene.ages: [4, 5] 처럼 두면 그 나이에만 나오는 장면(나이마다 장면은 1~4개)
-//            ask: 이 라운드의 물음(🔊·R 이 다시 읽음). done(false): 맞혔지만 첫 번에 맞힌 것은 아님(별 칸 회색). rounds: 2 이상이면 라운드마다 play 를 다시 부른다
+//            ask: 이 라운드의 물음(🔊·R 이 다시 읽음). done(false): 맞혔지만 첫 번에 맞힌 것은 아님(별 칸 옅은 금색, 고르기 놀이와 같음). rounds: 2 이상이면 라운드마다 play 를 다시 부른다
 //   장면의 init 이 ctx.wait() 로 ▶ 를 붙잡는 것은 괜찮다(챈트·움직이는 그림). 말이 끝나면 ▶ 가 켜지는 것은 틀이 한다
 window.Kinder = (function () {
   const LANDS = [['숫자', '🔢', '#f08a24'], ['모양', '🔺', '#1f9d8f'], ['시간', '⏰', '#e8705a'], ['한글', '가', '#d1477a'],
@@ -1149,11 +1287,10 @@ if (typeof document !== 'undefined' && window.LESSON) (function () {
         }, 500));
       };
       const ctl = {
-        done(first, yay) {   // custom 은 done(false) 로 '맞혔지만 첫 번은 아니었다'를 알린다 → 별 칸은 도움(회색)
+        done(first, yay) {   // custom 은 done(false) 로 '맞혔지만 첫 번은 아니었다'를 알린다 → 별 칸은 옅은 금색(틀린 뒤 맞힘)
           if (over) return;
-          const okFirst = first !== false;
-          if (!okFirst) clean = false;
-          tone('ok'); end(okFirst, yay || (d && d.yay) || PRAISE[Math.floor(Math.random() * PRAISE.length)]);
+          if (first === false) { clean = false; wrong = wrong || 1; }
+          tone('ok'); end(true, yay || (d && d.yay) || PRAISE[Math.floor(Math.random() * PRAISE.length)]);
         },
         wrong(h, hvis) {   // custom 은 wrong('이 틀림에 맞는 힌트') 로 힌트를 함께 넘길 수 있다. 고르기는 틀린 보기의 hint·hintVis 를 넘긴다
           if (over) return;

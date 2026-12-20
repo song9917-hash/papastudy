@@ -999,7 +999,7 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
 //            readCards: true 면 카드를 고를 때 읽어 준다(순서 놓기는 한 번 누르면 읽고, 한 번 더 누르면 놓는다). 카드가 글자이고 아이가 못 읽는 나이면 켠다
 //     custom: api = { age, mode, el, round, rounds, ask(html), say(html, onEnd), done(firstTry?, '맞혔을 때 인물의 말'?), wrong('힌트'?), hint(html), tone(kind) }
 //   scene.ages: [4, 5] 처럼 두면 그 나이에만 나오는 장면(나이마다 장면은 1~4개)
-//            ask: 이 라운드의 물음(🔊·R 이 다시 읽음). done(false): 맞혔지만 첫 번에 맞힌 것은 아님(별 칸 회색). rounds: 2 이상이면 라운드마다 play 를 다시 부른다
+//            ask: 이 라운드의 물음(🔊·R 이 다시 읽음). done(false): 맞혔지만 첫 번에 맞힌 것은 아님(별 칸 옅은 금색, 고르기 놀이와 같음). rounds: 2 이상이면 라운드마다 play 를 다시 부른다
 //   장면의 init 이 ctx.wait() 로 ▶ 를 붙잡는 것은 괜찮다(챈트·움직이는 그림). 말이 끝나면 ▶ 가 켜지는 것은 틀이 한다
 window.Kinder = (function () {
   const LANDS = [['숫자', '🔢', '#f08a24'], ['모양', '🔺', '#1f9d8f'], ['시간', '⏰', '#e8705a'], ['한글', '가', '#d1477a'],
@@ -1264,11 +1264,10 @@ if (typeof document !== 'undefined' && window.LESSON) (function () {
         }, 500));
       };
       const ctl = {
-        done(first, yay) {   // custom 은 done(false) 로 '맞혔지만 첫 번은 아니었다'를 알린다 → 별 칸은 도움(회색)
+        done(first, yay) {   // custom 은 done(false) 로 '맞혔지만 첫 번은 아니었다'를 알린다 → 별 칸은 옅은 금색(틀린 뒤 맞힘)
           if (over) return;
-          const okFirst = first !== false;
-          if (!okFirst) clean = false;
-          tone('ok'); end(okFirst, yay || (d && d.yay) || PRAISE[Math.floor(Math.random() * PRAISE.length)]);
+          if (first === false) { clean = false; wrong = wrong || 1; }
+          tone('ok'); end(true, yay || (d && d.yay) || PRAISE[Math.floor(Math.random() * PRAISE.length)]);
         },
         wrong(h, hvis) {   // custom 은 wrong('이 틀림에 맞는 힌트') 로 힌트를 함께 넘길 수 있다. 고르기는 틀린 보기의 hint·hintVis 를 넘긴다
           if (over) return;

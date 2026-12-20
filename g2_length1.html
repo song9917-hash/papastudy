@@ -771,14 +771,162 @@ const Voice = (function () {
   window.YoungLib = { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film };
 })();
 
-//@ grade=2 | subject=수학 | order=40 | label=길이 재기 | sub=뼘과 클립, 1 cm, 자의 0에 맞추기, 약 몇 cm | area=도형과 측정 | lib=young
+// 시계와 자 그림 (window.ClockRuler). 단원 머리말에 `lib=clockruler` 를 적어 쓴다.
+// 약속: 짧은바늘(시)은 빨강, 긴바늘(분)은 파랑, 초바늘은 초록(3학년). 시계판·눈금·숫자 색과 크기, 자의 1 cm 간격(CM px)은 모든 단원이 같다.
+// 시계는 viewBox 0 0 240 240(가운데 120,120)에 그린다. 바늘을 움직이는 법은 두 가지:
+//   ① 기본: 바늘이 <line data-h="h|m"> 이고 setHands 가 끝점을 다시 놓는다(깜빡이지 않게).
+//   ② rot: true: 바늘이 <g data-h> 안의 세로 막대이고 setHands 가 CSS rotate 로 돌린다(부드럽게 돌릴 때. 유치원 시계).
+(function () {
+  const C = 120, R = 108, NUM_R = 76;
+  const COLOR = { hour: '#e0533d', min: '#2f6fd0', sec: '#2e9e5b', ink: '#5a4632', num: '#2b2b2b', wedge: '#ffe0b8', hi: '#e0533d', ruler: '#fff6d8', rulerLine: '#d9b85c' };
+  const HAND = { h: { len: 56, w: 10, big: 13 }, m: { len: 88, w: 6, big: 7 }, s: { len: 98, w: 2.5, big: 3, tail: 20 } };
+  const TAIL = 12;
+  const CM = 30;   // 화면 속 자의 1 cm (px). 1·2학년과 유치원 단원이 모두 이 간격을 쓴다
+  const fx = v => Math.round(v * 10) / 10;
+  const pt = (a, r) => [fx(C + r * Math.sin(a * Math.PI / 180)), fx(C - r * Math.cos(a * Math.PI / 180))];
+  // 바늘 각도(도). 나머지를 하지 않아 12를 지나도 이어진다(부드럽게 돌릴 때 거꾸로 돌지 않게). s: 초(3학년)
+  const angles = (h, m, s) => { s = s || 0; return { h: h * 30 + m / 2 + s / 120, m: m * 6 + s / 10, s: s * 6 }; };
+
+  // 시계판: 테두리, 60 눈금, (바늘 아래에 둘) 숫자
+  // o.nums: false 면 숫자 없이, 'few' 면 3·6·9·12만. o.num(k, x, y): 숫자 하나를 직접 그릴 때(빛내기 등)
+  // o.outer: 바깥에 분 숫자(0, 5, 10 …) 띠
+  function dial(o) {
+    o = o || {};
+    let g = `<circle cx="${C}" cy="${C}" r="${R}" fill="#fff" stroke="${COLOR.ink}" stroke-width="7"/>`;
+    if (o.wedge && o.wedge[1] > o.wedge[0]) {
+      const a1 = o.wedge[0] * 6, a2 = Math.min(o.wedge[1] * 6, a1 + 359.9), [x1, y1] = pt(a1, R - 5), [x2, y2] = pt(a2, R - 5);
+      g += `<path data-w="1" d="M${C} ${C} L${x1} ${y1} A${R - 5} ${R - 5} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${o.wcol || COLOR.wedge}"/>`;
+    }
+    if (o.under) g += o.under;
+    for (let i = 0; i < 60; i++) {
+      const [x1, y1] = pt(i * 6, R - 4), [x2, y2] = pt(i * 6, R - (i % 5 ? 10 : 17));
+      g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COLOR.ink}" stroke-width="${i % 5 ? 1.5 : 3.5}"/>`;
+    }
+    g += numbers(o)[0];
+    if (o.outer) for (let i = 0; i < 12; i++) {
+      const [x, y] = pt(i * 30, R + 15);
+      g += `<text x="${x}" y="${fx(y + 1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="900" fill="${COLOR.min}">${i * 5}</text>`;
+    }
+    return g;
+  }
+
+  // 숫자 1~12: [바늘 아래, 바늘 위]. 숫자는 바늘 위에 흰 테를 둘러 그려 바늘이 지나가도 가려지지 않는다.
+  // o.num(k, x, y) 가 문자열을 돌려주면 바늘 아래에, [아래, 위] 를 돌려주면 나눠 그린다(빛내는 동그라미는 아래, 글자는 위)
+  function numbers(o) {
+    let lo = '', hi = '';
+    if (o.nums !== false) for (let k = 1; k <= 12; k++) {
+      if (o.nums === 'few' && k % 3) continue;
+      const [x, y] = pt(k * 30, NUM_R), r = o.num ? o.num(k, x, y) : ['', `<text x="${x}" y="${fx(y + 1)}" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="900" fill="${COLOR.num}" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${k}</text>`];
+      if (Array.isArray(r)) { lo += r[0]; hi += r[1]; } else lo += r;
+    }
+    return [lo, hi];
+  }
+
+  // 바늘 하나. k: 'h' | 'm'. o.hi: 굵게(강조), o.big: 유치원용 굵은 바늘, o.rot: CSS 로 돌리는 바늘, o.cls: 바늘 묶음 class
+  function hand(k, a, o) {
+    o = o || {};
+    const H = HAND[k], w = o.hi ? H.w + 2 : o.big ? H.big : H.w, col = COLOR[{ h: 'hour', m: 'min', s: 'sec' }[k]];
+    if (o.rot) {
+      return `<g data-h="${k}" class="${o.cls || ''}" style="transform-origin:${C}px ${C}px;transform:rotate(${fx(a)}deg)">` +
+        `<line x1="${C}" y1="${C + TAIL}" x2="${C}" y2="${C - H.len}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>${o.extra || ''}</g>`;
+    }
+    const [x, y] = pt(a, H.len), [tx, ty] = pt(a + 180, H.tail || TAIL);
+    return `<line data-h="${k}" x1="${tx}" y1="${ty}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+  }
+
+  // 긴바늘 손잡이(끌 수 있다는 표시). 기본은 긴바늘 끝 바로 바깥(숫자를 가리지 않게). o.grabR: 손잡이 자리(가운데에서), o.grabSize: 동그라미 반지름
+  const knobR = o => o.grabR || 98;
+  // o.grab === 's' 면 초바늘 손잡이(초바늘 끝, 초록)
+  const knobAt = (a, o) => { const k = o.grab === 's' ? 's' : 'm', r = k === 's' ? HAND.s.len : knobR(o), [x, y] = pt(a, r); return `<circle data-knob="${k}" data-r="${r}" cx="${x}" cy="${y}" r="${o.grabSize || 11}" fill="${k === 's' ? COLOR.sec : COLOR.min}" stroke="#fff" stroke-width="3" style="cursor:grab"/>`; };
+  const knobUp = o => (knobR(o) > HAND.m.len ? `<line x1="${C}" y1="${C - HAND.m.len}" x2="${C}" y2="${C - knobR(o)}" stroke="${COLOR.min}" stroke-width="${o.big ? HAND.m.big : HAND.m.w}" stroke-linecap="round"/>` : '') +
+    `<circle data-knob="1" cx="${C}" cy="${C - knobR(o)}" r="${o.grabSize || 11}" fill="${COLOR.min}" stroke="#fff" stroke-width="3"/>`;
+
+  // 시계 전체 SVG. h: 시(0~12, 소수도 됨), m: 분.
+  // o: { size, id, cls, label(읽어 줄 이름. 없으면 aria-hidden), attrs(svg 에 붙일 속성 문자열),
+  //      nums, num, outer, wedge:[분1, 분2], wcol, under(바늘 아래 그림), over(바늘 위 그림),
+  //      noHour, noMin, hi: 'h'|'m', big, rot, hcls, mcls, grab(true|'m'|'s'), grabR, grabSize,
+  //      s: 초, sec: 초바늘 보이기 }
+  function clock(h, m, o) {
+    o = o || {};
+    const a = angles(h, m || 0, o.s), size = o.size || 240, pad = o.outer ? 26 : 4;
+    let g = dial(o);
+    if (!o.noHour) g += hand('h', a.h, { hi: o.hi === 'h', big: o.big, rot: o.rot, cls: o.hcls });
+    if (!o.noMin) g += hand('m', a.m, { hi: o.hi === 'm', big: o.big, rot: o.rot, cls: o.mcls, extra: o.rot && o.grab ? knobUp(o) : '' });
+    if (o.sec) g += hand('s', a.s, {});
+    if (o.grab && !o.rot && (o.grab === 's' ? o.sec : !o.noMin)) g += knobAt(o.grab === 's' ? a.s : a.m, o);
+    g += numbers(o)[1];
+    if (o.over) g += o.over;
+    g += `<circle cx="${C}" cy="${C}" r="8" fill="${COLOR.num}"/>`;
+    const lab = o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"';
+    return `<svg ${o.id ? `id="${o.id}" ` : ''}class="cr-clock ${o.cls || ''}" ${o.size === 0 ? '' : `width="${size}" height="${size}" `}viewBox="${-pad} ${-pad} ${2 * C + pad * 2} ${2 * C + pad * 2}" ${lab} ${o.attrs || ''}>${g}</svg>`;
+  }
+
+  // 바늘만 다시 놓기. opt: true 면 rot 바늘을 부드럽게 돌린다. { smooth, s(초) } 로도 준다
+  function setHands(svg, h, m, opt) {
+    const o = opt && typeof opt === 'object' ? opt : { smooth: opt }, smooth = o.smooth, a = angles(h, m || 0, o.s);
+    svg.querySelectorAll('[data-h]').forEach(l => {
+      const k = l.dataset.h;
+      if (l.tagName.toLowerCase() === 'g') { l.style.transition = smooth ? 'transform .45s ease-out' : 'none'; l.style.transform = `rotate(${fx(a[k])}deg)`; return; }
+      const [x, y] = pt(a[k], HAND[k].len), [tx, ty] = pt(a[k] + 180, HAND[k].tail || TAIL);
+      l.setAttribute('x1', tx); l.setAttribute('y1', ty); l.setAttribute('x2', x); l.setAttribute('y2', y);
+    });
+    const kn = svg.querySelector('[data-knob]');
+    if (kn && !kn.closest('g[data-h]')) { const [x, y] = pt(a[kn.dataset.knob === 's' ? 's' : 'm'], +kn.dataset.r || HAND.m.len); kn.setAttribute('cx', x); kn.setAttribute('cy', y); }
+  }
+  // 색칠한 부채꼴만 다시 그리기 (dial 의 wedge 와 같은 모양)
+  function wedgePath(m1, m2) {
+    if (!(m2 > m1)) return '';
+    const a1 = m1 * 6, a2 = Math.min(m2 * 6, a1 + 359.9), [x1, y1] = pt(a1, R - 5), [x2, y2] = pt(a2, R - 5);
+    return `M${C} ${C} L${x1} ${y1} A${R - 5} ${R - 5} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x2} ${y2} Z`;
+  }
+
+  // 자: 0 ~ cm. SVG 안에 넣을 조각을 돌려준다.
+  // o: { x: 0 눈금 자리(기본 20), y, px: 1 cm 간격(기본 CM. mm 를 읽는 3학년은 더 크게), hi: [강조할 눈금],
+  //      half: 0.5 cm 눈금(기본 있음), mm: mm 눈금, h: 높이(기본 44), fs: 숫자 크기(기본 14) }
+  function ruler(cm, o) {
+    o = o || {};
+    const x0 = o.x != null ? o.x : 20, y = o.y || 0, k = o.px || CM, H = o.h || 44, hi = o.hi || [], fs = o.fs || 14;
+    const L = o.mm ? { cm: .42, half: .3, mm: .2 } : { cm: .36, half: .2 };
+    let s = `<rect x="${fx(x0 - 14)}" y="${y}" width="${fx(cm * k + 28)}" height="${H}" rx="6" fill="${COLOR.ruler}" stroke="${COLOR.rulerLine}" stroke-width="2"/>`;
+    for (let i = 0; i <= cm; i++) {
+      const x = fx(x0 + i * k), on = hi.includes(i);
+      s += `<line x1="${x}" y1="${y}" x2="${x}" y2="${fx(y + H * L.cm)}" stroke="${on ? COLOR.hi : COLOR.ink}" stroke-width="${on ? 3 : 2}"/>`;
+      s += `<text x="${x}" y="${fx(y + H * 0.82)}" font-size="${on ? fs + 3 : fs}" font-weight="${on ? 900 : 700}" fill="${on ? COLOR.hi : COLOR.ink}" text-anchor="middle">${i}</text>`;
+      if (i === cm) break;
+      if (o.mm) for (let j = 1; j < 10; j++) if (j !== 5 || o.half === false) s += `<line x1="${fx(x + j * k / 10)}" y1="${y}" x2="${fx(x + j * k / 10)}" y2="${fx(y + H * L.mm)}" stroke="${COLOR.ink}" stroke-width="1.2"/>`;
+      if (o.half !== false) s += `<line x1="${fx(x + k / 2)}" y1="${y}" x2="${fx(x + k / 2)}" y2="${fx(y + H * L.half)}" stroke="${o.mm ? COLOR.ink : '#b39b6a'}" stroke-width="${o.mm ? 1.2 : 1}"/>`;
+    }
+    return s;
+  }
+  // 자 그림의 너비 (양쪽 여백 포함)
+  const rulerW = (cm, o) => { o = o || {}; return (o.x != null ? o.x : 20) * 2 + cm * (o.px || CM); };
+
+  // 줄자: 0 ~ max cm 를 1 cm = k px 로 줄여 그린다(m 단위). upto: 풀린 길이.
+  // opt: { step: 눈금 간격 cm(기본 10), all: 모든 눈금에 수, x: 0 자리(기본 16) }. 100 cm(1 m)마다 빨간 큰 눈금
+  function tape(max, k, upto, y, opt) {
+    opt = opt || {};
+    const x0 = opt.x != null ? opt.x : 16;
+    let h = `<rect x="${x0}" y="${y}" width="${fx(upto * k)}" height="34" fill="#f7d046" stroke="#c99a1a" stroke-width="1.5"/>`;
+    for (let c = 0; c <= Math.min(max, upto); c += (opt.step || 10)) {
+      const x = fx(x0 + c * k), big = c % 100 === 0, mid = c % 50 === 0;
+      h += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + (big ? 22 : mid ? 16 : 9)}" stroke="${big ? COLOR.hi : COLOR.ink}" stroke-width="${big ? 3 : 1.5}"/>`;
+      if (mid || opt.all) h += `<text x="${x}" y="${y + 31}" font-size="${big ? 13 : 11}" font-weight="900" fill="${big ? COLOR.hi : COLOR.ink}" text-anchor="middle">${c}</text>`;
+    }
+    h += `<rect x="${x0 - 14}" y="${y - 6}" width="16" height="46" rx="5" fill="${COLOR.hi}"/>`;
+    return h;
+  }
+
+  window.ClockRuler = { C, R, NUM_R, CM, COLOR, HAND, fx, pt, angles, dial, numbers, hand, clock, setHands, wedgePath, ruler, rulerW, tape };
+})();
+
+//@ grade=2 | subject=수학 | order=40 | label=길이 재기 | sub=뼘과 클립, 1 cm, 자의 0에 맞추기, 약 몇 cm | area=도형과 측정 | lib=young,clockruler
 // 2학년 · 길이 재기. 유치원 y_size1(끝을 맞춰 견주기)과 1학년 g1_compare 를 이어받아
 // 재는 물건(뼘·클립·지우개)에 따라 수가 달라지는 까닭(why) → 누가 재도 같은 1 cm(약속: cm 쓰기·읽기, why: 왜 약속했나)
 // → 자의 0에 맞춰 재기(why), 0이 아닌 곳에서 시작하면 1 cm 몇 번 → 약 몇 cm(약속)와 어림까지 간다.
 // 화면의 1 cm 는 진짜 1 cm 가 아니다(화면마다 크기가 다르다). mm 와 km 는 3학년 g3_length, m 는 g2_length2.
 (function () {
   const { CSS, keypad, J, P, ADN, say, film } = window.YoungLib;
-  const CM = 30, X0 = 20;   // 화면 속 1 cm 의 픽셀, 자의 0 자리
+  const CR = window.ClockRuler, CM = CR.CM, X0 = 20;   // 화면 속 1 cm 의 픽셀(공통 lib), 자의 0 자리
   const ST = CSS + `<style>
 .l1{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
 .vis:has(> .l1-q){min-height:0;margin:4px 0}
@@ -819,18 +967,8 @@ const Voice = (function () {
     return `<rect x="${x + .5}" y="${y}" width="${CM - 1}" height="22" rx="3" fill="${alt ? '#f4a259' : '#f7d046'}" stroke="#b9852a" stroke-width="1"/>`;
   }
   const units = (k, n, y, x) => Array.from({ length: n }, (_, i) => unitPiece(k, (x != null ? x : X0) + i * UNITS.concat([{ k: 'cm', len: 1 }]).find(u => u.k === k).len * CM, y, i % 2)).join('');
-  // 자: 0 ~ n cm. hi: 강조할 눈금
-  function ruler(n, y, hi) {
-    hi = hi || [];
-    let h = `<rect x="${X0 - 14}" y="${y}" width="${n * CM + 28}" height="44" rx="6" fill="#fff6d8" stroke="#d9b85c" stroke-width="2"/>`;
-    for (let i = 0; i <= n; i++) {
-      const x = X0 + i * CM, on = hi.includes(i);
-      h += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 16}" stroke="${on ? '#e0533d' : '#5a4632'}" stroke-width="${on ? 3 : 2}"/>`;
-      h += `<text x="${x}" y="${y + 36}" font-size="${on ? 17 : 14}" font-weight="${on ? 900 : 700}" fill="${on ? '#e0533d' : '#5a4632'}" text-anchor="middle">${i}</text>`;
-      if (i < n) h += `<line x1="${x + CM / 2}" y1="${y}" x2="${x + CM / 2}" y2="${y + 9}" stroke="#b39b6a" stroke-width="1"/>`;
-    }
-    return h;
-  }
+  // 자: 0 ~ n cm. hi: 강조할 눈금 (공통 lib)
+  function ruler(n, y, hi) { return CR.ruler(n, { x: X0, y, hi }); }
   const W = n => X0 * 2 + n * CM;
   const hand = (x, y, big) => `<text x="${x}" y="${y}" font-size="${big ? 30 : 24}">✋</text>`;
 
