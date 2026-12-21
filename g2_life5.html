@@ -1,0 +1,2221 @@
+<!doctype html>
+<html lang="ko"><head>
+<script>
+// 검사할 때는 소리만 끈다. 빌드가 모든 화면의 <head> 맨 앞에 넣는다 (build.py, build_hangul.py 의 write).
+// 끄는 때: Claude 의 검사 브라우저(UA 에 "Claude/"), 헤드리스 크롬, 자동 조종 브라우저, 127.0.0.1 서버, 주소에 ?selftest= 나 ?mute=.
+// 집에서 쓰는 localhost:8765 와 공개 판은 그대로 소리가 난다. 검사 브라우저에서도 소리를 듣고 싶으면 주소에 ?sound=1.
+// 읽어 주기는 실제로 말하지 않고 말하는 데 걸릴 만큼 기다렸다가 끝남 신호(onend)를 보내고,
+// 효과음(WebAudio)·녹음(Audio)은 그대로 재생하되 소리 크기만 0 이라서, 화면 흐름과 검사는 똑같이 돈다.
+(function () {
+  var q = location.search, ua = navigator.userAgent || '';
+  if (/[?&]sound=1(&|$)/.test(q)) return;
+  if (!(/[?&](selftest|mute)=/.test(q) || / Claude\/| HeadlessChrome\//.test(ua) ||
+        location.hostname === '127.0.0.1' || navigator.webdriver)) return;
+  window.__QUIET = true;
+
+  var ss = window.speechSynthesis;
+  if (ss && window.SpeechSynthesisUtterance) {
+    var queue = [], timer = 0;
+    var fire = function (u, type) { var f = u['on' + type]; try { if (f) f.call(u, { type: type, utterance: u }); u.dispatchEvent(new Event(type)); } catch (e) {} };
+    var next = function () {
+      timer = 0;
+      if (!queue.length) return;
+      var u = queue[0];
+      fire(u, 'start');
+      var ms = Math.min(8000, 200 + String(u.text || '').length * 70 / (u.rate || 1));   // 소리 내어 읽는 데 걸릴 만한 시간
+      timer = setTimeout(function () { queue.shift(); fire(u, 'end'); next(); }, ms);
+    };
+    ss.speak = function (u) { queue.push(u); if (!timer) timer = setTimeout(next, 0); };
+    ss.cancel = function () { clearTimeout(timer); timer = 0; var old = queue; queue = []; old.forEach(function (u) { fire(u, 'error'); }); };
+    ss.pause = ss.resume = function () {};
+  }
+
+  ['AudioContext', 'webkitAudioContext'].forEach(function (k) {
+    var A = window[k];
+    if (!A) return;
+    var Q = function (o) {
+      var c = o === undefined ? new A() : new A(o), g = c.createGain();
+      g.gain.value = 0;
+      g.connect(c.destination);
+      Object.defineProperty(c, 'destination', { value: g });
+      return c;
+    };
+    Q.prototype = A.prototype;
+    window[k] = Q;
+  });
+
+  if (window.HTMLMediaElement) {
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
+  }
+})();
+</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>색과 무늬 · 2학년 생활 · PAPASTUDY</title>
+<style>
+:root{--accent:#f08a24;--soft:#ffe9cf}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fbf7f0;color:#2b2b2b;font-size:20px;line-height:1.65;word-break:keep-all}
+button,input{font-family:inherit}
+#app{max-width:920px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.who{color:var(--accent);font-weight:800}
+h1{margin:0;font-size:26px}
+nav{display:flex;gap:8px;margin:14px 0}
+nav button{flex:1;padding:10px 6px;border-radius:14px;border:2px solid #e5ddd0;background:#fff;font-size:18px;font-weight:700;color:#444;cursor:pointer}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button:disabled{cursor:default;color:#bbb}
+.card{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 2px 10px rgba(0,0,0,.06);min-height:400px}
+.count{color:#998;font-size:16px;font-weight:700}
+.bar{height:10px;background:#eee6da;border-radius:6px;margin:6px 0 16px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.vis{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;min-height:230px;margin:10px 0}
+.say{font-size:23px;text-align:center;margin:10px auto 0;max-width:720px}
+.say b,.q b{color:var(--accent)}
+.q{font-size:23px;font-weight:700;margin-bottom:6px}
+figure{margin:0;text-align:center}
+figcaption{font-size:18px;font-weight:700;margin-top:4px}
+.btns{display:flex;justify-content:space-between;gap:12px;margin-top:16px}
+.btns.end{justify-content:flex-end}
+/* 단추 줄은 화면 아래에 붙어 있다: 장면이 길어도 "다음"을 찾으러 스크롤하지 않게 (낮은 노트북 화면) */
+.btns:not(:empty){position:sticky;bottom:0;z-index:5;margin:0 -8px;padding:26px 8px 12px;background:linear-gradient(to bottom,rgba(251,247,240,0),#fbf7f0 22px)}
+.card .btns:not(:empty){margin:0 -8px -10px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 22px)}
+button.big{background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+button.big:active{transform:translateY(2px);box-shadow:none}
+button.ghost{background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:16px;padding:12px 22px;font-size:19px;font-weight:700;cursor:pointer}
+button.small{padding:8px 14px;font-size:16px}
+button:disabled{opacity:.45;cursor:default}
+.choices{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.choices.row{flex-direction:row;flex-wrap:wrap;justify-content:center}
+.choice{background:#fff;border:3px solid #e5ddd0;border-radius:18px;padding:12px 22px;font-size:22px;font-weight:700;cursor:pointer;color:#2b2b2b;min-width:120px;display:flex;align-items:center;justify-content:center;gap:10px}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent);background:var(--soft)}}
+.choice.right{border-color:#2e9e5b;background:#e6f7ec;opacity:1}
+.choice.wrong{border-color:#e2574c;background:#fdeceb}
+.choice.picked{border-color:var(--accent);background:var(--soft)}
+.tag{font-size:20px;font-weight:800;color:#777}
+.fb{border-radius:16px;padding:14px 18px;margin-top:16px;font-size:20px}
+.fb.good{background:#e6f7ec;color:#17683a;font-weight:800;font-size:22px}
+.fb.hint{background:#fff6d6}
+.fb.sol{background:#e8f1ff}
+.fb .again{margin-top:6px;font-weight:800;color:#a8720a}
+.fb .vis{min-height:0}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-weight:800;line-height:1.15;margin:0 3px}
+.frac b{border-bottom:3px solid currentColor;padding:0 6px;color:inherit !important}
+.frac i{font-style:normal;padding:0 6px}
+.bigfrac{font-size:64px}
+.notes{font-size:20px;text-align:left}
+.notes p{margin:8px 0}
+.paint [data-i]{cursor:pointer}
+.ctrl{display:flex;gap:18px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ctrl label{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ctrl input[type=checkbox]{width:22px;height:22px}
+.readout{text-align:center;font-size:24px;font-weight:800;min-height:84px}
+.readout .num{font-size:46px;color:var(--accent)}
+.tip{text-align:center;color:#887;font-size:17px;margin:4px 0}
+.missions{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.missions li{background:#f6f1e8;border-radius:12px;padding:8px 14px;font-size:18px}
+.missions li::before{content:"☐ "}
+.missions li.ok{background:#e6f7ec;color:#17683a;font-weight:700}
+.missions li.ok::before{content:"✅ "}
+.drag{touch-action:none;display:flex;justify-content:center;cursor:grab;user-select:none}
+.score{font-size:64px;font-weight:900;color:var(--accent);text-align:center}
+.center{text-align:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal[hidden]{display:none}
+[hidden]{display:none!important}   /* 단원의 display:flex 가 hidden 을 이기지 않게 */
+#modal .box{background:#fff;border-radius:20px;padding:24px;max-width:560px;width:100%;max-height:85vh;overflow:auto;font-size:18px}
+#modal h2{margin:0 0 8px;font-size:22px}
+#modal table{width:100%;border-collapse:collapse}
+#modal td,#modal th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left}
+svg{max-width:100%;height:auto}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.vis>*{animation:pop .35s ease-out}
+.drag>*{animation:none}
+.check{margin-top:16px;background:#f6f1e8;border-radius:18px;padding:14px 18px}
+.check .cq{font-weight:800;font-size:21px;text-align:center}
+.check .choice{font-size:20px;padding:10px 18px}
+.han{font-size:1.5em;font-weight:800;vertical-align:middle;margin:0 2px}
+.hz{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.hz .pic{font-size:96px;line-height:1}
+.hz .arr{font-size:34px;color:#b9a98f}
+.hz .big{font-size:120px;font-weight:800;line-height:1}
+.hz>*{animation:pop .5s both}
+.hz>*:nth-child(2){animation-delay:.5s}.hz>*:nth-child(3){animation-delay:.9s}
+.hz>*:nth-child(4){animation-delay:1.5s}.hz>*:nth-child(5){animation-delay:1.9s}
+.choice.hc{font-size:54px;min-width:100px;padding:6px 18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.cards button{background:#fff;border:3px solid #e5ddd0;border-radius:16px;height:130px;cursor:pointer;font-size:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b}
+.cards button small{font-size:15px;color:#887;font-weight:700}
+.cards button.fin{border-color:var(--accent);background:var(--soft)}
+.pad{position:relative;width:240px;height:240px;border:3px dashed #cdbfa9;border-radius:18px;background:#fff}
+.pad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;font-weight:800;color:#eee4d4;line-height:1}
+.pad canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.numin{font-size:28px;font-weight:800;width:170px;padding:10px 14px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin-right:10px}
+table.vt{border-collapse:collapse;font-size:34px;font-weight:800;margin:0 auto}
+table.vt td{width:44px;height:46px;text-align:center}
+table.vt tr.c td{font-size:20px;color:#e2574c;height:24px}
+table.vt tr.r td{border-top:4px solid #333}
+.step{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.step b{min-width:34px;text-align:center;font-size:26px}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
+.acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{margin:10px 0 0}
+
+.cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
+.cstrip button.on{background:var(--soft);border-color:var(--accent);color:#222}
+.cstrip button:disabled{color:#c9c2b6;cursor:default}
+
+.hbtn{display:flex;align-items:center;gap:8px}
+#stars{font-weight:800;font-size:19px;color:#b7791f;white-space:nowrap}
+a.big{background:var(--accent);color:#fff;border-radius:16px;padding:14px 28px;font-size:21px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);display:inline-block}
+.party{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.party i{position:absolute;top:-40px;font-style:normal;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.2}}
+
+.tagl{display:inline-block;font-weight:800;font-size:17px;border-radius:999px;padding:4px 14px;margin-bottom:8px;background:var(--soft)}
+.card.prom .tagl{background:#fff1c9;color:#8a5a00}
+.memo{background:#fff8dc;border:2px dashed #e6c35a;border-radius:16px;padding:12px 16px;margin-top:10px;font-size:20px}
+.memo>b{display:block;color:#8a5a00;margin-bottom:4px}
+.memo div b{color:#b7791f}
+
+/* 태블릿·손가락 (2026-12-03 화면 크기 검사, tools/tablet.html). 마우스 PC 화면은 바뀌지 않는다. */
+@media (pointer:coarse){
+  button.small,.acts button,.cstrip button,nav button{min-height:44px}
+  button,.choice,a{touch-action:manipulation}
+  /* 끌다가 꾹 누르면 글자 고르기·복사 메뉴가 뜨지 않게 (입력 칸은 그대로 쓸 수 있게) */
+  #play,#ans{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #play input,#ans input,#play textarea,#ans textarea{-webkit-user-select:text;user-select:text}
+  /* 슬라이더 손잡이를 손가락 크기로 */
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:40px}
+  input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:#e5ddd0}
+  input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+}
+
+/* 첫 화면으로 돌아가는 버튼, 제목 줄 */
+header{flex-wrap:nowrap}
+header .ttl{flex:1;min-width:0}
+header .ttl h1{overflow-wrap:anywhere}   /* 긴 낱말(우리나라의)이 좁은 화면에서 별 칸으로 넘치지 않게 */
+.hbtn{flex-shrink:0}
+a.home{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:#fff;border:2px solid #ddd3c4;font-size:24px;text-decoration:none}
+a.home:active{transform:translateY(1px)}
+/* 개념 길잡이: 번호 동그라미 + 이름 */
+.cstrip button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}
+.cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
+.cstrip button.on .n{background:var(--accent);color:#fff}
+.cstrip button.done .n{background:#cfeeda;color:#17683a}
+/* 잠긴 '다음' 버튼의 까닭 */
+.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{display:block}
+/* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
+@media (max-width:700px){
+  #app{padding:10px 10px 32px}
+  h1{font-size:20px;line-height:1.3}
+  .who{font-size:15px}
+  header{gap:8px}
+  a.home{width:44px;height:44px;font-size:22px}
+  .hbtn{gap:4px}
+  .hbtn #rec{padding:6px 10px;font-size:14px}
+  #stars{font-size:16px}
+  nav{gap:5px;margin:10px 0}
+  nav button{padding:8px 2px;font-size:15px;border-radius:12px}
+  .cstrip{flex-wrap:nowrap;gap:5px;margin-bottom:8px}
+  .cstrip button{padding:4px}
+  .cstrip button .t{display:none}
+  .cstrip button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+  .cstrip button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card{padding:16px 14px;border-radius:18px;min-height:0}
+  .say{font-size:20px}
+  .q{font-size:20px}
+  .vis{min-height:160px;gap:14px}
+  .ghint{text-align:center;font-size:16px}
+}
+.cstrip button:disabled .n{color:#a59c8d}
+
+/* 단원 화면 윗부분 줄이기·가림 막기 (2026-12-08). 노트북·가로 태블릿에서 활동 단추가 아래 단추 줄에 가리던 것 */
+html{scroll-padding-bottom:110px}
+nav{margin:10px 0}
+nav button{padding:7px 6px;font-size:17px}
+nav button:disabled{color:#9d9586;background:#f4efe6;border-style:dashed}
+/* 단추 줄의 흐려지는 띠는 눌러도 아래 그림이 눌리게 (띠가 활동 단추를 덮지 않게) */
+.btns:not(:empty){pointer-events:none}
+.btns:not(:empty)>*{pointer-events:auto}
+/* 개념 길잡이는 늘 한 줄. 이름이 다 들어가지 않으면(.tight) 지금 개념만 이름을 보이고 나머지는 번호만 */
+.cstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.cstrip::-webkit-scrollbar{display:none}
+.cstrip button{flex:none;white-space:nowrap}
+.cstrip button:disabled{background:#f4efe6;border-style:dashed;color:#9d9586}
+.cstrip.tight button{padding:4px}
+.cstrip.tight button .t{display:none}
+.cstrip.tight button.on{flex:1;min-width:0;padding:4px 12px 4px 4px}
+.cstrip.tight button.on .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 첫 화면의 블록 모양과 맞추기: 아래·오른쪽에 두꺼운 그림자를 둔 쌓기 블록 단추 (2026-12-08) */
+button.big,a.big{border-radius:12px;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.22)}
+button.big:active,a.big:active{transform:translateY(3px);box-shadow:inset -4px -4px 0 rgba(0,0,0,.18)}
+button.big:disabled{box-shadow:inset -4px -4px 0 rgba(0,0,0,.08);transform:none}
+button.ghost{border-radius:12px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.05),0 3px 0 #ddd3c4}
+button.ghost:active{transform:translateY(2px);box-shadow:inset -3px -3px 0 rgba(0,0,0,.05)}
+nav button{border-radius:12px}
+nav button.on{box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.18)}
+.card{border-radius:18px;box-shadow:0 4px 0 #e9e0d2,0 2px 10px rgba(0,0,0,.04)}
+.choice{border-radius:14px;box-shadow:0 3px 0 #e5ddd0}
+.choice:active{transform:translateY(2px);box-shadow:none}
+.choice.right{box-shadow:0 3px 0 #2e9e5b}
+.choice.wrong{box-shadow:0 3px 0 #e2574c}
+.missions li{border-radius:10px}
+.missions li.ok{box-shadow:inset -3px -3px 0 rgba(23,104,58,.12)}
+nav button:disabled,.cstrip button:disabled{opacity:1}
+/* 시험 뒤 '다시 보면 좋은 부분': 개념마다 바로 돌아가는 단추 (2026-12-14) */
+.fb li.wk{list-style:none;margin:8px 0 8px -22px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.fb li.wk span{font-size:16px;color:#7a6a3a}
+</style></head><body><div id="app"></div>
+<script>
+// 공부방의 프로필(아이) 관리와 프로필별 저장소.
+// 프로필 = { id, grade: 1~6, name: ''(선택) } 또는 유치원 { id, grade: 'y', age: 4|5|6(6~7살), name }. 이 기기의 브라우저에만 저장한다.
+// 단원 코드는 localStorage 를 그대로 쓰는데, build.py 가 페이지 코드를 감싸서 Papa.store() 를 localStorage 로 넘긴다.
+// 그래서 같은 기기를 쓰는 형제의 기록이 'papa:<프로필 id>:' 아래에 따로 쌓인다.
+window.Papa = (function () {
+  var LS = window.localStorage, PK = 'papa_profiles', CK = 'papa_current';
+  var GLOBAL = { jayul_sound: 1, jayul_voice: 1 };   // 기기 설정은 프로필과 상관없이 함께 쓴다
+  function get(k) { try { return LS.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { LS.setItem(k, v); return true; } catch (e) { return false; } }
+  function list() { try { return JSON.parse(get(PK)) || []; } catch (e) { return []; } }
+  function saveList(a) { return set(PK, JSON.stringify(a)); }
+  function find(id) { return list().filter(function (p) { return p.id === id; })[0] || null; }
+  function clean(name) { return String(name || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }
+  function current() { return find(get(CK)); }
+  function use(id) { set(CK, id); }
+  function gradeOf(g) { return g === 'y' ? 'y' : +g; }
+  function ageOf(a) { return [4, 5, 6].indexOf(+a) >= 0 ? +a : 6; }
+  function add(grade, name, age) {
+    var p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), grade: gradeOf(grade), name: clean(name) };
+    if (p.grade === 'y') p.age = ageOf(age);
+    var a = list(); a.push(p); saveList(a); use(p.id);
+    return p;
+  }
+  function update(id, grade, name, age) {
+    var a = list();
+    a.forEach(function (p) {
+      if (p.id !== id) return;
+      p.grade = gradeOf(grade); p.name = clean(name);
+      if (p.grade === 'y') p.age = ageOf(age); else delete p.age;
+    });
+    saveList(a);
+  }
+  function remove(id) {
+    var pre = 'papa:' + id + ':', gone = [];
+    try { for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) gone.push(k); } } catch (e) {}
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    ['papa_seen_', 'papa_tab_'].forEach(function (k) { try { LS.removeItem(k + id); } catch (e) {} });   // 첫 화면이 프로필마다 남긴 것
+    saveList(list().filter(function (p) { return p.id !== id; }));
+    if (get(CK) === id) set(CK, '');
+  }
+  function label(p) { return p ? (p.name || (p.grade === 'y' ? (p.age === 6 ? '6~7살' : p.age + '살') : p.grade + '학년')) : ''; }
+  // 단원 화면에서 쓴다: 고른 아이가 없으면 첫 화면으로 보낸다 (자가 검사는 임시 아이로 돈다. kind 'y' = 유치원 단원)
+  function need(kind) {
+    var p = current();
+    if (p) return p;
+    if (/[?&]selftest=1/.test(location.search)) return kind === 'y' ? { id: 'selftest', grade: 'y', age: 5, name: '' } : { id: 'selftest', grade: 4, name: '' };
+    // 둘러보기: 이 기기에 프로필이 하나도 없는 사람(검색으로 단원 주소에 바로 온 부모)은 단원을 그대로 보여 준다. 기록은 남기지 않는다.
+    // 프로필이 있는데 고르지 않은 경우(집에서 쓰는 형제)는 전처럼 첫 화면에서 고르게 한다.
+    var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
+    if (!list().length && /^(g\d_|k_|y_)/.test(page)) {
+      guestBar();
+      var g = /^g(\d)_/.exec(page);
+      return kind === 'y' ? { id: 'guest', grade: 'y', age: 6, name: '' } : { id: 'guest', grade: g ? +g[1] : 3, name: '' };
+    }
+    location.replace('index.html');
+    throw new Error('아이를 먼저 골라 주세요');
+  }
+  var guestShown = false;
+  function guestBar() {   // 둘러보기 중이라는 띠. 단원 화면 맨 위에 한 번만
+    if (guestShown) return; guestShown = true;
+    var put = function () {
+      var b = document.createElement('div');
+      b.setAttribute('role', 'note');
+      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
+      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      document.body.insertBefore(b, document.body.firstChild);
+    };
+    if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+  }
+  var mem = {};   // 둘러보기의 저장소: 화면을 닫으면 사라진다
+  function memStore() {
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function (k, v) { mem[String(k)] = String(v); },
+      removeItem: function (k) { delete mem[String(k)]; },
+      key: function (i) { return Object.keys(mem)[i] || null; },
+      get length() { return Object.keys(mem).length; },
+      clear: function () { mem = {}; }
+    };
+  }
+  function store(p) {
+    p = p || current();
+    if (p && p.id === 'guest') return memStore();
+    var pre = 'papa:' + (p ? p.id : 'none') + ':';
+    var real = function (k) { return GLOBAL[k] ? k : pre + k; };
+    var mine = function () {
+      var out = [];
+      for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); }
+      return out;
+    };
+    return {
+      getItem: function (k) { return LS.getItem(real(String(k))); },
+      setItem: function (k, v) { LS.setItem(real(String(k)), String(v)); },
+      removeItem: function (k) { LS.removeItem(real(String(k))); },
+      key: function (i) { return mine()[i] || null; },
+      get length() { return mine().length; },
+      clear: function () { mine().forEach(function (k) { LS.removeItem(pre + k); }); }
+    };
+  }
+
+  // 예전 판(아이마다 페이지가 따로 있던 판)의 기록을 학년 프로필로 옮긴다. 첫 화면이 한 번만 부른다.
+  // 예전 키: jayul_<아이>_<꼬리>, jayul_<아이>5_<꼬리>(5학년 단원), jayul_<아이>_g4_<꼬리>(4학년 단원을 미리 본 동생),
+  //          jayul_<아이>_review(오늘 고른 복습), jayul_rv_<아이>(복습 일정), jayul_log_YYYYMM(기록 줄, c=아이),
+  //          home_kid, home_tab_<아이>. 새 키는 papa:<프로필>:jayul_<g3|g4|g5|k>_<꼬리>.
+  // 아이의 학년은 그 아이가 공부한 수학 단원으로 정한다 (그 학년에만 있는 단원 꼬리로 투표). cat = 첫 화면의 단원 목록.
+  function migrate(cat) {
+    if (get('papa_migrated')) return 0;
+    var ids = {}, keys = [], heads = {}, SKIP = { log: 1, rv: 1, g: 1, k: 1, sound: 1, voice: 1 };
+    cat.forEach(function (c) { ids[c.id] = c; });
+    try { for (var i = 0; i < LS.length; i++) keys.push(LS.key(i)); } catch (e) { return 0; }
+    var parse = function (old) {   // 'abc5_area' → { h: 'abc', d: '5', rest: 'area' }
+      var m = /^([a-z]+?)(\d*)_(.+)$/.exec(old || '');
+      return m && !SKIP[m[1]] && !/^g\d$/.test(m[1] + m[2]) ? { h: m[1], d: m[2], rest: m[3] } : null;
+    };
+    var shared = function (rest) { return rest === 'review' || !!ids['k_' + rest]; };
+    var head = function (h) { return heads[h] = heads[h] || { votes: { 3: 0, 4: 0, 5: 0 }, any: { 3: 0, 4: 0, 5: 0 } }; };
+    var olds = keys.filter(function (k) { return k && k.indexOf('jayul_') === 0; });
+    var json = function (v) { try { return JSON.parse(v); } catch (e) { return null; } };
+    var vote = function (old) {
+      var o = parse(old);
+      if (!o) return;
+      var H = head(o.h);
+      if (o.d || /^g\d_/.test(o.rest) || shared(o.rest)) {
+        if (o.d) H.votes[4] += 1;                   // 다음 학년 단원을 미리 본 아이
+        if (/^g4_/.test(o.rest)) H.votes[3] += 1;   // 4학년 단원을 미리 본 아이
+        return;
+      }
+      var gs = [3, 4, 5].filter(function (g) { return ids['g' + g + '_' + o.rest]; });
+      gs.forEach(function (g) { H.any[g]++; });
+      if (gs.length === 1) H.votes[gs[0]] += 3;
+    };
+    olds.forEach(function (k) {
+      if (k.indexOf('jayul_rv_') === 0) { if (!SKIP[k.slice(9)] && /^[a-z]+$/.test(k.slice(9))) head(k.slice(9)); }
+      else if (k.indexOf('jayul_log_') === 0) (json(get(k)) || []).forEach(function (e) { vote(e.l); });
+      else vote(k.slice(6));
+    });
+    var names = Object.keys(heads);
+    if (!names.length) {
+      keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) { try { LS.removeItem(k); } catch (e) {} } });
+      set('papa_migrated', '1'); return 0;
+    }
+    var gradeOf = {}, sure = function (h) { var v = heads[h].votes; return v[3] + v[4] + v[5] > 0; };
+    names.filter(sure).forEach(function (h) {
+      var v = heads[h].votes, best = 4;
+      [3, 4, 5].forEach(function (g) { if (v[g] > v[best]) best = g; });
+      gradeOf[h] = best;
+    });
+    // 두 학년에 다 있는 단원만 해서 학년을 모르는 아이: 다른 아이가 쓰지 않은 학년 (4 → 3 → 5 순서)
+    names.filter(function (h) { return !sure(h); }).forEach(function (h) {
+      var used = names.map(function (x) { return gradeOf[x]; });
+      gradeOf[h] = [4, 3, 5].filter(function (g) { return used.indexOf(g) < 0; })[0] || 4;
+    });
+    var newId = function (old) {
+      var o = parse(old);
+      if (!o || !gradeOf[o.h]) return old;
+      if (o.d) return 'g' + o.d + '_' + o.rest;
+      if (/^g\d_/.test(o.rest)) return o.rest;
+      return (shared(o.rest) ? 'k_' : 'g' + gradeOf[o.h] + '_') + o.rest;
+    };
+    var made = {}, list0 = list(), writes = {}, gone = [];
+    names.sort(function (a, b) { return gradeOf[b] - gradeOf[a]; }).forEach(function (h, i) {
+      made[h] = { id: 'old' + i + Date.now().toString(36), grade: gradeOf[h], name: '' };
+    });
+    var put = function (h, k, v) { writes['papa:' + made[h].id + ':' + k] = v; };
+    olds.forEach(function (k) {
+      var v = get(k);
+      if (k.indexOf('jayul_log_') === 0) {             // 기록 줄: 아이마다 나눈다
+        (json(v) || []).forEach(function (e) {
+          var o = parse(e.l), h = String(e.c || '').replace(/\d+$/, '');
+          if (!made[h]) h = o && made[o.h] ? o.h : '';
+          if (!h) return;
+          e.c = 'k'; if (e.l) e.l = newId(e.l);
+          var nk = 'papa:' + made[h].id + ':' + k;
+          (writes[nk] = writes[nk] || []).push(e);
+        });
+        gone.push(k); return;
+      }
+      if (k.indexOf('jayul_rv_') === 0) {              // 복습 일정: 상자 안의 키도 '단원 id:유형'
+        var h0 = k.slice(9);
+        if (!made[h0]) return;
+        var box = json(v) || {}, nb = {};
+        Object.keys(box).forEach(function (x) { var i = x.indexOf(':'); if (i > 0) nb[newId(x.slice(0, i)) + x.slice(i)] = box[x]; });
+        put(h0, 'jayul_rv_k', JSON.stringify(nb)); gone.push(k); return;
+      }
+      var o = parse(k.slice(6));
+      if (!o || !made[o.h]) return;
+      var s = json(v);
+      if (s && s.meta && s.meta.child) s.meta.child = gradeOf[o.h] + '학년';
+      if (s && Array.isArray(s.plan)) s.plan = s.plan.map(function (x) { var i = String(x).indexOf(':'); return i > 0 ? newId(x.slice(0, i)) + x.slice(i) : x; });
+      put(o.h, 'jayul_' + newId(k.slice(6)), s ? JSON.stringify(s) : v); gone.push(k);
+    });
+    keys.forEach(function (k) { if (k === 'home_kid' || (k && k.indexOf('home_tab_') === 0)) gone.push(k); });
+    // 쓰기가 하나라도 실패하면 쓴 것을 되돌리고 예전 기록은 그대로 둔다
+    var done = [];
+    try {
+      Object.keys(writes).forEach(function (k) {
+        var v = writes[k]; LS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); done.push(k);
+      });
+      LS.setItem(PK, JSON.stringify(list0.concat(names.map(function (h) { return made[h]; }))));
+    } catch (e) {
+      done.forEach(function (k) { try { LS.removeItem(k); } catch (x) {} });
+      return 0;
+    }
+    gone.forEach(function (k) { try { LS.removeItem(k); } catch (e) {} });
+    set('papa_migrated', '1');
+    return names.length;
+  }
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+})();
+</script>
+<script>
+(function (localStorage) {
+var __P = Papa.need();
+window.CHILD = { id: 'k', name: Papa.label(__P) };
+const R = {
+  int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.floor(Math.random() * a.length)],
+  shuffle: a => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+};
+const $ = (s, el = document) => el.querySelector(s);
+
+// 학습 기록: 아이가 한 일을 한 줄씩 쌓는다. 이 브라우저 안에만 두고 어디로도 보내지 않는다.
+// 한 줄 = { t: 시각(ms), c: 아이 id, l: 단원 id, k: 종류, ...내용 }.  달마다 jayul_log_YYYYMM 키에 나눠 담는다.
+const Study = (function () {
+  const P = 'jayul_log_';
+  let fine = true;
+  const keyOf = t => { const d = new Date(t); return P + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0'); };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const keys = prefix => {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch (e) {}
+    return out.sort();
+  };
+  const idOf = e => JSON.stringify(e);   // 내용이 완전히 같은 줄만 같은 기록으로 본다
+
+  const api = {
+    child: '', lesson: '', off: false,
+    log(kind, data, t) {
+      if (api.off) return;
+      const e = Object.assign({ t: t || Date.now(), c: api.child, l: api.lesson, k: kind }, data);
+      try {
+        const k = keyOf(e.t), a = read(k);
+        a.push(e);
+        localStorage.setItem(k, JSON.stringify(a));
+        fine = true;
+      } catch (x) { fine = false; }
+    },
+    all() { return keys(P).flatMap(read).sort((a, b) => a.t - b.t); },
+    ok() { return fine; },
+    // 단원별 진도(jayul_<단원 id>)도 함께 담아, 다른 브라우저로 옮길 수 있게 한다
+    exportText() {
+      const lessons = {};
+      keys('jayul_').filter(k => !k.startsWith(P)).forEach(k => { try { lessons[k] = localStorage.getItem(k); } catch (e) {} });
+      return JSON.stringify({ v: 1, exported: Date.now(), events: api.all(), lessons });
+    },
+    importText(text) {
+      let d;
+      try { d = JSON.parse(text); } catch (e) { return { added: 0, skipped: 0 }; }
+      if (!d || !Array.isArray(d.events)) return { added: 0, skipped: 0 };
+      const have = new Set(api.all().map(idOf)), byKey = {};
+      let added = 0, skipped = 0;
+      d.events.forEach(e => {
+        if (!e || typeof e.t !== 'number' || have.has(idOf(e))) { skipped++; return; }
+        have.add(idOf(e));
+        (byKey[keyOf(e.t)] = byKey[keyOf(e.t)] || []).push(e);
+        added++;
+      });
+      try {
+        Object.keys(byKey).forEach(k => localStorage.setItem(k, JSON.stringify(read(k).concat(byKey[k]))));
+        Object.keys(d.lessons || {}).forEach(k => {
+          if (k.startsWith('jayul_') && !k.startsWith(P) && localStorage.getItem(k) == null) localStorage.setItem(k, d.lessons[k]);
+        });
+      } catch (x) { fine = false; }
+      return { added, skipped };
+    }
+  };
+  return api;
+})();
+
+// 읽어 주기. 기기에 들어 있는 한국어 목소리 가운데 가장 자연스러운 것을 골라, 문장을 하나씩 또박또박 읽는다.
+const Voice = (function () {
+  const can = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const KEY = 'jayul_voice';
+  // 기계음이 심한 목소리(맥의 옛 합성 목소리들)는 고르지 않는다
+  const ROBOT = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Good News|Hysterical|Deranged|Pipe Organ)\b/i;
+  function score(v) {
+    const n = v.name;
+    if (ROBOT.test(n)) return -1;
+    let s = 0;
+    if (/natural|neural/i.test(n)) s += 50;                  // Edge 의 "Online (Natural)" 목소리
+    if (/premium|프리미엄/i.test(n)) s += 40;                 // 맥·아이패드의 고급 목소리
+    if (/enhanced|향상|고급/i.test(n)) s += 30;
+    if (/^Google/i.test(n)) s += 25;                         // 크롬의 구글 목소리
+    if (/sunhi|선희|injoon|인준|heami|yuna|유나|sora|소라|jihun|지훈/i.test(n)) s += 10;
+    if (!v.localService) s += 5;
+    return s;
+  }
+  function list() {
+    if (!can) return [];
+    return speechSynthesis.getVoices().filter(v => /^ko\b|^ko[-_]/i.test(v.lang))
+      .map(v => ({ v, s: score(v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v);
+  }
+  function pick() {
+    const vs = list();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    return vs.find(v => v.name === saved) || vs[0] || null;
+  }
+  if (can) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => {}; } catch (e) {} }
+
+  // 화면 글(HTML)을 소리 내어 읽기 좋은 문장들로 바꾼다
+  function toSentences(html) {
+    const text = String(html)
+      .replace(/<span class="frac"><b>(.*?)<\/b><i>(.*?)<\/i><\/span>/g, ' $2분의 $1 ')
+      .replace(/<br\s*\/?>/g, '\n').replace(/<small>.*?<\/small>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, ' 보다 작다 ').replace(/&gt;/g, ' 보다 크다 ').replace(/&amp;/g, ' 그리고 ').replace(/&nbsp;/g, ' ')
+      .replace(/\([^)]*[一-鿿][^)]*\)/g, '')            // (火山) 같은 한자 풀이는 읽지 않는다
+      .replace(/(\d)\.(\d)/g, '$1 점 $2')                       // 3.7 → 3 점 7 (문장 끝의 마침표와 헷갈리지 않게)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$2분의 $1')
+      .replace(/(\d)\s*[×x✕]\s*(?=\d)/g, '$1 곱하기 ').replace(/×/g, ' 곱하기 ')
+      .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
+      .replace(/\s*\+\s*/g, ' 더하기 ')
+      .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
+      .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
+      .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
+      .replace(/["“”'‘’]/g, '').replace(/\u0001/g, "'").replace(/[ \t]+/g, ' ').trim();
+    return (text.match(/[^.!?。\n]+[.!?。]*/g) || []).map(s => s.trim()).filter(s => (api.mix ? /[가-힣0-9A-Za-z]/ : /[가-힣0-9]/).test(s));
+  }
+
+  // 한 문장을 우리말 조각과 영어 조각으로 가른다 ("cat 은 고양이예요" → cat / 은 고양이예요)
+  function mixed(sen) {
+    const re = /[A-Za-z][A-Za-z' -]*[A-Za-z]|[A-Za-z]/g, out = [];
+    let last = 0, m;
+    while ((m = re.exec(sen))) {
+      if (m.index > last) out.push({ t: sen.slice(last, m.index) });
+      out.push({ t: m[0], en: 1 });
+      last = m.index + m[0].length;
+    }
+    if (last < sen.length) out.push({ t: sen.slice(last) });
+    return out.filter(x => /[가-힣0-9A-Za-z]/.test(x.t));
+  }
+  let token = 0;
+  function stop() { token++; if (can) try { speechSynthesis.cancel(); } catch (e) {} }
+  function say(html, onEnd) {
+    if (!can) return;
+    stop();
+    const mine = token, voice = pick(), ev = api.mix ? enVoice() : null;
+    // 영어 단원(api.mix)에서는 문장 속 영어 낱말·문장을 영어 목소리로 읽는다. 조각 = { t: 글, en: 영어인가, gap: 뒤에 쉴 시간 }
+    const parts = [];
+    toSentences(html).forEach(sen => {
+      const segs = api.mix ? mixed(sen) : [{ t: sen }];
+      segs.forEach((g, k) => parts.push({ t: g.t, en: g.en, gap: k === segs.length - 1 ? 220 : 40 }));
+    });
+    (function next(i) {
+      if (mine !== token) return;
+      if (i >= parts.length) { if (onEnd) onEnd(); return; }
+      const p = parts[i], u = new SpeechSynthesisUtterance(p.t);
+      if (p.en) { u.lang = 'en-US'; if (ev) u.voice = ev; u.rate = 0.85; }
+      else { u.lang = 'ko-KR'; if (voice) u.voice = voice; u.rate = 0.92; u.pitch = 1.05; }   // 아이에게 읽어 주듯 조금 천천히, 조금 밝게
+      u.onend = () => setTimeout(() => next(i + 1), p.gap);   // 문장 사이에 잠깐 쉰다
+      u.onerror = () => next(i + 1);
+      speechSynthesis.speak(u);
+    })(0);
+  }
+  // 영어 읽어 주기 (영어 단원). 기기에 들어 있는 영어 목소리로 낱말이나 문장을 그대로 읽는다. slow 면 또박또박 천천히.
+  function enVoice() {
+    if (!can) return null;
+    return speechSynthesis.getVoices().filter(v => /^en\b|^en[-_]/i.test(v.lang) && !ROBOT.test(v.name))   // 기계음·장난 목소리는 점수를 더하기 전에 뺀다
+      .map(v => ({ v, s: score(v) + (/^en[-_]US/i.test(v.lang) ? 20 : 0) + (/samantha|ava|allison|jenny|aria|zira/i.test(v.name) ? 10 : 0) }))
+      .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.v)[0] || null;
+  }
+  function en(text, onEnd, slow) {
+    if (!can) return;
+    stop();
+    const mine = token, u = new SpeechSynthesisUtterance(String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()), v = enVoice();
+    u.lang = 'en-US';
+    if (v) u.voice = v;
+    u.rate = slow ? 0.6 : 0.85;
+    u.onend = () => { if (mine === token && onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  }
+  const api = {
+    mix: false,   // 영어 단원이면 공통 틀이 true 로 바꾼다
+    can, say, stop, list, pick, toSentences, en, mixed,
+    choose(name) { try { localStorage.setItem(KEY, name); } catch (e) {} }
+  };
+  return api;
+})();
+
+// 1·2학년 단원(g1_*, g2_*)이 함께 쓰는 작은 도구. 단원 머리말에 | lib=young 을 적으면 빌드가 단원 앞에 넣어 준다.
+// window.YoungLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
+//   const { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film } = window.YoungLib;
+// 들어 있는 것
+//   CSS          이 lib 의 모양(<style>). 단원 장면·문제 HTML 앞에 한 번 붙인다
+//   keypad(el, { len, unit, onOk, boxes })  키보드 대신 누르는 큰 숫자판(0~9, 지우기, 확인). 1학년은 타자가 어렵다.
+//                → { lock(), get(), clear() }. onOk(수, 글자) 는 확인을 누르면 불린다(빈칸이면 불리지 않는다). 컴퓨터 숫자 키도 된다
+//                boxes: 문제 속 빈칸(.yk-box 요소들)에 한 자리씩 차례로 쓰고 싶을 때. 그때 len 은 빈칸 수, 확인은 모두 채워야 불린다
+//   frame(n, item, opt)  10칸 상자(위 5칸·아래 5칸)에 item(이모지)을 n 개 채운 HTML. opt.cells=5 면 5칸 한 줄, opt.small
+//   J(수나 낱말, '은', '는') → '3은' · P(…) → 조사만. '이'/'가', '을'/'를', '와'/'과', '으로'/'로' 도 된다
+//   NATIVE[n] 하나·둘…열, ADN[n] 한·두·세…(개수 앞), SINO[n] 영·일·이…십
+//   say(글)  읽어 주기(기기 음성). 검사 중에는 quiet.js 가 소리를 끈다. Voice 가 없으면 아무것도 안 한다
+//   film(el, steps)  한 단계씩 나타나는 움직이는 그림. steps: [[기다릴 ms, 할 일], …]. el 이 화면에서 빠지면 멈춘다
+// 고치면 lib=young 을 쓰는 단원을 모두 다시 검사한다(node tools/check.js, tools/headless.sh).
+(function () {
+  const CSS = `<style>
+.yk{display:grid;justify-items:center;gap:12px;margin:10px 0}
+.yk-show{display:flex;gap:8px;align-items:center;font-size:30px;font-weight:900}
+.yk-box{width:66px;height:76px;border:4px solid #e5ddd0;border-radius:18px;display:grid;place-items:center;background:#fff;font-size:46px;font-weight:900;color:#2b2b2b}
+.yk-box.on{border-color:var(--accent);background:var(--soft)}
+.yk-pad{display:grid;grid-template-columns:repeat(5,64px);gap:8px}
+.yk-pad button{height:64px;padding:0;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:30px;font-weight:900;color:#2b2b2b;cursor:pointer;touch-action:manipulation}
+.yk-pad button:active{background:var(--soft);border-color:var(--accent)}
+.yk-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.yk-row button{min-height:60px;min-width:120px}
+.yk-frame{display:inline-grid;grid-template-columns:repeat(5,52px);grid-auto-rows:52px;gap:4px;padding:6px;background:#8a6a4a;border-radius:12px}
+.yk-frame i{display:grid;place-items:center;background:#fffaf2;border-radius:8px;font-style:normal;font-size:34px;line-height:1}
+.yk-frame.sm{grid-template-columns:repeat(5,36px);grid-auto-rows:36px;gap:3px;padding:4px}
+.yk-frame.sm i{font-size:24px;border-radius:6px}
+@media (max-width:420px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
+</style>`;
+
+  // 받침: 낱말은 마지막 글자, 수는 한자어로 읽은 끝소리(3 → 삼 → 받침 있음)
+  function jong(w) {
+    if (typeof w === 'number' || /^\d+$/.test(String(w))) {
+      const x = Math.abs(+w) % 10;
+      if (x === 0 && +w !== 0) return Math.abs(+w) % 100 === 0 ? 'ㄱ' : 'ㅂ';   // 10 십·20 이십(ㅂ), 100 백(ㄱ). 0 은 영(ㅇ)
+      return ['ㅇ', 'ㄹ', '', 'ㅁ', '', '', 'ㄱ', 'ㄹ', 'ㄹ', ''][x];
+    }
+    const s = String(w).replace(/<[^>]+>/g, '').trim(), k = s.charCodeAt(s.length - 1) - 0xAC00;
+    if (k < 0 || k > 11171) return '';
+    return ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'][k % 28];
+  }
+  // P(w, '은', '는'): 받침이 있으면 앞의 것. '으로'/'로' 는 ㄹ 받침이면 '로'
+  const P = (w, a, b) => { const j = jong(w); return a === '으로' ? (j && j !== 'ㄹ' ? '으로' : '로') : j ? a : b; };
+  const J = (w, a, b) => w + P(w, a, b);
+
+  const NATIVE = ['영', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+  const ADN = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];   // 개수 앞에 붙을 때: 한 개, 두 마리
+  const SINO = ['영', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
+
+  const say = t => { if (typeof Voice !== 'undefined' && Voice.can) Voice.say(t); };
+
+  function film(el, steps) {
+    let i = 0;
+    (function next() {
+      if (!el.isConnected || i >= steps.length) return;
+      const [ms, fn] = steps[i++];
+      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+    })();
+  }
+
+  function frame(n, item, opt) {
+    opt = opt || {};
+    const cells = opt.cells || 10;
+    let h = '';
+    for (let i = 0; i < cells; i++) h += `<i>${i < n ? item : ''}</i>`;
+    return `<span class="yk-frame${opt.small ? ' sm' : ''}" role="img" aria-label="${n}개">${h}</span>`;
+  }
+
+  function keypad(el, opt) {
+    opt = opt || {};
+    const len = opt.len || 1;
+    let v = '', locked = false;
+    el.insertAdjacentHTML('beforeend', CSS + `<div class="yk">${opt.boxes ? '' : `<div class="yk-show">${Array.from({ length: len }, () => '<span class="yk-box"></span>').join('')}${opt.unit ? `<span>${opt.unit}</span>` : ''}</div>`}` +
+      `<div class="yk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => `<button type="button" data-d="${d}" aria-label="${d}">${d}</button>`).join('')}</div>` +
+      `<div class="yk-row"><button type="button" class="ghost" data-k="del">⌫ 지우기</button><button type="button" class="big" data-k="ok">확인</button></div></div>`);
+    const all = el.querySelectorAll('.yk'), root = all[all.length - 1], boxes = opt.boxes ? Array.from(opt.boxes) : root.querySelectorAll('.yk-box');
+    const show = () => boxes.forEach((b, i) => { b.textContent = v[i] || ''; b.classList.toggle('on', i === v.length); });
+    const put = d => { if (locked) return; v = v.length >= len ? (len === 1 ? String(d) : v) : v + d; show(); };
+    const del = () => { if (locked) return; v = v.slice(0, -1); show(); };
+    const ok = () => { if (locked || v === '' || (opt.boxes && v.length < len)) return; if (opt.onOk) opt.onOk(+v, v); };
+    root.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => put(b.dataset.d); });
+    root.querySelector('[data-k="del"]').onclick = del;
+    root.querySelector('[data-k="ok"]').onclick = ok;
+    const key = e => {
+      if (!root.isConnected) { document.removeEventListener('keydown', key); return; }
+      if (/^[0-9]$/.test(e.key)) put(e.key); else if (e.key === 'Backspace') del(); else if (e.key === 'Enter') ok(); else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', key);
+    show();
+    return {
+      get: () => (v === '' ? null : +v),
+      clear() { v = ''; show(); },
+      lock() { locked = true; root.querySelectorAll('button').forEach(b => { b.disabled = true; }); document.removeEventListener('keydown', key); }
+    };
+  }
+
+  window.YoungLib = { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film };
+})();
+
+// 즐거운 생활(1·2학년 생활, area=즐거운 생활) 단원이 함께 쓰는 소리와 칸 악보. 단원 머리말에 | lib=young,joy 를 적는다.
+// window.JoyLib 하나만 내놓는다. 설계: docs/superpowers/specs/2026-12-21-1·2학년-통합교과-design.md 4절.
+// 들어 있는 것
+//   CSS                  칸 악보·불빛 모양(<style>). 화면 HTML 앞에 붙인다
+//   beat(kind, loud)     북('drum')·손뼉('clap')·작은북('tap') 소리를 Web Audio 로 만든다(소리 파일 없음). loud 0~1.
+//                        🔔 를 끈 기기(jayul_sound=off)와 검사 중(quiet.js 가 소리 크기 0)에는 소리가 안 나고, 화면은 그대로 돈다
+//   KIND                 칸 값 → 소리: 0 쉼, 1 손뼉, 2 북
+//   score(cells, o)      칸 악보 HTML. ■ 칠 칸, □ 쉴 칸. o { small, hide(모두 같은 모양으로 가림), hi(강조할 칸 번호) }
+//   legend()             "■ 쳐요 □ 쉬어요" 작은 알림 HTML
+//   play(cells, o)       칸 악보를 한 칸씩 친다. o { tempo(한 칸 ms, 기본 600), loud(0~1), el(화면에서 빠지면 멈춤), onCell(i, v), onEnd() }
+//                        → { stop() }. 누르는 순간을 재지 않는다: 채점은 언제나 칸의 차례로 한다(same)
+//   run(host, cells, o)  host 안의 .jy-sc 칸과 .jy-lamp 불빛을 박마다 깜빡이며 play 한다. 소리가 꺼져도 불빛으로 리듬이 보인다 → { stop() }
+//   grid(el, n, o)       누르는 칸 악보(칸 48px). 누를 때마다 □ → ■ (o.kinds=2 면 → 북) → □. o { value, kinds, sound, onChange(cells) }
+//                        → { get(), set(cells), lock(), sc }
+//   same(a, b)           두 칸 악보가 칸마다 같은가
+// 고치면 lib=joy 를 쓰는 단원(g1_life5, g2_life5, g2_life6)을 모두 다시 검사한다.
+(function () {
+  const CSS = `<style>
+.jy-sc{display:inline-flex;gap:6px;padding:7px;border-radius:16px;background:#f3eee2;flex-wrap:wrap;justify-content:center;vertical-align:middle}
+.jy-sc i,.jy-sc button{position:relative;width:48px;height:48px;padding:0;border-radius:12px;border:3px solid var(--accent,#6f9a1a);background:#fff;display:grid;place-items:center;font-style:normal;font-size:24px;line-height:1;transition:transform .08s,box-shadow .08s;font-family:inherit;color:#fff;touch-action:manipulation}
+.jy-sc button{cursor:pointer}
+.jy-sc .f{background:var(--accent,#6f9a1a)}
+.jy-sc .k2{background:#c9661f;border-color:#c9661f}
+.jy-sc .hd{background:#e9e2d3;border-color:#cfc4ae}
+.jy-sc .hi{box-shadow:0 0 0 4px #ffd54a}
+.jy-sc .cur::after{content:'▲';position:absolute;bottom:-21px;left:50%;transform:translateX(-50%);font-size:14px;color:#8a7a60}
+.jy-sc .lit{transform:scale(1.18);box-shadow:0 0 0 5px #ffd54a,0 0 18px 6px #ffe98a}
+.jy-sc .hd.lit{background:#ffd54a;border-color:#e0a400}
+.jy-sc.sm i{width:32px;height:32px;border-radius:8px;font-size:16px;border-width:2px}
+.jy-sc.sm{gap:4px;padding:5px}
+.jy-row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:8px 0 18px}
+.jy-lamp{width:64px;height:64px;border-radius:50%;background:#eee6d6;border:4px solid #d9cdb5;display:grid;place-items:center;font-size:30px;transition:transform .08s,background .08s}
+.jy-lamp.lit{background:#ffd54a;border-color:#e0a400;box-shadow:0 0 22px 8px #ffe98a}
+.jy-lamp.big.lit{transform:scale(1.35)}
+.jy-lamp.small.lit{transform:scale(.8)}
+.jy-lg{font-size:15px;font-weight:700;color:#6d6250;display:inline-flex;gap:12px;align-items:center}
+.jy-lg i{display:inline-block;width:16px;height:16px;border-radius:4px;border:2px solid var(--accent,#6f9a1a);vertical-align:-3px;margin-right:3px}
+.jy-lg i.f{background:var(--accent,#6f9a1a)}
+/* 좁은 화면(375 등): 칸을 1학년 손가락에 맞게 44×48 로 두고, 7칸 넘는 악보는 4칸씩 두 줄로 놓는다(한 줄에 44px 8칸이 들어가지 않는다). 2차 검수에서 고침 */
+@media (max-width:420px){.jy-sc:not(.sm) i,.jy-sc:not(.sm) button{width:44px;height:48px;font-size:22px}.jy-sc{gap:4px;padding:5px}
+.jy-sc:not(.sm):has(> :nth-child(7)){max-width:200px;row-gap:24px}}
+</style>`;
+  const KIND = ['', 'clap', 'drum'];
+
+  // ── 소리 ──────────────────────────────────────────
+  let AC = null, NOISE = null;
+  const soundOff = () => { try { return localStorage.getItem('jayul_sound') === 'off'; } catch (e) { return false; } };
+  function ctx() {
+    if (typeof window === 'undefined' || soundOff()) return null;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended' && AC.resume) AC.resume();
+      return AC;
+    } catch (e) { return null; }
+  }
+  function noise(c) {
+    if (NOISE) return NOISE;
+    const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.25), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return (NOISE = b);
+  }
+  function beat(kind, loud) {
+    const c = ctx();
+    if (!c) return;
+    const v = Math.max(0.05, Math.min(1, loud == null ? 0.8 : loud)), t = c.currentTime + 0.01;
+    try {
+      if (kind === 'drum') {   // 북: 낮은 소리가 쿵 하고 내려간다
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.18);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.35);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.4);
+      } else {   // 손뼉(짝)·작은북(탁): 짧은 바람 소리를 걸러 낸다
+        const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        s.buffer = noise(c); f.type = 'bandpass'; f.frequency.value = kind === 'tap' ? 3200 : 1400; f.Q.value = kind === 'tap' ? 1.2 : 0.9;
+        const len = kind === 'tap' ? 0.06 : 0.14;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.8 * v, t + 0.004);
+        if (kind === 'clap') { g.gain.exponentialRampToValueAtTime(0.25 * v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.7 * v, t + 0.018); }
+        g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+        s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + len + 0.02);
+      }
+    } catch (e) { /* 소리가 안 나도 화면은 그대로 */ }
+  }
+
+  // ── 칸 악보 ──────────────────────────────────────────
+  const cellCls = (v, o, i) => (o.hide ? 'hd' : v ? 'f' + (v === 2 ? ' k2' : '') : '') + (o.hi === i ? ' hi' : '');
+  const cellIn = (v, o) => (o.hide ? '' : v === 2 ? '🥁' : '');
+  const cellLab = v => ['쉼', '손뼉', '북'][v] || '쉼';
+  function score(cells, o = {}) {
+    return `<span class="jy-sc${o.small ? ' sm' : ''}" role="img" aria-label="${o.hide ? `칸 ${cells.length}개` : cells.map(cellLab).join(', ')}">` +
+      cells.map((v, i) => `<i class="${cellCls(v, o, i)}" data-i="${i}">${cellIn(v, o)}</i>`).join('') + '</span>';
+  }
+  const legend = two => `<span class="jy-lg"><span><i class="f"></i>손뼉 쳐요</span>${two ? '<span><i class="f" style="background:#c9661f;border-color:#c9661f"></i>북 쳐요</span>' : ''}<span><i></i>쉬어요</span></span>`;
+
+  function play(cells, o = {}) {
+    const gap = o.tempo || 600;
+    let i = 0, tm = 0, stopped = false;
+    const step = () => {
+      if (stopped || (o.el && !o.el.isConnected)) return;
+      if (i >= cells.length) { stopped = true; if (o.onEnd) o.onEnd(); return; }
+      const v = cells[i];
+      if (v) beat(KIND[v] || 'clap', o.loud);
+      if (o.onCell) o.onCell(i, v);
+      i++; tm = setTimeout(step, gap);
+    };
+    tm = setTimeout(step, o.lead == null ? 200 : o.lead);
+    return { stop() { stopped = true; clearTimeout(tm); } };
+  }
+
+  function run(host, cells, o = {}) {
+    const box = [...host.querySelectorAll('.jy-sc > *')], lamp = host.querySelector('.jy-lamp'), gap = o.tempo || 600;
+    const off = () => { box.forEach(b => b.classList.remove('lit', 'cur')); if (lamp) lamp.classList.remove('lit'); };
+    off();
+    return play(cells, Object.assign({}, o, {
+      el: o.el || host,
+      onCell(i, v) {
+        box.forEach(b => b.classList.remove('cur'));
+        if (box[i]) box[i].classList.add('cur');
+        if (v) {
+          if (box[i]) box[i].classList.add('lit');
+          if (lamp) lamp.classList.add('lit');
+          setTimeout(() => { if (box[i]) box[i].classList.remove('lit'); if (lamp) lamp.classList.remove('lit'); }, Math.min(260, gap * 0.55));
+        }
+        if (o.onCell) o.onCell(i, v);
+      },
+      onEnd() { box.forEach(b => b.classList.remove('cur')); if (o.onEnd) o.onEnd(); }
+    }));
+  }
+
+  function grid(el, n, o = {}) {
+    let cells = (o.value || []).slice(0, n);
+    while (cells.length < n) cells.push(0);
+    let locked = false;
+    el.innerHTML = `<span class="jy-sc">${cells.map((v, i) => `<button type="button" data-i="${i}" aria-label="${i + 1}번째 칸"></button>`).join('')}</span>`;
+    const sc = el.querySelector('.jy-sc'), bs = [...sc.children];
+    const draw = () => bs.forEach((b, i) => { b.className = cellCls(cells[i], {}, -1); b.textContent = cellIn(cells[i], {}); b.setAttribute('aria-label', `${i + 1}번째 칸: ${cellLab(cells[i])}`); });
+    bs.forEach((b, i) => {
+      b.onclick = () => {
+        if (locked) return;
+        cells[i] = (cells[i] + 1) % ((o.kinds || 1) + 1);
+        if (cells[i] && o.sound !== false) beat(KIND[cells[i]], 0.7);
+        draw();
+        if (o.onChange) o.onChange(cells.slice(), i);
+      };
+    });
+    draw();
+    return { sc, get: () => cells.slice(), set(v) { cells = v.slice(0, n); while (cells.length < n) cells.push(0); draw(); }, lock() { locked = true; bs.forEach(b => { b.disabled = true; }); } };
+  }
+
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+  window.JoyLib = { CSS, KIND, beat, score, legend, play, run, grid, same };
+})();
+
+//@ grade=2 | subject=생활 | order=50 | label=색과 무늬 | sub=흰색·검은색으로 밝기 바꾸기, 되풀이 무늬, 접어 찍기, 색동 | area=즐거운 생활 | lib=young,joy
+// 2학년 생활(즐거운 생활) · 색과 무늬. 설계: docs/superpowers/specs/2026-12-21-1·2학년-통합교과-design.md 3·4절.
+// - 빨강·노랑·파랑 섞기는 유치원 세상나라 y_color 에서 했다. 여기서는 흰색·검은색을 섞어 밝기를 바꾸는 것부터 간다(색 값은 y_color 와 같게).
+// - 섞은 색은 단원 안에서 셈한다: 물감 4방울에 흰색·검은색을 한 방울씩 더한 비율로 섞는다(실제 물감과 꼭 같지는 않고 견주기용).
+// - 무늬는 규칙 찾기가 아니라 꾸미기다(내가 고른 도장을 되풀이해 찍기). 데칼코마니는 미술 놀이로만 하고 '대칭'이라는 이름과 규칙은 수학(g4_move, g5_congr)에서.
+// - 색동: 여러 가지 색의 천을 줄줄이 이어 붙인 것, 아이들 옷, 특히 돌 옷 저고리의 소매(색동저고리)에서 볼 수 있다(표준국어대사전 '색동', 한국민족문화대백과 '색동옷'·'돌옷').
+//   설빔에 썼다는 말은 1차 검수에서 자료로 확인하지 못해 뺐다. '동동' 연상은 외우기용이고 말의 유래가 아니다.
+// 그림은 모두 직접 그린 칸·SVG 다. 인물은 "나·친구".
+(function () {
+  const { CSS, P, say, film } = window.YoungLib;
+  const reveal = e => { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 90) window.scrollBy({ top: r.bottom - innerHeight + 100, behavior: 'smooth' }); };
+  const ST = CSS + `<style>
+.c5{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.c5-col{display:grid;justify-items:center;gap:6px}
+.c5-w{font-size:18px;font-weight:800;text-align:center}
+.c5-w b{color:var(--accent)}
+.c5-op{font-size:28px;font-weight:900;color:#8a7a60}
+.c5-msg{min-height:30px;text-align:center;font-size:19px;font-weight:700;margin-top:8px}
+.c5-msg b{color:var(--accent)}
+.c5-ok{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.c5-ok button{min-width:112px;min-height:56px}
+.c5-blob{display:inline-block;border-radius:50% 50% 46% 54%/55% 45% 55% 45%;border:3px solid rgba(31,42,68,.18);vertical-align:middle;transition:background .25s}
+.c5-drops{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.c5-drops button{min-width:96px;min-height:56px;padding:4px 8px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;cursor:pointer;font-family:inherit;font-size:17px;font-weight:800;touch-action:manipulation}
+.c5-drops button.on{border-color:var(--accent);background:var(--soft)}
+.c5-lad{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+.c5-lad .sl{width:52px;height:52px;border-radius:12px;border:3px dashed #c9b89c;background:#fffaf2;padding:0;cursor:pointer;touch-action:manipulation}
+.c5-lad .sl.f{border-style:solid;border-color:rgba(31,42,68,.2)}
+.c5-sw{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.c5-sw button{width:56px;height:56px;border-radius:14px;border:3px solid rgba(31,42,68,.2);padding:0;cursor:pointer;touch-action:manipulation}
+.c5-sw button.on{outline:4px solid #ffd54a;outline-offset:2px}
+.c5-sw button.used{opacity:.25}
+.c5-pal{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.c5-pal button{width:48px;height:48px;border-radius:12px;border:3px solid rgba(31,42,68,.2);padding:0;cursor:pointer;font-size:22px;font-weight:900;touch-action:manipulation;font-family:inherit}
+.c5-pal button.on{outline:4px solid #ffd54a;outline-offset:2px}
+.c5-strip{display:inline-flex;gap:3px;padding:5px;border-radius:12px;background:#efe6d6;flex-wrap:wrap;justify-content:flex-start}
+.c5-strip i,.c5-strip button{width:38px;height:38px;border-radius:8px;border:2px solid rgba(31,42,68,.18);display:grid;place-items:center;font-style:normal;font-size:20px;font-weight:900;line-height:1;padding:0;font-family:inherit;touch-action:manipulation}
+.c5-strip button{cursor:pointer;background:#fffaf2;border-style:dashed}
+.c5-strip .gv{box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
+.c5-stamp{display:inline-flex;gap:3px;padding:5px;border-radius:12px;border:3px solid #8a6a4a;background:#fff}
+.c5-stamp i{width:38px;height:38px;border-radius:8px;border:2px solid rgba(31,42,68,.18);display:grid;place-items:center;font-style:normal;font-size:20px;font-weight:900;line-height:1}
+.c5-paper{display:inline-flex;align-items:stretch;padding:6px;border-radius:10px;background:#fffdf8;border:2px solid #e5ddd0;box-shadow:0 2px 0 #e5ddd0}
+.c5-half{display:grid;gap:3px}
+.c5-half i,.c5-half button{width:38px;height:38px;border-radius:7px;background:#f4efe6;border:2px solid #ece4d6;padding:0;font-style:normal;touch-action:manipulation}
+.c5-half button{cursor:pointer}
+.c5-fold{width:0;border-left:3px dashed #b9a98c;margin:0 6px}
+.c5-half.flip{animation:c5flip .7s ease}
+@keyframes c5flip{0%{transform:perspective(400px) rotateY(-180deg);transform-origin:left}100%{transform:perspective(400px) rotateY(0);transform-origin:left}}
+.c5-paper.sm .c5-half i{width:22px;height:22px;border-radius:5px;border-width:1px}
+.c5-paper.sm .c5-fold{margin:0 3px}
+.c5-sleeve{display:block;margin:0 auto}
+.c5-sleeve rect.st{cursor:pointer}
+.vis:has(> .c5-q){min-height:0;margin:4px 0}
+@media (max-width:420px){.c5-sl{flex-wrap:nowrap;gap:10px}.c5-sl .c5-col:first-child svg{width:110px;height:auto}.c5-strip i,.c5-strip button{width:36px;height:38px;font-size:18px}.c5-half i,.c5-half button{width:36px;height:36px}.c5-paper.sm .c5-half i{width:22px;height:22px}.c5-lad .sl{width:46px;height:46px}}
+</style>`;
+  if (typeof document !== 'undefined' && document.head && !document.getElementById('c5-css')) document.head.insertAdjacentHTML('beforeend', ST.replace(/<style>/g, '<style id="c5-css">'));
+
+  // ── 색 ──────────────────────────────────────────
+  const BASE = { 빨강: [229, 57, 53], 노랑: [253, 216, 53], 파랑: [30, 95, 200], 초록: [61, 154, 64] };   // y_color 와 같은 값
+  const NAMES = Object.keys(BASE);
+  const hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const shade = (name, w, b) => { const t = 4 + 1.5 * w + 1.5 * b; return hex(BASE[name].map(v => (v * 4 + 255 * 1.5 * w) / t)); };   // 흰색 w 방울, 검은색 b 방울
+  const blob = (c, s) => `<span class="c5-blob" style="background:${c};width:${s || 70}px;height:${Math.round((s || 70) * 0.86)}px"></span>`;
+  const drop = (k, n) => `<span class="c5-w" style="font-size:16px">${k ? '⚫ 검은' : '⚪ 흰'} 물감${n > 1 ? ` ${n}방울` : ' 한 방울'}</span>`;
+  const shadeName = (name, w, b) => (w && !b ? '밝은 ' : b && !w ? '어두운 ' : w && b ? '회색빛 ' : '') + name;
+  // 무늬 칸: 색과 함께 모양 표시를 넣어 색을 가리기 어려운 아이도 가를 수 있게
+  const PAL = [['빨강', '#e53935', '●', '#fff'], ['노랑', '#fdd835', '★', '#7a5b00'], ['파랑', '#1e5fc8', '▲', '#fff'], ['초록', '#3d9a40', '■', '#fff'], ['분홍', '#f06fa6', '♥', '#fff']];
+  const cell = (k, cls) => k < 0 ? `<i class="${cls || ''}"></i>` : `<i class="${cls || ''}" style="background:${PAL[k][1]};color:${PAL[k][3]}">${PAL[k][2]}</i>`;
+  const strip = (a, cls) => `<span class="c5-strip">${a.map(k => cell(k, cls)).join('')}</span>`;
+  const palette = (n, on) => `<div class="c5-pal">${PAL.slice(0, n).map((p, i) => `<button type="button" data-k="${i}" class="${i === on ? 'on' : ''}" aria-label="${p[0]}" style="background:${p[1]};color:${p[3]}">${p[2]}</button>`).join('')}<button type="button" data-k="-1" aria-label="지우개" style="background:#fff">🧽</button></div>`;
+  const periodic = a => [1, 2, 3, 4].some(p => p < a.length && a.every((x, i) => i < p || x === a[i - p]));
+  // 접어 찍기 종이: L 은 왼쪽 반 [줄][칸], 칸 값은 PAL 번호(-1 빈칸)
+  const mirror = L => L.map(r => r.slice().reverse());
+  const paper = (L, R2, sm) => `<span class="c5-paper${sm ? ' sm' : ''}"><span class="c5-half" style="grid-template-columns:repeat(${L[0].length},auto)">${L.flat().map(k => k < 0 ? '<i></i>' : `<i style="background:${PAL[k][1]};border-color:${PAL[k][1]}"></i>`).join('')}</span><span class="c5-fold"></span><span class="c5-half" style="grid-template-columns:repeat(${L[0].length},auto)">${(R2 || L.map(r => r.map(() => -1))).flat().map(k => k < 0 ? '<i></i>' : `<i style="background:${PAL[k][1]};border-color:${PAL[k][1]}"></i>`).join('')}</span></span>`;
+  const sleeve = (cols, o = {}) => {   // 색동 소매: 줄무늬 cols(PAL 번호, -1 은 흰 천)
+    const n = cols.length, h = o.tap ? 48 : 26;   // o.tap: 누르는 소매(줄 높이가 손가락만큼)
+    return `<svg class="c5-sleeve" viewBox="0 0 260 ${n * h + 70}" width="${o.w || 220}" role="img" aria-label="한복 소매">` +
+      `<path d="M30 10 L230 10 L230 ${n * h + 30} Q130 ${n * h + 62} 30 ${n * h + 30} Z" fill="#fffaf0" stroke="#8a6a4a" stroke-width="3"/>` +
+      cols.map((k, i) => `<rect${o.tap ? ` class="st" data-i="${i}"` : ''} x="32" y="${20 + i * h}" width="196" height="${h}" fill="${k < 0 ? '#fffaf0' : PAL[k][1]}" stroke="${k < 0 ? '#e5ddd0' : 'none'}"/>` +
+        (k < 0 ? '' : `<text x="130" y="${20 + i * h + 19}" text-anchor="middle" font-size="16" font-weight="900" fill="${PAL[k][3]}" pointer-events="none">${PAL[k][2]}</text>`)).join('') +
+      `<rect x="30" y="${20 + n * h}" width="200" height="12" fill="#fff" stroke="#8a6a4a" stroke-width="2"/></svg>`;
+  };
+  const SAEK = [0, 1, 2, 3, 4, 0, 1];   // 장면에 쓰는 색동 줄
+
+  // ── ① 장면 ──────────────────────────────────────────
+  const scenes = [
+    { vis: ST + `<div class="c5"><div class="c5-col">${blob('#e53935', 60)}<div class="c5-w">빨강</div></div><span class="c5-op">+</span><div class="c5-col">${blob('#ffffff', 60)}<div class="c5-w">하양</div></div><span class="c5-op">=</span><div class="c5-col">${blob('#f6a5c0', 60)}<div class="c5-w">분홍</div></div></div>`,
+      say: '빨강에 하양을 섞으면 분홍이 돼요. 오늘은 <b>흰 물감</b>과 <b>검은 물감</b>을 조금씩 섞어 봐요.' },
+    { vis: ST + `<div class="c5"><div class="c5-col"><span class="c5-b1">${blob(shade('빨강', 0, 0), 90)}</span><div class="c5-w c5-t">빨강</div></div></div><div class="c5-lad c5-l" style="margin-top:10px"></div>`,
+      say: '빨간 물감에 흰 물감을 한 방울씩 넣으면 점점 <b>밝아져요</b>.',
+      init(el) {
+        const b = el.querySelector('.c5-blob'), t = el.querySelector('.c5-t'), l = el.querySelector('.c5-l');
+        b.style.background = shade('빨강', 0, 0); t.textContent = '빨강'; l.innerHTML = `<span class="sl f" style="background:${shade('빨강', 0, 0)}"></span>`;
+        film(el, [1, 2, 3].map(w => [900, () => { b.style.background = shade('빨강', w, 0); t.textContent = `⚪ ${w}방울`; l.insertAdjacentHTML('afterbegin', `<span class="sl f" style="background:${shade('빨강', w, 0)}"></span>`); }]));
+      },
+      check: { q: '흰 물감을 넣을수록 색은 어떻게 될까요?', a: ['밝아져요', '어두워져요'] } },
+    { vis: ST + `<div class="c5"><div class="c5-col">${blob(shade('빨강', 0, 0), 90)}<div class="c5-w c5-t">빨강</div></div></div><div class="c5-lad c5-l" style="margin-top:10px"></div>`,
+      say: '검은 물감을 넣으면 점점 <b>어두워져요</b>. 그래도 여전히 빨강 집안의 색이에요.',
+      init(el) {
+        const b = el.querySelector('.c5-blob'), t = el.querySelector('.c5-t'), l = el.querySelector('.c5-l');
+        b.style.background = shade('빨강', 0, 0); t.textContent = '빨강'; l.innerHTML = `<span class="sl f" style="background:${shade('빨강', 0, 0)}"></span>`;
+        film(el, [1, 2, 3].map(k => [900, () => { b.style.background = shade('빨강', 0, k); t.textContent = `⚫ ${k}방울`; l.insertAdjacentHTML('beforeend', `<span class="sl f" style="background:${shade('빨강', 0, k)}"></span>`); }]));
+      },
+      check: { q: '검은 물감을 넣으면 색은 어떻게 될까요?', a: ['어두워져요', '밝아져요'] } },
+    { vis: ST + `<div class="c5"><div class="c5-col"><span class="c5-stamp">${[0, 1, 2].map(k => cell(k)).join('')}</span><div class="c5-w">도장</div></div></div><div class="c5" style="margin-top:10px"><span class="c5-s"></span></div>`,
+      say: '도장을 꾹, 꾹 <b>되풀이해</b> 찍으면 띠에 무늬가 생겨요.',
+      init(el) {
+        const s = el.querySelector('.c5-s'), a = Array(9).fill(-1); s.innerHTML = strip(a);
+        film(el, [0, 1, 2].map(j => [800, () => { [0, 1, 2].forEach(k => { a[j * 3 + k] = k; }); s.innerHTML = strip(a); }]));
+      } },
+    { vis: ST + `<div class="c5-w" style="font-size:16px">되풀이한 띠</div><div class="c5">${strip([0, 1, 2, 0, 1, 2, 0, 1, -1])}</div><div class="c5-w" style="font-size:16px;margin-top:8px">마구 칠한 띠</div><div class="c5">${strip([1, 0, 0, 2, 1, 3, 2, 2, -1])}</div>`,
+      say: '마구 칠한 띠와 견주어 봐요. 되풀이한 띠는 빈칸에 올 색을 <b>알 수 있어요</b>. 그래서 눈에 무늬로 보여요.',
+      check: { q: '되풀이한 띠에서 빈칸에 올 색을 알 수 있나요?', a: ['네, 알 수 있어요', '아니요, 알 수 없어요'] } },
+    { vis: ST + `<div class="c5 c5-p"></div><div class="c5-w c5-t" style="margin-top:8px">&nbsp;</div>`,
+      say: '종이 한쪽에 물감을 칠하고 반으로 접었다 펴면, 반대쪽에도 물감이 찍혀요. 이런 놀이를 <b>데칼코마니</b>라고 해요.',
+      init(el) {
+        const L = [[-1, 0, 0], [0, 4, 4], [-1, 1, 4]], p = el.querySelector('.c5-p'), t = el.querySelector('.c5-t');
+        p.innerHTML = paper(L); t.textContent = '한쪽에 물감을 칠했어요.';
+        film(el, [[1200, () => { t.textContent = '📄 반으로 접어 꾹 눌러요…'; p.querySelectorAll('.c5-half')[1].style.opacity = '.2'; }],
+          [1200, () => { p.innerHTML = paper(L, mirror(L)); p.querySelectorAll('.c5-half')[1].classList.add('flip'); t.textContent = '펴 보니 반대쪽에도 찍혔어요! 🦋'; }]]);
+      },
+      check: { q: '접었다 펴면 반대쪽은 어떻게 될까요?', a: ['물감이 찍혀요', '아무것도 안 생겨요'] } },
+    { vis: ST + `<div class="c5">${paper([[-1, -1, 2], [-1, 3, -1], [0, -1, -1]], mirror([[-1, -1, 2], [-1, 3, -1], [0, -1, -1]]))}</div>`,
+      say: '접는 선 <b>바로 옆</b>에 칠한 물감은 펴 보면 반대쪽에서도 접는 선 바로 옆에 찍혀요. 맞닿은 자리에 묻으니까요.' },
+    { vis: ST + `<div class="c5">${sleeve(SAEK)}</div>`,
+      say: '여러 가지 색의 천을 줄줄이 이어 붙인 우리 무늬를 <b>색동</b>이라고 해요.' },
+    { vis: ST + `<div class="c5"><div class="c5-col">${sleeve([4, 1, 3, 2, 0, 4, 1], { w: 160 })}</div><div class="c5-col" style="font-size:60px">👘</div></div>`,
+      say: '색동은 예부터 아이들 옷, 특히 돌 옷 저고리 소매에 많이 썼어요. 이 저고리를 <b>색동저고리</b>라고 해요.',
+      check: { q: '여러 색 천을 이어 붙인 소매 무늬의 이름은?', a: ['색동', '물방울'] } }
+  ];
+
+  // ── ② 활동 ──────────────────────────────────────────
+  const activities = [
+    { title: '물감 섞기 놀이예요. 물감을 고르고 흰 물감·검은 물감을 넣어 봐요. 마음에 드는 색은 사다리에 칠해요.',
+      play(el, update) {
+        let base = '빨강', w = 0, b = 0; const st = { light: false, dark: false }, lad = {};
+        el.innerHTML = ST + `<div class="c5-drops c5-base">${NAMES.map(n => `<button type="button" data-n="${n}" class="${n === base ? 'on' : ''}"><span class="c5-blob" style="background:${shade(n, 0, 0)};width:26px;height:22px"></span> ${n}</button>`).join('')}</div>` +
+          `<div class="c5" style="margin:10px 0"><div class="c5-col"><span class="c5-big"></span><div class="c5-w c5-n"></div></div></div>` +
+          `<div class="c5-drops"><button type="button" class="c5-wd">⚪ 흰 물감</button><button type="button" class="c5-bd">⚫ 검은 물감</button><button type="button" class="c5-new">🧽 새 물감</button></div>` +
+          `<div class="c5-ok"><button type="button" class="big c5-put">🖌️ 사다리에 칠하기</button></div><div class="c5-lad c5-l" style="margin-top:8px"></div><div class="c5-msg">물감을 넣어 봐요.</div>`;
+        const big = el.querySelector('.c5-big'), nm = el.querySelector('.c5-n'), msg = el.querySelector('.c5-msg'), l = el.querySelector('.c5-l');
+        const draw = () => { big.innerHTML = blob(shade(base, w, b), 100); nm.innerHTML = `${shadeName(base, w, b)}<br><span style="font-size:15px;color:#8a7a60">⚪ ${w} · ⚫ ${b}</span>`; };
+        const drawLad = () => { const a = (lad[base] || []).slice().sort((x, y) => (y[0] - y[1]) - (x[0] - x[1])); l.innerHTML = a.length ? '☀️ ' + a.map(([x, y]) => `<span class="sl f" style="background:${shade(base, x, y)}"></span>`).join('') + ' 🌙' : ''; };
+        const tell = () => { update({ light: st.light, dark: st.dark, lad: Math.max(0, ...Object.values(lad).map(a => a.length)) }); };
+        el.querySelectorAll('.c5-base button').forEach(x => { x.onclick = () => { base = x.dataset.n; w = 0; b = 0; el.querySelectorAll('.c5-base button').forEach(y => y.classList.toggle('on', y === x)); draw(); drawLad(); msg.innerHTML = `${base} 물감이에요.`; }; });
+        el.querySelector('.c5-wd').onclick = () => { if (w + b >= 6) { msg.innerHTML = '물감 통이 가득 찼어요. 🧽 새 물감으로 다시 해요.'; return; } w++; draw(); if (!b) st.light = true; msg.innerHTML = b ? '흰색과 검은색을 같이 넣으면 <b>회색빛</b>이 돌아요.' : `흰 물감 ${w}방울: 더 <b>밝아졌어요</b>.`; say(msg.textContent); tell(); };
+        el.querySelector('.c5-bd').onclick = () => { if (w + b >= 6) { msg.innerHTML = '물감 통이 가득 찼어요. 🧽 새 물감으로 다시 해요.'; return; } b++; draw(); if (!w) st.dark = true; msg.innerHTML = w ? '흰색과 검은색을 같이 넣으면 <b>회색빛</b>이 돌아요.' : `검은 물감 ${b}방울: 더 <b>어두워졌어요</b>.`; say(msg.textContent); tell(); };
+        el.querySelector('.c5-new').onclick = () => { w = 0; b = 0; draw(); msg.innerHTML = `새 ${base} 물감이에요.`; };
+        el.querySelector('.c5-put').onclick = () => {
+          const a = lad[base] = lad[base] || [];
+          if (w && b) { msg.innerHTML = '사다리에는 흰색만, 또는 검은색만 섞은 색을 칠해요. 🧽 로 새로 해요.'; return; }
+          if (a.some(([x, y]) => x === w && y === b)) { msg.innerHTML = '이 색은 벌써 사다리에 있어요. 물감을 더 넣어 봐요.'; return; }
+          a.push([w, b]); drawLad(); msg.innerHTML = a.length >= 4 ? '☀️ 밝은 색부터 🌙 어두운 색까지 <b>밝기 사다리</b>가 생겼어요!' : `사다리 ${a.length}칸을 칠했어요.`; say(msg.textContent); reveal(msg); tell();
+        };
+        draw();
+      },
+      missions: [
+        { text: '⚪ 흰 물감을 섞어 밝게 만들기', test: s => s.light },
+        { text: '⚫ 검은 물감을 섞어 어둡게 만들기', test: s => s.dark },
+        { text: '같은 색으로 밝기 사다리 4칸 칠하기', test: s => s.lad >= 4 }
+      ] },
+    { title: '도장 무늬 놀이예요. 도장을 꾸며 되풀이해 찍어 보고, 마구 칠한 띠와 견주어 봐요.',
+      play(el, update) {
+        const stamp = [0, 1, -1]; let pk = 0; const st = { stamped: [], rand: false };
+        el.innerHTML = ST + `<div class="c5-w" style="font-size:16px">내 도장 (칸을 눌러 꾸며요)</div><div class="c5"><span class="c5-stamp c5-st"></span></div>${palette(5, 0)}` +
+          `<div class="c5-ok"><button type="button" class="big c5-go">🔁 도장 찍기</button><button type="button" class="ghost c5-rnd">🎲 마구 칠하기</button></div><div class="c5" style="margin-top:8px"><span class="c5-out">${strip(Array(12).fill(-1))}</span></div><div class="c5-msg">도장을 꾸며 봐요.</div>`;
+        const sEl = el.querySelector('.c5-st'), out = el.querySelector('.c5-out'), msg = el.querySelector('.c5-msg');
+        const drawStamp = () => {
+          sEl.innerHTML = stamp.map((k, i) => `<button type="button" data-i="${i}" aria-label="도장 칸 ${i + 1}" style="width:48px;height:48px;border-radius:8px;padding:0;font-size:22px;font-weight:900;cursor:pointer;font-family:inherit;${k < 0 ? 'background:#fffaf2;border:2px dashed #c9b89c' : `background:${PAL[k][1]};color:${PAL[k][3]};border:2px solid rgba(31,42,68,.18)`}">${k < 0 ? '' : PAL[k][2]}</button>`).join('');
+          sEl.querySelectorAll('button').forEach(c => { c.onclick = () => { stamp[+c.dataset.i] = pk; drawStamp(); }; });
+        };
+        el.querySelectorAll('.c5-pal button').forEach(x => { x.onclick = () => { pk = +x.dataset.k; el.querySelectorAll('.c5-pal button').forEach(y => y.classList.toggle('on', y === x)); }; });
+        el.querySelector('.c5-go').onclick = () => {
+          if (stamp.every(k => k < 0)) { msg.innerHTML = '도장이 비어 있어요. 칸을 눌러 색을 칠해요.'; return; }
+          const a = Array.from({ length: 12 }, (_, i) => stamp[i % 3]); out.innerHTML = strip(a);
+          const key = stamp.join(','); if (!st.stamped.includes(key)) st.stamped.push(key);
+          msg.innerHTML = '꾹, 꾹, 꾹! 같은 모양이 <b>되풀이되어</b> 무늬가 됐어요.'; say(msg.textContent); reveal(msg);
+          update({ stamped: st.stamped.length, rand: st.rand });
+        };
+        el.querySelector('.c5-rnd').onclick = () => {
+          let a; do { a = Array.from({ length: 12 }, () => R.int(0, 4)); } while (periodic(a));
+          out.innerHTML = strip(a); st.rand = true;
+          msg.innerHTML = '마구 칠했더니 다음 칸에 올 색을 <b>알 수 없어요</b>.'; say(msg.textContent); reveal(msg);
+          update({ stamped: st.stamped.length, rand: st.rand });
+        };
+        drawStamp();
+      },
+      missions: [
+        { text: '도장을 꾸며 되풀이해 찍기', test: s => s.stamped >= 1 },
+        { text: '마구 칠하기와 견주어 보기', test: s => s.rand },
+        { text: '도장을 바꿔 새 무늬 찍기', test: s => s.stamped >= 2 }
+      ] },
+    { title: '접어 찍기 놀이예요. 왼쪽 반에 물감을 칠하고 📄 접었다 펴기를 눌러요.',
+      play(el, update) {
+        const L = [0, 1, 2, 3].map(() => [-1, -1, -1, -1]); let pk = 0; const st = { n: 0, near: false, colors: false };
+        el.innerHTML = ST + palette(4, 0) + `<div class="c5 c5-p"></div><div class="c5-ok"><button type="button" class="big c5-fold-go">📄 접었다 펴기</button><button type="button" class="ghost c5-clr">🧽 새 종이</button></div><div class="c5-msg">왼쪽 칸을 눌러 물감을 칠해요.</div>`;
+        const p = el.querySelector('.c5-p'), msg = el.querySelector('.c5-msg');
+        const draw = (R2, flip) => {
+          p.innerHTML = paper(L, R2);
+          const left = p.querySelector('.c5-half');
+          left.innerHTML = L.flat().map((k, i) => `<button type="button" data-i="${i}" aria-label="칸 ${i + 1}" style="${k < 0 ? '' : `background:${PAL[k][1]};border-color:${PAL[k][1]}`}"></button>`).join('');
+          left.querySelectorAll('button').forEach(c => { c.onclick = () => { const i = +c.dataset.i; L[Math.floor(i / 4)][i % 4] = pk; draw(); }; });
+          if (flip) p.querySelectorAll('.c5-half')[1].classList.add('flip');
+        };
+        el.querySelectorAll('.c5-pal button').forEach(x => { x.onclick = () => { pk = +x.dataset.k; el.querySelectorAll('.c5-pal button').forEach(y => y.classList.toggle('on', y === x)); }; });
+        el.querySelector('.c5-clr').onclick = () => { L.forEach(r => r.fill(-1)); draw(); msg.innerHTML = '새 종이예요.'; };
+        el.querySelector('.c5-fold-go').onclick = () => {
+          if (L.flat().every(k => k < 0)) { msg.innerHTML = '먼저 왼쪽에 물감을 칠해요.'; return; }
+          draw(mirror(L), true); st.n++;
+          if (L.some(r => r[3] >= 0)) st.near = true;
+          if (new Set(L.flat().filter(k => k >= 0)).size >= 3) st.colors = true;
+          msg.innerHTML = L.some(r => r[3] >= 0) ? '접는 선 옆에 칠한 물감이 반대쪽에서도 <b>접는 선 옆</b>에 찍혔어요.' : '펴 보니 반대쪽에 <b>똑같은 모양</b>이 찍혔어요. 🦋';
+          say(msg.textContent); reveal(msg);
+          update({ n: st.n, near: st.near, colors: st.colors });
+        };
+        draw();
+      },
+      missions: [
+        { text: '칠하고 접었다 펴 보기', test: s => s.n >= 1 },
+        { text: '접는 선 바로 옆 칸에 칠하고 찍어 보기', test: s => s.near },
+        { text: '세 가지 색으로 칠해서 찍어 보기', test: s => s.colors }
+      ] },
+    { title: '색동 소매 꾸미기예요. 색을 고르고 소매의 줄을 눌러 칠해요.',
+      play(el, update) {
+        const cols = Array(7).fill(-1); let pk = 0;
+        el.innerHTML = ST + palette(5, 0) + `<div class="c5 c5-sv"></div><div class="c5-msg">줄을 눌러 칠해 봐요.</div>`;
+        const sv = el.querySelector('.c5-sv'), msg = el.querySelector('.c5-msg');
+        const draw = () => {
+          sv.innerHTML = sleeve(cols, { tap: 1, w: 260 });
+          sv.querySelectorAll('rect.st').forEach(r => { r.addEventListener('click', () => {
+            cols[+r.dataset.i] = pk; draw();
+            const used = new Set(cols.filter(k => k >= 0)).size, full = cols.every(k => k >= 0);
+            msg.innerHTML = full ? (used >= 5 ? '알록달록 <b>색동 소매</b>가 됐어요! 👘' : '다 칠했어요. 색을 더 여러 가지로 바꿔 봐도 좋아요.') : `${cols.filter(k => k >= 0).length}줄을 칠했어요.`;
+            if (full) { say(msg.textContent); reveal(msg); }
+            update({ one: true, used, full });
+          }); });
+        };
+        el.querySelectorAll('.c5-pal button').forEach(x => { x.onclick = () => { pk = +x.dataset.k; el.querySelectorAll('.c5-pal button').forEach(y => y.classList.toggle('on', y === x)); }; });
+        draw();
+      },
+      missions: [
+        { text: '소매의 줄 하나 칠하기', test: s => s.one },
+        { text: '다섯 가지 색을 모두 쓰기', test: s => s.used >= 5 },
+        { text: '모든 줄을 칠해 색동 소매 완성하기', test: s => s.full }
+      ] }
+  ];
+
+  // ── ③ 문제 ──────────────────────────────────────────
+  const lockAll = el => ({ lock() { el.querySelectorAll('button').forEach(x => { x.disabled = true; }); el.style.pointerEvents = 'none'; } });
+  const pickPal = (el, set) => el.querySelectorAll('.c5-pal button').forEach(x => { x.onclick = () => { set(+x.dataset.k); el.querySelectorAll('.c5-pal button').forEach(y => y.classList.toggle('on', y === x)); }; });
+
+  // 1·2학년 규칙: 글로 된 보기는 차례를 직접 섞고, 물음 끝에 보기를 그 차례대로 붙여 읽어 준다(2차 검수에서 더함). 기호·그림만 있는 보기는 읽지 않는다.
+  const plain = h => String(h || '').replace(/<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/g, '').replace(/<\/?(b|i|em|strong|u)\b[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u200D\uFE0F]/gu, '').replace(/\s+/g, ' ').trim();
+  const readOpts = q => {
+    if (!q || !q.choices) return q;
+    const words = q.choices.map(c => plain(c.html));
+    if (words.some(w => !/[가-힣0-9]/.test(w))) return q;
+    if (!q.noShuffle) { q.choices = R.shuffle(q.choices.slice()); q.noShuffle = true; }
+    q.speak = (q.speak || plain(q.prompt)) + ' ' + q.choices.map(c => plain(c.html).replace(/[.!?]$/, '')).join(', ') + '.';
+    return q;
+  };
+  function make(type, level) {
+    const LV = level === 1 || level === 3 ? level : 2;
+    switch (type) {
+      case 'lighter': {   // 흰(검은) 물감을 섞으면 어떤 색?
+        const n = R.pick(NAMES), dark = R.int(0, 1), k = LV === 3 ? 2 : 1;
+        const right = dark ? shade(n, 0, k) : shade(n, k, 0), opp = dark ? shade(n, k, 0) : shade(n, 0, k);
+        const ch = [{ html: blob(right, 64), ok: 1 }, { html: blob(opp, 64), msg: dark ? '이건 흰 물감을 섞은 밝은 색이에요. 검은 물감을 섞으면 어떻게 될까요?' : '이건 검은 물감을 섞은 어두운 색이에요. 흰 물감을 섞으면 어떻게 될까요?' }];
+        if (LV >= 2) ch.push(LV === 3 ? { html: blob(dark ? shade(n, 0, 1) : shade(n, 1, 0), 64), msg: `한 방울만 섞은 색이에요. 두 방울을 섞으면 더 ${dark ? '어두워요' : '밝아요'}.` }
+          : { html: blob(shade(R.pick(NAMES.filter(x => x !== n)), dark ? 0 : 1, dark ? 1 : 0), 64), msg: `흰색이나 검은색을 섞어도 ${n} 집안의 색이에요. 다른 색이 되지는 않아요.` });
+        return { type, layout: 'row',
+          prompt: `<div class="c5 c5-q">${blob(shade(n, 0, 0), 64)}<span class="c5-op">+</span>${drop(dark, k)}</div>${n} 물감에 ${dark ? '검은' : '흰'} 물감을 섞으면 어떤 색이 될까요?`,
+          speak: `${n} 물감에 ${dark ? '검은' : '흰'} 물감을 섞으면 어떤 색이 될까요?`,
+          choices: ch,
+          solution: ST + `<div class="c5">${blob(shade(n, 0, 0), 56)}<span class="c5-op">+</span>${drop(dark, k)}<span class="c5-op">=</span>${blob(right, 56)}</div>${dark ? '검은 물감을 섞으면 <b>어두워져요</b>.' : '흰 물감을 섞으면 <b>밝아져요</b>.'}` };
+      }
+      case 'paint': {   // 보기 색과 똑같이 만들기
+        const n = R.pick(NAMES), dark = R.int(0, 1), k = LV === 1 ? 1 : LV === 2 ? R.int(1, 2) : R.int(2, 3);
+        const tw = dark ? 0 : k, tb = dark ? k : 0;
+        return { type, ans: `${tw},${tb}`,
+          prompt: `${n} 물감으로 <b>보기</b>와 똑같은 색을 만들어요. 물감 단추를 누르고 확인을 눌러요.`, speak: `${n} 물감으로 보기와 똑같은 색을 만들어요.`,
+          solution: ST + `<div class="c5">${blob(shade(n, 0, 0), 56)}<span class="c5-op">+</span>${drop(dark, k)}<span class="c5-op">=</span>${blob(shade(n, tw, tb), 56)}</div>${dark ? '검은' : '흰'} 물감을 <b>${k}방울</b> 넣으면 보기 색이 돼요.`,
+          custom(el, submit) {
+            let w = 0, b = 0;
+            el.innerHTML = ST + `<div class="c5"><div class="c5-col">${blob(shade(n, tw, tb), 76)}<div class="c5-w" style="font-size:16px">보기</div></div><div class="c5-col"><span class="c5-me"></span><div class="c5-w c5-cnt" style="font-size:16px"></div></div></div>` +
+              `<div class="c5-drops" style="margin-top:8px"><button type="button" class="c5-wd">⚪ 흰 물감</button><button type="button" class="c5-bd">⚫ 검은 물감</button><button type="button" class="c5-new">🧽 처음부터</button></div><div class="c5-ok"><button type="button" class="big c5-done" disabled>확인</button></div>`;
+            const me = el.querySelector('.c5-me'), cnt = el.querySelector('.c5-cnt'), go = el.querySelector('.c5-done');
+            const draw = () => { me.innerHTML = blob(shade(n, w, b), 76); cnt.textContent = `내 물감 ⚪${w} ⚫${b}`; go.disabled = !(w || b); };
+            el.querySelector('.c5-wd').onclick = () => { if (w + b < 6) w++; draw(); };
+            el.querySelector('.c5-bd').onclick = () => { if (w + b < 6) b++; draw(); };
+            el.querySelector('.c5-new').onclick = () => { w = 0; b = 0; draw(); };
+            go.onclick = () => {
+              if (w === tw && b === tb) return submit(true, 'ok');
+              if (w && b) return submit(false, 'both', '흰색과 검은색을 함께 넣으면 회색빛이 돌아요. 보기는 한 가지만 섞은 색이에요.');
+              if (tw ? b : w) return submit(false, 'way', `보기는 ${tw ? '더 밝은' : '더 어두운'} 색이에요. ${tw ? '흰' : '검은'} 물감을 넣어야 해요.`);
+              const mine = w + b, want = tw + tb;
+              submit(false, mine < want ? 'less' : 'more', mine < want ? `조금 모자라요. 보기가 아직 더 ${tw ? '밝아요' : '어두워요'}.` : `너무 많이 넣었어요. 내 색이 보기보다 더 ${tw ? '밝아요' : '어두워요'}.`);
+            };
+            draw();
+            return lockAll(el);
+          } };
+      }
+      case 'ladder': {   // 밝은 색부터 어두운 색까지 줄 세우기
+        const n = R.pick(NAMES), steps = LV === 1 ? [[2, 0], [0, 0], [0, 2]] : LV === 2 ? [[2, 0], [1, 0], [0, 1], [0, 2]] : [[3, 0], [1, 0], [0, 0], [0, 1], [0, 3]];
+        const order = steps.map(([w, b]) => shade(n, w, b)), mix = R.shuffle(order.map((c, i) => i));
+        return { type, ans: order.map((_, i) => i).join(','),
+          prompt: '밝기 사다리를 만들어요. <b>가장 밝은 색</b>부터 차례로 눌러 칸에 넣어요.', speak: '밝기 사다리를 만들어요. 가장 밝은 색부터 차례로 눌러 칸에 넣어요.',
+          solution: ST + `<div class="c5-lad">☀️ ${order.map(c => `<span class="sl f" style="background:${c}"></span>`).join('')} 🌙</div>흰 물감이 많을수록 밝고, 검은 물감이 많을수록 어두워요.`,
+          custom(el, submit) {
+            const got = [];
+            el.innerHTML = ST + `<div class="c5-lad c5-slots"></div><div class="c5-sw">${mix.map(i => `<button type="button" data-i="${i}" aria-label="색" style="background:${order[i]}"></button>`).join('')}</div>` +
+              `<div class="c5-ok"><button type="button" class="ghost c5-back">↩ 하나 빼기</button><button type="button" class="big c5-done" disabled>확인</button></div>`;
+            const slots = el.querySelector('.c5-slots'), go = el.querySelector('.c5-done'), sw = [...el.querySelectorAll('.c5-sw button')];
+            const draw = () => {
+              slots.innerHTML = '☀️ ' + order.map((_, j) => `<span class="sl${j < got.length ? ' f' : ''}" style="${j < got.length ? `background:${order[got[j]]}` : ''}"></span>`).join('') + ' 🌙';
+              sw.forEach(b => b.classList.toggle('used', got.includes(+b.dataset.i)));
+              go.disabled = got.length < order.length;
+            };
+            sw.forEach(b => { b.onclick = () => { const i = +b.dataset.i; if (!got.includes(i)) { got.push(i); draw(); } }; });
+            el.querySelector('.c5-back').onclick = () => { got.pop(); draw(); };
+            go.onclick = () => {
+              const j = got.findIndex((x, k) => x !== k);
+              if (j < 0) return submit(true, 'ok');
+              submit(false, got[0] === order.length - 1 ? 'rev' : 'mix', got[0] === order.length - 1 ? '거꾸로 놓았어요. ☀️ 쪽에는 <b>가장 밝은</b> 색을 놓아요.' : `${j + 1}번째 칸이 어긋났어요. 남은 색 가운데 <b>가장 밝은</b> 색을 골라 봐요.`);
+            };
+            draw();
+            return lockAll(el);
+          } };
+      }
+      case 'repeat': {   // 도장 무늬 이어 칠하기
+        const len = LV === 1 ? 2 : 3, ks = R.shuffle([0, 1, 2, 3]).slice(0, len);
+        if (LV === 3) ks[2] = ks[R.int(0, 1)];   // 3단계: 같은 색이 도장 안에 두 번 (예: ● ★ ●)
+        const N = len * 3, a = Array.from({ length: N }, (_, i) => ks[i % len]), given = LV === 1 ? len * 2 : len;
+        const used = [...new Set(ks)].sort((x, y) => x - y);
+        return { type, ans: a.slice(given).join(','),
+          prompt: '도장을 되풀이해 찍은 띠예요. 빈칸을 칠해 무늬를 이어 가요. 색을 고르고 칸을 눌러요.', speak: '도장을 되풀이해 찍은 띠예요. 빈칸을 칠해 무늬를 이어 가요.',
+          visual: ST + `<div class="c5 c5-q"><span class="c5-w" style="font-size:16px">도장</span><span class="c5-stamp">${ks.map(k => cell(k)).join('')}</span></div>`,
+          solution: ST + `<div class="c5">${strip(a)}</div>도장 ${ks.map(k => PAL[k][2]).join(' ')} 을(를) 처음부터 다시, 다시 되풀이해요.`,
+          custom(el, submit) {
+            const got = a.map((k, i) => i < given ? k : -1); let pk = used[0];
+            el.innerHTML = ST + `<div class="c5-pal">${used.map(k => `<button type="button" data-k="${k}" class="${k === pk ? 'on' : ''}" aria-label="${PAL[k][0]}" style="background:${PAL[k][1]};color:${PAL[k][3]}">${PAL[k][2]}</button>`).join('')}</div><div class="c5 c5-s"></div><div class="c5-ok"><button type="button" class="big c5-done" disabled>확인</button></div>`;
+            const s = el.querySelector('.c5-s'), go = el.querySelector('.c5-done');
+            const draw = () => {
+              s.innerHTML = `<span class="c5-strip">${got.map((k, i) => i < given ? cell(k, 'gv') : `<button type="button" data-i="${i}" aria-label="${i + 1}번째 칸" style="${k < 0 ? '' : `background:${PAL[k][1]};color:${PAL[k][3]};border-style:solid`}">${k < 0 ? '' : PAL[k][2]}</button>`).join('')}</span>`;
+              s.querySelectorAll('button').forEach(b => { b.onclick = () => { got[+b.dataset.i] = pk; draw(); }; });
+              go.disabled = got.some(k => k < 0);
+            };
+            pickPal(el, k => { pk = k; });
+            go.onclick = () => {
+              const j = got.findIndex((k, i) => k !== a[i]);
+              if (j < 0) return submit(true, 'ok');
+              submit(false, 'off', `${j + 1}번째 칸부터 무늬가 어긋났어요. 도장이 끝나면 <b>처음 칸</b>부터 다시 찍어요.`);
+            };
+            draw();
+            return lockAll(el);
+          } };
+      }
+      case 'which': {   // 되풀이 무늬 띠 고르기
+        const len = LV === 1 ? 2 : 3, ks = R.shuffle([0, 1, 2, 3]).slice(0, len), N = LV === 1 ? 8 : 9;
+        const right = Array.from({ length: N }, (_, i) => ks[i % len]);
+        const rnd = () => { let x; do { x = Array.from({ length: N }, () => R.pick(ks.concat(LV === 3 ? [] : [R.int(0, 3)]))); } while (periodic(x)); return x; };
+        const wrongs = [rnd()];
+        while (LV > 1 && wrongs.length < 2) { const x = rnd(); if (x.join() !== wrongs[0].join()) wrongs.push(x); }
+        if (LV === 3) { const near = right.slice(); const i = R.int(len, N - 1); near[i] = ks[(ks.indexOf(near[i]) + 1) % len]; if (!periodic(near)) wrongs[1] = near; }
+        return { type,
+          prompt: '도장을 <b>되풀이해</b> 찍은 띠는 어느 것일까요?', speak: '도장을 되풀이해 찍은 띠는 어느 것일까요?',
+          choices: [{ html: strip(right), ok: 1 }].concat(wrongs.map(x => ({ html: strip(x), why: 'rand' }))),
+          feedback: { rand: '이 띠는 도장 모양이 끝까지 똑같이 되풀이되지 않아요. 처음 몇 칸을 도장으로 보고, 그 뒤에도 똑같이 이어지는지 끝까지 짚어 봐요.' },
+          solution: ST + `<div class="c5">${strip(right)}</div>${ks.map(k => PAL[k][2]).join(' ')} 이(가) 처음부터 끝까지 되풀이되어요.` };
+      }
+      case 'decal': {   // 접었다 펴면?
+        const rows = LV === 1 ? 2 : 3, C = 3;
+        let L;
+        for (;;) {
+          L = Array.from({ length: rows }, () => Array.from({ length: C }, () => Math.random() < 0.5 ? R.int(0, 3) : -1));
+          const f = L.flat();
+          if (f.filter(k => k >= 0).length < 3) continue;
+          if (L.every(r => r.join() === r.slice().reverse().join())) continue;   // 왼쪽 반이 좌우로 같으면 찍힌 모양과 옮긴 모양이 같아진다
+          if (L.map(r => r.join()).join('|') === L.slice().reverse().map(r => r.join()).join('|')) continue;
+          if (L.map(r => r.join()).join('|') === mirror(L).reverse().map(r => r.join()).join('|')) continue;   // 옮긴 모양과 뒤집힌 모양이 같아지지 않게
+          break;
+        }
+        const ch = [{ html: paper(L, mirror(L), 1), ok: 1 }, { html: paper(L, L.map(r => r.slice()), 1), msg: '오른쪽에 왼쪽 그림을 그대로 옮겨 놓은 모양이에요. 접으면 접는 선 옆 칸끼리 맞닿아요.' }];
+        if (LV >= 2) ch.push({ html: paper(L, mirror(L).reverse(), 1), msg: '위아래가 뒤집혔어요. 반으로 접어도 위는 위, 아래는 아래에 찍혀요.' });
+        return { type, layout: 'row',
+          prompt: `<div class="c5 c5-q">${paper(L)}</div>왼쪽 반에 물감을 칠했어요. 반으로 접었다 펴면 어떤 모양이 될까요?`, speak: '왼쪽 반에 물감을 칠했어요. 반으로 접었다 펴면 어떤 모양이 될까요?',
+          choices: ch,
+          solution: ST + `<div class="c5">${paper(L, mirror(L))}</div>접는 선 옆에 칠한 물감은 반대쪽에서도 <b>접는 선 옆</b>에, 바깥쪽 물감은 바깥쪽에 찍혀요.` };
+      }
+      case 'find': {   // 색동 무늬 찾기 / 이름
+        const sc = R.shuffle([0, 1, 2, 3, 4]), stripes = `<svg viewBox="0 0 90 70" width="86" role="img" aria-label="무늬">${sc.map((k, i) => `<rect x="0" y="${i * 14}" width="90" height="14" fill="${PAL[k][1]}"/>`).join('')}</svg>`;
+        const dots = `<svg viewBox="0 0 90 70" width="86" role="img" aria-label="무늬"><rect width="90" height="70" fill="#dfeafb"/>${[[15, 15], [45, 15], [75, 15], [30, 38], [60, 38], [15, 60], [45, 60], [75, 60]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#1e5fc8"/>`).join('')}</svg>`;
+        const check = `<svg viewBox="0 0 90 70" width="86" role="img" aria-label="무늬">${[0, 1, 2, 3, 4, 5].flatMap(c => [0, 1, 2, 3, 4].map(r => `<rect x="${c * 15}" y="${r * 14}" width="15" height="14" fill="${(r + c) % 2 ? '#fff' : '#3d9a40'}"/>`)).join('')}</svg>`;
+        if (LV === 1 || Math.random() < 0.5) {
+          const ch = [{ html: stripes, ok: 1 }, { html: dots, msg: '이건 동그란 점이 흩어진 물방울무늬예요. 색동은 여러 색 <b>줄</b>을 이어 붙였어요.' }];
+          if (LV >= 2) ch.push({ html: check, msg: '이건 두 색이 엇갈린 바둑판무늬예요. 색동은 <b>여러 가지 색</b>의 줄이 나란히 이어져요.' });
+          return { type, layout: 'row', prompt: '<b>색동</b> 무늬는 어느 것일까요?', speak: '색동 무늬는 어느 것일까요?', choices: ch,
+            solution: ST + `<div class="c5">${sleeve(SAEK, { w: 150 })}</div>여러 가지 색의 천을 줄줄이 이어 붙인 것이 색동이에요.` };
+        }
+        return { type, layout: 'row',
+          prompt: `<div class="c5 c5-q">${sleeve(R.shuffle([0, 1, 2, 3, 4]).concat([R.int(0, 4)]), { w: 140 })}</div>한복 소매의 이 무늬를 무엇이라고 할까요?`, speak: '한복 소매의 이 무늬를 무엇이라고 할까요?',
+          choices: [{ html: '색동', ok: 1 }, { html: '물방울무늬', msg: '물방울무늬는 동그란 점이 흩어져 있어요. 이 소매는 여러 색 줄이 이어져 있어요.' }].concat(LV >= 2 ? [{ html: '바둑판무늬', msg: '바둑판무늬는 네모가 엇갈려 있어요. 이 소매는 여러 색 줄이 이어져 있어요.' }] : []),
+          solution: ST + '여러 가지 색의 천을 줄줄이 이어 붙인 무늬는 <b>색동</b>이에요.' };
+      }
+      case 'sleeve': {   // 보기와 똑같은 색동 소매 칠하기
+        const n = LV === 1 ? 3 : LV === 2 ? 5 : 6, used = R.shuffle([0, 1, 2, 3, 4]).slice(0, Math.min(5, n));
+        const want = Array.from({ length: n }, (_, i) => used[i % used.length]);
+        if (LV === 3) want[5] = want[0];
+        return { type, ans: want.join(','),
+          prompt: '<b>보기</b>와 똑같은 색동 소매를 만들어요. 색을 고르고 줄을 눌러 칠해요.', speak: '보기와 똑같은 색동 소매를 만들어요. 색을 고르고 줄을 눌러 칠해요.',
+          solution: ST + `<div class="c5">${sleeve(want, { w: 150 })}</div>보기의 줄을 위에서부터 하나씩 견주어 칠해요.`,
+          custom(el, submit) {
+            const got = Array(n).fill(-1); let pk = 0;
+            el.innerHTML = ST + `<div class="c5 c5-sl"><div class="c5-col">${sleeve(want, { w: 120 })}<div class="c5-w" style="font-size:15px">보기</div></div><div class="c5-col c5-mine"></div></div>${palette(5, 0)}<div class="c5-ok"><button type="button" class="big c5-done" disabled>확인</button></div>`;
+            const mine = el.querySelector('.c5-mine'), go = el.querySelector('.c5-done');
+            let locked = false;
+            const draw = () => {
+              mine.innerHTML = sleeve(got, { tap: 1, w: 200 }) + '<div class="c5-w" style="font-size:15px">내 소매</div>';
+              mine.querySelectorAll('rect.st').forEach(r => r.addEventListener('click', () => { if (locked) return; got[+r.dataset.i] = pk; draw(); }));
+              go.disabled = got.some(k => k < 0);
+            };
+            pickPal(el, k => { pk = k; });
+            go.onclick = () => {
+              const j = got.findIndex((k, i) => k !== want[i]);
+              if (j < 0) return submit(true, 'ok');
+              submit(false, 'off', `위에서 ${j + 1}번째 줄이 보기와 달라요. 보기와 한 줄씩 견주어 봐요.`);
+            };
+            draw();
+            return { lock() { locked = true; el.querySelectorAll('button').forEach(x => { x.disabled = true; }); } };
+          } };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: 'g2_life5', child: window.CHILD.name, title: '색과 무늬', subject: '생활',
+    color: '#6f9a1a', soft: '#eef5dc',
+    young: true,
+    levels: true,
+    concepts: [
+      { title: '흰색은 밝게, 검은색은 어둡게', scenes: [0, 1, 2], activity: 0, types: ['lighter', 'paint'],
+        sum: '흰 물감을 섞으면 <b>밝아지고</b>, 검은 물감을 섞으면 <b>어두워져요</b>. 많이 넣을수록 더 많이 바뀌어요.',
+        why: { q: '흰 물감을 많이 넣을수록 왜 더 밝아질까요?', a: ['흰색에 더 가까워지니까', '물감이 많아지니까', '붓으로 저었으니까'],
+          hint: '물감 섞기 놀이에서 흰 물감을 계속 넣으면 색이 무엇처럼 되어 갔나요?', say: '흰색을 많이 섞을수록 흰색에 가까워져서 밝아져요.' } },
+      { title: '되풀이하면 무늬가 돼요', scenes: [3, 4], activity: 1, types: ['repeat', 'which'],
+        sum: '같은 도장을 <b>되풀이해</b> 찍으면 무늬가 돼요. 무늬는 내가 고른 도장으로 꾸며요.',
+        why: { q: '도장을 되풀이해 찍은 띠는 왜 무늬처럼 보일까요?', a: ['같은 모양이 되풀이되어서', '색이 아주 많아서', '띠가 아주 길게 이어져서'],
+          hint: '마구 칠한 띠와 무엇이 달랐나요? 다음 칸에 올 색을 알 수 있었나요?', say: '같은 모양이 되풀이되면 무늬가 돼요.' } },
+      { title: '접어 찍기', scenes: [5, 6], activity: 2, types: ['decal'],
+        sum: '반으로 접었다 펴면 맞닿은 자리에 물감이 찍혀요. 접는 선 옆은 접는 선 옆에 찍혀요.',
+        why: { q: '접었다 펴면 왜 반대쪽에도 같은 모양이 생길까요?', a: ['맞닿은 곳에 물감이 묻어서', '물감이 저절로 퍼져서', '종이가 두 장이라서'],
+          hint: '접어서 꾹 눌렀을 때 왼쪽 물감은 어디에 닿았나요?', say: '접으면 맞닿은 곳에 물감이 그대로 묻어요.' } },
+      { title: '우리 무늬 색동', scenes: [7, 8], activity: 3, types: ['find', 'sleeve'],
+        sum: '여러 가지 색 천을 줄줄이 이어 붙인 우리 무늬가 <b>색동</b>이에요.<br>👨‍👩‍👧 같이 해 봐요: 색종이를 반으로 접고 물감을 찍어 데칼코마니를 해 봐요.',
+        promise: { what: '여러 색 줄을 나란히 이어 붙인 우리 무늬의 이름은 <b>색동</b>이에요.', vis: ST + `<div class="c5">${sleeve(SAEK, { w: 130 })}</div>`,
+          tip: '색깔 줄이 동동 이어져서 색동! 소매에 무지개가 동동.',
+          q: '여러 색 줄을 이어 붙인 한복 소매 무늬의 이름은?', a: ['색동', '물방울무늬'], hint: '색깔 줄이 동동 이어진 무늬였어요.' } }
+    ],
+    scenes, activities, make: (type, level) => readOpts(make(type, level)),
+    practice: ['lighter', 'paint', 'ladder', 'which', 'repeat', 'decal', 'find', 'sleeve', 'repeat', 'paint'],
+    test: ['lighter', 'ladder', 'paint', 'which', 'repeat', 'decal', 'find', 'sleeve', 'repeat', 'ladder'],
+    typeNames: { lighter: '흰·검은 물감을 섞은 색 고르기', paint: '보기와 같은 밝기로 섞기', ladder: '밝기 사다리 줄 세우기', repeat: '도장 무늬 이어 칠하기', which: '되풀이 무늬 띠 고르기', decal: '접었다 펴면 생기는 모양', find: '색동 무늬 알아보기', sleeve: '보기와 같은 색동 소매 칠하기' }
+  };
+})();
+
+// 브라우저 자가 검사. 단원 주소 뒤에 ?selftest=1 을 붙이면 공부 화면 대신 이 검사가 돈다.
+// 모든 장면·활동·문제(직접 하는 문제 포함)를 실제 화면에 띄워 보고, 오류가 나면 모아서 알려 준다.
+// 자가검사.html 이 모든 단원을 차례로 띄워 결과를 표로 보여 준다.
+if (/[?&]selftest=1/.test(location.search)) (function () {
+  window.__SELFTEST = true;           // 공통 틀(common.js)이 이 표시를 보면 시작하지 않는다
+  Study.off = true;                   // 검사 중에는 학습 기록을 남기지 않는다
+  const L = window.LESSON, errors = [], PER_TYPE = 20;
+  let where = '시작';
+  const note = msg => { if (errors.length < 40) errors.push(`[${where}] ${msg}`); };
+  window.addEventListener('error', e => note('오류: ' + (e.message || e.error)));
+  window.addEventListener('unhandledrejection', e => note('처리 안 된 오류: ' + (e.reason && e.reason.message || e.reason)));
+  const cerr = console.error;
+  console.error = function () { note('console.error: ' + [].join.call(arguments, ' ').slice(0, 200)); cerr.apply(console, arguments); };
+  // 저장소를 건드리지 않게 한다 (단원이 직접 저장하는 경우 대비)
+  try { Storage.prototype.setItem = function () {}; Storage.prototype.removeItem = function () {}; } catch (e) {}
+
+  const app = document.getElementById('app');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const BAD = /\bNaN\b|\bundefined\b|\[object Object\]/;
+  function mount() {
+    const host = document.createElement('div');
+    host.className = 'card';
+    app.appendChild(host);
+    return host;
+  }
+  function scan(host, what) {
+    const t = host.textContent || '';
+    const m = t.match(BAD);
+    if (m) note(`${what}: 화면에 "${m[0]}" 글자가 보임 → …${t.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ')}…`);
+  }
+  // 공통 틀(common.js)이 같은 화면에 함께 띄우는 id. 단원이 같은 id 를 쓰면 $('#next') 같은 찾기가 단원 것을 집어
+  // 다음 단추·잠깐 퀴즈·오답 설명이 조용히 꼬인다. 화면마다 함께 있는 것만 본다(활동의 #nx 는 문제 화면의 #nx 와 만나지 않는다)
+  const HEAD = 'app stars snd auto rec warn steps main modal cls'.split(' ');
+  const TAKEN = { 장면: HEAD.concat('vis tts replay ck ckfb prev next'.split(' ')), 활동: HEAD.concat('play ptts prev next'.split(' ')),
+    문제: HEAD.concat('qh qtts ans fb qb nx rl'.split(' ')) };
+  const told = new Set();
+  function ids(host, what, frame) {
+    const hit = [...new Set([...host.querySelectorAll('[id]')].filter(e => e !== frame && TAKEN[what].includes(e.id)).map(e => '#' + e.id))];
+    const msg = `${what}: 공통 틀의 id 와 겹침 (${hit.join(', ')}) → 단원 안 id 에는 단원 접두사를 붙여요 (예: n9-ok)`;
+    if (hit.length && !told.has(where + msg)) { told.add(where + msg); note(msg); }
+  }
+  async function guard(what, fn) {
+    where = what;
+    try { await fn(); } catch (e) { note('예외: ' + (e && e.message || e)); }
+  }
+
+  (async function run() {
+    const counts = { scenes: 0, activities: 0, questions: 0, custom: 0 };
+    if (!L) { note('window.LESSON 이 없음'); return done(counts); }
+
+    for (let i = 0; i < L.scenes.length; i++) await guard(`장면 ${i + 1}`, async () => {
+      const sc = L.scenes[i], host = mount();
+      host.innerHTML = `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>`;
+      if (sc.init) sc.init(host.querySelector('#vis'));
+      await wait(sc.init ? 120 : 0);
+      scan(host, '장면');
+      ids(host, '장면', host.querySelector('#vis'));
+      if (!sc.say) note('say 가 비어 있음');
+      if (sc.check && (!sc.check.q || !Array.isArray(sc.check.a) || sc.check.a.length < 2)) note('잠깐 퀴즈 형식이 잘못됨');
+      host.remove();
+      counts.scenes++;
+    });
+
+    const acts = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+    for (let i = 0; i < acts.length; i++) await guard(`활동 ${i + 1}`, async () => {
+      const A = acts[i], host = mount();
+      host.innerHTML = '<div id="play"></div>';
+      if (!A.title) note('활동 제목이 없음');
+      let st;
+      A.play(host.querySelector('#play'), s => { st = s; });
+      await wait(150);
+      scan(host, '활동');
+      ids(host, '활동', host.querySelector('#play'));
+      (A.missions || []).forEach((m, j) => {
+        if (!m.text) note(`미션 ${j + 1} 글이 없음`);
+        if (st !== undefined) try { m.test(st); } catch (e) { note(`미션 ${j + 1} 의 test 가 예외: ${e.message}`); }
+      });
+      if (!host.querySelector('#play').children.length) note('활동 화면이 비어 있음');
+      host.remove();
+      counts.activities++;
+    });
+
+    const types = [...new Set([...L.practice, ...L.test])];
+    for (const ty of types) await guard(`문제 유형 ${ty}`, async () => {
+      for (let n = 0; n < PER_TYPE; n++) {
+        const q = L.make(ty, L.levels ? 1 + (n % 3) : undefined), host = mount();
+        if (!q) { note('make 가 문제를 돌려주지 않음'); host.remove(); break; }
+        host.innerHTML = `<div class="q">${q.prompt}</div>${q.visual ? `<div class="vis">${q.visual}</div>` : ''}<div id="ans"></div><div class="fb sol">${q.solution}</div>`;
+        const ans = host.querySelector('#ans');
+        if (!L.typeNames[q.type]) note(`유형 "${q.type}" 이 typeNames 에 없음`);
+        if (q.custom) {
+          let ctl;
+          ctl = q.custom(ans, () => {});
+          if (!ans.children.length) note('직접 하는 문제의 화면이 비어 있음');
+          if (ctl && ctl.lock) ctl.lock();
+          counts.custom++;
+        } else {
+          if (!Array.isArray(q.choices) || q.choices.filter(c => c.ok).length !== 1) note('정답이 정확히 하나가 아님');
+          else ans.innerHTML = q.choices.map(c => `<button class="choice">${c.html}</button><div>${c.ok ? '' : (c.msg || (q.feedback && q.feedback[c.why]) || '')}</div>`).join('');
+          (q.choices || []).forEach(c => { if (!c.ok && !(c.msg || (q.feedback && q.feedback[c.why]))) note('설명이 없는 오답 보기가 있음'); });
+        }
+        scan(host, '문제');
+        ids(host, '문제', ans);
+        host.remove();
+        counts.questions++;
+        if (n % 5 === 4) await wait(0);
+      }
+    });
+    await wait(200);   // 늦게 터지는 오류(움직이는 그림 등)를 잠깐 기다린다
+    done(counts);
+  })();
+
+  function done(counts) {
+    const res = { selftest: 1, lesson: L ? L.id : '?', title: L ? L.title : document.title, page: decodeURIComponent(location.pathname.split('/').pop()), pass: errors.length === 0, errors, counts };
+    window.__SELFTEST_RESULT = res;
+    if (window.parent !== window) window.parent.postMessage(res, '*');
+    app.innerHTML = `<div class="card"><div class="q">${res.pass ? '✅ 자가 검사 통과' : '❌ 자가 검사에서 문제 ' + errors.length + '건'}</div>` +
+      `<p>장면 ${counts.scenes} · 활동 ${counts.activities} · 문제 ${counts.questions}개(직접 하는 문제 ${counts.custom}개)</p>` +
+      `<ul>${errors.map(e => `<li>${e.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</li>`).join('')}</ul></div>`;
+  }
+})();
+
+(function () {
+  if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
+  const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
+  document.documentElement.style.setProperty('--accent', L.color);
+  document.documentElement.style.setProperty('--soft', L.soft);
+
+  let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  let saveOk = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch (e) { saveOk = false; } warn(); };
+  Study.child = (window.CHILD && window.CHILD.id) || 'k';   // 아이는 프로필 저장소로 나뉘므로 기록 줄의 아이는 늘 'k'
+  Study.lesson = L.id;
+  // 부모용 기록 화면이 단원 이름과 유형 이름을 알 수 있게 함께 저장해 둔다
+  S.meta = { title: L.title, child: L.child, subject: L.subject || '수학', types: L.typeNames };
+  // 문제 유형 → 그 유형을 바로 확인하는 개념 번호 (부모 화면의 "개념 다시 보기"가 쓴다)
+  if (L.concepts) { S.meta.ctype = {}; L.concepts.forEach((c, i) => (c.types || []).forEach(ty => { if (!(ty in S.meta.ctype)) S.meta.ctype[ty] = i; })); }
+  // 오답 기록에 남길 착각 설명: 태그를 빼고 짧게
+  const brief = h => { const x = String(h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > 70 ? x.slice(0, 69) + '…' : x; };
+  const log = (kind, data) => { Study.log(kind, data); warn(); };
+  function warn() {
+    const w = document.getElementById('warn');
+    if (w && (!saveOk || !Study.ok())) w.hidden = false;
+  }
+
+  // 개념 묶음(L.concepts)이 있으면 "개념 하나씩 이해 → 문제에 적용 → 확인" 흐름으로 간다.
+  // concepts = [{ title, scenes: [장면 번호…], activity: 활동 번호(또는 배열), types: [바로 확인할 문제 유형…], quiz: 개수(기본 2), sum: '한 줄 정리',
+  //   why: { q, a: ['맞는 이유', '틀린 이유'…], hint, say },          ← 이유가 있는 것: 왜 그런지 스스로 고르고 말해 본다
+  //   promise: { what, tip, vis, q, a: [...], hint } (또는 배열) }]   ← 약속인 것: 이유를 찾지 않고, 연상으로 외운다
+  const acts0 = L.activities || [{ title: L.playTitle, play: L.play, missions: L.missions }];
+  const C = Array.isArray(L.concepts) && L.concepts.length ? (function () {
+    const cs = L.concepts.map(c => ({ title: c.title, sum: c.sum || '', scenes: (c.scenes || []).slice(),
+      acts: c.activity == null ? [] : [].concat(c.activity), types: (c.types || []).slice(), quiz: c.quiz,
+      why: c.why || null, promise: c.promise ? [].concat(c.promise) : [] }));
+    // 빠진 장면은 바로 앞 장면이 든 개념에, 빠진 활동은 마지막 개념에 붙인다 (어느 것도 건너뛰지 않게)
+    const where = i => cs.findIndex(c => c.scenes.includes(i));
+    L.scenes.forEach((_, i) => { if (where(i) < 0) { let j = i - 1; while (j >= 0 && where(j) < 0) j--; cs[j < 0 ? 0 : where(j)].scenes.push(i); } });
+    cs.forEach(c => c.scenes.sort((a, b) => a - b));
+    acts0.forEach((_, i) => { if (!cs.some(c => c.acts.includes(i))) cs[cs.length - 1].acts.push(i); });
+    return cs;
+  })() : null;
+  // 이름 자리에 학년이 올 때("4학년")는 "4학년 수학", 이름이면 "○○이의 수학"
+  // 학년으로 보일 때는 프로필 학년이 아니라 그 단원의 학년을 쓴다(다른 학년 단원을 열었을 때). 모든 학년이 함께 쓰는 단원은 과목만.
+  const ug = (/^g([1-6])_/.exec(L.id || '') || [])[1];
+  const own = /학년$/.test(L.child) ? (L.review ? L.child + ' ' : ug ? ug + '학년 ' : '') : L.child + '의 ';
+  Voice.mix = L.subject === '영어';   // 영어 단원: 읽어 주기가 글 속 영어를 영어 목소리로 읽는다
+  const STAGES = L.review ? ['🔁 오늘의 복습'] : C ? ['① 이해하기', '② 적용하기', '③ 확인하기'] : ['① 보기', '② 만져 보기', '③ 풀기', '④ 시험'];
+  const ST_PRACTICE = C ? 1 : 2, ST_TEST = C ? 2 : 3;
+  if (C && S.flow !== 2) {             // 예전 흐름으로 저장된 진도를 새 흐름에 맞춘다
+    const m = [0, 0, 1, 2];
+    S.stage = m[S.stage] || 0; S.unlocked = m[S.unlocked] || 0; S.flow = 2;
+  }
+  if (!C && S.flow === 2) { S.stage = 0; S.unlocked = 0; S.flow = 1; }
+  S.meta.stages = STAGES;
+  if (C) { S.meta.nWhy = C.filter(c => c.why).length; S.meta.nMemo = C.reduce((n, c) => n + c.promise.length, 0); }
+  if (L.review) {                      // 복습은 하루에 한 묶음. 날이 바뀌면 새 묶음으로 시작한다
+    const today = new Date().toDateString();
+    if (S.day !== today) { S.day = today; S.plan = L.practice.slice(); S.pIdx = 0; S.partied = 0; }
+    S.stage = 0; S.unlocked = 0;
+  }
+  const PRAISE = ['딩동댕! 정답이에요', '잘했어요!', '바로 그거예요!', '멋져요!', '척척 잘하네요!', '정확해요!'];
+  const PASS = Math.ceil((L.test || []).length * 0.8);
+
+  app.innerHTML =
+    `<header><a class="home" href="index.html" title="첫 화면으로" aria-label="첫 화면으로">🏠</a>` +
+    `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
+    `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
+    `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
+    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+  const main = $('#main'), steps = $('#steps'), modal = $('#modal');
+  let extras = [];
+
+  // 단계(1 쉬움 · 2 보통 · 3 도전). 적용하기에서 두 문제를 연달아 처음에 맞히면 한 단계 올라가고, 틀리면 내려간다.
+  // 단원이 levels: true 이면 make(type, level) 의 level 에 따라 문제의 어려움을 바꾼다.
+  S.lv = S.lv || {};
+  // 단계는 단원 전체에 하나다 (문제 유형이 매번 달라서, 유형별로 세면 좀처럼 오르지 않는다)
+  const levelOf = () => (S.lv['*'] && S.lv['*'].l) || 1;
+  function grow(type, first) {
+    const v = S.lv['*'] = S.lv['*'] || { l: 1, s: 0 };
+    if (first) { v.s++; if (v.s >= 2) { v.l = Math.min(3, v.l + 1); v.s = 0; } }
+    else { v.l = Math.max(1, v.l - 1); v.s = 0; }
+  }
+  const dots = lv => L.levels ? ` · 단계 ${'●'.repeat(lv)}${'○'.repeat(3 - lv)}` : '';
+
+  // 별: 개념 하나를 이해하면 1개, 확인하기를 통과하면 2개
+  const stars = () => (S.cdone || 0) + (S.done ? 2 : 0);
+  function showStars() { const el = document.getElementById('stars'); if (el) el.textContent = '⭐ ' + stars(); }
+
+  // 작은 소리와 축하 (점수 경쟁이 아니라, 해냈다는 느낌을 주려는 것). 🔔 버튼으로 끌 수 있다
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('jayul_sound') !== 'off'; } catch (e) {}
+  let actx = null;
+  function tone(freqs, gap) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (gap || 0.12);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.3);
+      });
+    } catch (e) {}
+  }
+  const ding = () => tone([784, 1047], 0.09);
+  function party() {
+    tone([523, 659, 784, 1047], 0.13);
+    const box = document.createElement('div');
+    box.className = 'party';
+    box.innerHTML = Array.from({ length: 24 }, (_, i) =>
+      `<i style="left:${Math.random() * 100}%;animation-delay:${Math.random() * 0.5}s;font-size:${18 + Math.random() * 18}px">${['🎉', '⭐', '🌟', '✨', '🎈'][i % 5]}</i>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2600);
+  }
+
+  // 아래에 붙은 단추 줄(.btns)에 가리지 않게: el 의 아래 끝이 단추 줄 위로 오도록 살짝 내린다.
+  // keep(방금 만진 것)은 화면 위로 사라지지 않게 한다
+  function reveal(el, keep) {
+    if (!el || !el.isConnected) return;
+    let lim = innerHeight;
+    main.querySelectorAll('.btns:not(:empty)').forEach(b => {
+      const r = b.getBoundingClientRect();
+      if (r.bottom >= innerHeight - 2 && r.top < lim) lim = r.top + 18;   // 위쪽 18px 은 흐려지는 띠라 가려도 된다
+    });
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= lim || r.top > innerHeight + 300) return;
+    const k = keep && keep.isConnected ? keep : el;
+    const dy = Math.min(r.bottom - lim + 12, k.getBoundingClientRect().top - 12);
+    if (dy > 4) window.scrollBy({ top: dy, behavior: 'smooth' });
+  }
+  // 활동에서 아이가 만진 뒤 바뀐 글·그림이 단추 줄 뒤에 있으면 보이게 내려 준다 (단원마다 따로 만들지 않아도 된다)
+  function watchReveal(box) {
+    if (!window.MutationObserver) return;
+    let armed = 0, target = null, changed = [], t = 0;
+    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
+    new MutationObserver(ms => {
+      if (!armed || Date.now() - armed > 1500) return;
+      ms.forEach(m => { const n = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (n) changed.push(n); });
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!box.isConnected) return;
+        let low = null, lb = -1;
+        changed.forEach(n => {
+          const el = n.ownerSVGElement || n;
+          if (!el.isConnected || el === box) return;
+          const r = el.getBoundingClientRect();
+          if (!r.height || r.height > innerHeight * 0.6) return;   // 통째로 다시 그린 큰 틀은 빼고, 바뀐 작은 것만
+          if (r.bottom > lb) { lb = r.bottom; low = el; }
+        });
+        armed = 0; changed = [];
+        if (low) reveal(low, target);
+      }, 200);
+    }).observe(box, { childList: true, subtree: true, characterData: true });
+  }
+
+  function go(stage) { S.stage = stage; S.unlocked = Math.max(S.unlocked, stage); save(); log('open', { stage, name: STAGES[stage] }); render(); }
+
+  function render() {
+    steps.innerHTML = '';
+    STAGES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      if (i === S.stage) b.className = 'on';
+      b.disabled = i > S.unlocked;
+      b.onclick = () => go(i);
+      steps.appendChild(b);
+    });
+    stopSpeak();
+    (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    window.scrollTo(0, 0);
+  }
+
+  // 소리 내어 읽어 주기 (src/voice.js)
+  const canSpeak = Voice.can;
+  const stopSpeak = Voice.stop;
+  const speak = html => Voice.say(html);
+  // 1·2학년 단원(L.young): 글을 아직 잘 못 읽으니 장면·물음·오답 설명을 저절로 읽어 주고, 물음마다 🔊 단추를 단다.
+  // 그림(svg)과 단원 안 <style> 은 읽지 않는다. 검사 중에는 src/quiet.js 가 소리를 끈다.
+  const YOUNG = !!L.young && canSpeak;
+  const plain = html => String(html || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ');
+  // 저절로 읽기는 머리의 🗣️/🤫 단추로 끄고 켠다. 아이(프로필)마다 기억한다(jayul_young 은 프로필 저장소에 들어간다). now: 🔊 단추로 부를 때
+  let autoOn = true;
+  try { autoOn = localStorage.getItem('jayul_young') !== 'off'; } catch (e) {}
+  const youngSay = (html, now) => { if (YOUNG && (now || autoOn)) speak(plain(html)); };
+
+  // 장면 하나. o 가 없으면 예전 흐름(장면만 차례로), 있으면 '이해하기' 흐름이 부른다
+  function viewIntro(o) {
+    stopSpeak();
+    const given = o, n = L.scenes.length;
+    if (!o) {
+      if (S.scene >= n) S.scene = 0;
+      const last = S.scene === n - 1;
+      o = { idx: S.scene, label: `${S.scene + 1} / ${n}`, frac: (S.scene + 1) / n, nextLabel: last ? '직접 만져 보러 가기 ▶' : '다음 ▶',
+        onPrev: S.scene === 0 ? null : () => { S.scene--; save(); viewIntro(); },
+        onNext: () => { if (last) go(1); else { S.scene++; save(); viewIntro(); } } };
+    }
+    const si = o.idx, sc = L.scenes[si];
+    main.innerHTML = (o.head || '') +
+      `<div class="card"><div class="count">${o.label}</div>` +
+      `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
+      `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
+      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
+      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (sc.check) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 잠깐 퀴즈를 풀면 다음으로 갈 수 있어요.</p>');
+    const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
+    let ckTries = 0;
+    if (sc.init) sc.init($('#vis'));
+    const scText = (sc.speak || sc.say) + (YOUNG && sc.check ? '\n' + sc.check.q : '');
+    if (canSpeak) $('#tts').onclick = () => speak(plain(scText));   // sc.speak: 화면 글과 다르게 읽히고 싶을 때
+    youngSay(scText);
+    if (sc.init) $('#replay').onclick = () => viewIntro(given);
+    if (sc.check) {
+      const done = () => S.checked[si];
+      $('#next').disabled = !done();
+      R.shuffle(sc.check.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = c.html;
+        if (done() && c.ok) b.classList.add('right');
+        b.onclick = () => {
+          ckTries++;
+          log('check', { s: si, ok: c.ok ? 1 : 0, n: ckTries });
+          if (c.ok) {
+            b.classList.add('right');
+            $('#ckfb').innerHTML = '<div class="fb good">⭕ 맞아요! 잘 이해했어요.</div>';
+            S.checked[si] = 1; save();
+            $('#next').disabled = false;
+            setTimeout(() => reveal($('#ckfb')), 30);
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#ckfb').innerHTML = `<div class="fb hint">${sc.check.hint || '위의 그림과 설명을 다시 한 번 봐요.'}</div>`;
+            setTimeout(() => reveal($('#ckfb')), 30);
+          }
+        };
+        $('#ck').appendChild(b);
+      });
+    }
+    $('#prev').disabled = !o.onPrev;
+    $('#prev').onclick = () => { leave(); o.onPrev(); };
+    $('#next').onclick = () => { leave(); o.onNext(); };
+    if (o.after) o.after();
+  }
+
+  // 활동 하나. o 가 없으면 예전 흐름(활동 탭), 있으면 '이해하기' 흐름이 부른다
+  function viewPlay(o) {
+    const acts = acts0;
+    if (!o) {
+      S.act = Math.min(S.act || 0, acts.length - 1);
+      const lastA = S.act >= acts.length - 1;
+      o = { idx: S.act, tabs: true, prevLabel: '◀ 설명 다시 보기', onPrev: () => go(0),
+        nextLabel: lastA ? '문제 풀러 가기 ▶' : '다음 활동 ▶',
+        onNext: lastA ? () => go(2) : () => { S.act++; save(); viewPlay(); window.scrollTo(0, 0); } };
+    }
+    S.mdone = S.mdone || {};
+    const ai = o.idx, A = acts[ai], ms = A.missions || [];
+    main.innerHTML = (o.head || '') +
+      `<div class="card">` +
+      (o.label ? `<div class="count">${o.label}</div>` : '') +
+      (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
+      `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
+      `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul>` +
+      `${YOUNG ? '<div class="center"><button class="ghost small" id="ptts">🔊 할 일 듣기</button></div>' : ''}</div>` +
+      `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `<button class="big" id="next">${o.nextLabel}</button></div>`;
+    if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
+    const lis = main.querySelectorAll('.missions li');
+    const playText = A.title + '\n' + ms.map(m => m.text).join('\n');
+    if (YOUNG) { $('#ptts').onclick = () => youngSay(playText, 1); youngSay(playText); }
+    main.querySelectorAll('.acts button').forEach(b => { b.onclick = () => { S.act = +b.dataset.a; save(); viewPlay(); }; });
+    // 아이가 손대기 전에는 미션을 체크하지 않는다. '이해하기' 흐름에서는 한 번 만져 봐야 다음으로 갈 수 있다
+    let touched = false;
+    if (o.gate && !S.mdone['t' + ai]) $('#next').disabled = true;
+    ['pointerdown', 'keydown', 'input', 'change', 'click'].forEach(ev => $('#play').addEventListener(ev, () => {
+      if (touched) return;
+      touched = true; S.mdone['t' + ai] = 1; save();
+      if ($('#next')) $('#next').disabled = false;
+    }, true));
+    watchReveal($('#play'));
+    A.play($('#play'), st => {
+      if (!touched) return;
+      ms.forEach((m, i) => {
+        if (!lis[i] || !lis[i].isConnected || lis[i].classList.contains('ok') || !m.test(st)) return;
+        lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
+      });
+    });
+    $('#prev').onclick = () => o.onPrev();
+    $('#next').onclick = () => o.onNext();
+    if (o.after) o.after();
+  }
+
+  // ① 이해하기 — 개념 하나씩: 설명을 보고 → 직접 해 보고 → 바로 확인한다
+  function stepsOf(c) {
+    const st = c.scenes.map(i => ({ k: 's', i })).concat(c.acts.map(i => ({ k: 'a', i })));
+    if (c.why) st.push({ k: 'w' });
+    c.promise.forEach((p, i) => st.push({ k: 'm', i }));
+    const nq = c.types.length ? (c.quiz == null ? 2 : c.quiz) : 0;
+    for (let n = 0; n < nq; n++) st.push({ k: 'q', ty: c.types[n % c.types.length] });
+    return st;
+  }
+  // 개념 길잡이가 한 줄에 다 들어가지 않으면 지금 개념만 이름을 보인다
+  function fitStrip() {
+    const cs = main.querySelector('.cstrip');
+    if (!cs) return;
+    cs.classList.remove('tight');
+    if (cs.scrollWidth > cs.clientWidth + 1) cs.classList.add('tight');
+  }
+  window.addEventListener('resize', fitStrip);
+  function viewLearn() {
+    S.cdone = S.cdone || 0;
+    S.ci = Math.min(S.ci || 0, C.length - 1, S.cdone);
+    const c = C[S.ci], st = stepsOf(c);
+    S.cs = Math.min(S.cs || 0, st.length);
+    const head = `<div class="cstrip">${C.map((x, i) =>
+      `<button data-c="${i}" class="${i === S.ci ? 'on' : ''}${i < S.cdone ? ' done' : ''}"${i > S.cdone ? ' disabled' : ''} title="${String(x.title).replace(/<[^>]+>/g, '').replace(/"/g, '')}">` +
+      `<span class="n">${i < S.cdone ? '✓' : i + 1}</span><span class="t">${x.title}</span></button>`).join('')}</div>`;
+    const bind = () => { main.querySelectorAll('.cstrip button').forEach(b => { b.onclick = () => { S.ci = +b.dataset.c; S.cs = 0; save(); viewLearn(); }; }); fitStrip(); };
+    const move = d => { S.cs += d; save(); viewLearn(); window.scrollTo(0, 0); };
+
+    if (S.cs >= st.length) {            // 이 개념을 끝냈다
+      const fresh = S.cdone < S.ci + 1;
+      if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
+      save(); showStars();
+      if (fresh) party();
+      const lastC = S.ci === C.length - 1;
+      main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
+        `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
+        `<p class="say"><b>${c.title}</b><br>이제 알았어요!</p>${c.sum ? `<div class="fb good" style="font-weight:700">${c.sum}</div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="again">◀ 한 번 더 보기</button>` +
+        `<button class="big" id="next">${lastC ? '이제 문제에 적용해 봐요 ▶' : '다음: ' + C[S.ci + 1].title + ' ▶'}</button></div>`;
+      $('#again').onclick = () => { S.cs = 0; save(); viewLearn(); };
+      $('#next').onclick = () => { if (lastC) { S.ci = 0; S.cs = 0; go(ST_PRACTICE); } else { S.ci++; S.cs = 0; save(); viewLearn(); window.scrollTo(0, 0); } };
+      return bind();
+    }
+    const s = st[S.cs], nx = st[S.cs + 1];
+    const label = `${c.title} · ${S.cs + 1} / ${st.length}`, frac = (S.cs + 1) / st.length;
+    const onPrev = S.cs > 0 ? () => move(-1) : null;
+    if (s.k === 's') {
+      viewIntro({ idx: s.i, head, label, frac, onPrev, onNext: () => move(1), after: bind,
+        nextLabel: !nx ? '다음 ▶' : nx.k === 'a' ? '직접 해 보기 ▶' : nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶' });
+    } else if (s.k === 'a') {
+      viewPlay({ idx: s.i, head, label, gate: true, after: bind, onPrev: onPrev || (() => {}), onNext: () => move(1),
+        nextLabel: nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : nx && nx.k === 'w' ? '왜 그럴까? ▶' : '다음 ▶' });
+    } else if (s.k === 'w' || s.k === 'm') {
+      // 왜 그럴까?(이유가 있는 것)와 약속 카드(외워야 하는 것). 둘 다 "고르기 → 맞히면 다음" 이고, 보여 주는 말이 다르다
+      const isWhy = s.k === 'w', d = isWhy ? c.why : c.promise[s.i], key = (isWhy ? 'w' : 'm' + s.i) + ':' + S.ci;
+      S.know = S.know || {};
+      const done = () => S.know[key] != null;
+      const hasQ = d.q && Array.isArray(d.a) && d.a.length > 1;
+      main.innerHTML = head + `<div class="card ${isWhy ? 'whyc' : 'prom'}"><div class="count">${label}</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div>` +
+        (isWhy
+          ? `<div class="tagl">🤔 왜 그럴까?</div><div class="q">${d.q}</div>`
+          : d.kind === 'fact'   // 정한 것이 아니라 외워 둘 사실(연도, 자리, 순서): 머리말만 다르다
+          ? `<div class="tagl">📌 외워 둘 사실이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">이유를 찾기보다 <b>외워 두면</b> 좋은 사실이에요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`
+          : `<div class="tagl">🤝 이건 약속이에요</div><div class="q">${d.what}</div>` +
+            `<p class="tip" style="font-size:18px">모두가 그렇게 쓰기로 정한 것이라, <b>외워 두면</b> 돼요.</p>` +
+            `${d.vis ? `<div class="vis" style="min-height:0">${d.vis}</div>` : ''}` +
+            `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
+            `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
+        `<div class="choices" id="wk"></div><div id="wfb"></div>` +
+        `${canSpeak && (!isWhy || YOUNG) ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+      if (hasQ) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 위에서 하나를 골라 봐요. 맞히면 다음으로 갈 수 있어요.</p>');
+      let tries = 0;
+      const cardText = isWhy ? d.q : d.what + '. ' + d.tip + (YOUNG && hasQ ? '\n' + d.q : '');
+      if ($('#tts')) $('#tts').onclick = () => speak(plain(cardText));
+      youngSay(cardText);
+      $('#next').disabled = hasQ && !done();
+      if (hasQ) R.shuffle(d.a.map((html, i) => ({ html, ok: i === 0 }))).forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'choice'; b.innerHTML = o.html;
+        if (done() && o.ok) b.classList.add('right');
+        b.onclick = () => {
+          tries++;
+          log(isWhy ? 'why' : 'memo', { i: S.ci, ok: o.ok ? 1 : 0, n: tries });
+          if (o.ok) {
+            b.classList.add('right'); ding();
+            if (!done()) S.know[key] = tries === 1 ? 1 : 0;      // 1: 처음에 바로 알았다
+            save();
+            $('#wfb').innerHTML = `<div class="fb good">${isWhy ? '⭕ 맞아요! 이유까지 알았어요.' : '⭕ 잘 외웠어요!'}` +
+              `${d.say ? `<div style="font-weight:600;margin-top:6px">🗣 소리 내어 말해 봐요: "${d.say}"</div>` : ''}</div>`;
+            $('#next').disabled = false;
+            setTimeout(() => reveal($('#wfb')), 30);
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            $('#wfb').innerHTML = `<div class="fb hint">${d.hint || (isWhy ? '방금 해 본 활동을 떠올려 봐요. 무엇이 달라졌나요?' : '위의 "이렇게 외워요"를 다시 읽어 봐요.')}</div>`;
+            setTimeout(() => reveal($('#wfb')), 30);
+          }
+        };
+        $('#wk').appendChild(b);
+      });
+      $('#prev').disabled = !onPrev;
+      $('#prev').onclick = () => onPrev();
+      $('#next').onclick = () => move(1);
+      bind();
+    } else {
+      main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
+        `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+        if (!failed) return move(1);
+        // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
+        main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
+          `<p class="say">괜찮아요! 아직 헷갈리는 게 당연해요.<br>설명을 한 번 더 보면 쉬워져요.</p></div>` +
+          `<div class="btns"><button class="ghost" id="more">비슷한 문제 하나 더</button><button class="big" id="back">📖 설명 다시 보기</button></div>`;
+        $('#back').onclick = () => { S.cs = 0; save(); viewLearn(); };
+        $('#more').onclick = () => viewLearn();
+        bind();
+      }, { tag: 'c' });
+      bind();
+    }
+  }
+
+  // 문제 하나 보여 주기. mode: 'practice' | 'test'
+  function ask(host, q, mode, onDone, opt) {
+    opt = opt || {};
+    let tries = 0, locked = false, ctl = null;
+    const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
+    const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
+    host.innerHTML =
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
+      `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
+    const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
+    if (YOUNG) { $('#qtts', host).onclick = () => youngSay(q.speak || q.prompt, 1); youngSay(q.speak || q.prompt); }   // q.speak: 화면 글과 다르게 읽히고 싶을 때
+
+    function lock() {
+      locked = true;
+      if (ctl && ctl.lock) ctl.lock();
+      ans.querySelectorAll('.choice').forEach(b => b.disabled = true);
+    }
+    function finish(first, failed) {
+      lock();
+      qb.innerHTML = (failed && opt.relearn ? '<button class="ghost" id="rl">📖 설명 다시 보기</button>' : '') + '<button class="big" id="nx">다음 ▶</button>';
+      $('#nx', qb).onclick = () => onDone(first, failed);
+      if ($('#rl', qb)) $('#rl', qb).onclick = opt.relearn;
+    }
+    function submit(ok, why, msg, btn) {
+      if (locked) return;
+      rec(ok, why, msg);
+      if (mode === 'test') {
+        lock();
+        if (btn) btn.classList.add('picked');
+        setTimeout(() => onDone(ok), 350);
+        return;
+      }
+      if (ok) {
+        if (btn) btn.classList.add('right');
+        fb.innerHTML = `<div class="fb good">${tries ? '이제 맞았어요! 👍' : '⭕ ' + R.pick(PRAISE)}</div>`;
+        ding();
+        finish(tries === 0, two && tries > 0);
+        youngSay(fb.innerHTML);
+        setTimeout(() => reveal(fb), 30);
+        return;
+      }
+      tries++;
+      if (tries === 1) { S.wrong[q.type] = (S.wrong[q.type] || 0) + 1; save(); }
+      if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
+      if (tries === 1) {
+        fb.innerHTML = `<div class="fb hint"><b>음, 다시 생각해 볼까요?</b>` +
+          `<div>${msg || (q.feedback && q.feedback[why]) || ''}</div><div class="again">다시 한 번 해 봐요.</div></div>`;
+      } else {
+        fb.innerHTML = `<div class="fb sol"><b>같이 풀어 봐요</b><div>${q.solution}</div></div>`;
+        ans.querySelectorAll('.choice').forEach(b => { if (b.dataset.ok) b.classList.add('right'); });
+        finish(false, true);
+      }
+      youngSay(fb.innerHTML);
+      setTimeout(() => reveal(fb), 30);
+    }
+
+    if (q.custom) {
+      ctl = q.custom(ans, (ok, why, msg) => submit(ok, why, msg));
+    } else {
+      ans.className = 'choices ' + (q.layout || '');
+      (q.noShuffle ? q.choices : R.shuffle(q.choices)).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.innerHTML = c.html;
+        if (c.ok) b.dataset.ok = 1;
+        b.onclick = () => submit(!!c.ok, c.why, c.msg, b);
+        ans.appendChild(b);
+      });
+    }
+  }
+
+  // 문제를 두 번 틀렸을 때, 그 유형을 가르친 개념의 설명으로 돌아가는 길
+  function relearnFor(type) {
+    if (!C) return null;
+    const ci = C.findIndex(c => c.types.includes(type));
+    if (ci < 0) return null;
+    return () => { S.ci = ci; S.cs = 0; go(0); };
+  }
+
+  // ③ 풀기 (개념 흐름에서는 ② 적용하기, 복습 화면에서는 오늘의 복습)
+  function viewPractice() {
+    const total = L.practice.length;
+    if (S.pIdx >= total && !extras.length) {
+      if (L.review) {
+        main.innerHTML =
+          `<div class="card center"><div class="vis" style="font-size:90px">${total ? '🌟' : '🌱'}</div>` +
+          `<p class="say">${total ? '오늘의 복습을 모두 했어요!<br>잊을 때쯤 다시 나올 거예요.' : '오늘은 복습할 것이 없어요.<br>새 단원을 배우면 여기에 복습이 생겨요.'}</p></div>` +
+          `<div class="btns end"><a class="big" href="index.html" style="text-decoration:none">첫 화면으로 ▶</a></div>`;
+        if (total && !S.partied) { S.partied = 1; save(); party(); }
+        return;
+      }
+      main.innerHTML =
+        `<div class="card center"><div class="vis" style="font-size:90px">🎉</div>` +
+        `<p class="say">${C ? '배운 것을 문제에 잘 적용했어요!<br>마지막으로 혼자서 확인해 봐요.' : '문제를 모두 풀었어요!<br>이제 시험으로 실력을 확인해 봐요.'}</p></div>` +
+        `<div class="btns"><button class="ghost" id="re">처음부터 다시 풀기</button>` +
+        `<button class="big" id="tt">${C ? '확인하러 가기 ▶' : '시험 보러 가기 ▶'}</button></div>`;
+      $('#re').onclick = () => { S.pIdx = 0; save(); viewPractice(); };
+      $('#tt').onclick = () => go(ST_TEST);
+      S.unlocked = Math.max(S.unlocked, ST_TEST); save();
+      return;
+    }
+    const isExtra = extras.length > 0;
+    const type = isExtra ? extras[0] : L.practice[S.pIdx];
+    const lv = L.review ? 2 : levelOf(type);
+    main.innerHTML =
+      `<div class="card"><div class="count">${L.review ? '복습' : '문제'} ${Math.min(S.pIdx + (isExtra ? 0 : 1), total)} / ${total}` +
+      `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
+      `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
+      `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
+    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+      if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
+      if (failed && !isExtra) extras.push(type);
+      save();
+      viewPractice();
+    }, { extra: isExtra, relearn: relearnFor(type), lv });
+  }
+
+  // ④ 시험
+  function viewTest() {
+    const n = L.test.length, last = S.tests[S.tests.length - 1];
+    main.innerHTML =
+      `<div class="card center"><div class="vis" style="font-size:90px">📝</div>` +
+      `<p class="say">힌트 없이 <b>${n}문제</b>를 풀어요.<br>${PASS}개 이상 맞으면 이 단원은 통과예요!` +
+      `${last ? `<br><small>지난 시험: ${last.score} / ${last.n}</small>` : ''}</p></div>` +
+      (S.test && S.test.i > 0 && S.test.i < n
+        ? `<div class="btns"><button class="ghost" id="st">처음부터 다시 보기</button><button class="big" id="rs">이어서 보기 (${S.test.i + 1}번부터) ▶</button></div>`
+        : `<div class="btns end"><button class="big" id="st">시험 시작 ▶</button></div>`);
+    $('#st').onclick = () => runTest();
+    if ($('#rs')) $('#rs').onclick = () => runTest(true);
+    // 종이 연습지: 고르는 문제 유형이 둘 이상인 단원만
+    if (sheetTypes().length >= 2) {
+      main.querySelector('.card').insertAdjacentHTML('beforeend', '<p class="center" style="margin:18px 0 0"><button class="ghost small" id="pr">🖨 종이 연습지 만들기</button></p>' +
+        '<p class="center" style="font-size:15px;color:#998;margin:4px 0 0">고르는 문제로 12문제를 새로 만들어요. 정답은 마지막 장에 있어요.</p>');
+      $('#pr').onclick = printSheet;
+    }
+  }
+
+  // 종이로도 연습 (부모의 손글씨 숙제용): 고르는 문제만 모아 인쇄할 수 있는 새 창을 연다. 끌기 같은 직접 하는 문제는 넣지 않는다
+  const isSheetQ = q => q && Array.isArray(q.choices) && q.choices.length > 1 && !q.custom;
+  let sheetT = null;
+  function sheetTypes() {
+    if (sheetT) return sheetT;
+    sheetT = [...new Set([...(L.practice || []), ...(L.test || [])])].filter(t => {
+      for (let k = 0; k < 3; k++) { try { if (!isSheetQ(L.make(t, 2))) return false; } catch (e) { return false; } }
+      return true;
+    });
+    return sheetT;
+  }
+  function printSheet() {
+    const ts = sheetTypes(), qs = [];
+    for (let i = 0; qs.length < 12 && i < 40; i++) {
+      let q = null;
+      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      if (isSheetQ(q)) qs.push(q);
+    }
+    const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
+    const keys = [];
+    const body = qs.map((q, i) => {
+      const cs = q.noShuffle ? q.choices : R.shuffle(q.choices);
+      keys.push(`${i + 1}. ${mark[cs.findIndex(c => c.ok)] || '?'}`);
+      return `<section class="q"><div class="qn">${i + 1}</div><div class="qb"><div class="qp">${q.prompt || ''}</div>` +
+        `${q.visual ? `<div class="qv">${q.visual}</div>` : ''}` +
+        `<ol class="cs">${cs.map((c, k) => `<li><span class="m">${mark[k] || ''}</span><span class="c">${c.html}</span></li>`).join('')}</ol></div></section>`;
+    }).join('');
+    const css = getComputedStyle(document.documentElement);
+    // 단원 화면의 모양(분수 글자, 그림 꾸밈 등)을 그대로 가져가고, 그 위에 연습지 모양을 덮는다
+    const base = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').replace(/<\/style/gi, '');
+    const doc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${L.title} 연습지 ${no}</title><style>${base}</style><style>` +
+      `body{background:#fff}#app{max-width:none;padding:0}` +
+      `:root{--accent:${css.getPropertyValue('--accent')};--soft:${css.getPropertyValue('--soft')}}` +
+      `body{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#222;margin:24px auto;max-width:760px;font-size:17px;line-height:1.6;word-break:keep-all}` +
+      `h1{font-size:24px;margin:0}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--accent);padding-bottom:8px;margin-bottom:14px}` +
+      `.who{font-size:16px;color:#555}.who span{display:inline-block;min-width:110px;border-bottom:1px solid #999;margin-left:4px}` +
+      `.q{display:flex;gap:10px;padding:12px 0;border-bottom:1px dashed #ccc;break-inside:avoid}.qn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}` +
+      `.qb{flex:1;min-width:0}.qp{font-weight:700}.qv{margin:6px 0;text-align:center}.qv svg{max-width:100%;height:auto}` +
+      `.cs{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 22px}.cs li{display:flex;align-items:center;gap:6px}.cs .m{font-size:19px}.cs svg{max-height:110px;width:auto}` +
+      `.ans{break-before:page;page-break-before:always;margin-top:30px}.ans h2{font-size:20px}.ans p{columns:3;font-size:18px}` +
+      `.pbar{margin:0 0 16px}.pbar button{font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:800;cursor:pointer}` +
+      `@media print{.pbar{display:none}body{margin:0}}</style></head><body>` +
+      `<div class="pbar"><button onclick="print()">🖨 인쇄하기</button></div>` +
+      `<div class="top"><div><div style="color:#777;font-size:15px">우리 집 공부방 · 연습지 ${no}</div><h1>${L.title}</h1></div>` +
+      `<div class="who">이름<span></span> 날짜<span></span></div></div>` +
+      `<p style="margin:0 0 6px;color:#555">알맞은 것을 골라 번호에 ○ 해요. 다 풀면 마지막 장에서 맞춰 봐요.</p>` +
+      body + `<div class="ans"><h2>정답 (연습지 ${no})</h2><p>${keys.join('<br>')}</p></div></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { alert('새 창이 막혀 있어요. 브라우저에서 팝업을 허용하면 연습지를 열 수 있어요.'); return; }
+    w.document.open(); w.document.write(doc); w.document.close();
+    log('sheet', { n: qs.length });
+  }
+
+  function runTest(resume) {
+    const plan = L.test, n = plan.length, keep = resume === true && S.test;
+    let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
+    const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
+    (function next() {
+      S.test = { i, score, wrong, t0: began }; save();
+      if (i >= n) return result();
+      main.innerHTML =
+        `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
+        `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
+      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+        if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
+        i++; next();
+      });
+    })();
+    function result() {
+      const pass = score >= PASS;
+      S.tests.push({ d: new Date().toLocaleDateString('ko-KR'), t: Date.now(), score, n, wrong });
+      S.test = null;
+      const firstPass = pass && !S.done;
+      if (pass) S.done = true;
+      save(); showStars();
+      if (firstPass) party();
+      log('test', { score, n, wrong, ms: Date.now() - began });
+      // 틀린 유형을 그 유형을 가르친 개념으로 묶어, 개념마다 바로 돌아가는 단추를 단다 (약한 개념으로 바로 가기)
+      const weakC = new Map(), loose = [];
+      [...new Set(wrong)].forEach(t => {
+        const ci = C ? C.findIndex(c => c.types.includes(t)) : -1;
+        if (ci < 0) loose.push(t);
+        else weakC.set(ci, (weakC.get(ci) || []).concat(t));
+      });
+      const kinds = [...weakC].sort((a, b) => a[0] - b[0]).map(([ci, ts]) =>
+        `<li class="wk"><button class="ghost small" data-ci="${ci}">📖 ${ci + 1}. ${C[ci].title} 다시 보기</button>` +
+        `<span>${ts.map(t => L.typeNames[t]).join(', ')}</span></li>`).join('') +
+        loose.map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      main.innerHTML =
+        `<div class="card center"><div class="score">${score} / ${n}</div>` +
+        `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
+        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
+        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+      $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      main.querySelectorAll('[data-ci]').forEach(b => { b.onclick = () => { S.ci = +b.dataset.ci; S.cs = 0; go(0); }; });
+      $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
+      $('#c').onclick = () => runTest();
+    }
+  }
+
+  // 기록 (부모용)
+  $('#rec').onclick = () => {
+    const wrong = Object.entries(S.wrong).sort((a, b) => b[1] - a[1]);
+    const tests = S.tests.slice().reverse();
+    modal.innerHTML =
+      `<div class="box"><h2>${own}기록 · ${L.title}</h2>` +
+      `<p>지금 단계: <b>${STAGES[S.stage]}</b> · 풀기 ${Math.min(S.pIdx, L.practice.length)} / ${L.practice.length}` +
+      ` · ${S.done ? '✅ 단원 통과' : '아직 통과 전'}</p>` +
+      `<h2>시험 기록</h2>` +
+      (tests.length ? `<table><tr><th>날짜</th><th>점수</th><th>틀린 부분</th></tr>` +
+        tests.map(t => `<tr><td>${t.d}</td><td>${t.score} / ${t.n}</td><td>${[...new Set(t.wrong)].map(x => L.typeNames[x]).join(', ') || '-'}</td></tr>`).join('') +
+        `</table>` : `<p>아직 시험을 보지 않았어요.</p>`) +
+      `<h2 style="margin-top:14px">자주 틀리는 부분</h2>` +
+      (wrong.length ? `<table>${wrong.map(([t, c]) => `<tr><td>${L.typeNames[t]}</td><td>${c}번</td></tr>`).join('')}</table>`
+        : `<p>아직 틀린 문제가 없어요.</p>`) +
+      `<div class="btns end"><button class="big" id="cls">닫기</button></div></div>`;
+    modal.hidden = false;
+    $('#cls').onclick = () => { modal.hidden = true; };
+  };
+
+  $('#snd').onclick = () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('jayul_sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    $('#snd').textContent = soundOn ? '🔔' : '🔕';
+    if (soundOn) ding();
+  };
+  $('#snd').textContent = soundOn ? '🔔' : '🔕';
+  if (YOUNG) {
+    // 좁은 화면에서는 글을 숨기고 그림 글자만(머리의 단원 제목이 찌그러지지 않게)
+    const ab = $('#auto'), show = () => { ab.innerHTML = autoOn ? '🗣️<span class="al"> 읽어 줘요</span>' : '🤫<span class="al"> 조용히</span>'; ab.setAttribute('aria-pressed', autoOn); ab.setAttribute('aria-label', autoOn ? '저절로 읽어 주기 켜짐' : '저절로 읽어 주기 꺼짐'); };
+    document.head.insertAdjacentHTML('beforeend', '<style>@media (max-width:560px){#auto .al{display:none}}</style>');
+    ab.hidden = false; show();
+    ab.onclick = () => {
+      autoOn = !autoOn;
+      try { localStorage.setItem('jayul_young', autoOn ? 'on' : 'off'); } catch (e) {}
+      if (!autoOn) stopSpeak();
+      show();
+    };
+  }
+  if (L.review) $('#stars').hidden = true; else showStars();
+  // 단원.html#c=2 → 그 개념의 ① 이해하기로 바로 연다 (부모 화면의 "개념 다시 보기"). 아직 안 열린 개념이면 지금 배우는 개념으로.
+  const jump = /[#&]c=(\d+)/.exec(location.hash || '');
+  if (jump && L.concepts) { S.stage = 0; S.ci = Math.min(+jump[1], L.concepts.length - 1, S.cdone || 0); S.cs = 0; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  save();
+  render();
+})();
+
+})(Papa.store(Papa.need()));
+</script></body></html>
