@@ -33166,6 +33166,353 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 
 ;REG.push(window.LESSON);
 
+//@ grade=2 | subject=생활 | order=10 | label=나를 알아요 | sub=나 소개 카드, 사람마다 달라요, 싫은 장난은 "그만해!" | area=바른 생활 | lib=young
+// 2학년 생활(바른 생활) · 나를 알아요 — 교과서 주제 「나」. 설계: docs/superpowers/specs/2026-12-21-1·2학년-통합교과-design.md
+// 유치원 안전나라 y_bodysafe(싫어요 → 떠나요 → 말해요, 친구가 "싫어" 하면 바로 멈춰요)를 친구 사이 장난으로 이어받는다.
+// 몸·나만의 곳 이야기는 y_bodysafe 에 두고 여기서는 다시 하지 않는다.
+// 정답이 갈리는 태도는 문제로 내지 않는다: "놀이·싫은 장난"은 얼굴과 "그만해"로 누가 봐도 갈리는 장면만 쓴다.
+// 괴롭힘 장면은 짧게, 무섭지 않게(때리는 장면 없음), 언제나 "어른에게 말해요"로 끝낸다. 친구는 동물로 쓴다.
+(function () {
+  const { CSS, P, say } = window.YoungLib;
+  const reveal = e => { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 90) window.scrollBy({ top: r.bottom - innerHeight + 100, behavior: 'smooth' }); };
+  const ST = CSS + `<style>
+.me{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.me-col{display:grid;justify-items:center;gap:6px}
+.me-e{font-size:48px;line-height:1}
+.me-w{font-size:18px;font-weight:800;text-align:center}
+.me-w b,.me-msg b{color:var(--accent)}
+.me-msg{min-height:30px;text-align:center;font-size:19px;font-weight:700;margin-top:10px}
+.me-ok{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.me-ok button{min-width:120px;min-height:56px}
+.me-card{display:inline-grid;gap:3px;min-width:132px;padding:8px 10px;border-radius:16px;background:#fff;border:3px solid #e5ddd0;text-align:left;font-size:16px;font-weight:700;vertical-align:top}
+.me-card .av{display:flex;align-items:center;gap:6px;font-size:30px;line-height:1;margin-bottom:2px}
+.me-card .av b{font-size:17px}
+.me-card .r{white-space:nowrap}
+.me-card .r.hl{background:var(--soft);border-radius:8px}
+.me-card .r.no{color:#bbb}
+.me-cards{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button.me-card{cursor:pointer;font-family:inherit;touch-action:manipulation}
+button.me-card.on{border-color:var(--accent);background:var(--soft)}
+.me-row{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.me-row .lb{width:100%;text-align:center;font-weight:800;font-size:15px}
+.me-row button{min-width:62px;min-height:56px;padding:2px 4px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:24px;cursor:pointer;touch-action:manipulation;font-family:inherit;display:grid;justify-items:center;line-height:1.1}
+.me-row button small{font-size:12px;font-weight:700}
+.me-row button.on{border-color:var(--accent);background:var(--soft)}
+.me-cmp{max-width:360px;margin:8px auto;border-collapse:collapse;font-weight:700}
+.me-cmp td{padding:4px 6px;border-bottom:2px solid #eee;text-align:center}
+.me-cmp td.t{font-size:22px}
+.me-sit{display:flex;gap:8px;align-items:center;justify-content:space-between;max-width:440px;margin:8px auto;padding:8px 10px;border-radius:16px;background:#fff;border:3px solid #e5ddd0;text-align:left}
+.me-sit .f{font-size:30px;flex:none}
+.me-sit .tx{font-size:16px;font-weight:700;line-height:1.35;flex:1}
+.me-sit .bt{display:flex;gap:6px;flex:none}
+.me-sit .bt button{width:52px;height:52px;padding:0;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:24px;cursor:pointer;touch-action:manipulation}
+.me-sit .bt button.on{border-color:var(--accent);background:var(--soft)}
+.me-slots{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.me-slots button,.me-tiles button{min-width:96px;min-height:64px;padding:4px 6px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;display:grid;justify-items:center;line-height:1.2}
+.me-slots button{border-style:dashed;background:#f6f1e8}
+.me-slots button.full{border-style:solid;background:var(--soft);border-color:var(--accent)}
+.me-slots button b,.me-tiles button b{font-size:26px}
+.me-tiles{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.me-tiles button.used{display:none}
+.me-pick{display:flex!important;align-items:center;justify-content:center;gap:6px;width:280px;max-width:100%;font-size:17px!important;font-weight:800}
+.me-say{display:inline-block;max-width:420px;padding:8px 14px;border-radius:16px;background:#fff;border:3px solid #e5ddd0;font-weight:700;line-height:1.5;text-align:left}
+.vis:has(> .me-q){min-height:0;margin:4px 0}
+@media (max-width:420px){.me-card{min-width:124px;font-size:15px}.me-row button{min-width:56px}.me-tiles button{min-width:88px}.me-slots button{flex:1 1 0;min-width:0;max-width:130px;font-size:14px}}
+</style>`;
+  if (typeof document !== 'undefined' && document.head && !document.getElementById('me-css')) document.head.insertAdjacentHTML('beforeend', ST.replace('<style>', '<style id="me-css">'));
+
+  // ── 자료 ──────────────────────────────────────────
+  // 카드의 네 칸: [짧은 이름, 칸 이름, 고를 것들]
+  const CAT = [
+    ['색', '🌈 좋아하는 색', [['🔴', '빨강'], ['🟡', '노랑'], ['🔵', '파랑'], ['🟢', '초록']]],
+    ['음식', '🍽️ 좋아하는 음식', [['🍓', '딸기'], ['🍕', '피자'], ['🍙', '주먹밥'], ['🍜', '국수']]],
+    ['놀이', '🎈 쉬는 시간에 하는 것', [['⚽', '공차기'], ['🖍️', '그리기'], ['📚', '책 읽기'], ['🧩', '퍼즐']]],
+    ['잘함', '⭐ 잘하는 것', [['🏃', '달리기'], ['🎤', '노래'], ['✂️', '만들기'], ['🧹', '정리']]]
+  ];
+  const ANI = [['🐰', '토끼'], ['🐻', '곰'], ['🐱', '고양이'], ['🦊', '여우'], ['🐼', '판다'], ['🐧', '펭귄']];
+  // 친구 카드 견주기 활동의 네 친구: 토끼와 고양이는 세 칸이 같고 하나가 다르다
+  const FRIENDS = [[0, [0, 0, 0, 0]], [1, [0, 2, 1, 1]], [2, [2, 0, 0, 0]], [3, [3, 3, 1, 2]]];
+  const w = (c, v) => CAT[c][2][v][1], ic = (c, v) => CAT[c][2][v][0];
+  const line = (c, v) => { const x = w(c, v);
+    return c === 0 ? `좋아하는 색은 ${x}이에요.` : c === 1 ? `${x}${P(x, '을', '를')} 좋아해요.` : c === 2 ? `쉬는 시간에는 ${x}${P(x, '을', '를')} 해요.` : `${x}${P(x, '을', '를')} 잘해요.`; };
+  const card = (a, f, rows, opt) => `<div class="me-card">${a === null ? '' : `<div class="av">${ANI[a][0]}<b>${ANI[a][1]}</b></div>`}${rows.map(c => `<div class="r${opt && opt.hl && opt.hl.includes(c) ? ' hl' : ''}">${f[c] < 0 ? '<span class="r no">❔ ……</span>' : ic(c, f[c]) + ' ' + w(c, f[c])}</div>`).join('')}</div>`;
+  const lock = el => ({ lock() { el.querySelectorAll('button').forEach(x => { x.disabled = true; }); } });
+
+  // 상황 카드: [얼굴, 글, 싫은 장난인가]
+  const PLAY = [['😄😄', '둘이 웃으며 술래잡기를 해요.'], ['😊😊', '친구와 블록 탑을 같이 쌓아요.'], ['😄😄', '"좋아!" 하고 같이 그림을 그려요.'], ['😄😄', '공을 주고받으며 깔깔 웃어요.']];
+  const BAD = [['😝😢', '친구 별명을 자꾸 부르며 놀려요.'], ['😜😟', '친구 가방을 숨기고 돌려주지 않아요.'], ['🙅😢', '"너는 빼고 놀자" 하고 따돌려요.'], ['😆😣', '친구가 "그만해!" 했는데 계속 간지럼을 태워요.']];
+  const PLAY3 = ['😆😆', '서로 간지럼을 태우며 둘 다 깔깔 웃어요.'], BAD3 = ['😏😣', '친구가 싫다는데 자꾸 따라 하며 흉내 내요.'];
+  const STEP = [['✋', '"그만해!" 말해요'], ['🚶', '그 자리를 떠나요'], ['🙋', '어른에게 말해요']];
+  const WRONG_STEP = [['👊', '똑같이 갚아 줘요', 'back'], ['🤐', '혼자 꾹 참아요', 'hide']];
+  const sit = (s, btns) => `<div class="me-sit"><div class="f">${s[0]}</div><div class="tx">${s[1]}</div>${btns || ''}</div>`;
+
+  // ── ① 장면 ──────────────────────────────────────────
+  const scenes = [
+    { vis: ST + `<div class="me"><div class="me-col"><div class="me-e">🪞🙂</div><div class="me-w">나는 어떤 사람일까?</div></div></div>`,
+      say: '나는 어떤 사람일까요? 좋아하는 것과 잘하는 것을 모으면 <b>나 소개 카드</b>가 돼요.' },
+    { vis: ST + `<div class="me">${card(0, [0, 0, 0, 0], [0, 1, 2, 3])}<div class="me-say">${[0, 1, 2, 3].map(c => line(c, 0)).join('<br>')}</div></div>`,
+      say: '토끼의 소개 카드예요. 카드를 보면 토끼가 <b>무엇을 좋아하고 잘하는지</b> 알 수 있어요.',
+      check: { q: '토끼가 잘하는 것은 무엇일까요?', a: ['🏃 달리기', '🎤 노래', '🧹 정리'] } },
+    { vis: ST + `<div class="me">${card(0, [0, 0, 0, 0], [0, 1, 2, 3], { hl: [0] })}${card(1, [0, 2, 1, 1], [0, 1, 2, 3], { hl: [0] })}</div>`,
+      say: '토끼와 곰은 좋아하는 색이 <b>같아요</b>. 그런데 좋아하는 음식은 <b>달라요</b>.',
+      check: { q: '토끼와 곰은 모든 것이 같을까요?', a: ['아니요, 다른 것도 있어요', '네, 모두 같아요'] } },
+    { vis: ST + `<div class="me-cards">${FRIENDS.map(f => card(f[0], f[1], [0, 1, 2, 3])).join('')}</div>`,
+      say: '친구가 많아도 <b>나와 똑같은 사람은 없어요</b>. 모두 조금씩 달라서, 모두 소중해요.' },
+    { vis: ST + sit(PLAY[0]) + sit(BAD[3]),
+      say: '둘 다 웃으면 <b>놀이</b>예요. 한 친구가 "싫어" 하는데 계속하면 <b>싫은 장난</b>이에요.',
+      check: { q: '친구가 "그만해!" 했는데도 계속하면 무엇일까요?', a: ['싫은 장난이에요', '재미있는 놀이예요'] } },
+    { vis: ST + `<div class="me">${STEP.map(s => `<div class="me-col"><div class="me-e">${s[0]}</div><div class="me-w" style="font-size:15px">${s[1]}</div></div>`).join('<div class="me-e" style="font-size:26px">➜</div>')}</div>`,
+      say: '싫은 장난을 당하면 "<b>그만해!</b>" 하고 말해요. 그래도 계속하면 자리를 떠나 <b>어른에게 말해요</b>. 어른에게 말하는 건 잘한 일이에요.',
+      check: { q: '"그만해!" 했는데도 계속하면 어떻게 할까요?', a: ['어른에게 말해요', '혼자 꾹 참아요'] } },
+    { vis: ST + `<div class="me"><div class="me-col"><div class="me-e">😆✋</div><div class="me-w">"그만해!" 들으면</div></div><div class="me-e" style="font-size:26px">➜</div><div class="me-col"><div class="me-e">🛑🙂</div><div class="me-w">바로 멈춰요</div></div></div>`,
+      say: '내가 장난을 쳤는데 친구가 "그만해!" 하면, 나도 <b>바로 멈춰요</b>.' }
+  ];
+
+  // ── ② 활동 ──────────────────────────────────────────
+  const activities = [
+    { title: '나 소개 카드를 꾸며요. 칸마다 나에게 맞는 것을 눌러요. 정답은 없어요!',
+      play(el, update) {
+        const f = [-1, -1, -1, -1]; let changed = false;
+        el.innerHTML = ST + `<div class="me"><div class="me-prev"></div></div>` + CAT.map((c, ci) => `<div class="me-row" data-c="${ci}"><div class="lb">${c[1]}</div>${c[2].map((o, oi) => `<button type="button" data-o="${oi}">${o[0]}<small>${o[1]}</small></button>`).join('')}</div>`).join('') + '<div class="me-msg">칸마다 하나씩 골라요.</div>';
+        const prev = el.querySelector('.me-prev'), msg = el.querySelector('.me-msg');
+        const draw = () => { prev.innerHTML = `<div class="me-card"><div class="av">🙂<b>나</b></div>${[0, 1, 2, 3].map(c => `<div class="r${f[c] < 0 ? ' no' : ''}">${f[c] < 0 ? '❔ ……' : ic(c, f[c]) + ' ' + w(c, f[c])}</div>`).join('')}</div>`; };
+        el.querySelectorAll('.me-row').forEach(r => r.querySelectorAll('button').forEach(b => {
+          b.onclick = () => {
+            const c = +r.dataset.c, o = +b.dataset.o, full = f.every(x => x >= 0);
+            if (full && f[c] !== o) changed = true;
+            f[c] = o; r.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw();
+            const n = f.filter(x => x >= 0).length;
+            msg.innerHTML = n < 4 ? `${line(c, o)} 👍 ${4 - n}칸 남았어요.` : `🎉 나 소개 카드 완성! ${f.map((v, i) => line(i, v)).join(' ')}`;
+            say(msg.textContent); reveal(msg);
+            update({ n, changed });
+          };
+        }));
+        draw();
+      },
+      missions: [
+        { text: '카드 칸 2개 채우기', test: s => s.n >= 2 },
+        { text: '네 칸을 모두 채워 카드 완성하기', test: s => s.n >= 4 },
+        { text: '완성한 뒤 마음이 바뀐 칸 하나 고쳐 보기', test: s => s.changed }
+      ] },
+    { title: '친구 카드 두 장을 눌러 견주어요. 같은 것과 다른 것을 찾아봐요.',
+      play(el, update) {
+        let sel = [];
+        const pairs = new Set(); let best = 0, anySame = false;
+        el.innerHTML = ST + `<div class="me-cards">${FRIENDS.map((f, i) => card(f[0], f[1], [0, 1, 2, 3]).replace('<div class="me-card">', `<button type="button" class="me-card" data-i="${i}">`).replace(/<\/div>$/, '</button>')).join('')}</div><div class="me-res"></div><div class="me-msg">카드 두 장을 눌러요.</div>`;
+        const bs = [...el.querySelectorAll('button.me-card')], res = el.querySelector('.me-res'), msg = el.querySelector('.me-msg');
+        bs.forEach(b => { b.onclick = () => {
+          const i = +b.dataset.i;
+          if (sel.includes(i)) sel = sel.filter(x => x !== i); else { sel.push(i); if (sel.length > 2) sel.shift(); }
+          bs.forEach((x, j) => x.classList.toggle('on', sel.includes(j)));
+          if (sel.length < 2) { res.innerHTML = ''; msg.innerHTML = '한 장 더 눌러요.'; return; }
+          const [A, B] = sel.map(j => FRIENDS[j]); const same = [0, 1, 2, 3].filter(c => A[1][c] === B[1][c]);
+          res.innerHTML = `<table class="me-cmp"><tr><td></td><td class="t">${ANI[A[0]][0]}</td><td class="t">${ANI[B[0]][0]}</td><td></td></tr>${[0, 1, 2, 3].map(c => `<tr><td>${CAT[c][1].split(' ')[0]}</td><td>${ic(c, A[1][c])}</td><td>${ic(c, B[1][c])}</td><td>${same.includes(c) ? '✅ 같아요' : '❌ 달라요'}</td></tr>`).join('')}</table>`;
+          pairs.add(sel.slice().sort().join()); best = Math.max(best, same.length); if (same.length) anySame = true;
+          msg.innerHTML = `같은 것 <b>${same.length}개</b>, 다른 것 <b>${4 - same.length}개</b>.` + (same.length === 3 ? '<br>가장 많이 닮았어요! 그래도 <b>하나는 달라요</b>.' : same.length === 0 ? '<br>모두 달라요!' : '');
+          say(msg.textContent); reveal(msg);
+          update({ pairs: pairs.size, best, anySame });
+        }; });
+      },
+      missions: [
+        { text: '같은 것이 있는 두 친구 찾기', test: s => s.anySame },
+        { text: '같은 것이 3개인 두 친구 찾기', test: s => s.best >= 3 },
+        { text: '서로 다른 짝 4번 견주기', test: s => s.pairs >= 4 }
+      ] },
+    { title: '상황 카드를 읽고 나눠요. 🎈 함께 하는 놀이일까요, 🚫 싫은 장난일까요? 얼굴을 잘 봐요.',
+      play(el, update) {
+        const deck = R.shuffle(PLAY.slice(0, 3).map(s => s.concat([0])).concat(BAD.map(s => s.concat([1]))));
+        let k = 0, done = 0, bad = 0;
+        el.innerHTML = ST + `<div class="me-now"></div><div class="me-ok"><button type="button" class="big me-p">🎈 놀이</button><button type="button" class="big me-b">🚫 싫은 장난</button></div><div class="me-msg"></div>`;
+        const now = el.querySelector('.me-now'), msg = el.querySelector('.me-msg');
+        const show = () => { now.innerHTML = k < deck.length ? sit(deck[k]) : '<div class="me-w">카드를 모두 나눴어요 👏</div>'; };
+        const answer = isBad => {
+          if (k >= deck.length) return;
+          const s = deck[k];
+          if (s[2] && isBad) { bad++; msg.innerHTML = '맞아요, 싫은 장난이에요. 당하면 ✋ "그만해!" ➜ 🚶 떠나요 ➜ 🙋 <b>어른에게 말해요</b>.'; }
+          else if (s[2]) msg.innerHTML = '잠깐! 한 친구 얼굴을 봐요. <b>싫어하고 있어요</b>. 한 사람이라도 싫으면 놀이가 아니에요. 당하면 🙋 <b>어른에게 말해요</b>.';
+          else if (isBad) msg.innerHTML = '잠깐! 둘 다 <b>웃고 있어요</b>. 둘 다 즐거우면 함께 하는 놀이예요.';
+          else msg.innerHTML = '맞아요, 둘 다 즐거운 <b>놀이</b>예요. 🎈';
+          k++; done++; show(); say(msg.textContent); reveal(msg);
+          update({ done, bad });
+        };
+        el.querySelector('.me-p').onclick = () => answer(false);
+        el.querySelector('.me-b').onclick = () => answer(true);
+        show();
+      },
+      missions: [
+        { text: '카드 3장 나누기', test: s => s.done >= 3 },
+        { text: '싫은 장난 카드 2장 알아보기', test: s => s.bad >= 2 },
+        { text: '카드 7장을 모두 나누기', test: s => s.done >= 7 }
+      ] }
+  ];
+
+  // ── ③ 문제 ──────────────────────────────────────────
+  const rnd = () => [0, 1, 2, 3].map(() => R.int(0, 3));
+  function make(type, level) {
+    const LV = level === 1 || level === 3 ? level : 2;
+    switch (type) {
+      case 'make': {   // 말을 듣고 소개 카드 만들기
+        const a = R.int(0, ANI.length - 1), f = rnd(), rows = R.shuffle([0, 1, 2, 3]).slice(0, LV + 1).sort();
+        const talk = rows.map(c => line(c, f[c])).join(' ');
+        return { type,
+          prompt: `${ANI[a][0]} ${ANI[a][1]}${P(ANI[a][1], '이', '가')} 자기를 소개해요. 말을 듣고 ${ANI[a][1]}의 카드를 만들어요.<br><span class="me-say">${talk}</span>`,
+          speak: `${ANI[a][1]}${P(ANI[a][1], '이', '가')} 자기를 소개해요. ${talk} 말을 듣고 카드를 만들어요.`,
+          solution: ST + `<div class="me">${card(a, f, rows)}</div>말 한 마디가 카드 한 칸이에요. 한 문장씩 다시 들으며 칸을 채워요.`,
+          custom(el, submit) {
+            const got = rows.map(() => -1);
+            el.innerHTML = ST + rows.map((c, ri) => `<div class="me-row" data-r="${ri}"><div class="lb">${CAT[c][1]}</div>${CAT[c][2].map((o, oi) => `<button type="button" data-o="${oi}">${o[0]}<small>${o[1]}</small></button>`).join('')}</div>`).join('') +
+              '<div class="me-ok"><button type="button" class="big me-done" disabled>확인</button></div>';
+            const go = el.querySelector('.me-done');
+            el.querySelectorAll('.me-row').forEach(r => r.querySelectorAll('button').forEach(b => { b.onclick = () => { got[+r.dataset.r] = +b.dataset.o; r.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); go.disabled = got.some(g => g < 0); }; }));
+            go.onclick = () => {
+              const bad = rows.findIndex((c, ri) => got[ri] !== f[c]);
+              if (bad >= 0) return submit(false, 'row', `‘${CAT[rows[bad]][1].replace(/^\S+ /, '')}’ 칸을 다시 봐요. ${ANI[a][1]}${P(ANI[a][1], '이', '가')} 한 말을 한 문장씩 다시 들어 봐요.`);
+              submit(true, 'ok');
+            };
+            return lock(el);
+          } };
+      }
+      case 'whose': {   // 소개 말을 듣고 누구 카드인지 찾기 (사람마다 달라서 찾을 수 있다)
+        const nc = LV, f = rnd(), clue = R.shuffle([0, 1, 2, 3]).slice(0, nc).sort();
+        const as = R.shuffle(ANI.map((_, i) => i)).slice(0, 3);
+        const outs = [];
+        while (outs.length < 2) {   // 틀린 카드는 말한 것 가운데 한 칸만 다르다(1단계는 그 칸이 하나뿐)
+          const g = f.slice(), c = LV === 3 ? clue[outs.length % clue.length] : R.pick(clue);
+          g[c] = R.pick([0, 1, 2, 3].filter(v => v !== f[c]));
+          [0, 1, 2, 3].forEach(x => { if (!clue.includes(x)) g[x] = R.int(0, 3); });
+          if (outs.some(o => o.g.join() === g.join())) continue;
+          outs.push({ g, c });
+        }
+        const talk = clue.map(c => line(c, f[c])).join(' ');
+        return { type, layout: 'row',
+          prompt: `어떤 친구가 말해요. <span class="me-say">${talk}</span> 누구의 카드일까요?`,
+          speak: `어떤 친구가 말해요. ${talk} 누구의 카드일까요?`,
+          choices: [{ html: card(as[0], f, [0, 1, 2, 3]), ok: 1 }].concat(outs.map((o, i) => ({ html: card(as[i + 1], o.g, [0, 1, 2, 3]),
+            msg: `${ANI[as[i + 1]][1]} 카드의 ‘${CAT[o.c][1].replace(/^\S+ /, '')}’ 칸을 봐요. 친구가 한 말과 달라요.` }))),
+          solution: ST + `<div class="me">${card(as[0], f, [0, 1, 2, 3], { hl: clue })}</div>친구가 한 말 ${nc}가지가 <b>모두</b> 맞는 카드는 하나뿐이에요. 사람마다 달라서 찾을 수 있어요.` };
+      }
+      case 'same': {   // 두 카드에서 같은 칸 고르기
+        const rows = LV === 1 ? [0, 1] : LV === 2 ? R.shuffle([0, 1, 2, 3]).slice(0, 3).sort() : [0, 1, 2, 3];
+        let A, B, sm;
+        do { A = rnd(); B = rnd(); sm = rows.filter(c => A[c] === B[c]); } while (!sm.length || sm.length === rows.length || (LV === 3 && sm.length < 2));
+        const [a, b] = R.shuffle(ANI.map((_, i) => i)).slice(0, 2);
+        return { type, ans: sm.join(),
+          prompt: `${ANI[a][1]}${P(ANI[a][1], '과', '와')} ${ANI[b][1]}의 카드예요. <b>같은 칸</b>을 모두 눌러요.`,
+          speak: `${ANI[a][1]}${P(ANI[a][1], '과', '와')} ${ANI[b][1]}의 카드예요. 같은 칸을 모두 눌러요.`,
+          solution: ST + `<div class="me">${card(a, A, rows, { hl: sm })}${card(b, B, rows, { hl: sm })}</div>칸마다 두 카드를 나란히 봐요. 같은 칸은 <b>${sm.map(c => CAT[c][1].replace(/^\S+ /, '')).join(', ')}</b>.`,
+          custom(el, submit) {
+            const on = new Set();
+            el.innerHTML = ST + `<div class="me">${card(a, A, rows)}${card(b, B, rows)}</div>` + rows.map(c => `<div class="me-row"><button type="button" class="me-pick" data-c="${c}">${CAT[c][1]} ${ic(c, A[c])} · ${ic(c, B[c])}</button></div>`).join('') +
+              '<div class="me-ok"><button type="button" class="big me-done" disabled>확인</button></div>';
+            const go = el.querySelector('.me-done');
+            el.querySelectorAll('.me-row button').forEach(x => { x.onclick = () => { const c = +x.dataset.c; on.has(c) ? on.delete(c) : on.add(c); x.classList.toggle('on', on.has(c)); go.disabled = !on.size; }; });
+            go.onclick = () => {
+              const extra = [...on].find(c => !sm.includes(c));
+              if (extra !== undefined) return submit(false, 'extra', `‘${CAT[extra][1].replace(/^\S+ /, '')}’ 칸을 봐요. ${ic(extra, A[extra])} ${w(extra, A[extra])}${P(w(extra, A[extra]), '과', '와')} ${ic(extra, B[extra])} ${w(extra, B[extra])}, 서로 <b>달라요</b>.`);
+              if (sm.some(c => !on.has(c))) return submit(false, 'miss', '같은 칸이 하나 더 있어요. 칸마다 두 그림을 나란히 봐요.');
+              submit(true, 'ok');
+            };
+            return lock(el);
+          } };
+      }
+      case 'sort': {   // 놀이·싫은 장난 나누기
+        const nP = LV === 1 ? 1 : LV === 2 ? R.int(1, 2) : 2, nB = (LV === 1 ? 2 : LV === 2 ? 3 : 4) - nP;
+        let ps = R.shuffle(PLAY.slice()).slice(0, nP), bs = R.shuffle(BAD.slice()).slice(0, nB);
+        if (LV === 3) { ps[0] = PLAY3; bs[0] = BAD3; }
+        const ss = R.shuffle(ps.map(s => ({ s, b: 0 })).concat(bs.map(s => ({ s, b: 1 }))));
+        return { type, ans: ss.map(x => x.b).join(''),
+          prompt: '카드마다 골라요. 🎈 함께 하는 놀이일까요, 🚫 싫은 장난일까요?',
+          speak: '카드마다 골라요. 함께 하는 놀이일까요, 싫은 장난일까요? 얼굴을 잘 봐요.',
+          solution: ST + ss.map(x => sit(x.s, `<div class="bt"><button type="button" disabled class="on">${x.b ? '🚫' : '🎈'}</button></div>`)).join('') + '둘 다 웃으면 <b>놀이</b>, 한 친구라도 싫어하면 <b>싫은 장난</b>이에요. 싫은 장난을 당하면 ✋ "그만해!" 하고, 계속되면 🙋 <b>어른에게 말해요</b>.',
+          custom(el, submit) {
+            const got = ss.map(() => -1);
+            el.innerHTML = ST + ss.map((x, i) => sit(x.s, `<div class="bt"><button type="button" data-i="${i}" data-v="0" aria-label="놀이">🎈</button><button type="button" data-i="${i}" data-v="1" aria-label="싫은 장난">🚫</button></div>`)).join('') +
+              '<div class="me-ok"><button type="button" class="big me-done" disabled>확인</button></div>';
+            const go = el.querySelector('.me-done');
+            el.querySelectorAll('.bt button').forEach(b => { b.onclick = () => { const i = +b.dataset.i; got[i] = +b.dataset.v; el.querySelectorAll(`.bt button[data-i="${i}"]`).forEach(x => x.classList.toggle('on', x === b)); go.disabled = got.some(g => g < 0); }; });
+            go.onclick = () => {
+              if (ss.some((x, i) => x.b === 1 && got[i] === 0)) return submit(false, 'bad', '놀이라고 고른 카드 가운데, 한 친구가 <b>싫어하는</b> 얼굴이 있어요. 한 사람이라도 싫으면 놀이가 아니에요.');
+              if (ss.some((x, i) => x.b === 0 && got[i] === 1)) return submit(false, 'play', '싫은 장난이라고 고른 카드 가운데, 둘 다 <b>웃는</b> 얼굴이 있어요. 둘 다 즐거우면 놀이예요.');
+              submit(true, 'ok');
+            };
+            return lock(el);
+          } };
+      }
+      case 'steps': {   // 그만해 → 떠나요 → 말해요 차례
+        const steps = LV === 1 ? [STEP[0], STEP[2]] : STEP.slice(), wrong = LV === 3 ? [R.pick(WRONG_STEP)] : [];
+        const tiles = R.shuffle(steps.map(s => ({ s, k: steps.indexOf(s) })).concat(wrong.map(s => ({ s, k: -1 }))));
+        return { type, ans: steps.map(s => s[1]).join('>'),
+          prompt: `친구가 싫은 장난을 계속해요. 할 일을 <b>차례대로</b> 눌러요.${wrong.length ? ' 하지 않을 것도 하나 섞여 있어요.' : ''}`,
+          speak: `친구가 싫은 장난을 계속해요. 할 일을 차례대로 눌러요.${wrong.length ? ' 하지 않을 것도 하나 섞여 있어요.' : ''}`,
+          solution: ST + `<div class="me">${steps.map(s => `<div class="me-col"><div class="me-e">${s[0]}</div><div class="me-w" style="font-size:15px">${s[1]}</div></div>`).join('<div class="me-e" style="font-size:24px">➜</div>')}</div>먼저 말로 멈추게 하고, 그래도 계속하면 ${steps.length === 3 ? '떠나서 ' : ''}<b>어른에게 말해요</b>.`,
+          custom(el, submit) {
+            const put = [];
+            el.innerHTML = ST + `<div class="me-slots">${steps.map((_, i) => `<button type="button" data-s="${i}">${i + 1}</button>`).join('')}</div><div class="me-tiles">${tiles.map((t, i) => `<button type="button" data-t="${i}"><b>${t.s[0]}</b>${t.s[1]}</button>`).join('')}</div>` +
+              '<div class="me-ok"><button type="button" class="big me-done" disabled>확인</button></div>';
+            const sl = [...el.querySelectorAll('.me-slots button')], tl = [...el.querySelectorAll('.me-tiles button')], go = el.querySelector('.me-done');
+            const draw = () => { sl.forEach((b, i) => { const t = put[i]; b.innerHTML = t === undefined ? String(i + 1) : `<b>${tiles[t].s[0]}</b>${tiles[t].s[1]}`; b.classList.toggle('full', t !== undefined); }); tl.forEach((b, i) => b.classList.toggle('used', put.includes(i))); go.disabled = put.length < steps.length; };
+            tl.forEach((b, i) => { b.onclick = () => { if (put.length < steps.length && !put.includes(i)) { put.push(i); draw(); } }; });
+            sl.forEach((b, i) => { b.onclick = () => { if (put[i] !== undefined) { put.splice(i, 1); draw(); } }; });
+            go.onclick = () => {
+              const wr = put.find(t => tiles[t].k < 0);
+              if (wr !== undefined) return submit(false, tiles[wr].s[2], tiles[wr].s[2] === 'back' ? '똑같이 갚으면 다툼이 더 커져요. 그 카드는 빼고 다시 놓아 봐요.' : '혼자 참지 않아도 돼요. 그 카드는 빼고 다시 놓아 봐요.');
+              if (put.some((t, i) => tiles[t].k !== i)) return submit(false, 'order', '차례를 다시 봐요. 먼저 <b>말로</b> 멈추게 해요. 어른에게 말하는 것은 그다음이에요.');
+              submit(true, 'ok');
+            };
+            draw();
+            return lock(el);
+          } };
+      }
+      case 'do': {   // 새 상황에서 어떻게 할까
+        const mine = LV > 1 && Math.random() < 0.4;
+        if (mine) {
+          const s = R.pick(['친구 모자를 장난으로 가져갔어요', '친구를 간지럼 태우며 놀았어요', '친구 그림에 장난으로 낙서했어요']);
+          return { type,
+            prompt: `<div class="me-q">${sit(['😆✋', `내가 ${s}. 친구가 "그만해!" 해요.`])}</div>어떻게 할까요?`, speak: `내가 ${s}. 친구가 그만해 해요. 어떻게 할까요?`,
+            choices: [{ html: '🛑 바로 멈춰요', ok: 1 }, { html: '😆 재미있으니 계속해요', why: 'fun' }].concat(LV === 3 ? [{ html: '🙈 못 들은 척해요', why: 'ignore' }] : []),
+            feedback: { fun: '나는 재미있어도 친구는 싫어해요. 한 사람이라도 싫으면 놀이가 아니에요.', ignore: '친구가 "그만해!" 한 말을 들었어요. 들었으면 멈춰요.' },
+            solution: ST + '<div class="me"><div class="me-e">😆✋ ➜ 🛑🙂</div></div>친구가 "그만해!" 하면 나도 <b>바로 멈춰요</b>.' };
+        }
+        const s = R.pick(['친구가 내 이름으로 자꾸 놀려요', '친구가 내 필통을 숨기고 안 줘요', '친구가 "너는 빼고 놀자" 해요']);
+        return { type,
+          prompt: `<div class="me-q">${sit(['😜😟', `${s}.`])}</div>어떻게 할까요?`, speak: `${s}. 어떻게 할까요?`,
+          choices: [{ html: '✋ "그만해!" 하고, 계속되면 어른께', ok: 1 }, { html: '👊 나도 똑같이 해서 갚아 줘요', why: 'back' }].concat(LV > 1 ? [{ html: '🤐 아무에게도 말 안 하고 참아요', why: 'hide' }] : []),
+          feedback: { back: '똑같이 갚으면 다툼이 더 커져요. 말로 멈추게 하는 방법을 떠올려 봐요.', hide: '혼자 참지 않아도 돼요. 어른에게 말하는 것은 잘한 일이에요.' },
+          solution: ST + `<div class="me">${STEP.map(x => `<div class="me-col"><div class="me-e">${x[0]}</div><div class="me-w" style="font-size:15px">${x[1]}</div></div>`).join('<div class="me-e" style="font-size:24px">➜</div>')}</div>먼저 "<b>그만해!</b>", 그래도 계속하면 <b>어른에게 말해요</b>.` };
+      }
+    }
+  }
+
+  window.LESSON = {
+    id: 'g2_life1', child: window.CHILD.name, title: '나를 알아요', subject: '생활',
+    color: '#6f9a1a', soft: '#eef5dc',
+    young: true,   // 1·2학년: 장면·물음·오답 설명을 저절로 읽어 준다 (공통 틀)
+    levels: true,
+    concepts: [
+      { title: '나는 이런 사람', scenes: [0, 1], activity: 0, types: ['make'],
+        sum: '좋아하는 것과 잘하는 것을 모으면 <b>나 소개 카드</b>가 돼요.<br>👨‍👩‍👧 같이 해 봐요: 가족 한 사람의 소개 카드를 말로 만들어 보고, 나와 같은 점을 찾아봐요.',
+        why: { q: '왜 내 소개 카드에는 정답이 없을까요?', a: ['나에게 맞는 것은 내가 잘 알아서', '아무거나 눌러도 되는 놀이라서', '선생님이 아직 정해 주지 않아서'],
+          hint: '카드를 꾸밀 때 칸마다 누가 골랐나요? 마음이 바뀌었을 때 고쳐도 됐나요?', say: '내가 좋아하는 것은 내가 가장 잘 알아서, 내 카드는 내가 골라요.' } },
+      { title: '사람마다 달라요', scenes: [2, 3], activity: 1, types: ['same', 'whose'],
+        sum: '닮은 친구도 어딘가는 달라요. <b>나와 똑같은 사람은 없어요.</b>',
+        why: { q: '왜 친구마다 소개 카드가 다를까요?', a: ['사람마다 좋아하는 것이 달라서', '카드를 아무렇게나 만들어서', '친구가 일부러 바꿔 써서'],
+          hint: '친구 카드를 견주어 볼 때, 네 칸이 모두 같은 짝이 있었나요?', say: '사람마다 좋아하는 것이 달라서, 소개 카드도 달라요.' } },
+      { title: '싫은 장난은 "그만해!"', scenes: [4, 5, 6], activity: 2, types: ['sort', 'steps'],
+        sum: '한 사람이라도 싫으면 놀이가 아니에요. 싫은 장난은 ✋ "그만해!" ➜ 🚶 떠나요 ➜ 🙋 <b>어른에게 말해요</b>. 친구가 "그만해!" 하면 나도 바로 멈춰요.',
+        promise: { what: '싫은 장난을 당하면 <b>"그만해!" ➜ 떠나요 ➜ 어른에게 말해요</b>, 이 차례로 하기로 약속해요.',
+          tip: '손으로 외워요: ✋ 손바닥 펴고 "그만해!", 🚶 두 발로 "떠나요", 🙋 손 들고 "말해요". 내 몸을 지킬 때와 같은 차례예요.',
+          vis: '<div style="font-size:40px;text-align:center">✋ ➜ 🚶 ➜ 🙋</div>',
+          q: '"그만해!" 했는데도 장난이 계속돼요. 그다음에는?', a: ['떠나서 어른에게 말해요', '똑같이 장난쳐요'], hint: '손바닥, 두 발, 그다음은 손을 들어요.' } }
+    ],
+    scenes, activities, make,
+    practice: ['make', 'make', 'same', 'whose', 'same', 'sort', 'steps', 'do', 'whose', 'sort', 'do'],
+    test: ['make', 'same', 'whose', 'sort', 'steps', 'do', 'make', 'whose', 'sort', 'do'],
+    typeNames: { make: '소개 말을 듣고 카드 만들기', same: '두 카드에서 같은 칸 찾기', whose: '소개 말을 듣고 누구 카드인지 찾기', sort: '놀이와 싫은 장난 나누기', steps: '싫은 장난일 때 할 일 차례', do: '싫은 장난 상황에서 할 일' }
+  };
+})();
+
+;REG.push(window.LESSON);
+
 //@ grade=2 | subject=생활 | order=20 | label=자연과 함께 | sub=반려동물 돌보기, 미세먼지 알림, 자연에서 지킬 것 | area=슬기로운 생활 | lib=young
 // 2학년 생활(슬기로운 생활) · 자연과 함께 — 교과서 주제 「자연」
 // 겹침: 모르는 개를 만났을 때는 유치원 y_dog, 동물이 사는 곳은 y_animal1·2, 날씨와 옷은 y_weather 로 보낸다(설계서 3절).
