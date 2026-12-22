@@ -9399,9 +9399,11 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   const dg = n => [Math.floor(n / 10), n % 10];
 
   // ── 모눈 직사각형: a칸씩 b줄. hs = 위에서 몇 줄째에서 가로로 자르나, vs = 왼쪽에서 몇 칸째에서 세로로 자르나
+  // o.ask: 아래 줄 수를 □ 로 (답이 그림에 보이지 않게)
   // o.anim: 자르는 선과 이름표가 숨겨진 채로, o.miss: 엇갈린 두 조각(오른쪽 위, 왼쪽 아래)을 회색 ? 로
   function grid(a, b, o = {}) {
-    const cs = o.cs || Math.min(16, Math.floor(420 / a)), x0 = 46, y0 = 30, W = x0 + a * cs + 12, H = y0 + b * cs + 10;
+    const cs = o.cs || Math.min(16, Math.floor(420 / a)), x0 = 46, y0 = 30;
+    let W = x0 + a * cs + 12, H = y0 + b * cs + 10;   // 얇은 조각의 이름표를 밖으로 빼면 넓어진다
     const hs = o.hs && o.hs < b ? o.hs : 0, vs = o.vs && o.vs < a ? o.vs : 0;
     const rows = hs ? [[0, hs], [hs, b]] : [[0, b]], cols = vs ? [[0, vs], [vs, a]] : [[0, a]];
     const hide = o.anim ? 'class="m2-fade" style="opacity:0"' : '';
@@ -9420,25 +9422,47 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     const lab = (x, y, t, attr = '') => `<text ${attr} x="${x}" y="${y}" text-anchor="middle" font-size="17" font-weight="800" fill="#555">${t}</text>`;
     cols.forEach(([c0, c1], ci) => { s += lab(x0 + (c0 + c1) / 2 * cs, 22, c1 - c0, vs ? hide : ''); });
     if (vs) s += lab(x0 + a * cs / 2, 22, a, o.anim ? 'class="m2-fade" data-a="tot" style="opacity:1"' : 'style="opacity:0"');
-    rows.forEach(([r0, r1]) => { s += lab(22, y0 + (r0 + r1) / 2 * cs + 6, r1 - r0, hs ? hide : ''); });
+    rows.forEach(([r0, r1], ri) => { s += lab(22, y0 + (r0 + r1) / 2 * cs + 6, o.ask && ri ? '<tspan font-size="26" fill="var(--accent)">□</tspan>' : r1 - r0, hs ? hide : ''); });
     if (hs) s += lab(22, y0 + b * cs / 2 + 6, b, o.anim ? 'class="m2-fade" data-a="totb" style="opacity:1"' : 'style="opacity:0"');
     // 자르는 선
     if (hs) s += `<line ${hide} data-a="cut" x1="${x0 - 8}" y1="${y0 + hs * cs}" x2="${x0 + a * cs + 8}" y2="${y0 + hs * cs}" stroke="var(--accent)" stroke-width="4" stroke-dasharray="9 6"/>`;
     if (vs) s += `<line ${hide} data-a="cut" x1="${x0 + vs * cs}" y1="${y0 - 8}" x2="${x0 + vs * cs}" y2="${y0 + b * cs + 8}" stroke="var(--accent)" stroke-width="4" stroke-dasharray="9 6"/>`;
-    // 조각 이름표
+    // 조각 이름표. 조각이 이름표보다 얇으면(한 칸 두께 등) 이름표를 그림 밖(오른쪽 또는 아래)으로 빼고 짧은 선으로 조각과 잇는다.
+    // o.inside: 밖으로 빼지 않는다(가위로 자르는 활동은 판 크기와 가위 손잡이 자리가 정해져 있다)
+    const ph = window.PhoneText && window.PhoneText.on(), gR = x0 + a * cs, gB = y0 + b * cs;
+    const outs = [];
     pieces.forEach((p, i) => {
       if (o.nolabel) return;
       const fs = p.w < 44 ? 11 : p.w < 70 ? 13 : 16, cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+      const fe = ph ? Math.max(fs, 15) : fs;   // 휴대폰에서 phonetext 가 키운 뒤의 크기(어림)
       const txt = o.q ? '?' : `${p.cw}×${p.rh}`, val = o.q ? '' : `=${p.cw * p.rh}`;
-      // 휴대폰: phonetext 가 키운 두 줄 이름표가 얇은 조각(한 칸 두께) 밖으로 갈라져 나가지 않게, 높이가 모자라면 한 줄로 쓴다
-      const one = val && window.PhoneText && window.PhoneText.on() && p.h < 2 * Math.max(fs, 15) + 4;
-      const body = one ? `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#333">${txt}${val}</text>` :
-        `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#333">${txt}</text>` +
-        (val ? `<text x="${cx}" y="${cy + fs}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#333">${val}</text>` : '');
+      const tw = Math.max(txt.length, val.length) * fe * 0.62;
+      const thinW = p.w < tw + 4 || (p.miss && p.w < 22), thinH = p.h < (val ? 2 * fe + 6 : fe + 4) || (p.miss && p.h < 26);
+      const side = o.inside || !(thinW || thinH) ? '' : thinW ? 'R' : 'B';
+      const t2 = (x, y, anc, f) => `<text x="${x}" y="${y}" text-anchor="${anc}" font-size="${fs}" font-weight="800" fill="${f}">`;
+      const mk = (lx, ly, f) => side === 'R' ? t2(lx, ly - 2, 'start', f) + txt + '</text>' + (val ? t2(lx, ly + fs, 'start', f) + val + '</text>' : '')
+        : side === 'B' ? t2(lx, ly, 'middle', f) + txt + val + '</text>'
+        : t2(cx, cy - 2, 'middle', f) + txt + '</text>' + (val ? t2(cx, cy + fs, 'middle', f) + val + '</text>' : '');
+      outs.push({ p, i, fs, fe, cx, cy, side, txt, val, tw: (txt + val).length * fe * 0.62, mk });
+    });
+    // 밖으로 뺀 이름표 자리: 오른쪽은 위에서 아래로 겹치지 않게, 아래쪽은 왼쪽에서 오른쪽으로 겹치지 않게
+    let lastR = -1e9, lastB = -1e9;
+    outs.forEach(L => {
+      if (L.side === 'R') { L.lx = gR + 16; L.ly = Math.max(L.cy + L.fe / 3, lastR + 2 * L.fe + 8); lastR = L.ly; W = Math.max(W, L.lx + Math.max(L.txt.length, L.val.length) * L.fe * 0.62 + 6); H = Math.max(H, L.ly + L.fs + 8); }
+      if (L.side === 'B') { L.ly = gB + 14 + L.fe; L.lx = Math.max(L.cx, lastB + L.tw / 2 + 10); lastB = L.lx + L.tw / 2; W = Math.max(W, L.lx + L.tw / 2 + 6); H = Math.max(H, L.ly + 8); }
+    });
+    outs.forEach(L => {
+      const { p, i, cx, cy, side } = L;
+      // 이어 주는 짧은 선: 조각 가운데의 점에서 이름표 쪽으로
+      const lead = c => !side ? '' : `<circle cx="${cx}" cy="${cy}" r="2.5" fill="${c}"/>` +
+        (side === 'R' ? `<polyline points="${cx},${cy} ${gR + 10},${cy} ${L.lx - 3},${L.ly - L.fe / 3}" fill="none" stroke="${c}" stroke-width="1.5"/>`
+          : `<polyline points="${cx},${cy} ${cx},${gB + 6} ${L.lx},${L.ly - L.fe}" fill="none" stroke="${c}" stroke-width="1.5"/>`);
+      const body = lead('#333') + L.mk(L.lx, L.ly, '#333');
       if (p.miss) {
-        s += `<text x="${cx}" y="${cy + 8}" text-anchor="middle" font-size="24" font-weight="800" fill="#b9b0a2" class="m2-fade" data-a="q">?</text>`;
-        s += `<g class="m2-fade" data-a="m" style="opacity:0"><rect x="${p.x + 2}" y="${p.y + 2}" width="${p.w - 4}" height="${p.h - 4}" fill="#fde2df" stroke="#e2574c" stroke-width="3"/>` +
-          body.replace(/fill="#333"/g, 'fill="#c0392b"') + '</g>';
+        const qx = side === 'R' ? L.lx + 6 : side === 'B' ? L.lx : cx, qy = side === 'R' ? L.ly + 6 : side === 'B' ? L.ly + 4 : cy + 8;
+        s += `<g class="m2-fade" data-a="q">${lead('#b9b0a2')}<text x="${qx}" y="${qy}" text-anchor="middle" font-size="24" font-weight="800" fill="#b9b0a2">?</text></g>`;
+        s += `<g class="m2-fade" data-a="m" style="opacity:0"><rect x="${p.x + 2}" y="${p.y + 2}" width="${Math.max(0, p.w - 4)}" height="${Math.max(0, p.h - 4)}" fill="#fde2df" stroke="#e2574c" stroke-width="3"/>` +
+          body.replace(/(fill|stroke)="#333"/g, '$1="#c0392b"') + '</g>';
       } else s += `<g ${o.anim ? `class="m2-fade" data-a="p${i}" style="opacity:0"` : ''}>${body}</g>`;
     });
     if (o.hl) s += `<rect class="m2-fade" data-a="hl" x="${x0}" y="${o.hl === 't' ? y0 : y0 + hs * cs}" width="${a * cs}" height="${(o.hl === 't' ? hs : b - hs) * cs}" fill="none" stroke="var(--accent)" stroke-width="5"/>`;
@@ -9570,7 +9594,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     function show() {
       $('#va', el).textContent = v.a; $('#vb', el).textContent = v.b;
       const [W, H] = size();
-      let s = grid(v.a, v.b, { cs, hs, vs, nolabel: hs === v.b && vs === v.a }).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+      let s = grid(v.a, v.b, { cs, hs, vs, inside: 1, nolabel: hs === v.b && vs === v.a }).replace(/^<svg[^>]*>|<\/svg>$/g, '');
       // 가위 손잡이
       const hy = y0 + hs * cs, vx = x0 + vs * cs;
       s += `<g style="cursor:ns-resize"><circle cx="22" cy="${hy}" r="17" fill="#fff" stroke="var(--accent)" stroke-width="3"/><text x="22" y="${hy + 7}" text-anchor="middle" font-size="20">✂</text></g>`;
@@ -9662,7 +9686,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     function draw() {
       const done = i >= list.length;
       $('#tb', el).innerHTML = table();
-      $('#gp', el).innerHTML = cap(grid(a, b, { cs: Math.min(9, Math.floor(260 / a)), hs: 10, nolabel: 1 }), `${a} × ${b}`);
+      $('#gp', el).innerHTML = cap(grid(a, b, { cs: Math.min(9, Math.floor(260 / a)), hs: dg(b)[0] * 10, nolabel: 1 }), `${a} × ${b}`);
       hlPart($('#gp', el), done ? '' : list[i].part);
       $('#tx', el).innerHTML = done ? `🎉 다 채웠어요! <b>${a} × ${b} = ${a * b}</b><br>파란 부분 ${a * dg(b)[1]} + 초록 부분 ${a * dg(b)[0] * 10}` :
         `<b>${i + 1}단계</b> · ${list[i].text}` + (hint ? `<div class="again">${hint}</div>` : '');
@@ -9831,7 +9855,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     if (v === ans * 10 || v * 10 === ans) return `0의 개수(자릿수)가 맞지 않아요. 어림해 봐요: ${a} × ${J(b, '은', '는')} 약 ${Math.round(a / 10) * 10} × ${Math.round(b / 10) * 10} = ${Math.round(a / 10) * Math.round(b / 10) * 100}쯤이에요.`;
     return `두 줄로 나눠 구해요: <b>${a} × ${D}</b>${P(D, '과', '와')} <b>${a} × ${C * 10}</b>을 따로 구해서 더해요.`;
   }
-  const mulSol = (a, b) => `${vertLines(a, b).join('<br>')}<div class="vis">${vert(a, b)}${grid(a, b, { hs: 10, cs: Math.min(12, Math.floor(300 / a)) })}</div>`;
+  const mulSol = (a, b) => `${vertLines(a, b).join('<br>')}<div class="vis">${vert(a, b)}${grid(a, b, { hs: dg(b)[0] * 10, cs: Math.min(12, Math.floor(300 / a)) })}</div>`;
   // level: 1 쉬움(작은 수, 올림 적음) · 2 보통 · 3 도전(큰 수, 올림 여러 번)
   let LV = 2;
   function genMul(kind) {
@@ -9878,11 +9902,11 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       case 'split': {
         const a = LV === 1 ? R.int(12, 25) : LV === 3 ? R.int(21, 49) : R.int(12, 39), C = LV === 1 ? 1 : R.int(1, 2), D = LV === 1 ? R.int(2, 5) : R.int(2, 9), b = C * 10 + D;
         if (a % 10 === 0) return make(type, LV);
-        return inQ(type, `빈칸에 알맞은 수는?`, grid(a, b, { hs: 10, cs: Math.min(12, Math.floor(300 / a)), q: 1 }),
+        return inQ(type, `빈칸에 알맞은 수는?`, grid(a, b, { hs: C * 10, cs: Math.min(12, Math.floor(300 / a)), nolabel: 1, ask: 1 }),
           `${a} × ${b} = ${a} × ${C * 10} + ${a} × ${fld('v', 'm2-in2', 2)}`,
           v => [v.v === D, v.v === b ? `${b}줄 전체가 아니라, ${C * 10}줄을 떼고 <b>남은 줄</b>이에요. ${b} = ${C * 10} + □` : v.v === C ? `${J(C, '은', '는')} 십의 자리 숫자라서 사실 ${C * 10}이에요. 그건 이미 앞에 있어요. 남은 일의 자리는?`
             : `${b}줄을 ${C * 10}줄과 몇 줄로 나눌 수 있을까요? ${b} = ${C * 10} + □`],
-          `${b} = ${C * 10} + <b>${D}</b>. 그래서 ${a} × ${b} = ${a} × ${C * 10} + ${a} × <b>${D}</b>${grid(a, b, { hs: 10, cs: Math.min(12, Math.floor(300 / a)) })}`);
+          `${b} = ${C * 10} + <b>${D}</b>. 그래서 ${a} × ${b} = ${a} × ${C * 10} + ${a} × <b>${D}</b>${grid(a, b, { hs: C * 10, cs: Math.min(12, Math.floor(300 / a)) })}`);
       }
       case 'pieces': {
         const A = LV === 1 ? 1 : LV === 3 ? R.int(2, 4) : R.int(1, 3), B = R.int(2, 9), C = LV === 1 ? 1 : LV === 3 ? 2 : R.int(1, 2), D = R.int(2, 9), a = A * 10 + B, b = C * 10 + D;
@@ -9938,7 +9962,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
             const row = (r, bg, cls) => `<tr class="${cls}"><td></td>${[3, 2, 1, 0].map(k => `<td style="${bg ? `background:${bg}` : ''}">${inp(r, k)}</td>`).join('')}</tr>`;
             el.innerHTML = `<div class="vis" style="min-height:0"><table class="m2v"><tr><td></td>${fixed(a).map(x => `<td>${x}</td>`).join('')}</tr>` +
               `<tr><td>×</td>${fixed(b).map(x => `<td>${x}</td>`).join('')}</tr>${row('a', BLU, 'ln')}${row('b', GRN, '')}${row('c', '', 'ln')}</table>` +
-              grid(a, b, { hs: 10, cs: Math.min(9, Math.floor(250 / a)), nolabel: 1 }) + `</div>`;
+              grid(a, b, { hs: C * 10, cs: Math.min(9, Math.floor(250 / a)), nolabel: 1 }) + `</div>`;
             const read = (v, r) => {
               const s = [3, 2, 1, 0].map(k => v[r + k] == null ? ' ' : String(v[r + k])).join('');
               const t = s.replace(/^ +/, '');

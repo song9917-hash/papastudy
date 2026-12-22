@@ -1747,7 +1747,7 @@ const Voice = (function () {
         }
       }
       case 'steep': {
-        const W = 560, H = 340, m = { cx: 280, cy: 170, P: 400, rl: 150, rr: 150, ru: 130, rd: 130 };
+        const W = 560, m = { cx: 280, cy: 170, P: 400, rl: 150, rr: 150, ru: 130, rd: 130 };
         let sides, rs, ask = 'steep';
         if (lv === 1) { sides = ['w', 'e']; rs = R.shuffle([60, 220]); }
         else if (lv === 2) { sides = R.pick([['w', 'e'], ['n', 's'], ['w', 'n'], ['s', 'e']]); rs = R.shuffle([75, 150]); ask = R.pick(['steep', 'gentle']); }
@@ -1756,6 +1756,9 @@ const Voice = (function () {
         sides.forEach((s, i) => { m[key[s]] = rs[i]; });
         ['ru', 'rd'].forEach(k => { if (!sides.includes(k === 'ru' ? 'n' : 's')) m[k] = 120; });
         ['rl', 'rr'].forEach(k => { if (!sides.includes(k === 'rl' ? 'w' : 'e')) m[k] = 150; });
+        // 길 이름 동그라미(반지름 17)는 맨 바깥 등고선보다 10% 밖에 놓인다. 위아래 비탈이 길어도 그림 안에 여유(12) 있게 들도록 그림 높이를 정하고 꼭대기를 가운데에
+        const H = Math.max(340, Math.ceil(2 * (Math.max(m.ru, m.rd) * (1 + 40 / m.P) + 17 + 12)));
+        m.cy = H / 2;
         const T = TOPV([m], W, H), names = ['가', '나', '다', '라'].slice(0, sides.length);
         const ang = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
         let routes = '';
