@@ -1049,7 +1049,8 @@ const Voice = (function () {
     dragSvg(sb, W, H, {
       down(p) {
         drag = null;
-        its.forEach(o => { if (Math.hypot(o.x - p[0], o.y - p[1]) < 34) drag = o; });
+        let best = 46;
+        its.forEach(o => { const d = Math.hypot(o.x - p[0], o.y - p[1]); if (d < best) { best = d; drag = o; } });
         if (!drag) return false;
         off = [drag.x - p[0], drag.y - p[1]];
       },
@@ -1577,11 +1578,11 @@ const Voice = (function () {
           const rep = R.int(0, 1) === 1, known = fc[0], ans = rep ? known : (known === 'N' ? 'S' : 'N');
           return {
             type, layout: 'row', noShuffle: true,
-            prompt: `왼쪽 자석의 오른쪽 끝은 <b>${known}극</b>이에요. 오른쪽 자석을 가까이 가져갔더니 <b>${rep ? '서로 밀어냈어요' : '착 끌어당겼어요'}</b>. 오른쪽 자석의 왼쪽 끝 <b>?</b> 는 무슨 극일까요?`,
+            prompt: `왼쪽 자석의 오른쪽 끝은 <b>${known}극</b>이에요. 오른쪽 자석을 가까이 가져갔더니 <b>${rep ? '서로 밀어냈어요' : '착 끌어당겼어요'}</b>. 오른쪽 자석의 왼쪽 끝 <b>?</b>는 무슨 극일까요?`,
             visual: `<svg viewBox="0 0 520 120" width="460"><rect width="520" height="120" rx="16" fill="#f6f1e8"/>${barMag(30, 35, 200, 46, known === 'S')}<rect x="290" y="35" width="200" height="46" rx="6" fill="#9aa3b0"/><text x="320" y="66" text-anchor="middle" font-size="24" font-weight="900" fill="#fff">?</text></svg>`,
             choices: [{ html: 'N극', ok: ans === 'N' ? 1 : 0, why: 'rule' }, { html: 'S극', ok: ans === 'S' ? 1 : 0, why: 'rule' }, { html: '알 수 없어요', why: 'unk' }],
             feedback: { rule: `${rep ? '밀어냈다면 마주 보는 두 극이 같을까요, 다를까요?' : '끌어당겼다면 마주 보는 두 극이 같을까요, 다를까요?'}`, unk: '일어난 일을 보면 알 수 있어요. 같은 극끼리는 밀어내고, 다른 극끼리는 끌어당겼어요.' },
-            solution: `${rep ? '밀어냈으니 같은 극' : '끌어당겼으니 다른 극'}이에요. 왼쪽이 ${known}극이니까 <b>?</b> 는 <b>${ans}극</b>이에요.`
+            solution: `${rep ? '밀어냈으니 같은 극' : '끌어당겼으니 다른 극'}이에요. 왼쪽이 ${known}극이니까 <b>?</b>는 <b>${ans}극</b>이에요.`
           };
         }
         const vis = lv === 1
@@ -1619,7 +1620,7 @@ const Voice = (function () {
           type, data: { flips: flips.slice(), want }, judge,
           prompt: three ? '세 자석을 한 줄로 이어 붙이려고 해요. 자석을 뒤집어서 <b>모두 착 붙게</b> 만들어 보세요.'
             : `오른쪽 자석${lv === 1 ? '을' : '이나 왼쪽 자석을'} 뒤집어서, 두 자석이 <b>${want === 'att' ? '서로 끌어당기게' : '서로 밀어내게'}</b> 만들어 보세요.`,
-          solution: `<b>다른 극</b>끼리는 끌어당기고, <b>같은 극</b>끼리는 밀어내요. ${three ? '세 자석이 모두 붙으려면 N·S가 번갈아 S N | S N | S N 처럼 이어져야 해요.' : want === 'att' ? '마주 보는 극을 N과 S로 다르게 만들어요.' : '마주 보는 극을 N과 N, 또는 S와 S로 같게 만들어요.'}`,
+          solution: `<b>다른 극</b>끼리는 끌어당기고, <b>같은 극</b>끼리는 밀어내요. ${three ? '세 자석이 모두 붙으려면 N·S가 번갈아 S N | S N | S N처럼 이어져야 해요.' : want === 'att' ? '마주 보는 극을 N과 S로 다르게 만들어요.' : '마주 보는 극을 N과 N, 또는 S와 S로 같게 만들어요.'}`,
           custom: (el, submit) => withBtn(el, w => meetBoard(w, flips.slice(), canFlip), b => { if (!b.touched) return '뒤집기 단추를 눌러 자석의 극을 바꿔 봐요.'; const r = judge(b.flips); submit(r.ok, 'meet', r.msg); })
         };
       }

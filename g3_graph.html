@@ -1281,7 +1281,9 @@ const Voice = (function () {
     board.classList.add('drag');
     board.onpointerdown = e => {
       const [x, y] = at(e);
-      const c = cards.slice().reverse().find(q => q.in < 0 && Math.abs(q.x - x) < 27 && Math.abs(q.y - y) < 30);
+      // 카드 위면 맨 위 카드, 카드 밖이면 화면에서 22px 안의 가장 가까운 카드
+      const on = cards.filter(q => q.in < 0), svg = board.querySelector('svg'), R = 22 * svg.viewBox.baseVal.width / svg.getBoundingClientRect().width, far = q => Math.hypot(q.x - x, q.y - y);
+      const c = on.slice().reverse().find(q => Math.abs(q.x - x) < 27 && Math.abs(q.y - y) < 30) || on.filter(q => far(q) < R).sort((a, b) => far(a) - far(b))[0];
       if (!c) return;
       drag = { c, dx: c.x - x, dy: c.y - y };
       try { board.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1504,13 +1506,15 @@ const Voice = (function () {
     }
     if (i == null) i = 0;
     const r = D.rows[i], U = D.U, word = D.word, ans = D.vals[i], cat = D.cats[i];
+    // one: 이 줄에 큰 그림 1개뿐이면 '큰 그림 1개는 …'이 곧 답이라 값을 말하지 않는다
+    const one = ans === U[0], bigIs = one ? `큰 그림 1개는 몇 ${word}인지 찾아봐요.` : `큰 그림 1개는 ${ye(U[0] + word)}.`;
     const judge = v => {
       if (v === ans) return [true];
-      if (v === r.big + r.small) return [false, 'icons', `그림의 <b>개수</b>를 센 것 같아요. 약속을 봐요. 큰 그림 1개는 ${ye(U[0] + word)}.`];
+      if (v === r.big + r.small) return [false, 'icons', `그림의 <b>개수</b>를 센 것 같아요. 그래프 아래의 약속을 봐요. ${bigIs}`];
       if (v === r.small * U[0] + r.big * U[1] && !(r.big && r.small)) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. <b>큰 그림</b> 1개와 <b>작은 그림</b> 1개는 각각 몇 ${word}일까요? 이 줄에 있는 것은 어느 그림인가요?`];
       if (v === r.small * U[0] + r.big * U[1]) return [false, 'swap', '큰 그림과 작은 그림을 바꿔 읽은 것 같아요. 큰 그림이 몇 개인지, 작은 그림이 몇 개인지 따로 세어 봐요.'];
       if (v === r.big * U[0] && r.small) return [false, 'nosmall', '큰 그림만 읽었어요. 작은 그림이 나타내는 수도 더해요.'];
-      if (U[0] === 100 && v === r.big * 10 + r.small) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. 이 그래프에서는 큰 그림 1개가 ${ye(U[0] + word)}.`];
+      if (U[0] === 100 && v === r.big * 10 + r.small) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. 이 그래프에서 큰 그림 1개는 10${word}${jp(word, '이', '가')} 아니에요. ${bigIs}`];
       return [false, 'read', '큰 그림과 작은 그림을 손가락으로 짚으며 따로 세어 봐요. 그다음 약속대로 수로 바꿔 더해요.'];
     };
     return {

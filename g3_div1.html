@@ -941,6 +941,8 @@ const Voice = (function () {
     })();
   }
   const on = (el, sel) => el.querySelectorAll(sel).forEach(x => { x.style.opacity = 1; });
+  // 잡는 자리: 그림이 작게 보여도 화면에서 지름 44px 안팎은 잡히게 (SVG 단위로 바꿔서)
+  const hitR = (svg, base) => { const w = svg.getBoundingClientRect().width, vb = svg.viewBox.baseVal.width; return Math.max(base, w && vb ? 22 * vb / w : base); };
   const svgXY = (svg, e, W, H) => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
 
   // ── 그림 ──────────────────────────────────────────
@@ -1109,9 +1111,9 @@ const Voice = (function () {
         film(el, [[600, () => on(el, '[data-row="0"]')], [500, () => on(el, '[data-row="1"]')], [500, () => on(el, '[data-row="2"]')],
           [600, () => on(el, '[data-n="0"]')], [1200, () => on(el, '[data-n="1"]')], [1600, () => on(el, '[data-n="2"]')]]);
       },
-      say: '나눗셈은 <b>곱셈의 거꾸로</b>예요.<br>4 × 3 = 12를 알면, 12 ÷ 3 = 4 와 12 ÷ 4 = 3 도 바로 알아요.',
-      check: { q: '5 × 6 = 30 이에요. 30 ÷ 5 는 얼마일까요?', a: ['6', '5', '25'],
-        hint: '5 × □ = 30 에서 □를 찾아요. 나눗셈은 곱셈의 거꾸로예요.' } },
+      say: '나눗셈은 <b>곱셈의 거꾸로</b>예요.<br>4 × 3 = 12를 알면, 12 ÷ 3 = 4와 12 ÷ 4 = 3도 바로 알아요.',
+      check: { q: '5 × 6 = 30이에요. 30 ÷ 5는 얼마일까요?', a: ['6', '5', '25'],
+        hint: '5 × □ = 30에서 □를 찾아요. 나눗셈은 곱셈의 거꾸로예요.' } },
     { vis: '',
       init(el) {
         const f = dealFilm(el, 14, 3, { caption: '<span class="dv-big">14 ÷ 3 = 4 … 2</span><br>몫 4, <b>나머지 2</b>' });
@@ -1126,12 +1128,12 @@ const Voice = (function () {
           [[700, () => on(el, '[data-ring]')], [700, () => on(el, '#cp')]]));
       },
       say: '3개씩 줬는데 사탕이 <b>5개</b> 남았어요. 친구는 3명.<br>여기서 멈춰도 될까요? 그림을 끝까지 잘 봐요.',
-      check: { q: '□ ÷ 4 에서 나머지가 될 수 <b>없는</b> 수는?', a: ['5', '3', '1'],
+      check: { q: '□ ÷ 4에서 나머지가 될 수 <b>없는</b> 수는?', a: ['5', '3', '1'],
         hint: '나머지가 4보다 크거나 같으면, 4명에게 한 번 더 나눠 줄 수 있어요.' } },
     { vis: '',
       init(el) {
         el.innerHTML = `<div class="dv-flex"><div>${shareMini(4, 3, 2, 320)}</div><div class="dv-lines" style="font-size:23px">` +
-          `<p class="dv-fade" data-n="0" style="opacity:0">14 ÷ 3 = 4 … 2 가 맞을까요?</p>` +
+          `<p class="dv-fade" data-n="0" style="opacity:0">14 ÷ 3 = 4 … 2가 맞을까요?</p>` +
           `<p class="dv-fade" data-n="1" style="opacity:0">친구 3명 × 4개 = <b>12개</b></p>` +
           `<p class="dv-fade" data-n="2" style="opacity:0">12개 + 남은 2개 = <b>14개</b></p>` +
           `<p class="dv-fade" data-n="3" style="opacity:0">처음 사탕 14개와 같아요! ⭕</p></div></div>`;
@@ -1228,7 +1230,7 @@ const Voice = (function () {
     }
     bd.onpointerdown = e => {
       const G = geo(v.N, v.p, W), cnt = counts(), seen = Array(v.p).fill(0), [px, py] = svgXY(svg, e, W, H);
-      let best = -1, bd2 = 20;
+      let best = -1, bd2 = hitR(svg, 20);
       loc.forEach((j, i) => { const [x, y] = j >= 0 ? G.slot(j, seen[j]++, cnt[j]) : G.home(i), d = Math.hypot(x - px, y - py); if (d < bd2) { bd2 = d; best = i; } });
       if (best < 0) return;
       msg = ''; drag = { i: best };
@@ -1302,10 +1304,10 @@ const Voice = (function () {
       $('#rd', el).innerHTML = r;
       if (touched) update({ N: v.N, k: v.k, bags, rem, done });
     }
-    const hit = e => {
+    const hit = (e, press) => {
       const svg = $('svg', bd), [px, py] = svgXY(svg, e, W, H);
-      let best = -1;
-      bagOf.forEach((b, i) => { if (b < 0) { const [x, y] = home(i); if (Math.hypot(x - px, y - py) < 20) best = i; } });
+      let best = -1, bd2 = press ? hitR(svg, 20) : 20;
+      bagOf.forEach((b, i) => { if (b < 0) { const [x, y] = home(i), d = Math.hypot(x - px, y - py); if (d < bd2) { bd2 = d; best = i; } } });
       return best;
     };
     const add = i => {
@@ -1315,7 +1317,7 @@ const Voice = (function () {
       show();
     };
     bd.onpointerdown = e => {
-      const i = hit(e);
+      const i = hit(e, true);
       if (i >= 0 && cur.includes(i)) { cur.splice(cur.indexOf(i), 1); show(); return; }
       down = true; try { bd.setPointerCapture(e.pointerId); } catch (x) {}
       add(i);
@@ -1436,8 +1438,8 @@ const Voice = (function () {
     }
     bd.onpointerdown = e => {
       const [px, py] = svgXY(svg, e, W, H), L = items();
-      let n = -1;
-      L.forEach((it, i) => { if (px > it.x - 5 && px < it.x + it.w + 5 && py > it.y - 5 && py < it.y + it.h + 5) n = i; });
+      let n = -1, bd2 = hitR(svg, 5) * .7;      // 막대·낱개 둘레 15px 안에서 가장 가까운 것
+      L.forEach((it, i) => { const d = Math.hypot(Math.max(it.x - px, 0, px - it.x - it.w), Math.max(it.y - py, 0, py - it.y - it.h)); if (d <= bd2) { bd2 = d; n = i; } });
       if (n < 0) return;
       drag = { n, it: L[n], x0: px, y0: py, moved: false }; msg = '';
       try { bd.setPointerCapture(e.pointerId); } catch (x) {}
@@ -1540,13 +1542,13 @@ const Voice = (function () {
       { text: '가로와 세로가 같은 배열에서 식 찾기', test: s => s.square && s.all }
     ] },
     { title: '한 바퀴씩 나눠 주다가, 언제 멈출지 정해요', play: actRem, missions: [
-      { text: '14 ÷ 3 을 끝까지 나누기', test: s => s.N === 14 && s.p === 3 && s.done },
+      { text: '14 ÷ 3을 끝까지 나누기', test: s => s.N === 14 && s.p === 3 && s.done },
       { text: '너무 일찍 멈춰 보기 (무슨 일이 생길까?)', test: s => s.early },
       { text: '딱 나누어떨어지는 나눗셈 끝내기', test: s => s.done && s.r === 0 },
       { text: '친구 수보다 하나 작은 나머지 만들기', test: s => s.done && s.r === s.p - 1 }
     ] },
     { title: '십 막대부터 나누고, 남은 막대는 낱개로 풀어요', play: actTens, missions: [
-      { text: '52 ÷ 4 를 끝까지 나누기', test: s => s.N === 52 && s.p === 4 && s.done },
+      { text: '52 ÷ 4를 끝까지 나누기', test: s => s.N === 52 && s.p === 4 && s.done },
       { text: '막대를 낱개 10개로 풀어 보기', test: s => s.unb >= 1 },
       { text: '막대를 풀지 않아도 되는 나눗셈 끝내기', test: s => s.done && s.unb === 0 && s.T >= s.p },
       { text: '나머지가 생기는 나눗셈 끝내기', test: s => s.done && s.rem > 0 }
@@ -1707,7 +1709,7 @@ const Voice = (function () {
       case 'basic': {
         const d = LR([2, 5], [2, 9], [6, 9]), q = LR([2, 5], [2, 9], [6, 9]), N = d * q;
         return inQ(type, `<span style="font-size:34px">${N} ÷ ${d} = ?</span>`, '', `${N} ÷ ${d} = ${fld('a')}`,
-          v => [v.a === q, v.a === N - d ? '빼기를 했어요. 나눗셈은 곱셈의 거꾸로예요: <b>' + d + ' × □ = ' + N + '</b> 의 □를 찾아요.'
+          v => [v.a === q, v.a === N - d ? '빼기를 했어요. 나눗셈은 곱셈의 거꾸로예요: <b>' + d + ' × □ = ' + N + '</b>의 □를 찾아요.'
             : `${d} × ${v.a} = ${d * v.a}이에요. ${J(N, '이', '가')} 되는 □를 찾아요: <b>${d} × □ = ${N}</b>`], tableSol(N, d));
       }
       case 'fact': {
@@ -1813,21 +1815,21 @@ const Voice = (function () {
     concepts: [
       { title: '똑같이 나눠 줘요', scenes: [0, 1], activity: 0, types: ['share'],
         sum: '한 명에 하나씩 돌아가며 주면 <b>똑같이</b> 나눠져요. 12 ÷ 3 = 4, 한 명이 받는 4를 <b>몫</b>이라고 해요.',
-        promise: { what: `<b>÷</b>는 "<b>나누기</b>"라고 읽고, 한 사람이 받는 수처럼 나눗셈의 답을 <b>몫</b>이라고 해요.`, tip: `÷ 모양을 이렇게 떠올려요. 가운데 선 위아래에 점이 <b>똑같이</b> 하나씩, 사이좋게 나눈 모양이에요. ⚖️<br>"<b>몫</b>"은 "이건 네 몫이야!" 할 때 그 몫 🍬`, q: `12 ÷ 3 = 4 에서 4를 무엇이라고 할까요?`, a: [`몫`, `나머지`, `나누기`], hint: `"이건 네 ○이야!" 하고 한 사람이 받는 것은?` } },
+        promise: { what: `<b>÷</b>는 "<b>나누기</b>"라고 읽고, 한 사람이 받는 수처럼 나눗셈의 답을 <b>몫</b>이라고 해요.`, tip: `÷ 모양을 이렇게 떠올려요. 가운데 선 위아래에 점이 <b>똑같이</b> 하나씩, 사이좋게 나눈 모양이에요. ⚖️<br>"<b>몫</b>"은 "이건 네 몫이야!" 할 때 그 몫 🍬`, q: `12 ÷ 3 = 4에서 4를 무엇이라고 할까요?`, a: [`몫`, `나머지`, `나누기`], hint: `"이건 네 ○이야!" 하고 한 사람이 받는 것은?` } },
       { title: '몇 개씩 묶어도 나눗셈', scenes: [2, 3, 4], activity: 1, types: ['group'],
         sum: '"몇 명에게 똑같이"도, "몇 개씩 묶기"도 나눗셈이에요. <b>나눌 수를 먼저</b> 써요.',
-        why: { q: `12개를 3개씩 묶을 때 왜 12 ÷ 3 으로 봉지 수를 구할까요?`, a: [`12개에서 3개씩 몇 번 덜어 낼 수 있는지 세는 것이니까`, `12에서 3을 한 번 빼면 되니까`, `나눗셈은 숫자 두 개만 있으면 되니까`], hint: `봉지에 묶을 때마다 사탕이 몇 개씩 줄었나요?`, say: `3개씩 몇 번 덜어 낼 수 있는지가 봉지 수예요.` },
+        why: { q: `12개를 3개씩 묶을 때 왜 12 ÷ 3으로 봉지 수를 구할까요?`, a: [`12개에서 3개씩 몇 번 덜어 낼 수 있는지 세는 것이니까`, `12에서 3을 한 번 빼면 되니까`, `나눗셈은 숫자 두 개만 있으면 되니까`], hint: `봉지에 묶을 때마다 사탕이 몇 개씩 줄었나요?`, say: `3개씩 몇 번 덜어 낼 수 있는지가 봉지 수예요.` },
         promise: { what: `나눗셈은 <b>나눌 것을 먼저</b> 쓰고, ÷ 뒤에 나누는 수를 써요.`, tip: `케이크 🎂(나눌 것)가 먼저 식탁에 와야 친구들 👫이 나눠 먹죠! "케이크 먼저, 친구는 뒤에"`, q: `"사탕 20개를 4명에게 똑같이"를 식으로 쓰면?`, a: [`20 ÷ 4`, `4 ÷ 20`], hint: `케이크(나눌 것)가 먼저 와요.` } },
       { title: '나눗셈은 곱셈의 거꾸로', scenes: [5], activity: 2, types: ['fact'],
-        sum: '4 × 3 = 12 를 알면 12 ÷ 3 = 4, 12 ÷ 4 = 3. <b>곱셈구구</b>로 몫을 찾아요.',
-        why: { q: `왜 4 × 3 = 12 를 알면 12 ÷ 3 의 답을 바로 알까요?`, a: [`4개씩 3줄이 12개니까, 12개를 3줄로 나누면 한 줄에 4개니까`, `곱셈과 나눗셈은 숫자가 같으니까`, `12가 제일 큰 수라서`], hint: `점 배열을 자르고 돌렸을 때 점의 개수가 바뀌었나요?`, say: `같은 점 배열을 곱셈으로도 나눗셈으로도 볼 수 있어요.` } },
+        sum: '4 × 3 = 12를 알면 12 ÷ 3 = 4, 12 ÷ 4 = 3. <b>곱셈구구</b>로 몫을 찾아요.',
+        why: { q: `왜 4 × 3 = 12를 알면 12 ÷ 3의 답을 바로 알까요?`, a: [`4개씩 3줄이 12개니까, 12개를 3줄로 나누면 한 줄에 4개니까`, `곱셈과 나눗셈은 숫자가 같으니까`, `12가 제일 큰 수라서`], hint: `점 배열을 자르고 돌렸을 때 점의 개수가 바뀌었나요?`, say: `같은 점 배열을 곱셈으로도 나눗셈으로도 볼 수 있어요.` } },
       { title: '남으면 나머지', scenes: [6, 7, 8], activity: 3, types: ['rem'],
         sum: '더 못 나누고 남은 수가 <b>나머지</b>. 나머지는 언제나 <b>나누는 수보다 작아요</b>. 확인: 나누는 수 × 몫 + 나머지 = 처음 수',
         why: { q: `나머지는 왜 언제나 나누는 수보다 작을까요?`, a: [`남은 것이 친구 수만큼 있으면 한 바퀴 더 나눠 줄 수 있으니까`, `나머지는 원래 작은 수를 쓰는 거라서`, `나머지는 1이나 2만 될 수 있어서`], hint: `"여기서 그만"을 너무 일찍 눌렀을 때 무슨 말이 나왔나요?`, say: `친구 수만큼 남으면 한 바퀴 더 줄 수 있어요.` },
-        promise: { what: `나머지는 "14 ÷ 3 = 4 <b>…</b> 2"처럼 몫 뒤에 <b>점 세 개(…)</b>를 찍고 써요.`, tip: `"…"은 다 나누고 남은 <b>사탕 부스러기 세 알</b> 🍬🍬🍬! 몫 뒤에 졸졸 따라와요.`, q: `17 ÷ 5 의 몫 3, 나머지 2를 바르게 쓴 것은?`, a: [`17 ÷ 5 = 3 … 2`, `17 ÷ 5 = 2 … 3`], hint: `몫이 먼저, 부스러기(나머지)는 … 뒤에 따라와요.` } },
+        promise: { what: `나머지는 "14 ÷ 3 = 4 <b>…</b> 2"처럼 몫 뒤에 <b>점 세 개(…)</b>를 찍고 써요.`, tip: `"…"은 다 나누고 남은 <b>사탕 부스러기 세 알</b> 🍬🍬🍬! 몫 뒤에 졸졸 따라와요.`, q: `17 ÷ 5의 몫 3, 나머지 2를 바르게 쓴 것은?`, a: [`17 ÷ 5 = 3 … 2`, `17 ÷ 5 = 2 … 3`], hint: `몫이 먼저, 부스러기(나머지)는 … 뒤에 따라와요.` } },
       { title: '십 막대부터 나눠요', scenes: [9, 10], activity: 4, types: ['tensfill'],
         sum: '십 막대부터 나누고, 남은 막대는 <b>낱개 10개로 풀어서</b> 함께 나눠요.',
-        why: { q: `남은 십 막대를 왜 낱개 10개로 풀어서 나눌까요?`, a: [`막대 1개는 낱개 10개라서, 풀면 더 나눠 줄 수 있으니까`, `막대는 나누기 어려우니 버려도 되니까`, `낱개가 더 예뻐서`], hint: `52 ÷ 4 에서 남은 막대 1개를 풀었더니 낱개가 몇 개 생겼나요?`, say: `막대를 풀면 낱개 10개, 그것도 나눠 줘요.` } }
+        why: { q: `남은 십 막대를 왜 낱개 10개로 풀어서 나눌까요?`, a: [`막대 1개는 낱개 10개라서, 풀면 더 나눠 줄 수 있으니까`, `막대는 나누기 어려우니 버려도 되니까`, `낱개가 더 예뻐서`], hint: `52 ÷ 4에서 남은 막대 1개를 풀었더니 낱개가 몇 개 생겼나요?`, say: `막대를 풀면 낱개 10개, 그것도 나눠 줘요.` } }
     ],
     scenes, activities, make,
     practice: ['meaning', 'order', 'fact', 'remmax', 'wrongrem', 'check', 'tensfill', 'tens', 'word', 'word'],

@@ -802,6 +802,8 @@ const Voice = (function () {
   }
   // 장면: f(k) 는 0~1 시간에 따른 그림. 끝 그림이 vis 가 된다.
   const film = (f, ms) => ({ vis: f(1), init(el) { const b = stage(el); b.innerHTML = f(0); tween(el, ms, k => { b.innerHTML = f(k); }); } });
+  // 잡는 자리: 그림이 작게 보여도 화면에서 지름 44px 안팎은 잡히게 (SVG 단위로 바꿔서)
+  const hitR = (svg, base) => { const w = svg.getBoundingClientRect().width, vb = svg.viewBox.baseVal.width; return Math.max(base, w && vb ? 22 * vb / w : base); };
   const svgPt = (svg, e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
   const BOXCSS = 'background:#fffdf8;border:2px solid #eadfcd;border-radius:16px;touch-action:none;max-width:100%';
 
@@ -954,7 +956,7 @@ const Voice = (function () {
     Object.assign(film(k => {
       const V = [40, 150], L = 70 + 190 * seg(k, .1, .6) - 190 * seg(k, .7, .95) * .6;
       let s = wedge(V, 0, 35, 52, { fo: .35 }) + ln(V, polar(V, 0, L), { w: 5 }) + ln(V, polar(V, 35, L), { w: 5 }) + dot(V);
-      s += T(250, 190, '변의 길이: ' + (k <= .1 ? '짧아요' : k < .6 ? '늘어나요' : k <= .7 ? '길어요' : k < .95 ? '줄어들어요' : '다시 짧아졌어요'), { size: 20, fill: BLUE });
+      s += T(250, 190, '변의 길이: ' + (k <= .1 ? '짧아요' : k < .6 ? '늘어나요' : k <= .7 ? '길어요' : k < .95 ? '줄어들어요' : '짧아졌어요'), { size: 20, fill: BLUE });
       s += T(250, 224, '벌어진 정도: 그대로!', { size: 22, fill: ACC });
       return SVG(500, 240, s);
     }, 4200), {
@@ -1070,9 +1072,13 @@ const Voice = (function () {
     }
     svg.onpointerdown = e => {
       if (locked) return;
-      const p = svgPt(svg, e), r = 26 / z, gs = pair ? grips() : [];
-      for (let i = 0; i < gs.length; i++) if (dist(p, gs[i]) < r) { drag = { t: 'g', i, s: p, m: false }; try { svg.setPointerCapture(e.pointerId); } catch (x) {} return; }
-      for (let i = 0; i < pts.length; i++) if (dist(p, pts[i]) < r) {
+      // 화살표와 점 가운데 누른 곳에서 가장 가까운 것 하나
+      const p = svgPt(svg, e), gs = pair ? grips() : [];
+      let best = hitR(svg, 26 / z), t = '', i = -1;
+      gs.forEach((q, j) => { const d = dist(p, q); if (d < best) { best = d; t = 'g'; i = j; } });
+      if (o.move || o.connect) pts.forEach((q, j) => { const d = dist(p, q); if (d < best) { best = d; t = 'p'; i = j; } });
+      if (t === 'g') { drag = { t: 'g', i, s: p, m: false }; try { svg.setPointerCapture(e.pointerId); } catch (x) {} return; }
+      if (t === 'p') {
         if (o.move) { drag = { t: 'p', i, off: [pts[i][0] - p[0], pts[i][1] - p[1]] }; try { svg.setPointerCapture(e.pointerId); } catch (x) {} return; }
         if (o.connect) { tapPt(i); return; }
       }
@@ -1140,7 +1146,8 @@ const Voice = (function () {
     svg.onpointerdown = e => {
       if (locked) return;
       const p = svgPt(svg, e);
-      arms.forEach((a, i) => { if (!(o.fixed && o.fixed[i]) && !drag && dist(p, polar(V, a.th, a.len)) < 32) drag = { i, a0: alpha(), l0: a.len }; });
+      let best = hitR(svg, 32);
+      arms.forEach((a, i) => { const d = dist(p, polar(V, a.th, a.len)); if (!(o.fixed && o.fixed[i]) && d < best) { best = d; drag = { i, a0: alpha(), l0: a.len }; } });
       if (drag) try { svg.setPointerCapture(e.pointerId); } catch (x) {}
     };
     svg.onpointermove = e => {
@@ -1691,7 +1698,8 @@ const Voice = (function () {
             svg.onpointerdown = e => {
               if (locked) return;
               const p = svgPt(svg, e);
-              P.forEach((q, i) => { if (dist(p, q) < 40) pick = i; });
+              let best = 40;
+              P.forEach((q, i) => { const d = dist(p, q); if (d < best) { best = d; pick = i; } });
               draw(); $('#ok', el).disabled = pick < 0;
             };
             $('#ok', el).onclick = () => {

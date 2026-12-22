@@ -732,6 +732,11 @@ const Voice = (function () {
   const euro = w => { const s = String(w).replace(/<[^>]*>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 && c % 28 !== 8 ? '으로' : '로'); };
   const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}" style="max-width:100%;height:auto">${s}</svg>`;
   // 끌기: box 안 svg 좌표로 down/move/up 을 알려 준다
+  // 납작한 카드도 손가락으로 잡히게: 카드 위가 아니면 위아래·옆 16 안(휴대폰에서 10px 안팎)의 가장 가까운 남은 카드
+  const nearCard = (cards, p, w, h) => {
+    const d = c => Math.hypot(Math.max(c.x - p[0], 0, p[0] - c.x - w), Math.max(c.y - p[1], 0, p[1] - c.y - h));
+    return cards.filter(c => !c.in && d(c) < 16).sort((a, b) => d(a) - d(b))[0];
+  };
   function dragSvg(box, W, H, h) {
     box.style.touchAction = 'none';
     let on = false;
@@ -1073,7 +1078,7 @@ const Voice = (function () {
       fs.innerHTML = svg(W, H, s);
     };
     dragSvg(fs, W, H, {
-      down(p) { const c = cards.slice().reverse().find(c => !c.in && p[0] >= c.x && p[0] <= c.x + CW && p[1] >= c.y && p[1] <= c.y + CH); if (!c) return false; drag = c; off = [p[0] - c.x, p[1] - c.y]; },
+      down(p) { const c = cards.slice().reverse().find(c => !c.in && p[0] >= c.x && p[0] <= c.x + CW && p[1] >= c.y && p[1] <= c.y + CH) || nearCard(cards, p, CW, CH); if (!c) return false; drag = c; off = [p[0] - c.x, p[1] - c.y]; },
       move(p) { if (!drag) return; drag.x = clamp(p[0] - off[0], 0, W - CW); drag.y = clamp(p[1] - off[1], 0, H - CH); draw(); },
       up() {
         if (!drag) return;

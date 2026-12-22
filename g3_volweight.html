@@ -951,7 +951,12 @@ table.tt tr.r td{border-top:4px solid #333}
       if (o.can && !o.can()) return;
       const tp = e.target.closest('[data-tap]');
       if (tp) { o.tap(tp.dataset.tap); return; }
-      const t = e.target.closest('[data-src]');
+      let t = e.target.closest('[data-src]'), near = Infinity;
+      // 작은 컵도 손가락으로 잡히게: 화면에서 가운데로부터 22px 안이면 가장 가까운 것
+      if (!t) svg.querySelectorAll('[data-src]').forEach(q => {
+        const b = q.getBoundingClientRect(), d = Math.hypot(b.left + b.width / 2 - e.clientX, b.top + b.height / 2 - e.clientY);
+        if (d < Math.min(near, 23)) { near = d; t = q; }
+      });
       if (!t) return;
       const [x, y] = svgXY(svg, e, VW);
       d = { src: t.dataset.src, x0: x, y0: y, moved: false };

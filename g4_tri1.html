@@ -1311,8 +1311,11 @@ const Voice = (function () {
     }
     const at = e => { const b = board.querySelector('svg').getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
     board.onpointerdown = e => {
-      const g = at(e), vi = Q.findIndex(q => len(sub(q, g)) < 15);
-      if (vi >= 0) act = { v: vi };
+      // 꼭짓점과 각 조각이 같은 자리에 있어서 거리로 나눈다: 각의 안쪽은 꼭짓점 바로 곁만 꼭짓점, 바깥쪽은 화면에서 22px 까지 꼭짓점
+      const g = at(e), R = Math.max(15, 22 * W / board.querySelector('svg').getBoundingClientRect().width), n = Q.length, crs = (a, b) => a[0] * b[1] - a[1] * b[0];
+      const vi = Q.reduce((m, q, i) => len(sub(q, g)) < len(sub(Q[m], g)) ? i : m, 0), a = sub(Q[(vi + n - 1) % n], Q[vi]), b = sub(Q[(vi + 1) % n], Q[vi]), p = sub(g, Q[vi]);
+      const inner = !st[vi].t && !st[vi].pos && crs(a, p) * crs(a, b) > 0 && crs(p, b) * crs(a, b) > 0;
+      if (len(p) < (inner ? Math.max(15, R * .6) : R)) act = { v: vi };
       else {
         let best = -1, bd = r + 12;
         Q.forEach((q, i) => { if (st[i].t || st[i].pos) return; const d = len(sub(q, g)); if (d < bd) { bd = d; best = i; } });

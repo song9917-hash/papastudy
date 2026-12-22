@@ -937,6 +937,8 @@ const Voice = (function () {
     });
   }
   const film = (f, ms) => ({ vis: f(1), init(el) { const b = stage(el); b.innerHTML = f(0); tween(el, ms, k => { b.innerHTML = f(k); }); } });
+  // 잡는 자리: 그림이 작게 보여도 화면에서 지름 44px 안팎은 잡히게 (SVG 단위로 바꿔서)
+  const hitR = (svg, base) => { const w = svg.getBoundingClientRect().width, vb = svg.viewBox.baseVal.width; return Math.max(base, w && vb ? 22 * vb / w : base); };
   const svgPt = (svg, e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
   const cap = e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
 
@@ -1126,8 +1128,8 @@ const Voice = (function () {
     }
     svg.onpointerdown = e => {
       if (locked || spinning) return;
-      const p = svgPt(svg, e), Np = px(N), P = polar(Np, phi, r * CM);
-      if (dist(p, P) < 26) drag = 'p'; else if (dist(p, Np) < 26) drag = 'n';
+      const p = svgPt(svg, e), Np = px(N), P = polar(Np, phi, r * CM), R = hitR(svg, 26), dP = dist(p, P), dN = dist(p, Np);
+      if (dP < R && dP <= dN) drag = 'p'; else if (dN < R) drag = 'n';      // 둘 다 닿으면 가까운 쪽
       if (drag) cap(e);
     };
     svg.onpointermove = e => {
@@ -1212,7 +1214,7 @@ const Voice = (function () {
           $('#ln', el).textContent = `끈의 길이: ${L} cm`;
         }
         const reset = () => { bins = new Set(); trail = []; };
-        svg.onpointerdown = e => { const p = svgPt(svg, e); if (dist(p, polar(C, th, L * CM)) < 34) { dragging = true; finished = false; lastA = th; cap(e); } };
+        svg.onpointerdown = e => { const p = svgPt(svg, e); if (dist(p, polar(C, th, L * CM)) < hitR(svg, 34)) { dragging = true; finished = false; lastA = th; cap(e); } };
         svg.onpointermove = e => {
           if (!dragging || finished) return;
           const p = svgPt(svg, e), a = angOf(C, p);
@@ -1314,7 +1316,8 @@ const Voice = (function () {
         }
         svg.onpointerdown = e => {
           const p = svgPt(svg, e);
-          ang.forEach((a, i) => { if (drag < 0 && dist(p, polar(C, a, R)) < 30) drag = i; });
+          const ds = ang.map(a => dist(p, polar(C, a, R))), k = ds[0] <= ds[1] ? 0 : 1;      // 가까운 끝을 잡는다
+          if (drag < 0 && ds[k] < hitR(svg, 30)) drag = k;
           if (drag >= 0) cap(e);
         };
         svg.onpointermove = e => {
