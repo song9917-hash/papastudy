@@ -757,6 +757,7 @@ const Voice = (function () {
     '.ss-t td,.ss-t th{border-bottom:1px solid #e8e0d2;padding:5px 10px;text-align:center}' +
     '.ss-t th{color:#665;font-size:17px}.ss-t td:first-child{color:#887;font-weight:700}' +
     '.ss-t b{color:var(--accent)}' +
+    '@media (max-width:700px){.ss-t{min-width:0;width:100%;max-width:440px;font-size:17px}.ss-t td,.ss-t th{padding:5px 4px}.ss-t th{font-size:16px}}' +
     '.sw{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:800;cursor:pointer;background:#f6f1e8;border-radius:999px;padding:8px 18px;border:0;color:#444}' +
     '.sw i{width:46px;height:26px;border-radius:13px;background:#ccc;position:relative;transition:.2s}' +
     '.sw i:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}' +
@@ -766,6 +767,12 @@ const Voice = (function () {
     '.bright{display:inline-block;width:160px;height:16px;border-radius:8px;background:#eee;vertical-align:middle;overflow:hidden}' +
     '.bright i{display:block;height:100%;background:linear-gradient(90deg,#ffd84d,#ff9f1c)}' +
     '</style>';
+  // 휴대폰: 그림이 화면 너비로 줄어도 그림 속 글자가 11px 아래로 작아지지 않게 글자만 키운다 (그림마다 줄어드는 비율이 달라 따로 적는다)
+  const PHONE_CSS = '@media (max-width:600px){.s1e text{font-size:23px}.s1e text[x="215"]{transform:translateX(-104px)}.s1e text[x="465"]{transform:translateX(46px)}.s1o text{font-size:21px}.s1o text[x="499.0"]{transform:translateX(-4px)}.s1o .s1n{transform:translate(12px,10px)}' +
+    '.s1c text{font-size:16px}.s1f text[font-size="16"]{font-size:18px}.s1s text{font-size:17px}.s1a text{font-size:18px}.s1d text{font-size:18px}' +
+    '.fb .vis>svg[class^="s1"]{width:calc(100% + 24px);max-width:440px;margin:0 -12px}.fb .s1o text{font-size:22px}}';   // 풀이 상자는 더 좁으니 옆 여백까지 쓴다
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:600px)').matches;
   const NOTE = '<p class="sk-note">※ 그림 속 해와 지구의 크기, 거리는 실제 비율과 달라요.</p>';
 
   // ===== 시각 =====
@@ -841,7 +848,7 @@ const Voice = (function () {
     const kr = o.time ? `우리나라 ${timeText(hourOf(a))}` : '우리나라';
     s += lab(a, ER + (o.time ? 34 : 28), kr, '#ffb3ab');
     if (o.opp) s += lab(a + 180, ER + (o.time ? 34 : 28), o.opp === '?' ? '반대편 ?' : o.time ? `반대편 ${timeText(hourOf(a + 180))}` : '지구 반대편', '#ffd36b');
-    return `<svg viewBox="0 0 ${EW} ${EH}" width="${o.w || EW}">${s}</svg>`;
+    return `<svg class="s1e" viewBox="0 0 ${EW} ${EH}" width="${o.w || EW}">${s}</svg>`;
   }
 
   // 우리나라에서 본 하늘 (남쪽을 보고 서 있다: 왼쪽 동, 오른쪽 서)
@@ -905,7 +912,7 @@ const Voice = (function () {
     e += litDisk(p[0], p[1], er, sx, sz, '#1d2d5a', '#4a90e2');
     const ax = tilt ? TILT : 0, ux = Math.sin(rad(ax)), uy = -Math.cos(rad(ax)), L = er + 14;
     e += `<line x1="${f1(p[0] - ux * L)}" y1="${f1(p[1] - uy * L)}" x2="${f1(p[0] + ux * L)}" y2="${f1(p[1] + uy * L)}" stroke="#fff" stroke-width="2.5"/>` +
-      `<text x="${f1(p[0] + ux * (L + 9))}" y="${f1(p[1] + uy * (L + 9))}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="800" fill="#fff">N</text>`;
+      `<text x="${f1(p[0] + ux * (L + 9))}" y="${f1(p[1] + uy * (L + 9))}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="800" fill="#fff" class="s1n">N</text>`;
     // 적도선과 우리나라 (위쪽 반)
     const ex = Math.cos(rad(ax)), ey = Math.sin(rad(ax));
     e += `<line x1="${f1(p[0] - ex * er)}" y1="${f1(p[1] - ey * er)}" x2="${f1(p[0] + ex * er)}" y2="${f1(p[1] + ey * er)}" stroke="#fff" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>`;
@@ -917,7 +924,7 @@ const Voice = (function () {
     else if (o.label) lab += `<text x="${f1(p[0])}" y="${f1(p[1] + er + 26)}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${o.label}</text>`;
     s += (back ? e + sunG : sunG + e) + lab;
     if (o.extra) s += o.extra;
-    return `<svg viewBox="0 0 ${OW} ${OH}" width="${o.w || OW}">${s}</svg>`;
+    return `<svg class="s1o" viewBox="0 0 ${OW} ${OH}" width="${o.w || OW}">${s}</svg>`;
   }
 
   // 한 곳의 한낮 해 높이와 낮의 길이 (적위 dec, 위도 lat)
@@ -955,7 +962,7 @@ const Voice = (function () {
     if (o.kr !== false) s += chord(KR, '우리나라', '#ff8a80');
     if (o.au) s += chord(AU, '호주', '#ffcc66');
     s += `<text x="${W - 10}" y="${H - 10}" text-anchor="end" font-size="13" fill="#c9d3f5">노란 줄: 낮 · 회색 줄: 밤</text>`;
-    return `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`;
+    return `<svg class="s1c" viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`;
   }
 
   // 손전등 그림. a: 땅과 빛이 이루는 각도(20~90)
@@ -982,7 +989,7 @@ const Voice = (function () {
     if (o.grab) s += `<circle cx="${f1(L[0] - u[0] * 40)}" cy="${f1(L[1] - u[1] * 40)}" r="30" fill="#fff" opacity=".12"/>`;
     if (o.label) s += `<text x="16" y="28" font-size="22" font-weight="900" fill="#fff">${o.label}</text>`;
     if (o.count !== false) s += `<text x="${W - 14}" y="28" text-anchor="end" font-size="16" font-weight="800" fill="#ffe680">빛이 닿은 칸: ${n}칸</text>`;
-    return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, n, power: pw };
+    return { svg: `<svg class="s1f" viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, n, power: pw };
   }
 
   // ===== 조작판 =====
@@ -1117,7 +1124,7 @@ const Voice = (function () {
       const p = skyXY(h);
       s += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="30" fill="#ffd84d" opacity=".35"/><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="20" fill="#ffc83d" stroke="#ff9f1c" stroke-width="3"/>`;
     } else s += `<text x="${SKW / 2}" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#fff" stroke="#2b6cb0" stroke-width="4" paint-order="stroke">하늘을 눌러 해를 놓아요 ☀️</text>`;
-    return `<svg viewBox="0 0 ${SKW} ${SKH}" width="${o.w || SKW}" style="border-radius:16px">${s}</svg>`;
+    return `<svg class="s1s" viewBox="0 0 ${SKW} ${SKH}" width="${o.w || SKW}" style="border-radius:16px">${s}</svg>`;
   }
   function skyBoard(host, o) {
     host.innerHTML = STYLE + `<div class="sk-row"><div class="sy-b"></div></div><p class="tip">해를 잡고 점선 길 위의 알맞은 자리에 놓아요.</p>`;
@@ -1142,32 +1149,34 @@ const Voice = (function () {
   const LETTERS = ['가', '나', '다', '라', '마', '바'];
   function dayPic(D, sel, o = {}) {
     // D: { sun: 해 쪽 방향(°, 0 = 오른쪽) 또는 null, shade, kr: { t, txt } 또는 null, marks: [{ t }] }
+    // 휴대폰: 해·지구의 방향은 그대로 두고 지구를 키워 누르는 동그라미 사이를 벌린다. 해가 위아래에도 올 수 있는 그림(kr)은 세로로 길게, 우리나라 시각은 맨 아래에 쓴다
+    const ph = isPhone(), dr = ph ? 140 : DR, mr = ph ? 112 : DR * .72, top = ph && D.kr ? -72 : 0, dh = ph && D.kr ? 480 : DH;
     const P = (t, r) => [DCX + r * Math.cos(rad(t)), DCY - r * Math.sin(rad(t))];
-    let s = `<rect width="${DW}" height="${DH}" rx="18" fill="#0f1a3a"/>` + STARS.map(([x, y]) => `<circle cx="${f1(x * .78)}" cy="${y}" r="1.5" fill="#fff" opacity=".6"/>`).join('');
+    let s = `<rect y="${top}" width="${DW}" height="${dh}" rx="18" fill="#0f1a3a"/>` + STARS.map(([x, y]) => `<circle cx="${f1(x * .78)}" cy="${y}" r="1.5" fill="#fff" opacity=".6"/>`).join('');
     if (D.sun !== null) {
       const c = P(D.sun, 180);
       s += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="36" fill="#ffd84d" opacity=".3"/><circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="26" fill="#ffc83d" stroke="#ff9f1c" stroke-width="3"/>` +
         `<text x="${f1(c[0])}" y="${f1(c[1] + 6)}" text-anchor="middle" font-size="16" font-weight="900" fill="#a35b00">해</text>`;
     }
-    s += `<circle cx="${DCX}" cy="${DCY}" r="${DR}" fill="#3f86d6"/>`;
+    s += `<circle cx="${DCX}" cy="${DCY}" r="${dr}" fill="#3f86d6"/>`;
     if (D.shade && D.sun !== null) {
-      const a = P(D.sun + 90, DR), b = P(D.sun + 270, DR);
-      s += `<path d="M${f1(a[0])} ${f1(a[1])}A${DR} ${DR} 0 0 0 ${f1(b[0])} ${f1(b[1])}Z" fill="#06102e" opacity=".62"/>`;
+      const a = P(D.sun + 90, dr), b = P(D.sun + 270, dr);
+      s += `<path d="M${f1(a[0])} ${f1(a[1])}A${dr} ${dr} 0 0 0 ${f1(b[0])} ${f1(b[1])}Z" fill="#06102e" opacity=".62"/>`;
     }
-    s += `<circle cx="${DCX}" cy="${DCY}" r="${DR}" fill="none" stroke="#9cc3f0" stroke-width="2"/><circle cx="${DCX}" cy="${DCY}" r="4" fill="#fff"/>` +
+    s += `<circle cx="${DCX}" cy="${DCY}" r="${dr}" fill="none" stroke="#9cc3f0" stroke-width="2"/><circle cx="${DCX}" cy="${DCY}" r="4" fill="#fff"/>` +
       `<text x="${DCX + 8}" y="${DCY - 6}" font-size="13" fill="#fff" opacity=".85">북극</text>`;
     if (D.kr) {
-      const k = P(D.kr.t, DR * .72), l = P(D.kr.t, DR + 24);
+      const k = P(D.kr.t, mr), l = ph ? [DCX, top + dh - 20] : P(D.kr.t, DR + 24);
       s += `<circle cx="${f1(k[0])}" cy="${f1(k[1])}" r="11" fill="#e2574c" stroke="#fff" stroke-width="3"/>` +
         `<text x="${f1(l[0])}" y="${f1(l[1])}" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="800" fill="#ffb3ab" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">우리나라 ${D.kr.txt}</text>`;
     }
     s += D.marks.map((m, i) => {
-      const p = P(m.t, DR * .72), on = sel.includes(i);
-      return `<g data-i="${i}" style="cursor:pointer"><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="26" fill="#fff" opacity="0"/>` +
-        `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="19" fill="${on ? '#ffe680' : '#fff'}" stroke="${on ? '#ff9f1c' : '#9cc3f0'}" stroke-width="${on ? 5 : 3}"/>` +
+      const p = P(m.t, mr), on = sel.includes(i);
+      return `<g data-i="${i}" style="cursor:pointer"><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${ph ? 28 : 26}" fill="#fff" opacity="0"/>` +
+        `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${ph ? 22 : 19}" fill="${on ? '#ffe680' : '#fff'}" stroke="${on ? '#ff9f1c' : '#9cc3f0'}" stroke-width="${on ? 5 : 3}"/>` +
         `<text x="${f1(p[0])}" y="${f1(p[1] + 6)}" text-anchor="middle" font-size="17" font-weight="900" fill="#1d2d5a">${LETTERS[i]}</text></g>`;
     }).join('');
-    return `<svg viewBox="0 0 ${DW} ${DH}" width="${o.w || DW}">${s}</svg>`;
+    return `<svg class="s1d" viewBox="0 ${top} ${DW} ${dh}" width="${o.w || DW}">${s}</svg>`;
   }
   function dayBoard(host, D) {
     host.innerHTML = STYLE + `<div class="sk-row"><div class="dy-b"></div></div><p class="tip">동그라미를 눌러 골라요. 한 번 더 누르면 풀려요.</p>`;
@@ -1205,7 +1214,7 @@ const Voice = (function () {
     s += `<line x1="${AX}" y1="${AY}" x2="${AX}" y2="${AY - STK}" stroke="#8d6e63" stroke-width="7" stroke-linecap="round"/>` +
       `<text x="${AX}" y="${AY + 32}" text-anchor="middle" font-size="15" font-weight="800" fill="#5a3e22">막대</text>` +
       `<text x="${AW - 12}" y="${AY + 32}" text-anchor="end" font-size="15" font-weight="800" fill="#5a3e22">남쪽 →</text>`;
-    return `<svg viewBox="0 0 ${AW} ${AH}" width="${o.w || AW}" style="border-radius:16px">${s}</svg>`;
+    return `<svg class="s1a" viewBox="0 0 ${AW} ${AH}" width="${o.w || AW}" style="border-radius:16px">${s}</svg>`;
   }
   function altBoard(host, o) {
     host.innerHTML = STYLE + `<div class="sk-row"><div class="al-b"></div></div><p class="tip">해를 잡고 점선 길을 따라 올리거나 내려요.</p>`;

@@ -872,6 +872,8 @@ const Voice = (function () {
   // ===== 모양 =====
   const CSS = `
 .ksn{font-size:27px;font-weight:800;text-align:center;line-height:2.2;margin:6px 0}
+.ksn wbr{display:none}
+@media (max-width:700px){.ksn wbr{display:inline}}
 .ksl{display:inline-flex;min-width:52px;height:48px;vertical-align:middle;align-items:center;justify-content:center;border:3px dashed #d1477a;border-radius:12px;background:#fff;margin:0 2px;padding:0 8px;cursor:pointer;color:#d1477a;transition:background .2s}
 .ksl.full{border-style:solid;background:var(--soft);color:#2b2b2b}
 .ksl.key{border-color:#e0a800;background:#fff3c4;color:#7a5a00}
@@ -932,6 +934,7 @@ const Voice = (function () {
       setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
     })();
   };
+  const nb = s => s.replace(/ /g, '&nbsp;<wbr>');   // 넓은 화면에서는 빈칸 앞뒤에서만, 휴대폰에서는 낱말마다 줄이 나뉜다
   const blankS = s => s.replace('___', '<span class="blank">&nbsp;</span>');
 
   // ===== 빈칸 끼우기: 칩을 끌어 빈칸에 놓는다 (누르면 첫 빈칸에 들어감). 빈칸을 누르면 비워진다 =====
@@ -939,7 +942,7 @@ const Voice = (function () {
   function slots(host, parts, chips, reuse, onChange) {
     chips = chips.map(c => (typeof c === 'string' ? { t: c } : c));
     const n = parts.filter(p => typeof p !== 'string').length, val = Array(n).fill(null);
-    host.innerHTML = `<div class="ksn">${parts.map(p => (typeof p === 'string' ? p.replace(/ /g, '&nbsp;') : `<span class="ksl" data-s="${p.s}">?</span>`)).join('')}</div>` +
+    host.innerHTML = `<div class="ksn">${parts.map(p => (typeof p === 'string' ? nb(p) : `<span class="ksl" data-s="${p.s}">?</span>`)).join('')}</div>` +
       `<div class="ktr">${chips.map((c, i) => `<span class="kc ${c.cls || ''}" data-c="${i}">${c.t}</span>`).join('')}</div>`;
     const SL = [...host.querySelectorAll('.ksl')], CP = [...host.querySelectorAll('.kc')];
     let locked = false;
@@ -995,7 +998,7 @@ const Voice = (function () {
       const steps = [];
       its.forEach(it => {
         const [l1, l2] = cfg.letters, k1 = cfg.keyOf[l1], k2 = cfg.keyOf[l2];
-        steps.push([400, () => { host.innerHTML = `<div class="ksn">${it.a.replace(/ /g, '&nbsp;')}<span class="ksl">?</span>${it.b.replace(/ /g, '&nbsp;')}</div><div class="fr hide f1"></div><div class="fr hide f2"></div>`; }]);
+        steps.push([400, () => { host.innerHTML = `<div class="ksn">${nb(it.a)}<span class="ksl">?</span>${nb(it.b)}</div><div class="fr hide f1"></div><div class="fr hide f2"></div>`; }]);
         [k1, k2].forEach((k, j) => steps.push([1300, () => {
           const s = host.querySelector('.ksl'); s.textContent = k; s.className = 'ksl key';
           const nat = k === cfg.keyOf[it.ans], f = host.querySelector(j ? '.f2' : '.f1');

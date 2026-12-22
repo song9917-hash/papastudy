@@ -919,6 +919,13 @@ const Voice = (function () {
 .map svg{position:absolute;inset:0;width:100%;height:100%}
 .map line{stroke-width:4;transition:stroke-dashoffset 1s}
 .map .lb{position:absolute;transform:translate(-50%,-50%);font-size:16px;font-weight:800;background:#fbf7f0;padding:0 6px;border-radius:8px;transition:opacity .5s}
+.map .mm{display:none}
+@media (max-width:700px){
+.map{height:260px}.map .mw{display:none}.map .mm{display:block}
+.map .nd,.map .lb{left:var(--l)!important;top:var(--t)!important;white-space:nowrap}
+.map .nd{font-size:18px;padding:4px 8px}.map .lb{font-size:14px}
+}
+@media (max-width:480px){.big1{--tx:0px;--ty:-70px}}
 .hide{opacity:0}
 .fadein{transition:opacity .6s}
 .sol p{margin:6px 0}
@@ -992,19 +999,23 @@ const Voice = (function () {
   // 개념 1: 0~2 · 개념 2: 3~4 · 개념 3: 5~7 · 개념 4: 8~10 · 개념 5: 11
   const scenes = [
     { vis: '<div class="map">' +
-        '<svg viewBox="0 0 520 220"><line x1="90" y1="50" x2="250" y2="50" stroke="#2e9e5b" stroke-dasharray="200" stroke-dashoffset="200"/>' +
+        '<svg class="mw" viewBox="0 0 520 220"><line x1="90" y1="50" x2="250" y2="50" stroke="#2e9e5b" stroke-dasharray="200" stroke-dashoffset="200"/>' +
         '<line x1="90" y1="50" x2="110" y2="180" stroke="#e0a800" stroke-dasharray="200" stroke-dashoffset="200"/>' +
         '<line x1="410" y1="60" x2="420" y2="175" stroke="#c98b4f" stroke-dasharray="200" stroke-dashoffset="200"/></svg>' +
-        '<span class="nd hide" style="left:90px;top:50px">😊 기쁘다</span><span class="nd hide" style="left:250px;top:50px">🥳 즐겁다</span>' +
-        '<span class="nd hide" style="left:110px;top:180px">😢 슬프다</span><span class="nd hide" style="left:410px;top:60px">🧺 과일</span><span class="nd hide" style="left:420px;top:175px">🍎 사과</span>' +
-        '<span class="lb hide" style="left:170px;top:30px;color:#2e9e5b">비슷해요</span><span class="lb hide" style="left:62px;top:118px;color:#a8720a">반대예요</span><span class="lb hide" style="left:470px;top:118px;color:#8a5a2b">품어요</span></div>',
+        '<svg class="mm"><line x1="22%" y1="44" x2="78%" y2="44" stroke="#2e9e5b" stroke-dasharray="400" stroke-dashoffset="400"/>' +   // 휴대폰: 같은 그림을 좁고 길게
+        '<line x1="22%" y1="44" x2="22%" y2="160" stroke="#e0a800" stroke-dasharray="400" stroke-dashoffset="400"/>' +
+        '<line x1="78%" y1="130" x2="78%" y2="228" stroke="#c98b4f" stroke-dasharray="400" stroke-dashoffset="400"/></svg>' +
+        '<span class="nd hide" style="left:90px;top:50px;--l:22%;--t:44px">😊 기쁘다</span><span class="nd hide" style="left:250px;top:50px;--l:78%;--t:44px">🥳 즐겁다</span>' +
+        '<span class="nd hide" style="left:110px;top:180px;--l:22%;--t:160px">😢 슬프다</span><span class="nd hide" style="left:410px;top:60px;--l:78%;--t:130px">🧺 과일</span><span class="nd hide" style="left:420px;top:175px;--l:78%;--t:228px">🍎 사과</span>' +
+        '<span class="lb hide" style="left:170px;top:30px;--l:50%;--t:20px;color:#2e9e5b">비슷해요</span><span class="lb hide" style="left:62px;top:118px;--l:22%;--t:102px;color:#a8720a">반대예요</span><span class="lb hide" style="left:470px;top:118px;--l:78%;--t:179px;color:#8a5a2b">품어요</span></div>',
       say: '낱말은 혼자 있지 않아요. 뜻이 <b>비슷한</b> 친구, 뜻이 <b>반대인</b> 친구, 다른 낱말을 <b>품는</b> 친구가 있어요.',
       init(el) {
         const N = el.querySelectorAll('.nd'), Ls = el.querySelectorAll('line'), B = el.querySelectorAll('.lb');
+        const draw = i => [Ls[i], Ls[i + 3]].forEach(l => { l.style.strokeDashoffset = 0; });
         film(el, [[300, () => N.forEach(n => n.classList.remove('hide'))],
-          [900, () => { Ls[0].style.strokeDashoffset = 0; }], [700, () => B[0].classList.remove('hide')],
-          [700, () => { Ls[1].style.strokeDashoffset = 0; }], [700, () => B[1].classList.remove('hide')],
-          [700, () => { Ls[2].style.strokeDashoffset = 0; }], [700, () => B[2].classList.remove('hide')]]);
+          [900, () => draw(0)], [700, () => B[0].classList.remove('hide')],
+          [700, () => draw(1)], [700, () => B[1].classList.remove('hide')],
+          [700, () => draw(2)], [700, () => B[2].classList.remove('hide')]]);
       } },
     { vis: `<div class="st" style="width:330px"><h4>🌉 비슷한말 다리</h4>${bridgeHTML('😊 기쁘다', '<span class="bw">🥳 즐겁다</span>')}<div class="cap hide fadein">두 낱말 모두 <b>좋은 마음</b>을 나타내요</div></div>`,
       say: '‘기쁘다’와 ‘즐겁다’는 둘 다 좋은 마음을 나타내요. 이렇게 뜻이 비슷한 낱말을 <b>비슷한말</b>이라고 해요.',
@@ -1042,7 +1053,7 @@ const Voice = (function () {
       say: '거꾸로는 안 돼요! 사과는 과일이지만, 과일이 모두 사과는 아니니까요.',
       init(el) {
         const big = $('.big1', el), sm = $('.sm', el);
-        film(el, [[700, () => { big.style.transform = 'translateX(-90px) scale(.9)'; big.style.transition = 'transform .8s'; }],
+        film(el, [[700, () => { big.style.transform = 'translate(var(--tx,-90px),var(--ty,0px)) scale(.9)'; big.style.transition = 'transform .8s'; }],
           [900, () => { shake(sm); big.style.transform = 'none'; }], [700, () => $('.t1', el).classList.remove('hide')]]);
       },
       check: { q: '다른 낱말을 품는 <b>더 큰 말</b>은 어느 것일까요?', a: ['동물', '강아지'], hint: '강아지는 동물이에요. 그런데 동물이 모두 강아지일까요?' } },

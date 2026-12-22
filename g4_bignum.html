@@ -710,7 +710,7 @@ const Voice = (function () {
 // 4학년 1학기 · 큰 수: 만, 억, 조
 (function () {
   // ───────── 이 단원 전용 모양 ─────────
-  const CSS = `
+  let CSS = `
 .bn-pv{border-collapse:collapse;margin:0 auto;font-weight:800}
 .bn-pv td{border:1px solid #e5ddd0;text-align:center;min-width:38px;padding:1px 3px;transition:background .2s}
 .bn-pv tr.g td{font-size:15px;color:#fff;letter-spacing:2px}
@@ -766,6 +766,17 @@ const Voice = (function () {
 .bn-msg .good{color:#17683a;font-weight:800}
 .bn-num{font-size:34px;font-weight:800;letter-spacing:1px}
 .bn-num .hl{color:#e2574c;text-decoration:underline;text-underline-offset:6px}
+`;
+  CSS += `/* 휴대폰(420px 이하): 자리 판은 두 묶음(8칸)씩 줄을 나누고(pvRows), 칸을 조금 좁힌다. 숫자 끊기 그림은 칸을 좁히고 줄을 넘긴다. 768 이상은 그대로 */
+@media (max-width:420px){
+.bn-stack{display:grid;gap:6px;justify-content:center;justify-items:end}
+.bn-pv td{min-width:32px}.bn-pv tr.d td{min-width:36px}.bn-pv td.lab{min-width:0;max-width:46px;padding-right:4px;font-size:15px;line-height:1.15;white-space:normal;word-break:keep-all}
+.bn-cut{flex-wrap:wrap;row-gap:14px}.bn-br{flex-basis:100%;height:0}
+.bn-cut .dg{width:24px}.bn-cut .dg b{font-size:30px;line-height:1.5}.bn-cut .gp.on::after{height:100%}.bn-cut .dg u{font-size:15px;padding:0 4px}
+.bn-cut .gp{width:14px}.bn-cut .gp em{left:2px}.bn-cut .gp.on::after{left:5px}
+.bn-cut button.gp{width:36px;margin:0 -11px;padding:0 11px;flex:none}.bn-cut button.gp.on::after{left:16px}.bn-cut button.gp em{left:13px}
+.bn-box .numin,#in.numin{max-width:100%}
+}
 `;
   if (typeof document !== 'undefined' && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -863,20 +874,27 @@ const Voice = (function () {
   }
 
   // 자리 판 (표). rows: 숫자 문자열 여러 줄. o: { groups, hi:[위치], zero:true(0 빨강), names:[줄 이름], click, vals:true(값 줄) }
+  const NARROW = () => typeof matchMedia === 'function' && matchMedia('(max-width:420px)').matches;
   function pvRows(rows, o = {}) {
     rows = rows.map(r => o.raw ? r : r === '' ? '' : norm(r));
     const ng = Math.max(o.groups || 1, ...rows.map(r => Math.ceil(r.length / 4))), N = ng * 4;
+    if (o.g0 == null && ng > 2 && NARROW()) {   // 휴대폰: 묶음 두 개(8칸)씩 줄을 나눠 위(큰 자리)부터 쌓는다. 칸의 data-pos 는 그대로
+      let h = '<div class="bn-stack">';
+      for (let top = ng - 1; top >= 0; top -= (top % 2 === 1 ? 2 : 1)) h += pvRows(rows, { ...o, raw: true, groups: ng, g0: top % 2 === 1 ? top - 1 : top, g1: top });
+      return h + '</div>';
+    }
+    const g0 = o.g0 || 0, g1 = o.g1 == null ? ng - 1 : o.g1, P = (g1 + 1) * 4, P0 = g0 * 4;   // 이 표에 그릴 묶음 g0~g1 (위치 P0 ~ P-1)
     const lab = o.names ? '<td class="lab"></td>' : '';
     let h = `<table class="bn-pv${o.click ? ' click' : ''}${o.cls ? ' ' + o.cls : ''}"><tr class="g">${lab}`;
-    for (let k = ng - 1; k >= 0; k--) h += `<td colspan="4" class="c${k} e">${k ? GN[k] : '일'}</td>`;
+    for (let k = g1; k >= g0; k--) h += `<td colspan="4" class="c${k} e">${k ? GN[k] : '일'}</td>`;
     h += `</tr><tr class="p">${lab}`;
     const cls = pos => `c${Math.floor(pos / 4)}${pos % 4 === 0 ? ' e' : ''}${(o.hi || []).includes(pos) ? ' hi' : ''}`;
-    for (let i = 0; i < N; i++) h += `<td class="${cls(N - 1 - i)}"${o.click ? ` data-pos="${N - 1 - i}"` : ''}>${placeName(N - 1 - i)}</td>`;
+    for (let i = N - P; i < N - P0; i++) h += `<td class="${cls(N - 1 - i)}"${o.click ? ` data-pos="${N - 1 - i}"` : ''}>${placeName(N - 1 - i)}</td>`;
     h += '</tr>';
     rows.forEach((r, ri) => {
       const pad = r.padStart(N, ' ');
       h += `<tr class="d">${o.names ? `<td class="lab">${o.names[ri]}</td>` : ''}`;
-      for (let i = 0; i < N; i++) {
+      for (let i = N - P; i < N - P0; i++) {
         const pos = N - 1 - i, ch = pad[i];
         const hide = ch === ' ' || (o.blank && pos < o.blank);
         h += `<td class="${cls(pos)}${o.zero && ch === '0' ? ' z' : ''}${ch === '?' ? ' gap' : ''}"${o.click ? ` data-pos="${pos}"` : ''}>${hide ? '' : ch}</td>`;
@@ -884,7 +902,7 @@ const Voice = (function () {
       h += '</tr>';
       if (o.vals) {
         h += `<tr class="v">${lab}`;
-        for (let i = 0; i < N; i++) { const pos = N - 1 - i, ch = pad[i]; h += `<td class="${cls(pos)}">${ch === ' ' || ch === '0' ? '' : valLabel(+ch, pos)}</td>`; }
+        for (let i = N - P; i < N - P0; i++) { const pos = N - 1 - i, ch = pad[i]; h += `<td class="${cls(pos)}">${ch === ' ' || ch === '0' ? '' : valLabel(+ch, pos)}</td>`; }
         h += '</tr>';
       }
     });
@@ -898,6 +916,8 @@ const Voice = (function () {
   // 네 자리 끊기 그림. o: { lines:Set(i: i번째 숫자 뒤), commas, count, groups, click, hl: 위치 }
   function cutHTML(str, o = {}) {
     const n = str.length;
+    // 휴대폰: 누르는 문제가 아닌 그림(장면·풀이)은 여덟 자리(묶음 두 개)마다 줄을 바꿔 묶음이 두 줄로 갈라지지 않게 한다
+    const brk = !o.click && n > 8 && NARROW() ? new Set([...Array(n).keys()].filter(i => (n - 1 - i) % 8 === 0 && n - 1 - i > 0)) : null;
     let h = '<div class="bn-cut">';
     for (let i = 0; i < n; i++) {
       const pos = n - 1 - i, gc = o.groups ? ` c${Math.floor(pos / 4)}` : '';
@@ -908,6 +928,7 @@ const Voice = (function () {
         const on = o.lines && o.lines.has(i), cm = o.commas && pos % 3 === 0, tag = o.click ? 'button' : 'span';
         const gc2 = o.groups && pos % 4 ? ` c${Math.floor(pos / 4)}` : '';
         h += `<${tag} class="gp${on ? ' on' : ''}${gc2}" data-g="${i}"${o.click ? ' aria-label="끊는 선"' : ''}>${cm ? '<em>,</em>' : ''}</${tag}>`;
+        if (brk && brk.has(i)) h += '<span class="bn-br"></span>';
       }
     }
     return h + '</div>';
@@ -1147,13 +1168,15 @@ const Voice = (function () {
     host.innerHTML = `<div style="touch-action:none" id="bw">${pvRows([''], { groups: NG, cls: 'bn-drop' })}</div>` +
       `<div class="bn-tray">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<span class="bn-card${d ? '' : ' zero'}" data-d="${d}">${d}</span>`).join('')}</div>` +
       `<p class="tip">숫자 카드를 끌어 칸에 놓아요. 놓인 카드를 판 밖으로 끌어내거나 톡 누르면 빠져요.</p>`;
-    const wrap = $('#bw', host), table = $('table', wrap), dRow = table.querySelector('tr.d');
-    const tds = [...dRow.children];
+    const wrap = $('#bw', host);
+    const tds = [...wrap.querySelectorAll('tr.d td')];   // 휴대폰에서는 표가 여러 개(위가 큰 자리)
     tds.forEach((td, i) => { td.dataset.i = i; });
-    const vRow = document.createElement('tr'); vRow.className = 'v';
-    tds.forEach(td => { const v = document.createElement('td'); v.className = td.className; vRow.appendChild(v); });
-    table.appendChild(vRow);
-    const vtds = [...vRow.children];
+    const vtds = [];
+    wrap.querySelectorAll('table').forEach(table => {
+      const vRow = document.createElement('tr'); vRow.className = 'v';
+      table.querySelectorAll('tr.d td').forEach(td => { const v = document.createElement('td'); v.className = td.className; vRow.appendChild(v); vtds.push(v); });
+      table.appendChild(vRow);
+    });
 
     function state() {
       const hi = cells.findIndex(c => c !== null);

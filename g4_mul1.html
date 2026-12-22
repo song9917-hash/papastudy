@@ -732,6 +732,7 @@ table.vp td input:focus{outline:3px solid var(--accent)}
 table.vp tr.done input{border-color:transparent;background:transparent;opacity:1}
 @media (pointer:coarse){table.vp td input{width:44px}table.am td input{min-height:44px}}
 .pv{width:426px;margin:0 auto;user-select:none}
+@media (max-width:420px){.pv{zoom:.76}}@media (max-width:380px){.pv{zoom:.7}}   /* 휴대폰: 자리 판(84px 칸)을 통째로 줄인다. 끌기는 줄인 비율로 나눠 맞춘다 */
 .pvh{display:flex;padding-left:3px}.pvh span{width:84px;text-align:center;font-weight:800;color:#776;font-size:18px}
 .pvb{position:relative;box-sizing:content-box;width:420px;height:92px;border:3px solid #cdbfa9;border-radius:14px;background:repeating-linear-gradient(90deg,#fff 0 82px,#e5ddd0 82px 84px);overflow:hidden}
 .pvb .strip{position:absolute;top:8px;display:flex;transition:left .8s}
@@ -1104,11 +1105,11 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
       bw.innerHTML = pvBoard(n, k, 5 - len);
       const strip = $('.strip', bw);
       strip.style.cursor = 'grab'; strip.style.touchAction = 'none';
-      let sx = null, sl = 0;
-      strip.onpointerdown = e => { sx = e.clientX; sl = strip.offsetLeft; strip.style.transition = 'none'; try { strip.setPointerCapture(e.pointerId); } catch (x) {} };
+      let sx = null, sl = 0, sc = 1;
+      strip.onpointerdown = e => { sx = e.clientX; sl = strip.offsetLeft; sc = strip.getBoundingClientRect().width / strip.offsetWidth || 1; strip.style.transition = 'none'; try { strip.setPointerCapture(e.pointerId); } catch (x) {} };
       strip.onpointermove = e => {
         if (sx == null) return;
-        const l = Math.max(0, Math.min(maxL, sl + e.clientX - sx)), kk = Math.round((maxL - l) / 84);
+        const l = Math.max(0, Math.min(maxL, sl + (e.clientX - sx) / sc)), kk = Math.round((maxL - l) / 84);
         strip.style.left = l + 'px';
         if (kk !== k) { k = kk; show(); }
       };
