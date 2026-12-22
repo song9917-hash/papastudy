@@ -52,6 +52,7 @@
 </script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>에너지와 생활 · 6학년 과학 · PAPASTUDY</title>
+<link rel="canonical" href="https://bubblesong.net/papastudy/g6_sci6">
 <style>
 :root{--accent:#f08a24;--soft:#ffe9cf}
 *{box-sizing:border-box}
@@ -271,6 +272,30 @@ nav button:disabled,.cstrip button:disabled{opacity:1}
 /* 시험 뒤 '다시 보면 좋은 부분': 개념마다 바로 돌아가는 단추 (2026-12-14) */
 .fb li.wk{list-style:none;margin:8px 0 8px -22px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .fb li.wk span{font-size:16px;color:#7a6a3a}
+/* 시험 뒤: 다음에 할 것이 분명하게 (2026-12-22). 가장 큰 단추 하나(다음 단원 / 약한 개념 다시 보기), 곁에 '오늘은 여기까지' */
+a.ghost{display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#555;border:2px solid #ddd3c4;border-radius:12px;padding:12px 22px;font-size:19px;font-weight:700;box-shadow:inset -3px -3px 0 rgba(0,0,0,.05),0 3px 0 #ddd3c4;text-decoration:none}
+a.ghost:active{transform:translateY(2px);box-shadow:inset -3px -3px 0 rgba(0,0,0,.05)}
+a.big,a.ghost{min-height:44px;box-sizing:border-box;text-decoration:none}
+a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.3}
+.nextsub{margin:4px 0 0;font-size:17px;color:#6b6259}
+.nextsub b{color:#2b2b2b}
+.more{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+.more:empty{display:none}
+@media (max-width:520px){.btns:has(.nextu){flex-direction:column-reverse}.btns:has(.nextu)>*{width:100%}.btns:has(#weak){flex-direction:column-reverse}.btns:has(#weak)>*{width:100%}}
+/* 둘러보기 중 학년 고르기 권하기 */
+#modal .inv p{margin:0 0 14px;color:#555;font-size:17px;line-height:1.5}
+.invg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.invg button{min-height:52px;padding:8px 4px;font-size:18px}
+#modal{z-index:40}
+/* 장면의 🔊 읽어 주기는 아래 단추 줄 가운데 (2026-12-22, 390 너비에서 단추 줄에 가리던 것) */
+.btns .tts{padding:12px 16px;white-space:nowrap}
+@media (max-width:520px){.btns .tts{padding:12px 14px;min-width:52px}.btns .tts span{display:none}}
+#modal .inv .btns{position:static;background:none;padding:14px 0 0;margin:0}
+/* 글자 대비 (2026-12-22): 작은 글자에 쓰는 과목 색은 --accent-ink(공통 틀이 4.5:1 로 맞춘 색), 회색 글자는 조금 진하게 */
+.who,.say b,.q b{color:var(--accent-ink,var(--accent))}
+.count{color:#6f6a5e}
+.tip,.cards button small{color:#6f6a5e}
+@media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -323,14 +348,14 @@ window.Papa = (function () {
     // 프로필이 있는데 고르지 않은 경우(집에서 쓰는 형제)는 전처럼 첫 화면에서 고르게 한다.
     var page = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
     if (!list().length && /^(g\d_|k_|y_)/.test(page)) {
-      guestBar();
+      guestBar(); guest = true;
       var g = /^g(\d)_/.exec(page);
       return kind === 'y' ? { id: 'guest', grade: 'y', age: 6, name: '' } : { id: 'guest', grade: g ? +g[1] : 3, name: '' };
     }
     location.replace('index.html');
     throw new Error('아이를 먼저 골라 주세요');
   }
-  var guestShown = false;
+  var guestShown = false, guest = false;
   function guestBar() {   // 둘러보기 중이라는 띠. 단원 화면 맨 위에 한 번만
     if (guestShown) return; guestShown = true;
     var put = function () {
@@ -343,6 +368,14 @@ window.Papa = (function () {
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
   }
   var mem = {};   // 둘러보기의 저장소: 화면을 닫으면 사라진다
+  // 둘러보기 중인 사람에게 학년 고르기를 권하는 것은 이 기기에서 한 번만 (단원 화면이 첫 개념을 마치거나 통과한 뒤에 부른다)
+  function inviteOnce() { if (!guest || get('papa_invited')) return false; set('papa_invited', '1'); return true; }
+  // 둘러보기에서 학년을 고르면: 프로필을 만들고, 지금까지 한 것(둘러보기 저장소)을 그 프로필로 옮긴다
+  function adopt(grade, age) {
+    var p = add(grade, '', age), st = store(p);
+    Object.keys(mem).forEach(function (k) { try { st.setItem(k, mem[k]); } catch (e) {} });
+    return p;
+  }
   function memStore() {
     return {
       getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
@@ -480,13 +513,15 @@ window.Papa = (function () {
     set('papa_migrated', '1');
     return names.length;
   }
-  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store };
+  return { migrate: migrate, list: list, find: find, current: current, use: use, add: add, update: update, remove: remove, label: label, need: need, store: store,
+    isGuest: function () { return guest; }, inviteOnce: inviteOnce, adopt: adopt };
 })();
 </script>
 <script>
 (function (localStorage) {
 var __P = Papa.need();
 window.CHILD = { id: 'k', name: Papa.label(__P) };
+window.NEXT = {"id": "g6_sci2", "label": "식물의 구조와 기능", "sub": "세포, 물이 오르는 길, 광합성, 증산 작용, 꽃과 씨"};
 const R = {
   int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
   pick: a => a[Math.floor(Math.random() * a.length)],
@@ -1727,7 +1762,18 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
 (function () {
   if (window.__SELFTEST) return;   // ?selftest=1 로 열면 tools/selftest.js 가 대신 돈다
   const L = window.LESSON, KEY = 'jayul_' + L.id, app = document.getElementById('app');
-  document.documentElement.style.setProperty('--accent', L.color);
+  // 글자 대비: 과목 색이 밝으면(3학년 수학 주황 등) 흰 글자 단추가 흐리다. 같은 빛깔로 조금씩 진하게 해서
+  // 단추 바탕(--accent)은 흰 글자와 3:1, 작은 글자 색(--accent-ink)은 밝은 바탕과 4.5:1 이 되게 한다 (2026-12-22)
+  const deepen = (hex, bg, need) => {
+    const lum = c => { const a = c.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * a[0] + .7152 * a[1] + .0722 * a[2]; };
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return hex;
+    let c = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+    for (let k = 0; k < 40 && (lum(bg) + .05) / (lum(c) + .05) < need; k++) c = c.map(x => Math.round(x * .94));
+    return '#' + c.map(x => x.toString(16).padStart(2, '0')).join('');
+  };
+  document.documentElement.style.setProperty('--accent', deepen(L.color, [255, 255, 255], 3));
+  document.documentElement.style.setProperty('--accent-ink', deepen(L.color, [251, 247, 240], 4.5));
   document.documentElement.style.setProperty('--soft', L.soft);
 
   let S = { stage: 0, scene: 0, unlocked: 0, pIdx: 0, wrong: {}, tests: [], done: false, checked: {} };
@@ -1925,10 +1971,10 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `<div class="card"><div class="count">${o.label}</div>` +
       `<div class="bar"><i style="width:${o.frac * 100}%"></i></div>` +
       `<div class="vis" id="vis">${sc.vis || ''}</div><p class="say">${sc.say}</p>` +
-      `<div class="center">${canSpeak ? '<button class="ghost small" id="tts" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊 읽어 주기</button> ' : ''}` +
-      `${sc.init ? '<button class="ghost small" id="replay">▶ 다시 보기</button>' : ''}</div>` +
+      `${sc.init ? '<div class="center"><button class="ghost small" id="replay">▶ 다시 보기</button></div>' : ''}` +
       `${sc.check ? `<div class="check"><div class="cq">🤔 잠깐 퀴즈! ${sc.check.q}</div><div class="choices row" id="ck"></div><div id="ckfb"></div></div>` : ''}</div>` +
-      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +
+      `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>` +   // 🔊 은 아래 단추 줄에: 좁은 화면에서도 가리지 않고 늘 같은 자리
+      `${canSpeak ? '<button class="ghost tts" id="tts" aria-label="읽어 주기" title="기기에 들어 있는 음성을 써서, 기기에 따라 음성 품질이 다를 수 있어요">🔊<span> 읽어 주기</span></button>' : ''}` +
       `<button class="big" id="next">${o.nextLabel}</button></div>`;
     if (sc.check) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 잠깐 퀴즈를 풀면 다음으로 갈 수 있어요.</p>');
     const t0 = Date.now(), leave = () => log('scene', { s: si, ms: Date.now() - t0 });
@@ -1987,8 +2033,9 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       (o.tabs && acts.length > 1 ? `<div class="acts">${acts.map((a, i) => `<button data-a="${i}" class="${i === ai ? 'on' : ''}">활동 ${i + 1}</button>`).join('')}</div>` : '') +
       `<div class="q">${o.label ? '🖐 직접 해 봐요: ' : ''}${A.title}</div><div id="play"></div>` +
       `<ul class="missions">${ms.map((m, i) => `<li class="${S.mdone[ai + ':' + i] ? 'ok' : ''}">${m.text}</li>`).join('')}</ul>` +
-      `${YOUNG ? '<div class="center"><button class="ghost small" id="ptts">🔊 할 일 듣기</button></div>' : ''}</div>` +
+      `</div>` +
       `<div class="btns"><button class="ghost" id="prev">${o.prevLabel || '◀ 이전'}</button>` +
+      `${YOUNG ? '<button class="ghost tts" id="ptts" aria-label="할 일 듣기">🔊<span> 할 일 듣기</span></button>' : ''}` +
       `<button class="big" id="next">${o.nextLabel}</button></div>`;
     if (o.gate) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 먼저 위의 그림을 한 번 만져 봐요. 그러면 다음으로 갈 수 있어요.</p>');
     const lis = main.querySelectorAll('.missions li');
@@ -2049,6 +2096,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       if (fresh) { S.cdone = S.ci + 1; log('concept', { i: S.ci, title: c.title }); }
       save(); showStars();
       if (fresh) party();
+      if (fresh && S.cdone === 1) invite();
       const lastC = S.ci === C.length - 1;
       main.innerHTML = head.replace(`data-c="${S.ci}" class="on"`, `data-c="${S.ci}" class="on"`) +
         `<div class="card center"><div class="vis" style="font-size:80px;min-height:140px">🎉</div>` +
@@ -2090,8 +2138,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
             `<div class="memo"><b>💡 이렇게 외워요</b><div>${d.tip}</div></div>` +
             `${hasQ ? `<div class="q" style="margin-top:14px">${d.q}</div>` : ''}`) +
         `<div class="choices" id="wk"></div><div id="wfb"></div>` +
-        `${canSpeak && (!isWhy || YOUNG) ? '<div class="center"><button class="ghost small" id="tts">🔊 읽어 주기</button></div>' : ''}</div>` +
-        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button><button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
+        `</div>` +
+        `<div class="btns"><button class="ghost" id="prev">◀ 이전</button>${canSpeak && (!isWhy || YOUNG) ? '<button class="ghost tts" id="tts" aria-label="읽어 주기">🔊<span> 읽어 주기</span></button>' : ''}<button class="big" id="next">${nx && nx.k === 'q' ? '바로 확인해 보기 ▶' : '다음 ▶'}</button></div>`;
       if (hasQ) main.insertAdjacentHTML('beforeend', '<p class="ghint">👆 위에서 하나를 골라 봐요. 맞히면 다음으로 갈 수 있어요.</p>');
       let tries = 0;
       const cardText = isWhy ? d.q : d.what + '. ' + d.tip + (YOUNG && hasQ ? '\n' + d.q : '');
@@ -2368,17 +2416,54 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         `<li class="wk"><button class="ghost small" data-ci="${ci}">📖 ${ci + 1}. ${C[ci].title} 다시 보기</button>` +
         `<span>${ts.map(t => L.typeNames[t]).join(', ')}</span></li>`).join('') +
         loose.map(t => `<li>${L.typeNames[t]}</li>`).join('');
+      // 다음에 할 것이 분명하게: 통과하면 '다음 단원'이 가장 큰 단추, 통과 전에는 약한 개념 다시 보기가 가장 큰 단추
+      const N = window.NEXT || { end: 1 };
+      const g = (/^(\d)$/.exec(String((window.Papa && Papa.current() || {}).grade || ug || '')) || [])[1];
+      const esc = t => String(t || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+      const firstWeak = [...weakC.keys()].sort((a, b) => a - b)[0];
+      let big, side = '<a class="ghost" href="index.html">오늘은 여기까지</a>';
+      if (pass && N.id) big = '<a class="big nextu" href="' + N.id + '.html">다음 단원: ' + esc(N.label) + ' ▶</a>';
+      else if (pass && g) big = '<a class="big nextu" href="review-' + g + '.html">🔁 오늘의 복습 하러 가기 ▶</a>';
+      else if (pass) { big = '<a class="big nextu" href="index.html">🗺️ 다른 단원 고르러 가기 ▶</a>'; side = ''; }
+      else if (firstWeak != null) big = `<button class="big" id="weak">📖 ${esc(String(C[firstWeak].title).replace(/<[^>]+>/g, ''))} 다시 보기 ▶</button>`;
+      else big = '<button class="big" id="a">설명 다시 보기 ▶</button>';
+      const more = [pass || firstWeak != null ? '<button class="ghost small" id="a">설명 다시 보기</button>' : '',
+        '<button class="ghost small" id="b">문제 더 풀기</button>', '<button class="ghost small" id="c">시험 다시 보기</button>'].join('');
       main.innerHTML =
         `<div class="card center"><div class="score">${score} / ${n}</div>` +
         `<p class="say">${pass ? '🎉 통과! 이 단원을 잘 이해했어요.' : '조금만 더 하면 돼요. 틀린 부분을 다시 보고 도전해요!'}</p>` +
-        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}</div>` +
-        `<div class="btns"><button class="ghost" id="a">설명 다시 보기</button>` +
-        `<button class="ghost" id="b">문제 더 풀기</button><button class="big" id="c">시험 다시 보기</button></div>`;
+        (pass && N.id ? `<p class="nextsub">다음은 <b>${esc(N.label)}</b>${N.sub ? ' · ' + esc(N.sub) : ''}</p>` : '') +
+        (pass && !N.id ? `<p class="nextsub">${ug ? ug + '학년 ' : ''}${esc(L.subject)}의 마지막 단원까지 왔어요! 배운 것을 잊기 전에 다시 꺼내 봐요.</p>` : '') +
+        `${kinds ? `<div class="fb hint" style="text-align:left"><b>다시 보면 좋은 부분</b><ul>${kinds}</ul></div>` : ''}` +
+        `<div class="more">${more}</div></div>` +
+        `<div class="btns">${side}${big}</div>`;
       $('#a').onclick = () => { S.scene = 0; S.ci = 0; S.cs = 0; go(0); };
+      if ($('#weak')) $('#weak').onclick = () => { S.ci = firstWeak; S.cs = 0; go(0); };
       main.querySelectorAll('[data-ci]').forEach(b => { b.onclick = () => { S.ci = +b.dataset.ci; S.cs = 0; go(0); }; });
       $('#b').onclick = () => { S.pIdx = 0; go(ST_PRACTICE); };
       $('#c').onclick = () => runTest();
+      if (pass) invite();
     }
+  }
+
+  // 프로필 없이 검색으로 들어온 사람(둘러보기): 첫 개념을 마치거나 통과한 뒤에 학년 고르기를 한 번만 권한다. 시작부터 막지 않는다.
+  // 학년을 고르면 지금까지 한 것을 그 프로필로 옮기고 화면을 다시 연다(별과 기록이 이어진다)
+  function invite() {
+    if (!window.Papa || !Papa.isGuest || !Papa.isGuest() || !Papa.inviteOnce()) return;
+    setTimeout(() => {
+      const gs = [1, 2, 3, 4, 5, 6], g0 = +ug || 0;
+      modal.innerHTML = `<div class="box inv" role="dialog" aria-modal="true" aria-labelledby="invt"><h2 id="invt">🎒 학년을 고르면 별과 기록이 쌓여요</h2>` +
+        `<p>지금까지 한 것도 함께 저장돼요. 가입은 없고, 이 기기의 브라우저에만 저장돼요.</p>` +
+        `<div class="invg" role="group" aria-label="학년">${gs.map(x => `<button class="${x === g0 ? 'big' : 'ghost'}" data-g="${x}" type="button">${x}학년</button>`).join('')}</div>` +
+        `<div class="btns end"><button class="ghost" id="invno" type="button">나중에 할게요</button></div></div>`;
+      modal.hidden = false;
+      const close = () => { modal.hidden = true; document.removeEventListener('keydown', key); };
+      const key = e => { if (e.key === 'Escape') close(); };
+      document.addEventListener('keydown', key);
+      $('#invno').onclick = close;
+      modal.querySelectorAll('.invg button').forEach(b => { b.onclick = () => { save(); Papa.adopt(+b.dataset.g); location.reload(); }; });
+      (modal.querySelector('.invg .big') || $('#invno')).focus();
+    }, 1400);   // 축하 효과를 먼저 보고
   }
 
   // 기록 (부모용)
