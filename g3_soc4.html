@@ -811,6 +811,11 @@ const Voice = (function () {
     '.clues{margin:6px auto;max-width:560px;font-size:16px;font-weight:700;line-height:1.5}.clues div{padding:4px 10px;border-radius:10px}.clues div.ok{color:#9a8f80;text-decoration:line-through}' +
     '.drag{touch-action:none;user-select:none;-webkit-user-select:none}' +
     '</style>';
+  // 휴대폰: 그림이 화면 너비로 줄어도 계절 이름·명절 때·카드 글자가 작아지지 않게 글자만 키운다 (768·1280 은 그대로)
+  const PHONE_CSS = '@media (max-width:420px){.g3s4-ss{font-size:18px}.g3s4-l17 text{font-size:17px}.g3s4-p text[font-size="13"],.g3s4-p text[font-size="14"]{font-size:18px}.g3s4-p text[font-size="15"]{font-size:20px}' +
+    '.g3s4-p text[x="455.0"][y="70.0"]{transform:translateY(-6px)}.g3s4-p text[x="220.0"][y="196.0"]{transform:translateY(7px)}' +
+    '.g3s4-wh{font-size:17px;transform:translateX(-10px)}.g3s4-cd{font-size:17px}.g3s4-in{font-size:17px;transform:translateX(5px)}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   const box = el => { el.innerHTML = STYLE + '<div class="mg-row"></div>'; return el.lastChild; };
 
   const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#f6ead6'}"/>`;
@@ -942,7 +947,7 @@ const Voice = (function () {
   }
   const yearBar = p => {
     let s = '<rect x="30" y="262" width="500" height="10" rx="5" fill="#e5d7bf"/>';
-    s += [['봄', .29], ['여름', .49], ['가을', .69], ['겨울', .87]].map(([n, x]) => `<text x="${f1(30 + x * 500)}" y="300" text-anchor="middle" font-size="12" font-weight="700" fill="#9a8a70">${n}</text>`).join('');
+    s += [['봄', .29], ['여름', .49], ['가을', .69], ['겨울', .87]].map(([n, x]) => `<text class="g3s4-ss" x="${f1(30 + x * 500)}" y="300" text-anchor="middle" font-size="12" font-weight="700" fill="#9a8a70">${n}</text>`).join('');
     FK.forEach(k => { const x = 30 + FP[k] * 500; s += `<path d="M${f1(x)} 256 V278" stroke="#a8661f" stroke-width="2"/>` + emo(x, 250, FEAST[k].e, 20); });
     s += `<circle cx="${f1(30 + p * 500)}" cy="267" r="17" fill="#a8661f" stroke="#fff" stroke-width="3"/><path d="M${f1(30 + p * 500 - 5)} 261 v12 M${f1(30 + p * 500 + 5)} 261 v12" stroke="#fff" stroke-width="2"/>`;
     return s;
@@ -976,7 +981,7 @@ const Voice = (function () {
       s += `<path d="M400 230 Q455 290 510 230 Z" fill="#fff" stroke="#9a8a70" stroke-width="3"/>`;
       if (ground) s += `<path d="M${f1(455 - 50 * Math.min(1, ground / 8))} ${f1(230 + 26 * (1 - Math.min(1, ground / 8)))} Q455 ${f1(286)} ${f1(455 + 50 * Math.min(1, ground / 8))} ${f1(230 + 26 * (1 - Math.min(1, ground / 8)))} Z" fill="#efdca8" stroke="#c9b07a"/>`;
       s += lbl(455, 316, `콩물 ${Math.min(ground, 8)} / 8`, 14);
-      ml.innerHTML = svg(W, H, s);
+      ml.innerHTML = svg(W, H, '<g class="g3s4-p">' + s + '</g>');
     };
     const grind = () => {
       const was = mid.length + hole;
@@ -1054,14 +1059,14 @@ const Voice = (function () {
     cards.forEach(c => { c.x = c.hx; c.y = c.hy; });
     const S = { right: 0, total: ITEMS.length, boxes: 0 };
     let drag = null, off = [0, 0];
-    const cardG = c => `<rect x="${f1(c.x)}" y="${f1(c.y)}" width="${CW}" height="${CH}" rx="12" fill="#fff" stroke="${c === drag ? '#a8661f' : '#c9b48f'}" stroke-width="${c === drag ? 3 : 2.5}"/>` + emo(c.x + 22, c.y + 29, c.t.e, 22) + `<text x="${f1(c.x + 104)}" y="${f1(c.y + 26)}" text-anchor="middle" font-size="14" font-weight="800" fill="#4a3a28">${c.t.n}</text>`;
+    const cardG = c => `<rect x="${f1(c.x)}" y="${f1(c.y)}" width="${CW}" height="${CH}" rx="12" fill="#fff" stroke="${c === drag ? '#a8661f' : '#c9b48f'}" stroke-width="${c === drag ? 3 : 2.5}"/>` + emo(c.x + 22, c.y + 29, c.t.e, 22) + `<text class="g3s4-cd" x="${f1(c.x + 104)}" y="${f1(c.y + 26)}" text-anchor="middle" font-size="14" font-weight="800" fill="#4a3a28">${c.t.n}</text>`;
     const draw = () => {
       let s = '';
       FK.forEach(k => {
         const [x, y] = BX[k], F = FEAST[k];
         s += `<rect x="${x}" y="${y}" width="180" height="132" rx="16" fill="#fbf6ec" stroke="#c9b48f" stroke-width="2.5"/>` + emo(x + 24, y + 30, F.e, 22) + `<text x="${x + 100}" y="${y + 26}" text-anchor="middle" font-size="17" font-weight="800" fill="#8a5418">${F.n}</text>` +
-          `<text x="${x + 100}" y="${y + 46}" text-anchor="middle" font-size="12" font-weight="700" fill="#9a8a70">${F.when}</text>`;
-        cards.filter(c => c.in === k).forEach((c, j) => { s += `<rect x="${x + 8}" y="${y + 58 + j * 34}" width="164" height="30" rx="9" fill="#eef7e8" stroke="#8fb87a" stroke-width="2"/>` + emo(x + 24, y + 80 + j * 34, c.t.e, 17) + `<text x="${x + 96}" y="${y + 78 + j * 34}" text-anchor="middle" font-size="13" font-weight="800" fill="#3d6a2e">${c.t.n}</text>`; });
+          `<text class="g3s4-wh" x="${x + 100}" y="${y + 46}" text-anchor="middle" font-size="12" font-weight="700" fill="#9a8a70">${F.when}</text>`;
+        cards.filter(c => c.in === k).forEach((c, j) => { s += `<rect x="${x + 8}" y="${y + 58 + j * 34}" width="164" height="30" rx="9" fill="#eef7e8" stroke="#8fb87a" stroke-width="2"/>` + emo(x + 24, y + 80 + j * 34, c.t.e, 17) + `<text class="g3s4-in" x="${x + 96}" y="${y + 78 + j * 34}" text-anchor="middle" font-size="13" font-weight="800" fill="#3d6a2e">${c.t.n}</text>`; });
       });
       cards.forEach(c => { if (!c.in && c !== drag) s += cardG(c); });
       if (drag) s += cardG(drag);
@@ -1213,11 +1218,11 @@ const Voice = (function () {
         while (el.isConnected) {
           t += .05;
           const k = (t * .12) % 1.2;
-          b.innerHTML = svg(560, 230, bg(560, 230) + lbl(140, 28, '옛날: 냇가에서 손으로', 15) + TG('wash', 140, 110, 1.2, t) + lbl(420, 28, '오늘날: 전기의 힘으로', 15) + TG('washer', 420, 104, 1.1) +
+          b.innerHTML = svg(560, 230, bg(560, 230) + '<g class="g3s4-l17">' + lbl(140, 28, '옛날: 냇가에서 손으로', 15) + '</g>' + TG('wash', 140, 110, 1.2, t) + '<g class="g3s4-l17">' + lbl(420, 28, '오늘날: 전기의 힘으로', 15) + '</g>' + TG('washer', 420, 104, 1.1) +
             `<circle cx="${f1(420 + Math.cos(t * 8) * 10)}" cy="${f1(110 + Math.sin(t * 8) * 10)}" r="6" fill="#fff" opacity=".8"/>` +
             '<rect x="40" y="186" width="200" height="16" rx="8" fill="#eee"/><rect x="320" y="186" width="200" height="16" rx="8" fill="#eee"/>' +
             `<rect x="40" y="186" width="${f1(200 * Math.min(1, k))}" height="16" rx="8" fill="#e0a050"/><rect x="320" y="186" width="${f1(Math.min(200, 200 * Math.min(1, k) * 3))}" height="16" rx="8" fill="#5aa0d8"/>` +
-            lbl(140, 222, '오래 걸려요', 13) + lbl(420, 222, '빨리 끝나요', 13) + (k > .4 ? emo(500, 150, '⚽', 26) : ''), 480);
+            '<g class="g3s4-l17">' + lbl(140, 222, '오래 걸려요', 13) + lbl(420, 222, '빨리 끝나요', 13) + '</g>' + (k > .4 ? emo(500, 150, '⚽', 26) : ''), 480);
           await wait(60);
         }
       },
@@ -1232,12 +1237,12 @@ const Voice = (function () {
           const q = a * 2 * Math.PI - Math.PI / 2;
           return s + emo(280 + 92 * Math.cos(q), 125 + 92 * Math.sin(q) + 6, '🐢', 22);
         };
-        while (el.isConnected) { if (!await tween(el, 9000, k => { b.innerHTML = svg(560, 250, ring(k), 480); })) return; }
+        while (el.isConnected) { if (!await tween(el, 9000, k => { b.innerHTML = svg(560, 250, '<g class="g3s4-p">' + ring(k) + '</g>', 480); })) return; }
       } },
     { say: '<b>설날</b>은 새해 첫날이에요. 웃어른께 <b>세배</b>를 드리고 <b>떡국</b>을 먹어요. 새해 첫 보름달이 뜨는 <b>정월 대보름</b>에는 <b>오곡밥</b>을 먹고, 호두나 땅콩 같은 <b>부럼</b>을 깨물며 한 해 건강을 빌었어요.',
-      vis: svg(560, 220, bg(560, 220) + '<rect x="14" y="14" width="260" height="192" rx="14" fill="#fff8ec"/><rect x="286" y="14" width="260" height="192" rx="14" fill="#eef0fa"/>' +
+      vis: svg(560, 220, '<g class="g3s4-p">' + bg(560, 220) + '<rect x="14" y="14" width="260" height="192" rx="14" fill="#fff8ec"/><rect x="286" y="14" width="260" height="192" rx="14" fill="#eef0fa"/>' +
         lbl(144, 44, '🌅 설날', 19, '#8a5418') + emo(90, 130, '🙇', 54) + lbl(90, 182, '세배', 15) + emo(200, 130, '🍲', 54) + lbl(200, 182, '떡국', 15) +
-        lbl(416, 44, '🌕 정월 대보름', 19, '#3a4a8a') + '<circle cx="500" cy="82" r="22" fill="#fff6c8" stroke="#e8c860" stroke-width="3"/>' + emo(360, 140, '🍚', 50) + lbl(360, 182, '오곡밥', 15) + emo(460, 150, '🥜', 46) + lbl(460, 182, '부럼', 15)),
+        lbl(416, 44, '🌕 정월 대보름', 19, '#3a4a8a') + '<circle cx="500" cy="82" r="22" fill="#fff6c8" stroke="#e8c860" stroke-width="3"/>' + emo(360, 140, '🍚', 50) + lbl(360, 182, '오곡밥', 15) + emo(460, 150, '🥜', 46) + lbl(460, 182, '부럼', 15) + '</g>'),
       check: { q: '설날에 먹는 음식은 무엇일까요?', a: ['떡국', '송편', '팥죽'], hint: '설날 그림에 무엇이 있나요?' } },
     { say: '모내기를 마친 초여름의 <b>단오</b>에는 창포를 우린 물에 머리를 감았어요. <b>그네뛰기</b>와 <b>씨름</b>을 하며 즐겁게 놀았어요.',
       init: async el => {
@@ -1246,18 +1251,18 @@ const Voice = (function () {
         while (el.isConnected) {
           t += .05;
           const a = Math.sin(t * 2) * 30;
-          b.innerHTML = svg(560, 230, bg(560, 230, '#e4f4fb') + '<rect x="0" y="190" width="560" height="40" fill="#a8d47e"/>' +
+          b.innerHTML = svg(560, 230, '<g class="g3s4-p">' + bg(560, 230, '#e4f4fb') + '<rect x="0" y="190" width="560" height="40" fill="#a8d47e"/>' +
             '<path d="M120 190 V40 M260 190 V40" stroke="#7a5230" stroke-width="10"/><path d="M110 40 H270" stroke="#7a5230" stroke-width="10"/>' +
             `<g transform="rotate(${f1(a)} 190 40)"><path d="M172 40 V150 M208 40 V150" stroke="#c9a35a" stroke-width="3"/><rect x="166" y="148" width="48" height="8" rx="3" fill="#8a5a2b"/>${emo(190, 146, '🧒', 36)}</g>` +
-            lbl(190, 214, '그네뛰기', 15) + '<ellipse cx="420" cy="160" rx="70" ry="22" fill="#cfe9f7" stroke="#8ab4cc" stroke-width="3"/>' + emo(392, 150, '🌿', 30) + emo(450, 152, '🌿', 26) + lbl(420, 214, '창포물에 머리 감기', 15), 480);
+            lbl(190, 214, '그네뛰기', 15) + '<ellipse cx="420" cy="160" rx="70" ry="22" fill="#cfe9f7" stroke="#8ab4cc" stroke-width="3"/>' + emo(392, 150, '🌿', 30) + emo(450, 152, '🌿', 26) + lbl(420, 214, '창포물에 머리 감기', 15) + '</g>', 480);
           await wait(60);
         }
       } },
     { say: '가을 <b>추석</b>에는 새로 거둔 곡식으로 <b>송편</b>을 빚고, 조상께 차례를 지내요. 밤에는 둥근 보름달 아래에서 <b>강강술래</b>를 했어요. 밤이 가장 긴 겨울날 <b>동지</b>에는 <b>팥죽</b>을 먹었어요.',
-      vis: svg(560, 220, bg(560, 220) + '<rect x="14" y="14" width="330" height="192" rx="14" fill="#1f2a4a"/><rect x="356" y="14" width="190" height="192" rx="14" fill="#e3ecf4"/>' +
+      vis: svg(560, 220, '<g class="g3s4-p">' + bg(560, 220) + '<rect x="14" y="14" width="330" height="192" rx="14" fill="#1f2a4a"/><rect x="356" y="14" width="190" height="192" rx="14" fill="#e3ecf4"/>' +
         lbl(179, 44, '🌾 추석', 19, '#8a5418') + '<circle cx="290" cy="74" r="24" fill="#fff6c8"/>' + emo(90, 140, '🥟', 48) + lbl(90, 186, '송편', 15) +
         '<circle cx="220" cy="140" r="34" fill="none" stroke="#ffe7a0" stroke-width="2" stroke-dasharray="4 4"/>' + [0, 1, 2, 3, 4].map(i => emo(220 + 34 * Math.cos(i * 1.26), 148 + 34 * Math.sin(i * 1.26), '🧑', 18)).join('') + lbl(220, 196, '강강술래', 15) +
-        lbl(451, 44, '❄️ 동지', 19, '#3a4a8a') + emo(451, 136, '🥣', 54) + lbl(451, 186, '팥죽', 15)),
+        lbl(451, 44, '❄️ 동지', 19, '#3a4a8a') + emo(451, 136, '🥣', 54) + lbl(451, 186, '팥죽', 15) + '</g>'),
       check: { q: '추석에 빚는 떡은 무엇일까요?', a: ['송편', '떡국', '오곡밥'], hint: '추석 그림에서 새로 거둔 곡식으로 빚은 것은?' } },
     { say: '옛날에는 많은 사람이 <b>농사</b>를 지었어요. 그래서 명절도 농사와 이어져 있어요. 새해 정월 대보름에는 한 해 농사가 잘되기를 빌고, 가을 추석에는 거둔 곡식으로 고마운 마음을 나눴어요.',
       init: async el => {
@@ -1270,8 +1275,8 @@ const Voice = (function () {
       },
       check: { q: '한 해 농사가 잘되기를 빌던 새해의 명절은 무엇일까요?', a: ['정월 대보름', '가을 추석', '한겨울 동지'], hint: '한 해 가운데 새해에 가까운 명절은 어느 것일까요?' } },
     { say: '오늘날에도 설날과 추석에는 가족과 친척이 만나거나 안부를 나눠요. 차나 기차를 타고 찾아가기도 하고, 멀리 있으면 <b>영상 통화</b>로 인사하기도 해요. 명절을 보내는 모습은 집집마다 조금씩 달라요.',
-      vis: svg(560, 200, bg(560, 200) + emo(90, 110, '🚗', 56) + emo(200, 110, '🚆', 56) + lbl(145, 170, '찾아가요', 15) + '<rect x="330" y="40" width="80" height="130" rx="12" fill="#333"/><rect x="338" y="52" width="64" height="100" rx="6" fill="#cfe9ff"/>' +
-        emo(370, 112, '🐢', 38) + emo(470, 110, '🙇', 50) + lbl(420, 190, '영상 통화로 세배해요', 15)) }
+      vis: svg(560, 200, '<g class="g3s4-p">' + bg(560, 200) + emo(90, 110, '🚗', 56) + emo(200, 110, '🚆', 56) + lbl(145, 170, '찾아가요', 15) + '<rect x="330" y="40" width="80" height="130" rx="12" fill="#333"/><rect x="338" y="52" width="64" height="100" rx="6" fill="#cfe9ff"/>' +
+        emo(370, 112, '🐢', 38) + emo(470, 110, '🙇', 50) + lbl(420, 190, '영상 통화로 세배해요', 15) + '</g>') }
   ];
 
   // ===== 문제 =====

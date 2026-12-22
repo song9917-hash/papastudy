@@ -988,6 +988,10 @@ const Voice = (function () {
   // ===== 작은 도구: src/lib/sci.js (머리말의 lib=sci) =====
   const { wait, loop, svg, KSTYLE, stage, cheer, sortQ, pickQ, oneQ, bankQ, guess, bg, T, spotQ, binSort, eun, iga, eul } = window.SciLib;
 
+  // 휴대폰(420px 이하): 넓은 그림이 줄어 그림 속 글자가 9px 아래가 되는 곳만 키운다. 768·1280 은 그대로
+  const PHONE_CSS = '@media (max-width:420px){.g5town .g5bus{font-size:17px;transform:translateX(10px)}.g5tree .g5leaf{font-size:14px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
+
   // ===== 마을 사람들과 권리 카드 =====
   const PEOPLE = [['baby', '👶', '아기'], ['grand', '👵', '할머니'], ['wheel', '🧑‍🦽', '휠체어를 탄 이웃'], ['far', '🧑', '다른 나라에서 온 이웃'], ['me', '🧒', '나']];
   const RIGHTS = [['learn', '📚', '배울 권리'], ['rest', '🛌', '쉴 권리'], ['safe', '🛡️', '안전하게 살 권리'], ['speak', '🗣️', '생각을 말할 권리']];
@@ -1198,13 +1202,13 @@ const Voice = (function () {
     return svg(W, H, s);
   }
   const lawTree = () => {
-    let s = bg(420, 220, '#f6f1e6');
+    let s = bg(420, 240, '#f6f1e6');   // 아래 문장이 줄기와 겹치지 않게 그림을 아래로 20 늘림
     s += '<rect x="195" y="90" width="30" height="120" rx="6" fill="#8b6a45"/>' + T(210, 160, '헌법', 15, '#fff', 900);
     s += '<line x1="210" y1="110" x2="120" y2="60" stroke="#8b6a45" stroke-width="8"/><line x1="210" y1="110" x2="300" y2="60" stroke="#8b6a45" stroke-width="8"/><line x1="210" y1="100" x2="210" y2="40" stroke="#8b6a45" stroke-width="8"/>';
     s += `<circle cx="110" cy="54" r="36" fill="#9ccf7f"/><circle cx="210" cy="34" r="34" fill="#9ccf7f"/><circle cx="310" cy="54" r="36" fill="#9ccf7f"/>`;
-    s += T(110, 52, '도로', 12, '#2f5d1d') + T(110, 66, '교통법', 12, '#2f5d1d') + T(210, 32, '교육', 12, '#2f5d1d') + T(210, 46, '기본법', 12, '#2f5d1d') + T(310, 52, '저작권법', 12, '#2f5d1d') + T(310, 66, '…', 12, '#2f5d1d');
-    s += T(210, 214, '모든 법은 헌법이라는 줄기에서 뻗어 나와요', 13, '#5a3f1e');
-    return svg(420, 220, s);
+    s += (T(110, 52, '도로', 12, '#2f5d1d') + T(110, 66, '교통법', 12, '#2f5d1d') + T(210, 32, '교육', 12, '#2f5d1d') + T(210, 46, '기본법', 12, '#2f5d1d') + T(310, 52, '저작권법', 12, '#2f5d1d') + T(310, 66, '…', 12, '#2f5d1d')).replace(/<text/g, '<text class="g5leaf"');
+    s += T(210, 232, '모든 법은 헌법이라는 줄기에서 뻗어 나와요', 13, '#5a3f1e');
+    return svg(420, 240, '<g class="g5tree">' + s + '</g>');
   };
   const scenes = [
     { say: '🦉 <b>바람 고장 마을 회관</b>에 마을 사람들이 모였어요. 부엉이 이장님이 말해요. “오늘은 <b>모두가 행복한 마을</b>을 만들려면 무엇이 필요한지 이야기해 봐요!”',
@@ -1306,9 +1310,9 @@ const Voice = (function () {
     s += '<path d="M60 190 H130 V204 H142 V218 H154 V232 H48 V218 H60 Z" fill="#b9a58a" stroke="#7a6a52" stroke-width="2"/>';
     for (let x = 160; x < 300; x += 20) if (x < 220) s += `<rect x="${x}" y="250" width="16" height="16" rx="2" fill="#f2c200"/>`;
     s += '<rect x="400" y="120" width="150" height="104" rx="14" fill="#4f8ad6"/><rect x="412" y="134" width="30" height="34" fill="#dff0ff"/><rect x="450" y="134" width="30" height="34" fill="#dff0ff"/><rect x="488" y="134" width="30" height="34" fill="#dff0ff"/>';
-    s += '<rect x="414" y="176" width="34" height="48" fill="#2f5d94"/><rect x="408" y="206" width="46" height="8" fill="#555"/><rect x="408" y="218" width="46" height="8" fill="#555"/>' + T(475, 214, '🚌 버스', 14, '#fff', 900);
+    s += '<rect x="414" y="176" width="34" height="48" fill="#2f5d94"/><rect x="408" y="206" width="46" height="8" fill="#555"/><rect x="408" y="218" width="46" height="8" fill="#555"/>' + T(475, 214, '🚌 버스', 14, '#fff', 900).replace('<text', '<text class="g5bus"');
     s += T(30, 270, '🧑‍🦽', 30) + T(250, 222, '🧑‍🦯', 30) + T(370, 222, '👵', 28);
-    return s;
+    return '<g class="g5town">' + s + '</g>';
   }
   const SPOTS = [
     { key: 'stairs', x: 100, y: 212, r: 34, who: '🧑‍🦽 휠체어를 탄 이웃', want: '<b>도서관</b>에 들어가지 못해요', fix: '경사로' },

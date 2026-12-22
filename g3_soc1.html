@@ -731,6 +731,8 @@ const Voice = (function () {
   const eun = w => jo(w, '은', '는'), iga = w => jo(w, '이', '가'), eul = w => jo(w, '을', '를');
   const euro = w => { const s = String(w).replace(/<[^>]*>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 && c % 28 !== 8 ? '으로' : '로'); };
   const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}" style="max-width:100%;height:auto">${s}</svg>`;
+  // 휴대폰(420px 이하): 그림이 줄어도 그림 속 글자가 작아지지 않게 그릴 때 글자 크기·배치를 고른다
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
   // 끌기: box 안 svg 좌표로 down/move/up 을 알려 준다
   function dragSvg(box, W, H, h) {
     box.style.touchAction = 'none';
@@ -862,7 +864,7 @@ const Voice = (function () {
   };
   // o: { labels, blank, hide:[], op(건물 투명도), hl: 강조할 곳 }
   function town(o = {}) {
-    const hide = o.hide || [], op = o.op == null ? 1 : o.op;
+    const hide = o.hide || [], op = o.op == null ? 1 : o.op, ph = isPhone();
     let s = `<rect width="${TW}" height="${TH}" fill="#e9f0d8"/>`;
     const pts = []; for (let x = 0; x <= TW; x += 20) pts.push([x, rvTop(x)]);
     s += `<path d="M${pts.map(p => p.map(f1).join(' ')).join(' L')} L${pts.slice().reverse().map(p => f1(p[0]) + ' ' + f1(p[1] + 38)).join(' L')} Z" fill="#7cc4ec" stroke="#5aa7d3" stroke-width="2"/>`;
@@ -874,10 +876,11 @@ const Voice = (function () {
       s += `<g opacity="${op}">` + ['park', 'lib', 'school', 'home', 'hosp', 'market', 'post', 'apt', 'farm'].filter(k => !hide.includes(k)).map(k => BLD[k]()).join('') + '</g>';
       if (o.labels) s += `<g opacity="${op}">` + ['mt', 'park', 'lib', 'school', 'home', 'hosp', 'market', 'post', 'apt', 'farm'].filter(k => !hide.includes(k)).map(k => {
         const [x, y] = k === 'school' ? [313, 80] : ctr(k);
-        return `<text x="${x}" y="${y + 2}" text-anchor="middle" font-size="20">${P[k].e}</text>` + lbl(x, y + 18, P[k].n);
+        return `<text x="${x}" y="${y + 2}" text-anchor="middle" font-size="20">${P[k].e}</text>` + lbl(x, y + 18, P[k].n, ph ? 16 : 13);
       }).join('') + '</g>';
     }
-    if (o.labels) s += lbl(460, 145, '큰길', 12) + lbl(259, 10, '작은길', 12) + lbl(470, 276, '강', 14) + lbl(259, 312, '다리', 12);
+    if (o.labels) s += ph ? lbl(460, 147, '큰길', 15) + lbl(259, 14, '작은길', 15) + lbl(470, 278, '강', 17) + lbl(259, 313, '다리', 15)
+      : lbl(460, 145, '큰길', 12) + lbl(259, 10, '작은길', 12) + lbl(470, 276, '강', 14) + lbl(259, 312, '다리', 12);
     if (o.hl) { const k = o.hl; if (P[k].r) { const r = P[k].r; s += `<rect x="${r[0] - 4}" y="${r[1] - 4}" width="${r[2] + 8}" height="${r[3] + 8}" rx="8" fill="none" stroke="#e8463a" stroke-width="4" stroke-dasharray="8 5"/>`; } }
     return s;
   }
@@ -891,7 +894,7 @@ const Voice = (function () {
   ];
   const MPK = k => MP.find(m => m.k === k);
   const FRIEND = [{ k: 'pool', x: 200, y: 110, big: 1 }, { k: 'school', x: 90, y: 200 }, { k: 'market', x: 300, y: 220 }, { k: 'ice', x: 310, y: 70 }, { k: 'mt', x: 80, y: 70 }];
-  const mapItem = (m, x, y, big) => `<text x="${f1(x)}" y="${f1(y + (big ? 18 : 10))}" text-anchor="middle" font-size="${big ? 56 : 30}">${m.e}</text>` + lbl(x, y + (big ? 44 : 30), m.n.length > 5 ? m.n.replace(' 가게', '') : m.n, big ? 15 : 12);
+  const mapItem = (m, x, y, big) => `<text x="${f1(x)}" y="${f1(y + (big ? 18 : 10))}" text-anchor="middle" font-size="${big ? 56 : 30}">${m.e}</text>` + lbl(x, y + (big ? 44 : 30), m.n.length > 5 ? m.n.replace(' 가게', '') : m.n, isPhone() ? (big ? 17 : 14) : big ? 15 : 12);
   function friendSvg(w) {
     let s = '<rect x="4" y="4" width="372" height="282" rx="10" fill="#fffdf6" stroke="#c9b48f" stroke-width="3"/>' + lbl(190, 26, '🐻 곰 친구의 마음 지도', 15) +
       '<path d="M90 200 Q150 150 200 120 M200 120 Q260 150 300 220 M200 120 Q260 90 310 70 M200 120 Q130 90 80 70" fill="none" stroke="#c9b48f" stroke-width="3" stroke-dasharray="6 6"/>';
@@ -901,21 +904,25 @@ const Voice = (function () {
 
   // ===== 활동 1: 내 마음 지도 그리기 =====
   function playMind(el, update) {
-    const W = 560, H = 380, PX = 14, PY = 14, PW = 380, PH = 352;
-    el.innerHTML = STYLE + `<p class="tip">오른쪽 장소 카드를 끌어 종이 위에 놓아요. 놓은 장소를 톡 누르면 <b>크게</b>, 또 누르면 작게 바뀌어요. 종이 밖으로 끌어내면 지워져요.</p>` +
+    // 휴대폰: 장소 카드를 종이 아래 두 줄(다섯 칸씩)로 옮겨 그림을 좁고 크게 그린다
+    const ph = isPhone(), W = ph ? 400 : 560, H = ph ? 540 : 380, PX = 14, PY = 14, PW = ph ? 372 : 380, PH = 352, CW = ph ? 74 : 72, CH = ph ? 76 : 64;
+    el.innerHTML = STYLE + `<p class="tip">${ph ? '아래' : '오른쪽'} 장소 카드를 끌어 종이 위에 놓아요. 놓은 장소를 톡 누르면 <b>크게</b>, 또 누르면 작게 바뀌어요. 종이 밖으로 끌어내면 지워져요.</p>` +
       `<div class="mg-row"><div id="mm" class="drag"></div></div><div class="center"><button class="ghost" id="fr" style="min-height:48px">🐻 곰 친구의 마음 지도와 견주어 보기</button></div><div id="cmp"></div>`;
     const fx = cheer(el), mm = $('#mm', el), cmp = $('#cmp', el);
     const on = [];   // { k, x, y, big }
     let drag = null, shown = false;
     const S = { placed: 0, big: 0, common: false };
-    const cell = i => [404 + (i % 2) * 76, 14 + Math.floor(i / 2) * 70];
+    const cell = i => ph ? [8 + (i % 5) * 78, 378 + Math.floor(i / 5) * 82] : [404 + (i % 2) * 76, 14 + Math.floor(i / 2) * 70];
+    const cardName = (m, x, y) => !ph ? `<text x="${x + 36}" y="${y + 56}" text-anchor="middle" font-size="${m.n.length > 4 ? 10 : 12}" font-weight="800" fill="#665">${m.n}</text>`
+      : m.n.length > 4 ? m.n.split(' ').map((t, j) => `<text x="${x + 37}" y="${y + 54 + j * 15}" text-anchor="middle" font-size="13" font-weight="800" fill="#665">${t}</text>`).join('')
+      : `<text x="${x + 37}" y="${y + 62}" text-anchor="middle" font-size="14" font-weight="800" fill="#665">${m.n}</text>`;
     const draw = () => {
       let s = `<rect x="${PX}" y="${PY}" width="${PW}" height="${PH}" rx="12" fill="#fffdf6" stroke="#c9b48f" stroke-width="3"/>` + lbl(PX + PW / 2, PY + 26, '🖍️ 나의 마음 지도', 15);
       on.forEach(o => { if (!drag || drag.o !== o) s += mapItem(MPK(o.k), o.x, o.y, o.big); });
       MP.forEach((m, i) => {
         const [x, y] = cell(i), used = on.some(o => o.k === m.k);
-        s += `<g opacity="${used ? .3 : 1}"><rect x="${x}" y="${y}" width="72" height="64" rx="12" fill="#fff" stroke="#e0d3bd" stroke-width="2.5"/><text x="${x + 36}" y="${y + 34}" text-anchor="middle" font-size="27">${m.e}</text>` +
-          `<text x="${x + 36}" y="${y + 56}" text-anchor="middle" font-size="${m.n.length > 4 ? 10 : 12}" font-weight="800" fill="#665">${m.n}</text></g>`;
+        s += `<g opacity="${used ? .3 : 1}"><rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="12" fill="#fff" stroke="#e0d3bd" stroke-width="2.5"/><text x="${x + CW / 2}" y="${y + (ph ? 32 : 34)}" text-anchor="middle" font-size="27">${m.e}</text>` +
+          cardName(m, x, y) + '</g>';
       });
       if (drag) s += mapItem(MPK(drag.o.k), drag.o.x, drag.o.y, drag.o.big);
       mm.innerHTML = svg(W, H, s);
@@ -924,7 +931,7 @@ const Voice = (function () {
     const tell = () => { S.placed = on.length; S.big = on.filter(o => o.big).length; update(Object.assign({}, S)); };
     dragSvg(mm, W, H, {
       down(p) {
-        const i = MP.findIndex((m, j) => { const [x, y] = cell(j); return p[0] >= x && p[0] <= x + 72 && p[1] >= y && p[1] <= y + 64; });
+        const i = MP.findIndex((m, j) => { const [x, y] = cell(j); return p[0] >= x && p[0] <= x + CW && p[1] >= y && p[1] <= y + CH; });
         if (i >= 0) { if (on.some(o => o.k === MP[i].k)) { fx.innerHTML = '그 장소는 벌써 종이에 있어요.'; return false; } drag = { o: { k: MP[i].k, x: p[0], y: p[1], big: 0 }, nw: 1, p0: p, moved: 0 }; return; }
         let best = null, bd = 40;
         on.forEach(o => { const d = Math.hypot(o.x - p[0], o.y - p[1] - (o.big ? 6 : 2)); if (d < bd) { bd = d; best = o; } });
@@ -981,7 +988,7 @@ const Voice = (function () {
         `<rect x="0" y="0" width="520" height="340" rx="14" fill="none" stroke="#a8661f" stroke-width="3"/>` +
         `<rect x="530" y="0" width="66" height="340" rx="14" fill="url(#skg)"/><rect x="530" y="318" width="66" height="22" rx="6" fill="#9fcf7d"/>` +
         `<path d="M563 30 V306" stroke="#8fb4cc" stroke-width="4" stroke-dasharray="6 6"/>` +
-        `<text x="563" y="16" text-anchor="middle" font-size="12" font-weight="800" fill="#4a6a80">높이</text>` +
+        `<text x="563" y="${isPhone() ? 13 : 16}" text-anchor="middle" font-size="${isPhone() ? 16 : 12}" font-weight="800" fill="#4a6a80">높이</text>` +
         `<circle cx="563" cy="${f1(by)}" r="24" fill="#fff" stroke="#a8661f" stroke-width="4"/>${BIRD(563, by + 10, .85)}`;
       sk.innerHTML = svg(W, H, g);
       const v = visible();
@@ -1061,9 +1068,9 @@ const Voice = (function () {
     { k: 'hosp', t: '🏥 병원은 우리 집 바로 오른쪽에 있어요.' }, { k: 'market', t: '🏪 시장은 다리를 건너 올라오면 바로 오른쪽에 있어요.' },
     { k: 'post', t: '📮 우체국은 큰길과 강 사이, 가장 오른쪽 끝에 있어요.' }
   ];
-  const homeMark = () => `<rect x="36" y="186" width="58" height="46" rx="3" fill="#e58a5c" stroke="#9a5534" stroke-width="2"/><text x="65" y="210" text-anchor="middle" font-size="20">🏠</text>` + lbl(65, 228, '우리 집');
+  const homeMark = () => `<rect x="36" y="186" width="58" height="46" rx="3" fill="#e58a5c" stroke="#9a5534" stroke-width="2"/><text x="65" y="210" text-anchor="middle" font-size="20">🏠</text>` + lbl(65, 228, '우리 집', isPhone() ? 16 : 13);
   const spotG = (k, n, st) => { const [x, y] = SPOT[k]; return `<rect x="${x - SPW / 2}" y="${y - SPH / 2}" width="${SPW}" height="${SPH}" rx="8" fill="${st === 'sel' ? '#ffe7a8' : '#ffffffcc'}" stroke="${st === 'sel' ? '#e8463a' : '#a8661f'}" stroke-width="${st === 'sel' ? 4 : 2.5}" stroke-dasharray="7 5"/>` + (n ? `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="19" font-weight="800" fill="#a8661f">${n}</text>` : ''); };
-  const placedG = k => { const [x, y] = SPOT[k]; return `<rect x="${x - SPW / 2}" y="${y - SPH / 2}" width="${SPW}" height="${SPH}" rx="8" fill="#fff" stroke="#6a9a5a" stroke-width="3"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="20">${P[k].e}</text>` + lbl(x, y + 20, P[k].n, 12); };
+  const placedG = k => { const [x, y] = SPOT[k]; return `<rect x="${x - SPW / 2}" y="${y - SPH / 2}" width="${SPW}" height="${SPH}" rx="8" fill="#fff" stroke="#6a9a5a" stroke-width="3"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="20">${P[k].e}</text>` + lbl(x, y + 20, P[k].n, isPhone() ? 15 : 12); };
   function playBlank(el, update) {
     const W = TW, H = 420;
     el.innerHTML = STYLE + `<p class="tip">단서를 읽고, 아래 장소 카드를 끌어 백지도의 빈칸에 놓아요.</p><div class="clues" id="cl">${ACL.map(c => `<div data-k="${c.k}">${c.t}</div>`).join('')}</div>` +
@@ -1081,9 +1088,9 @@ const Voice = (function () {
       keys.forEach((k, i) => {
         if (placed.has(k) || (drag && drag.k === k)) return;
         const [x, y] = chip(i);
-        s += `<rect x="${x}" y="${y}" width="92" height="58" rx="12" fill="#fff" stroke="#a8661f" stroke-width="2.5"/><text x="${x + 46}" y="${y + 28}" text-anchor="middle" font-size="22">${P[k].e}</text><text x="${x + 46}" y="${y + 50}" text-anchor="middle" font-size="13" font-weight="800" fill="#665">${P[k].n}</text>`;
+        s += `<rect x="${x}" y="${y}" width="92" height="58" rx="12" fill="#fff" stroke="#a8661f" stroke-width="2.5"/><text x="${x + 46}" y="${y + 28}" text-anchor="middle" font-size="22">${P[k].e}</text><text x="${x + 46}" y="${y + 50}" text-anchor="middle" font-size="${isPhone() ? 15 : 13}" font-weight="800" fill="#665">${P[k].n}</text>`;
       });
-      if (drag) s += `<g transform="translate(${f1(drag.x)} ${f1(drag.y)})"><rect x="-40" y="-26" width="80" height="52" rx="12" fill="#fff" stroke="#e8463a" stroke-width="3"/><text x="0" y="2" text-anchor="middle" font-size="22">${P[drag.k].e}</text><text x="0" y="20" text-anchor="middle" font-size="12" font-weight="800" fill="#665">${P[drag.k].n}</text></g>`;
+      if (drag) s += `<g transform="translate(${f1(drag.x)} ${f1(drag.y)})"><rect x="-40" y="-26" width="80" height="52" rx="12" fill="#fff" stroke="#e8463a" stroke-width="3"/><text x="0" y="2" text-anchor="middle" font-size="22">${P[drag.k].e}</text><text x="0" y="20" text-anchor="middle" font-size="${isPhone() ? 14 : 12}" font-weight="800" fill="#665">${P[drag.k].n}</text></g>`;
       bm.innerHTML = svg(W, H, s);
     };
     dragSvg(bm, W, H, {
@@ -1182,7 +1189,7 @@ const Voice = (function () {
       },
       check: { q: '마음 지도에는 무엇을 그릴까요?', a: ['내가 떠올린 고장의 장소', '고장의 모든 건물을 하나도 빠짐없이', '가 본 적 없는 먼 나라'], hint: '“마음” 지도예요. 누구의 머릿속에서 나온 지도일까요?' } },
     { say: '곰 친구 🐻도 같은 고장에 살아요. 곰 친구도 마음 지도를 그렸대요. 내 지도와 똑같을까요? 직접 그려 보고 견주어 봐요.',
-      vis: `<div class="mg-row">${svg(440, 290, mindSvg(4), 300)}${friendSvg(270)}</div>` },
+      vis: `<div class="mg-row">${svg(440, 290, mindSvg(4), isPhone() ? 340 : 300)}${friendSvg(isPhone() ? 340 : 270)}</div>` },
     { say: '땅에서 보면 건물의 <b>앞모습</b>이 보여요. 하늘에서 <b>내려다보면</b> 건물의 <b>지붕</b>이 보여요. 높은 아파트에 가려진 곳도 하늘에서는 다 보여요.',
       init: async el => {
         const b = box(el);

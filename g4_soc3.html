@@ -733,7 +733,12 @@ const Voice = (function () {
   const jo = (w, a, b) => { const s = String(w).replace(/<[^>]+>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
   const eun = w => jo(w, '은', '는'), iga = w => jo(w, '이', '가'), eul = w => jo(w, '을', '를'), wa = w => jo(w, '과', '와');
   const won = n => n + '원';
-  const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}">${s}</svg>`;
+  const svg = (W, H, s, w, c, vb) => `<svg${c ? ` class="${c}"` : ''} viewBox="${vb || `0 0 ${W} ${H}`}" width="${w || W}">${s}</svg>`;
+  // 휴대폰(420px 이하): 넓은 그림이 화면 너비로 줄면 그림 속 글자가 8px 대로 작아져서 글자를 키운다. 768·1280 은 그대로
+  const PHONE_CSS = '@media (max-width:420px){.s3a text[font-size="13"],.s3a text[font-size="14"]{font-size:17px}.s3b text[font-size="13"],.s3b text[font-size="15"]{font-size:16px}' +
+    '.s3w text[font-size="13"]{font-size:14px}.s3m text[font-size="13"]{font-size:18px}.s3m text[font-size="14"],.s3m text[font-size="15"]{font-size:19px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
   const t = (x, y, s, o) => `<text x="${x}" y="${y}" text-anchor="${(o && o.a) || 'middle'}" font-size="${(o && o.f) || 15}" font-weight="${(o && o.w) || 800}" fill="${(o && o.c) || '#555'}">${s}</text>`;
   const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#fbf4e6'}"/>`;
   const KSTYLE = '<style>' +
@@ -1162,7 +1167,7 @@ const Voice = (function () {
         let tot = 0;
         WISH.forEach(([g, p], i) => { if (k * 7 > i) { tot += p; const x = 160 + (i % 3) * 120, y = 60 + Math.floor(i / 3) * 80; s += `<text x="${x}" y="${y}" text-anchor="middle" font-size="34">${gemo(g)}</text>` + t(x, y + 22, `${gname(g)} ${won(p)}`, { f: 13 }); } });
         s += t(280, 212, `갖고 싶은 것을 모두 더하면 ${won(tot)}`, { f: 17, c: tot > WALLET ? '#c0392b' : '#555' });
-        b.innerHTML = svg(520, 230, s);
+        b.innerHTML = isPhone() ? svg(520, 230, s, 0, 's3w', '20 0 460 230') : svg(520, 230, s);   // 휴대폰: 빈 오른쪽 끝을 잘라 그림을 키운다
       }); } },
     { say: '모자란 것은 돈만이 아니에요. 큰 강이 흐르는 마을에서는 물을 쉽게 길어요. 하지만 비가 아주 적은 <b>사막</b>에서는 물 한 병이 아주 <b>귀해요</b>.',
       check: { q: '물이 더 귀한 곳은 어디일까요?', a: ['비가 아주 적은 사막', '큰 강이 흐르는 마을'], hint: '물을 구하기 어려운 곳은 어디일까요?' },
@@ -1185,21 +1190,21 @@ const Voice = (function () {
         s += `<g opacity="${a}">` + big(90, 80, '🧑‍🌾', '농부') + `<text x="90" y="${170 - 30 * a}" text-anchor="middle" font-size="${20 + 14 * a}">🥬</text>` + t(90, 196, '길러요', { f: 14, c: '#a8661f' }) + '</g>';
         s += `<g opacity="${c}">` + big(270, 80, '💇', '미용사와 손님') + `<text x="${250 + 40 * c}" y="150" text-anchor="middle" font-size="28">✂️</text>` + t(270, 196, '잘라 줘요', { f: 14, c: '#a8661f' }) + '</g>';
         s += `<g opacity="${d}">` + big(450, 80, '🙂', '나') + `<text x="${410 + 30 * d}" y="150" text-anchor="middle" font-size="26">🪙</text><text x="${490 - 30 * d}" y="150" text-anchor="middle" font-size="28">🥬</text>` + t(450, 196, '사요', { f: 14, c: '#a8661f' }) + '</g>';
-        b.innerHTML = svg(540, 210, s);
+        b.innerHTML = svg(540, 210, s, 0, 's3a');
       }); } },
     { say: '필요한 물건을 만들거나 도움을 주는 사람이 있고, 그것을 돈을 내고 쓰거나 도움을 받는 사람이 있어요. 미용사도 일을 마치면 장터에서 배추를 사요.',
       check: { q: '미용사가 일을 마치고 장터에서 배추를 사요. 이때 미용사는?', a: ['돈을 내고 사서 써요', '배추를 길러 내요'], hint: '미용사가 지금 하는 일은 기르는 것일까요, 사는 것일까요?' },
-      vis: svg(460, 170, bg(460, 170) + big(90, 70, '💇', '일할 때') + t(90, 128, '도움을 줘요', { f: 15, c: '#a8661f' }) + t(230, 80, '➡️', { f: 30 }) + big(370, 70, '🛒', '일을 마치면') + t(370, 128, '배추를 사요', { f: 15, c: '#a8661f' }), 420) },
+      vis: svg(460, 170, bg(460, 170) + big(90, 70, '💇', '일할 때') + t(90, 128, '도움을 줘요', { f: 15, c: '#a8661f' }) + t(230, 80, '➡️', { f: 30 }) + big(370, 70, '🛒', '일을 마치면') + t(370, 128, '배추를 사요', { f: 15, c: '#a8661f' }), 420, 's3b') },
     { say: '바람 고장에는 세 마을이 있어요. <b>바닷가 마을</b>은 물고기를 잘 잡고, <b>산골 마을</b>은 숲이 많아 버섯과 나무가 많이 나요. <b>들 마을</b>은 넓은 논에서 쌀을 많이 길러요.',
       check: { q: '넓은 논에서 쌀을 많이 기르는 마을은?', a: ['들 마을', '바닷가 마을', '산골 마을'], hint: '논이 넓게 펼쳐진 곳을 찾아요.' },
-      vis: svg(520, 300, mapSvg(), 480) },
+      vis: svg(520, 300, mapSvg(), 480, 's3m') },
     { say: '바닷가 마을에는 논이 적어 쌀을 많이 기르기 어려워요. 그래서 마을끼리 잘 만드는 것을 서로 <b>주고받아요</b>. 큰 도시는 공장에서 만든 물건이나 큰 병원 같은 도움을 나누기도 해요.',
       init: el => { const b = stage(el); loop(el, 3000, k => {
         let s = mapSvg();
         const mv = (a, c, e) => { const x = P[a][0] + (P[c][0] - P[a][0]) * k, y = P[a][1] + (P[c][1] - P[a][1]) * k; return `<text x="${x.toFixed(1)}" y="${(y + 8).toFixed(1)}" text-anchor="middle" font-size="22">${e}</text>`; };
         s += mv('sea', 'field', '🐟') + mv('field', 'sea', '🍚') + mv('mtn', 'field', '🍄') + mv('field', 'mtn', '🍚') + mv('sea', 'mtn', '🐟') + mv('mtn', 'sea', '🪵');
         s += `<rect x="410" y="232" width="100" height="58" rx="10" fill="#fff" stroke="#a8661f" stroke-width="2"/><text x="460" y="262" text-anchor="middle" font-size="22">🏙️🏥</text>` + t(460, 282, '큰 도시', { f: 13 });
-        b.innerHTML = svg(520, 300, s, 480);
+        b.innerHTML = svg(520, 300, s, 480, 's3m');
       }, 600); } }
   ];
 

@@ -1010,6 +1010,9 @@ const Voice = (function () {
   const SEAS = { 동해: [345, 190], 서해: [70, 330], 남해: [240, 458] };
   const NEIGH = { 중국: [90, 60], 일본: [330, 494], 러시아: [385, 22] };
   let UID = 0;
+  // 휴대폰: 그림이 화면 너비로 줄어도 섬 이름·영역 이름·땅 모양 이름이 11px 아래로 작아지지 않게 글자만 키운다 (768·1280 은 그대로)
+  const PHONE_CSS = '@media (max-width:420px){.g5s1-isle text{font-size:16px}.g5s1-zl text{font-size:18px}.g5s1-pl text{font-size:17px}.g5s1-pl text[x="140.0"]{transform:translateX(30px)}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   const ridgeX = y => {
     for (let i = 1; i < RIDGE.length; i++) {
       const [x0, y0] = RIDGE[i - 1], [x1, y1] = RIDGE[i];
@@ -1071,7 +1074,7 @@ const Voice = (function () {
     });
     if (o.seas) Object.keys(SEAS).forEach(k => { s += T(SEAS[k][0], SEAS[k][1], k, 20, '#2a6f95', 900); });
     if (o.neigh) Object.keys(NEIGH).forEach(k => { s += T(NEIGH[k][0], NEIGH[k][1] + 6, k, 17, '#7a6440', 900); });
-    if (o.isles) s += T(165, 504, '제주도', 12, '#3d6d2c') + T(332, 272, '울릉도', 11, '#3d6d2c') + T(372, 316, '독도', 12, '#c0392b', 900);
+    if (o.isles) s += '<g class="g5s1-isle">' + T(165, 504, '제주도', 12, '#3d6d2c') + T(332, 272, '울릉도', 11, '#3d6d2c') + T(372, 316, '독도', 12, '#c0392b', 900) + '</g>';
     if (o.extra) s += o.extra;
     return s;
   }
@@ -1116,9 +1119,9 @@ const Voice = (function () {
     s += `<line x1="${LIM}" y1="10" x2="${LIM}" y2="${ZH - 10}" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 6"/>`;
     s += `<rect x="${COAST}" y="${SEA_Y}" width="${ZW - COAST}" height="${ZH - SEA_Y}" fill="#a9d4f0"/><rect x="${COAST}" y="${SEA_Y}" width="${LIM - COAST}" height="${ZH - SEA_Y}" fill="#7fbfe6"/>`;
     s += `<path d="M0 ${SEA_Y} L40 150 L80 120 L120 160 L160 130 L${COAST} ${SEA_Y + 2} L${COAST} ${ZH} L0 ${ZH}Z" fill="#9ccf7f" stroke="#6b9d52" stroke-width="2"/>`;
-    s += T(90, 250, '영토 (땅)', 17, '#2f5d1d', 900) + T((COAST + LIM) / 2, 270, '영해 (바다)', 17, '#0d4f7c', 900) + T(480, 270, '영해 밖 바다', 14, '#4c7a99');
+    s += '<g class="g5s1-zl">' + T(90, 250, '영토 (땅)', 17, '#2f5d1d', 900) + T((COAST + LIM) / 2, 270, '영해 (바다)', 17, '#0d4f7c', 900) + T(480, 270, '영해 밖 바다', 14, '#4c7a99');
     s += T(150, 40, '영공 (하늘)', 17, '#2b5c94', 900) + T(482, 40, '영공 밖 하늘', 14, '#6c86a0');
-    s += T(LIM + 4, 196, '영해 끝 줄', 12, '#c0392b');
+    s += T(LIM + 4, 196, '영해 끝 줄', 12, '#c0392b') + '</g>';
     s += `<text x="${f1(ship)}" y="${SEA_Y + 6}" font-size="38" text-anchor="middle">🚢</text>`;
     s += `<text x="${f1(plane[0])}" y="${f1(plane[1] + 12)}" font-size="38" text-anchor="middle">✈️</text>`;
     return svg(ZW, ZH, s);
@@ -1195,21 +1198,24 @@ const Voice = (function () {
     { n: '가을', e: '🍁', t: 2, r: 2, wx: '맑고 선선해요. 단풍이 들어요.', cl: '👔 긴소매', job: '🌾 곡식 거두기', house: 'open' },
     { n: '겨울', e: '❄️', t: 0, r: .6, wx: '춥고 메말라요. 북서쪽에서 차가운 바람이 불어요.', cl: '🧣 두꺼운 외투', job: '🔥 온돌 불 때기', house: 'fire' }
   ];
+  // 휴대폰(420px 이하)에서는 그림을 아래로 늘려 옷·하는 일을 맨 아래 줄에 두고 글자를 키운다 (768·1280 은 그대로)
+  const isPhone = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
   function seasonSvg(i) {
-    const S = SEASON[i];
-    let s = bg(520, 250, ['#eef8e8', '#fff5d6', '#fbeedf', '#eef3fb'][i]);
+    const S = SEASON[i], ph = isPhone(), H = ph ? 300 : 250, fs = ph ? 17 : 13;
+    let s = bg(520, H, ['#eef8e8', '#fff5d6', '#fbeedf', '#eef3fb'][i]);
     // 온도 막대
-    s += `<rect x="30" y="40" width="26" height="160" rx="13" fill="#fff" stroke="#bbb" stroke-width="2"/><rect x="33" y="${f1(197 - 30 - S.t * 34)}" width="20" height="${f1(30 + S.t * 34)}" rx="10" fill="${S.t >= 3 ? '#e8513c' : S.t >= 2 ? '#f0a030' : '#4f8ad6'}"/>` + T(43, 222, '기온', 13, '#666');
+    s += `<rect x="30" y="40" width="26" height="160" rx="13" fill="#fff" stroke="#bbb" stroke-width="2"/><rect x="33" y="${f1(197 - 30 - S.t * 34)}" width="20" height="${f1(30 + S.t * 34)}" rx="10" fill="${S.t >= 3 ? '#e8513c' : S.t >= 2 ? '#f0a030' : '#4f8ad6'}"/>` + T(43, 222, '기온', fs, '#666');
     // 비 막대
-    s += `<rect x="90" y="40" width="40" height="160" rx="6" fill="#fff" stroke="#bbb" stroke-width="2"/><rect x="93" y="${f1(197 - S.r * 26)}" width="34" height="${f1(S.r * 26)}" rx="4" fill="#3d8bd6"/>` + T(110, 222, '비·눈의 양', 13, '#666');
+    s += `<rect x="90" y="40" width="40" height="160" rx="6" fill="#fff" stroke="#bbb" stroke-width="2"/><rect x="93" y="${f1(197 - S.r * 26)}" width="34" height="${f1(S.r * 26)}" rx="4" fill="#3d8bd6"/>` + T(110, 222, '비·눈의 양', fs, '#666');
     // 집
     s += '<path d="M200 130 Q300 70 420 130 L400 136 L220 136Z" fill="#6b4a32"/><rect x="225" y="136" width="170" height="70" fill="#f3e3c4" stroke="#8b6a45" stroke-width="2"/>';
-    if (S.house === 'maru') s += '<rect x="275" y="146" width="70" height="60" fill="#d9b98a"/>' + T(310, 178, '대청마루', 12, '#6b4a32') + '<path d="M250 160 q10 -8 20 0 M350 160 q10 -8 20 0" stroke="#7fb0d8" stroke-width="3" fill="none"/>';
+    if (S.house === 'maru') s += '<rect x="275" y="146" width="70" height="60" fill="#d9b98a"/>' + T(310, 178, '대청마루', ph ? 16 : 12, '#6b4a32') + '<path d="M250 160 q10 -8 20 0 M350 160 q10 -8 20 0" stroke="#7fb0d8" stroke-width="3" fill="none"/>';
     else s += '<rect x="240" y="150" width="40" height="44" fill="#fffaf0" stroke="#8b6a45"/><rect x="340" y="150" width="40" height="44" fill="#fffaf0" stroke="#8b6a45"/>';
     s += '<rect x="225" y="206" width="170" height="14" fill="#b9a58a"/>';
-    if (S.house === 'fire') s += T(220, 222, '🔥', 22) + T(310, 240, '아궁이 불 → 온돌 방바닥이 따뜻', 12, '#a8401c');
-    s += T(462, 70, S.e, 40) + T(462, 120, S.cl, 13, '#555') + T(462, 150, S.job, 13, '#555');
-    return svg(520, 250, s);
+    if (S.house === 'fire') s += T(220, 222, '🔥', 22) + T(310, ph ? 246 : 240, '아궁이 불 → 온돌 방바닥이 따뜻', ph ? 16 : 12, '#a8401c');
+    if (ph) s += T(462, 100, S.e, 48) + T(150, 284, S.cl, fs, '#555') + T(390, 284, S.job, fs, '#555');
+    else s += T(462, 70, S.e, 40) + T(462, 120, S.cl, 13, '#555') + T(462, 150, S.job, 13, '#555');
+    return svg(520, H, s);
   }
   function playSeason(el, update) {
     el.innerHTML = KSTYLE;
@@ -1262,8 +1268,8 @@ const Voice = (function () {
     let s = bg(W, H, '#eef6fb');
     s += `<rect x="0" y="170" width="90" height="60" fill="#8cc6ea"/><rect x="460" y="150" width="60" height="80" fill="#8cc6ea"/>`;
     s += '<path d="M90 172 L150 166 L220 158 L290 140 L350 110 L390 70 L420 60 L440 90 L460 152 L460 230 L90 230Z" fill="#c9a56b" stroke="#8e5a2b" stroke-width="2"/>';
-    s += T(45, 160, '서해', 15, '#2a6f95', 900) + T(490, 140, '동해', 15, '#2a6f95', 900) + T(140, 210, '서쪽: 낮고 넓은 들', 13, '#5a3f1e') + T(400, 210, '동쪽: 높은 산', 13, '#5a3f1e');
-    s += T(50, 28, '⬅ 서쪽', 14, '#666') + T(470, 28, '동쪽 ➡', 14, '#666');
+    s += '<g class="g5s1-pl">' + T(45, 160, '서해', 15, '#2a6f95', 900) + T(490, 140, '동해', 15, '#2a6f95', 900) + T(140, 210, '서쪽: 낮고 넓은 들', 13, '#5a3f1e') + T(400, 210, '동쪽: 높은 산', 13, '#5a3f1e');
+    s += T(50, 28, '⬅ 서쪽', 14, '#666') + T(470, 28, '동쪽 ➡', 14, '#666') + '</g>';
     // 빗물: 산꼭대기 서쪽 비탈을 따라 천천히 서해로, 동쪽 비탈은 짧게 동해로
     const wx = 400 - 330 * k, wy = wx > 350 ? 70 + (400 - wx) * .8 : wx > 220 ? 110 + (350 - wx) * .37 : 158 + (220 - wx) * .1;
     s += T(f1(wx), f1(wy - 4), '💧', 20);

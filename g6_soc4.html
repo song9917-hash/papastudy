@@ -990,6 +990,9 @@ const Voice = (function () {
     '.ea-cards button.sel{border-color:var(--accent);background:var(--soft)}.ea-cards button.done{border-color:#2e9e6a;background:#eef9f1;color:#2e7d32}' +
     '.ea-sit{background:#fff7e8;border:3px solid #f0d9b5;border-radius:16px;padding:10px 14px;font-size:16px;font-weight:800;color:#444;text-align:center;max-width:480px;margin:6px auto}' +
     '</style>';
+  // 휴대폰: 큰 지도(450칸)가 화면 너비로 줄면 ⭐와 나라 이름이 8px 아래로 작아져서, 420px 이하에서만 글자를 키운다
+  const PHONE_CSS = '@media (max-width:420px){.s4m text[font-size="11.0"],.s4m text[font-size="12.0"],.s4m text[font-size="13.0"],.s4m text[font-size="12"]{font-size:16px}.s4m .s4k{font-size:15px}.s4s{font-size:16px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   const row = items => XSTYLE + `<div class="ea-row">${items.map(([e, t]) => `<div><div class="e">${e}</div>${t}</div>`).join('')}</div>`;
   const P = (w, f) => f(w).slice(String(w).length);
   const f1 = v => (+v).toFixed(1);
@@ -1027,11 +1030,11 @@ const Voice = (function () {
     if (o.over) s += o.over;
     Object.entries(NAT).forEach(([k, N]) => {
       const show = o.labels === true || (o.labels && o.labels[k]) || (o.done && o.done[k]) || o.hl === k;
-      if (show) s += `<text x="${f1(mx(N.lab[0]))}" y="${f1(my(N.lab[1]))}" text-anchor="middle" font-size="${f1((k === 'russia' || k === 'china' ? 16 : k === 'korea' ? 12 : 13) * fs)}" font-weight="800" fill="#3a2a10" stroke="#fff" stroke-width="${f1(3 * fs)}" paint-order="stroke" pointer-events="none">${N.n}</text>`;
+      if (show) s += `<text x="${f1(mx(N.lab[0]))}" y="${f1(my(N.lab[1]))}" text-anchor="middle" font-size="${f1((k === 'russia' || k === 'china' ? 16 : k === 'korea' ? 12 : 13) * fs)}" font-weight="800" fill="#3a2a10" stroke="#fff" stroke-width="${f1(3 * fs)}" paint-order="stroke" pointer-events="none"${k === 'korea' ? ' class="s4k"' : ''}>${N.n}</text>`;
     });
-    if (o.star !== false) s += `<text x="${f1(mx(STAR[0]))}" y="${f1(my(STAR[1]) + 4 * fs)}" text-anchor="middle" font-size="${f1(11 * fs)}" pointer-events="none">⭐</text>`;
+    if (o.star !== false) s += `<text x="${f1(mx(STAR[0]))}" y="${f1(my(STAR[1]) + 4 * fs)}" text-anchor="middle" font-size="${f1(11 * fs)}" pointer-events="none"${o.vb ? '' : ' class="s4s"'}>⭐</text>`;
     if (o.top) s += o.top;
-    return `<div class="ea-svg"><svg viewBox="${o.vb || `0 0 ${EW} ${EH}`}" width="${o.w || 440}">${s}</svg></div>`;
+    return `<div class="ea-svg"><svg${o.vb ? '' : ' class="s4m"'} viewBox="${o.vb || `0 0 ${EW} ${EH}`}" width="${o.w || 440}">${s}</svg></div>`;
   }
   const inner = html => html.replace(/^<div class="ea-svg"><svg[^>]*>/, '').replace(/<\/svg><\/div>$/, '');
 

@@ -1023,15 +1023,19 @@ const Voice = (function () {
     let s = '<rect width="420" height="500" rx="16" fill="#cfe9f7"/>' + `<path d="${LAND}" fill="#eef3df" stroke="#7a8a5c" stroke-width="2"/>`;
     MTS.forEach(([x, y]) => { s += `<path d="M${x - 9} ${y + 6} L${x} ${y - 8} L${x + 9} ${y + 6} Z" fill="#b9a27a" stroke="#8a7350" stroke-width="1"/>`; });
     s += line(HAN, 'stroke="#3d8fd1" stroke-width="5" stroke-linecap="round"') + line(YALU, 'stroke="#3d8fd1" stroke-width="4" stroke-linecap="round"');
-    if (o.labels) s += T(226, 300, '한강', 13, '#245f93') + T(150, 92, '압록강', 13, '#245f93');
+    const ls = o.big ? 16 : 13, ss = o.big ? 17 : 15;
+    if (o.labels) s += (o.big ? T(215, 310, '한강', ls, '#245f93') : T(226, 300, '한강', ls, '#245f93')) + T(150, 92, '압록강', ls, '#245f93');
     (o.cands || []).forEach(c => {
       const on = o.sel === c.k, seen = o.seen && o.seen.has(c.k);
       s += `<circle cx="${c.x}" cy="${c.y}" r="16" fill="${on ? '#a8661f' : seen ? '#f6ead6' : '#fff'}" stroke="#a8661f" stroke-width="3"/>` + T(c.x, c.y + 6, c.l, 16, on ? '#fff' : '#a8661f', 900);
     });
     if (o.star) s += T(184, 280, '⭐', 24) + T(132, 282, '한양', 17, '#a8661f', 900);
-    s += T(340, 120, '동해', 15, '#4a7da8') + T(60, 330, '서해', 15, '#4a7da8') + T(250, 476, '남해', 15, '#4a7da8');
+    s += T(340, 120, '동해', ss, '#4a7da8') + T(60, 330, '서해', ss, '#4a7da8') + T(250, 476, '남해', ss, '#4a7da8');
     return s;
   }
+  // 장면의 한양 지도. 휴대폰(420px 이하)에서는 빈 바다 가장자리를 잘라 지도를 크게 그리고 이름 글자를 키운다 (이름 자리는 그대로)
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
+  const starMap = w => isPhone() ? `<svg viewBox="40 15 340 475" width="280">${mapSvg({ star: true, labels: true, big: true })}</svg>` : svg(420, 500, mapSvg({ star: true, labels: true }), w);
 
   // 거북선 그림. st: { cover, spikes, ex(적 배 x), cl: 'deck'|'roof'|'back'|null }
   function shipSvg(st) {
@@ -1247,10 +1251,10 @@ const Voice = (function () {
       check: { q: '『직지』는 무엇으로 찍은 책일까요?', a: ['금속 활자', '통째로 새긴 나무판', '붓으로 베껴 씀'], hint: '장면에서 “글자를 하나씩 … 만들어 두고, 짜 맞춰서 찍는” 것이라고 했어요.' },
       vis: `<div style="display:flex;gap:6px;justify-content:center">${['직', '지'].map(t => `<span style="width:60px;height:60px;border-radius:10px;border:2px solid #8a7a5c;background:linear-gradient(#e2dccd,#b9ae98);font-size:32px;font-weight:900;display:flex;align-items:center;justify-content:center">${t}</span>`).join('')}<span style="font-size:44px;align-self:center">➜ 📖</span></div>` },
     { say: '고려 다음에는 <b>1392년</b>에 <b>이성계</b>가 <b>조선</b>을 세웠어요. 조선은 도읍을 <b>한양</b>으로 옮겼어요. 한양은 지금의 <b>서울</b>이에요.',
-      vis: eraBar(4) + `<div style="text-align:center;margin-top:8px">${svg(420, 500, mapSvg({ star: true, labels: true }), 220)}</div>` },
+      vis: eraBar(4) + `<div style="text-align:center;margin-top:8px">${starMap(220)}</div>` },
     { say: '한양은 나라 <b>가운데</b>에 있고, 큰 강 <b>한강</b>이 흘러 배로 쌀과 물건을 나르기 좋았어요. 둘레를 <b>산</b>이 둘러싸 지키기에도 좋았어요. 임금은 궁궐 <b>경복궁</b>에서 나랏일을 보았어요.',
       check: { q: '한양에 흐르는 큰 강은?', a: ['한강', '낙동강', '압록강'], hint: '지금 서울에 흐르는 강이에요.' },
-      vis: `<div style="text-align:center">${svg(420, 500, mapSvg({ star: true, labels: true }), 240)}</div>` },
+      vis: `<div style="text-align:center">${starMap(240)}</div>` },
     { say: '조선의 넷째 임금 <b>세종 대왕</b>은 백성들이 어려운 한자를 몰라 하고 싶은 말을 글로 쓰지 못하는 것을 안타깝게 여겼어요. 그래서 누구나 쉽게 익힐 글자 <b>훈민정음</b>을 만들었어요.',
       check: { q: '훈민정음을 만든 임금은?', a: ['세종 대왕', '이성계', '왕건'], hint: '조선의 넷째 임금이에요.' },
       vis: '<div style="font-size:46px;text-align:center">👑 📜 ➜ 🧑‍🌾👩‍🌾🧒 ✍️</div>' },

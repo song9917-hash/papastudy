@@ -989,6 +989,8 @@ const Voice = (function () {
 
   // ===== 작은 도구: src/lib/sci.js (머리말의 lib=sci) =====
   const { clamp, f1, wait, loop, svg, dragSvg, KSTYLE, stage, cheer, sortQ, orderQ, bankQ, guess, bg, T, binSort, eun, iga } = window.SciLib;
+  // 휴대폰(420px 이하): 그림이 줄어도 그림 속 글자가 작아지지 않게 그릴 때 글자 크기·지도 테두리를 고른다
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
 
   // ===== 그림 =====
   // 돌: 중심 둘레의 점들. 뗀석기는 울퉁불퉁, 간석기는 매끈한 도끼 모양
@@ -1031,16 +1033,16 @@ const Voice = (function () {
     const S = { chip: false, grind: false, again: false };
     const prog = () => { let d = 0, d0 = 0; B.forEach((p, i) => { d += Math.hypot(p[0] - T0[i][0], p[1] - T0[i][1]); d0 += Math.hypot(B0[i][0] - T0[i][0], B0[i][1] - T0[i][1]); }); return clamp(1 - d / d0, 0, 1); };
     const draw = () => {
-      const g = prog();
+      const g = prog(), ph = isPhone();
       let s = bg(W, H, '#f6f1e6');
-      s += T(140, 24, '🔨 깨뜨리기 (뗀석기)', 15, '#5a3f1e', 900) + T(420, 24, '🪨 갈기 (간석기)', 15, '#5a3f1e', 900);
+      s += T(140, ph ? 28 : 24, '🔨 깨뜨리기 (뗀석기)', ph ? 19 : 15, '#5a3f1e', 900) + T(420, ph ? 28 : 24, '🪨 갈기 (간석기)', ph ? 19 : 15, '#5a3f1e', 900);
       s += `<path d="${polyD(A)}" fill="#a89a86" stroke="#5f5446" stroke-width="3" stroke-linejoin="miter"/>`;
       flakes.forEach(f => { s += `<path d="${polyD(f.p)}" fill="#bdb09c" stroke="#5f5446" stroke-width="1.5" opacity="${f1(f.o)}"/>`; });
-      s += `<rect x="330" y="186" width="180" height="40" rx="10" fill="#7d7468"/>` + T(420, 244, '숫돌', 12, '#5a3f1e');
+      s += `<rect x="330" y="186" width="180" height="40" rx="10" fill="#7d7468"/>` + T(420, ph ? 213 : 211, '숫돌', ph ? 18 : 13, '#fff');
       s += `<path d="${smoothD(B)}" fill="rgb(${Math.round(168 - 25 * g)},${Math.round(154 - 0 * g)},${Math.round(134 + 28 * g)})" stroke="#4d5960" stroke-width="3"/>`;
       if (g > .5) s += `<path d="M${f1(T0[0][0] - 8)} ${f1(T0[0][1] - 16)} Q${f1(T0[0][0] + 2)} ${f1(T0[0][1])} ${f1(T0[0][0] - 8)} ${f1(T0[0][1] + 16)}" stroke="#fff" stroke-width="${f1(3 * g)}" fill="none" opacity="${f1(g)}"/>`;
       s += `<rect x="370" y="234" width="100" height="8" rx="4" fill="#e3dccf"/><rect x="370" y="234" width="${f1(100 * g)}" height="8" rx="4" fill="#a8661f"/>`;
-      s += T(140, 234, `깨뜨린 횟수 ${chips}`, 13, '#5a3f1e');
+      s += T(140, ph ? 238 : 234, `깨뜨린 횟수 ${chips}`, ph ? 19 : 13, '#5a3f1e');
       box.innerHTML = svg(W, H, s);
     };
     const anim = async () => {
@@ -1246,6 +1248,8 @@ const Voice = (function () {
       '<rect width="420" height="520" fill="#e7b9a3"/><path d="M0 292 L208 280 L222 300 L214 520 L0 520Z" fill="#b8d4a3"/><path d="M208 280 L420 262 L420 520 L214 520 L222 300Z" fill="#f2d48a"/></g>';
     s += `<path d="${LAND}" fill="none" stroke="#7a6a52" stroke-width="2"/>`;
     s += T(170, 120, '고구려', 26, '#8a3a1c', 900) + T(178, 360, '백제', 22, '#2f5d1d', 900) + T(252, 330, '신라', 22, '#7a5a10', 900);
+    // 휴대폰: 빈 바다 가장자리를 잘라 지도를 크게 그리고, 아래 글자를 키운다
+    if (isPhone()) return `<svg viewBox="50 15 320 505" width="${w === 150 ? 180 : w || 300}">${s + T(210, 506, '어림으로 그린 삼국의 자리', 18, '#557')}</svg>`;
     s += T(210, 506, '어림으로 그린 삼국의 자리', 14, '#557');
     return svg(420, 520, s, w || 300);
   }

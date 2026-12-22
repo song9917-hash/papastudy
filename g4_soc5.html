@@ -735,6 +735,9 @@ const Voice = (function () {
   const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}">${s}</svg>`;
   const t = (x, y, s, o) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${(o && o.a) || 'middle'}" font-size="${(o && o.f) || 15}" font-weight="${(o && o.w) || 800}" fill="${(o && o.c) || '#555'}">${s}</text>`;
   const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#fbf4e6'}"/>`;
+  // 휴대폰: 그림이 화면 너비로 줄어도 그림 속 이름이 작아지지 않게 글자만 키운다 (768·1280 은 그대로)
+  const PHONE_CSS = '@media (max-width:420px){.g4s5-yd text{font-size:18px}.g4s5-wl text{font-size:17px}.g4s5-gl text{font-size:18px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   const em = (x, y, e, f) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${f || 26}">${e}</text>`;
   const along = (pts, k) => {
     const seg = []; let tot = 0;
@@ -1071,8 +1074,8 @@ const Voice = (function () {
     s += '<path d="M20 120 Q40 70 100 80 Q150 90 140 150 Q120 200 60 190 Q10 170 20 120Z" fill="#a9d39a"/>';
     s += '<path d="M400 110 Q430 60 490 80 Q530 110 510 170 Q480 210 430 190 Q390 160 400 110Z" fill="#c9d99a"/>';
     s += '<path d="M220 160 Q250 140 290 160 Q300 190 260 200 Q220 195 220 160Z" fill="#b6d3a0"/>';
-    s += em(90, 150, '📍', 24) + `<rect x="46" y="160" width="88" height="22" rx="8" fill="#fff"/>` + t(90, 176, '우리나라', { f: 14 });
-    s += em(470, 140, '📍', 24) + `<rect x="426" y="150" width="88" height="22" rx="8" fill="#fff"/>` + t(470, 166, '먼 나라', { f: 14 });
+    s += em(90, 150, '📍', 24) + `<rect x="46" y="160" width="88" height="22" rx="8" fill="#fff"/>` + '<g class="g4s5-wl">' + t(90, 176, '우리나라', { f: 14 }) + '</g>';
+    s += em(470, 140, '📍', 24) + `<rect x="426" y="150" width="88" height="22" rx="8" fill="#fff"/>` + '<g class="g4s5-wl">' + t(470, 166, '먼 나라', { f: 14 }) + '</g>';
     s += `<path d="M${ARC.map(p => p.join(' ')).join(' L')}" fill="none" stroke="#a8661f" stroke-width="2" stroke-dasharray="6 6"/>`;
     if (e) { const p = along(ARC, k); s += em(p[0], p[1] + 10, e, 30); }
     return svg(540, 220, s);
@@ -1179,10 +1182,10 @@ const Voice = (function () {
   // ===== 장면 =====
   const cards = list => KSTYLE + '<div class="gcards">' + list.map(([e, b, s]) => `<div><div class="e">${e}</div><b>${b}</b>${s || ''}</div>`).join('') + '</div>';
   const yard = (x, kids, olds, title) => {
-    let s = `<rect x="${x}" y="30" width="250" height="180" rx="14" fill="#f6f1e4"/>` + t(x + 125, 54, title, { f: 16 });
-    s += `<rect x="${x + 14}" y="66" width="120" height="130" rx="10" fill="#e9f4dc"/>` + t(x + 74, 84, '🏫 운동장', { f: 13 });
+    let s = `<rect x="${x}" y="30" width="250" height="180" rx="14" fill="#f6f1e4"/>` + '<g class="g4s5-yd">' + t(x + 125, 54, title, { f: 16 }) + '</g>';
+    s += `<rect x="${x + 14}" y="66" width="120" height="130" rx="10" fill="#e9f4dc"/>` + '<g class="g4s5-yd">' + t(x + 74, 84, '🏫 운동장', { f: 13 }) + '</g>';
     for (let i = 0; i < kids; i++) s += em(x + 34 + (i % 4) * 26, 112 + Math.floor(i / 4) * 30, '🧒', 20);
-    s += `<rect x="${x + 142}" y="66" width="94" height="130" rx="10" fill="#fbe8d6"/>` + t(x + 189, 84, '🏠 경로당', { f: 13 });
+    s += `<rect x="${x + 142}" y="66" width="94" height="130" rx="10" fill="#fbe8d6"/>` + '<g class="g4s5-yd">' + t(x + 189, 84, '🏠 경로당', { f: 13 }) + '</g>';
     for (let i = 0; i < olds; i++) s += em(x + 162 + (i % 2) * 34, 112 + Math.floor(i / 2) * 30, '👵', 20);
     return s;
   };
@@ -1207,7 +1210,7 @@ const Voice = (function () {
     { say: '무지개 반에는 여러 나라에서 온 가족의 친구들이 함께 공부해요. 인사말, 즐겨 먹는 음식, 명절이 조금씩 달라요. 이렇게 여러 문화가 함께 있는 것을 <b>문화의 다양성</b>이라고 해요.',
       vis: cards([['👋', '안녕하세요', '한국어'], ['👋', 'Hello (헬로)', '영어'], ['👋', '你好 (니하오)', '중국어'], ['👋', 'Xin chào (신짜오)', '베트남어']]) },
     { say: '다른 것은 틀린 것이 아니에요. 잘 알지 못하면서 한쪽으로 치우쳐 생각하면, 친구를 다르게 대하게 될 수 있어요. 다른 점을 궁금해하고 존중해요.',
-      vis: svg(520, 180, bg(520, 180, '#fff') + `<circle cx="150" cy="90" r="46" fill="#ffd2d2" stroke="#555" stroke-width="4"/><circle cx="270" cy="90" r="46" fill="#fff" stroke="#555" stroke-width="4"/><line x1="196" y1="90" x2="224" y2="90" stroke="#555" stroke-width="4"/>` + t(210, 160, '한쪽만 색칠된 안경으로 보면 한쪽만 보여요', { f: 14 }) + em(420, 110, '🤝', 60)),
+      vis: svg(520, 180, bg(520, 180, '#fff') + `<circle cx="150" cy="90" r="46" fill="#ffd2d2" stroke="#555" stroke-width="4"/><circle cx="270" cy="90" r="46" fill="#fff" stroke="#555" stroke-width="4"/><line x1="196" y1="90" x2="224" y2="90" stroke="#555" stroke-width="4"/>` + '<g class="g4s5-gl">' + t(210, 160, '한쪽만 색칠된 안경으로 보면 한쪽만 보여요', { f: 14 }) + '</g>' + em(420, 110, '🤝', 60)),
       check: { q: '다른 문화를 만났을 때 알맞은 마음은 무엇일까요?', a: ['다른 점을 궁금해하는 마음', '나와 다르면 틀렸다는 마음', '모르는 척 피하는 마음'], hint: '친구가 들었을 때 기쁜 마음은 어느 것일까요?' } }
   ];
 

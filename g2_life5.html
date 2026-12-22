@@ -1014,7 +1014,7 @@ const Voice = (function () {
 .c5-sleeve{display:block;margin:0 auto}
 .c5-sleeve rect.st{cursor:pointer}
 .vis:has(> .c5-q){min-height:0;margin:4px 0}
-@media (max-width:420px){.c5-sl{flex-wrap:nowrap;gap:10px}.c5-sl .c5-col:first-child svg{width:110px;height:auto}.c5-strip i,.c5-strip button{width:36px;height:38px;font-size:18px}.c5-half i,.c5-half button{width:36px;height:36px}.c5-paper.sm .c5-half i{width:22px;height:22px}.c5-lad .sl{width:46px;height:46px}}
+@media (max-width:420px){.c5-sl{flex-wrap:nowrap;gap:10px}.c5-sl .c5-col:first-child svg{width:110px;height:auto}.c5-strip i,.c5-strip button{width:36px;height:38px;font-size:18px}.c5-half i,.c5-half button{width:36px;height:36px}.c5-paper.sm .c5-half i{width:22px;height:22px}.c5-lad .sl{width:46px;height:46px}.c5-sleeve text{font-size:20px}}
 </style>`;
   if (typeof document !== 'undefined' && document.head && !document.getElementById('c5-css')) document.head.insertAdjacentHTML('beforeend', ST.replace(/<style>/g, '<style id="c5-css">'));
 
@@ -1037,7 +1037,9 @@ const Voice = (function () {
   const paper = (L, R2, sm) => `<span class="c5-paper${sm ? ' sm' : ''}"><span class="c5-half" style="grid-template-columns:repeat(${L[0].length},auto)">${L.flat().map(k => k < 0 ? '<i></i>' : `<i style="background:${PAL[k][1]};border-color:${PAL[k][1]}"></i>`).join('')}</span><span class="c5-fold"></span><span class="c5-half" style="grid-template-columns:repeat(${L[0].length},auto)">${(R2 || L.map(r => r.map(() => -1))).flat().map(k => k < 0 ? '<i></i>' : `<i style="background:${PAL[k][1]};border-color:${PAL[k][1]}"></i>`).join('')}</span></span>`;
   const sleeve = (cols, o = {}) => {   // 색동 소매: 줄무늬 cols(PAL 번호, -1 은 흰 천)
     const n = cols.length, h = o.tap ? 48 : 26;   // o.tap: 누르는 소매(줄 높이가 손가락만큼)
-    return `<svg class="c5-sleeve" viewBox="0 0 260 ${n * h + 70}" width="${o.w || 220}" role="img" aria-label="한복 소매">` +
+    // 휴대폰: 소매 양옆 빈자리를 잘라 그림을 키우고(줄 속 모양 표시도 함께 커진다), 모양 표시는 CSS 로 조금 더 키운다
+    const ph = typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
+    return `<svg class="c5-sleeve" viewBox="${ph ? '27 0 206' : '0 0 260'} ${n * h + 70}" width="${o.w || 220}" role="img" aria-label="한복 소매">` +
       `<path d="M30 10 L230 10 L230 ${n * h + 30} Q130 ${n * h + 62} 30 ${n * h + 30} Z" fill="#fffaf0" stroke="#8a6a4a" stroke-width="3"/>` +
       cols.map((k, i) => `<rect${o.tap ? ` class="st" data-i="${i}"` : ''} x="32" y="${20 + i * h}" width="196" height="${h}" fill="${k < 0 ? '#fffaf0' : PAL[k][1]}" stroke="${k < 0 ? '#e5ddd0' : 'none'}"/>` +
         (k < 0 ? '' : `<text x="130" y="${20 + i * h + 19}" text-anchor="middle" font-size="16" font-weight="900" fill="${PAL[k][3]}" pointer-events="none">${PAL[k][2]}</text>`)).join('') +

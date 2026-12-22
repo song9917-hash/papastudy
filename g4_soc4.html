@@ -732,7 +732,14 @@ const Voice = (function () {
   const eun = w => jo(w, '은', '는'), iga = w => jo(w, '이', '가'), eul = w => jo(w, '을', '를');
   const f1 = n => Math.round(n * 10) / 10;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const svg = (W, H, s, w) => `<svg viewBox="0 0 ${W} ${H}" width="${w || W}">${s}</svg>`;
+  const svg = (W, H, s, w, c) => `<svg${c ? ` class="${c}"` : ''} viewBox="0 0 ${W} ${H}" width="${w || W}">${s}</svg>`;
+  // 휴대폰: 그림이 화면 너비로 줄어도 그림 속 글자가 10~11px 아래로 작아지지 않게 글자만 키운다 (그림 크기·자리는 그대로, 글 줄 하나는 두 줄로)
+  const PHONE_CSS = '@media (max-width:420px){.s4mv text[font-size="11"],.s4mv text[font-size="12"],.s4mv text[font-size="14"]{font-size:18px}' +
+    '.s4mv text[font-size="13"]{font-size:17px}.s4mv text[font-size="17"]{font-size:19px}.s4ct text[font-size="12"]{font-size:18px}.s4bs text[font-size="13"],.s4bs text[font-size="12"]{font-size:18px}' +
+    '.s4cy text[font-size="13"]{font-size:18px}.s4tr text[font-size="14"]{font-size:18px}.s4mk text[font-size="13"],.s4mk text[font-size="16"]{font-size:18px}' +
+    '.s4mp text[font-size="15"]{font-size:17px}.s4tw text[font-size="16"]{font-size:18px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
   const t = (x, y, s, o) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${(o && o.a) || 'middle'}" font-size="${(o && o.f) || 15}" font-weight="${(o && o.w) || 800}" fill="${(o && o.c) || '#555'}">${s}</text>`;
   const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#fbf4e6'}"/>`;
   const em = (x, y, e, f) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${f || 26}">${e}</text>`;
@@ -933,7 +940,7 @@ const Voice = (function () {
     const g = guess(el, '🐟 고기잡이를 하는 사람은 어느 마을에서 일하기 좋을까요?', ['바다 옆 마을', '산속 마을', '넓은 들 마을']);
     el.insertAdjacentHTML('beforeend', '<div class="vw"><div class="mp"></div></div><div class="sbtn"><button data-a="reset">처음으로</button></div>');
     const fx = cheer(el), mp = $('.mp', el);
-    const W = 560, H = 340, ZX = { mtn: 0, field: 187, sea: 374 }, ZW = 186;
+    const W = 560, H = 340, ZX = { mtn: 0, field: 187, sea: 374 }, ZW = 186, ph = isPhone();
     let tok, drag = null;
     const S = { n: 0, zones: 0, wrongSea: false };
     const reset = () => {
@@ -951,7 +958,9 @@ const Voice = (function () {
       s += `<rect x="4" y="4" width="${W - 8}" height="82" rx="12" fill="#faf6ee" stroke="#e5ddd0" stroke-width="2"/>`;
       tok.forEach(o => {
         s += `<circle cx="${f1(o.x)}" cy="${f1(o.y)}" r="24" fill="#fff8e6" stroke="#a8661f" stroke-width="3"/>` + em(o.x, o.y + 10, o.e, 26);
-        s += `<rect x="${f1(o.x - 44)}" y="${f1(o.y + 26)}" width="88" height="18" rx="6" fill="#fff" opacity=".9"/>` + t(o.x, o.y + 40, o.n, { f: 13, c: '#444' });
+        // 휴대폰: 이름을 키우고(긴 이름은 옆 칸에 닿지 않을 만큼만) 뒤 흰 띠도 넓힌다
+        const lw = ph ? (o.n.length > 6 ? 116 : 92) : 88;
+        s += `<rect x="${f1(o.x - lw / 2)}" y="${f1(o.y + 26)}" width="${lw}" height="${ph ? 22 : 18}" rx="6" fill="#fff" opacity=".9"/>` + t(o.x, o.y + (ph ? 43 : 40), o.n, { f: ph ? (o.n.length > 6 ? 15 : 17) : 13, c: '#444' });
       });
       mp.innerHTML = svg(W, H, s);
     };
@@ -1010,7 +1019,7 @@ const Voice = (function () {
     if (N >= 24) s += em(300, 156, '🚌', 24);
     if (N >= 32) s += `<circle cx="34" cy="232" r="20" fill="#fff"/>` + em(34, 242, '🏥', 26);
     if (N >= 40) s += `<rect x="120" y="137" width="90" height="20" rx="8" fill="#3b6fb6"/>` + t(165, 152, '🚇 지하철', { f: 13, c: '#fff' });
-    return svg(W, H, s);
+    return svg(W, H, s, 0, 's4cy');
   }
   function playCity(el, update) {
     el.innerHTML = KSTYLE + '<p class="tip">둘레가 산과 강이라 땅을 더 넓힐 수 없는 곳이에요. 가족을 더 오게 해 봐요.</p>';
@@ -1052,7 +1061,7 @@ const Voice = (function () {
 
   // ===== 활동 3: 이사 놀이 =====
   function movePic(m, fam) {
-    const W = 560, H = 300;
+    const W = 560, H = 300, ph = isPhone();
     let s = bg(W, H, '#fff');
     s += `<rect x="6" y="6" width="266" height="${H - 12}" rx="14" fill="#f1f7dc"/><rect x="288" y="6" width="266" height="${H - 12}" rx="14" fill="#e6e9f0"/>`;
     s += t(139, 30, '🌾 들빛 마을', { f: 17 }) + t(421, 30, '🏙️ 구름시', { f: 17 });
@@ -1062,15 +1071,15 @@ const Voice = (function () {
     HP.forEach((p, i) => {
       const old = i >= 5, gone = !old && i < m;
       s += house(p[0], p[1], gone ? '#ddd' : '#f4e1c1', gone ? '#aaa' : '#c0563b');
-      s += gone ? t(p[0], p[1] + 16, '빈집', { f: 11, c: '#888' }) : em(p[0], p[1] + 21, old ? '👵' : '👨‍👩‍👧', 18);
+      s += gone ? t(p[0], p[1] + (ph ? 19 : 16), '빈집', { f: 11, c: '#888' }) : em(p[0], p[1] + 21, old ? '👵' : '👨‍👩‍👧', 18);
     });
     const tended = [4, 4, 3, 2, 1, 0][m];
     for (let i = 0; i < 4; i++) {
       const x = 22 + (i % 2) * 120, y = 168 + Math.floor(i / 2) * 50;
-      s += i < tended ? paddy(x, y, 110, 40) : `<rect x="${x}" y="${y}" width="110" height="40" fill="#d8c9a3" stroke="#b9a77c"/>` + em(x + 30, y + 28, '🌿', 18) + em(x + 80, y + 30, '🌿', 16) + t(x + 55, y + 26, '빈 논', { f: 12, c: '#7a6040' });
+      s += i < tended ? paddy(x, y, 110, 40) : `<rect x="${x}" y="${y}" width="110" height="40" fill="#d8c9a3" stroke="#b9a77c"/>` + em(x + (ph ? 13 : 30), y + 28, '🌿', 18) + em(x + (ph ? 97 : 80), y + 30, '🌿', 16) + t(x + 55, y + 26, '빈 논', { f: 12, c: '#7a6040' });
     }
     const kids = (5 - m) * 2;
-    s += `<rect x="22" y="272" width="230" height="20" rx="6" fill="${kids ? '#fff' : '#eee'}" stroke="#c9b48f"/>` + t(137, 287, kids ? `🏫 학교 학생 ${kids}명` : '🏫 학생이 없어 문을 닫았어요', { f: 13, c: kids ? '#555' : '#c0392b' });
+    s += (ph ? `<rect x="10" y="270" width="254" height="23" rx="6"` : `<rect x="22" y="272" width="230" height="20" rx="6"`) + ` fill="${kids ? '#fff' : '#eee'}" stroke="#c9b48f"/>` + t(137, 287, kids ? `🏫 학교 학생 ${kids}명` : '🏫 학생이 없어 문을 닫았어요', { f: 13, c: kids ? '#555' : '#c0392b' });
     // 구름시
     s += bldg(300, 150, 40, 6) + bldg(346, 150, 40, 8, '#c7d2e0') + bldg(392, 150, 40, 5) + bldg(438, 150, 40, 7, '#c7d2e0') + bldg(484, 150, 56, 6);
     if (m >= 3) s += `<rect x="330" y="40" width="182" height="24" rx="8" fill="#fff" stroke="#e2574c" stroke-width="2"/>` + t(421, 57, '🏢 살 집이 모자라요', { f: 13, c: '#c0392b' });
@@ -1081,7 +1090,7 @@ const Voice = (function () {
     s += t(320, 268, '🗑️'.repeat(1 + m), { f: 18, a: 'start' });
     if (m >= 4) s += t(421, 290, '쓰레기가 많이 나와요', { f: 13, c: '#c0392b' });
     if (fam) s += em(fam[0], fam[1], '👨‍👩‍👧', 24);
-    return svg(W, H, s);
+    return svg(W, H, s, 0, 's4mv');
   }
   function playMove(el, update) {
     el.innerHTML = KSTYLE;
@@ -1121,7 +1130,7 @@ const Voice = (function () {
 
   // ===== 활동 4: 출근길 30명 =====
   function busPic(b, k) {
-    const W = 560, H = 210, cars = 30 - b, buses = b ? 1 : 0;
+    const ph = isPhone(), W = 560, H = ph ? 236 : 210, cars = 30 - b, buses = b ? 1 : 0;
     let s = bg(W, H, '#eef6e4') + `<rect x="0" y="96" width="${W}" height="84" fill="#8d8d8d"/><line x1="0" y1="138" x2="${W}" y2="138" stroke="#fff" stroke-dasharray="12 8"/>`;
     // 차 그림(🚗🚌)이 왼쪽을 보고 있어서, 회사를 왼쪽에 두고 차들이 왼쪽으로 가게 그린다
     s += em(30, 80, '🏢', 40) + t(30, 32, '회사', { f: 13 });
@@ -1129,8 +1138,9 @@ const Voice = (function () {
     let x = 90;
     if (buses) { s += em(x + sh, 130, '🚌', 34); x += 46; }
     for (let i = 0; i < cars; i++) s += em(x + Math.floor(i / 2) * 31 + sh, i % 2 ? 172 : 130, '🚗', 24);
-    s += t(280, 204, '자동차 한 대에 한 명, 버스 한 대에 30명까지 탄다고 해 볼게요.', { f: 12, c: '#776', w: 700 });
-    return svg(W, H, s);
+    s += ph ? t(280, 204, '자동차 한 대에 한 명, 버스 한 대에', { f: 12, c: '#776', w: 700 }) + t(280, 226, '30명까지 탄다고 해 볼게요.', { f: 12, c: '#776', w: 700 })
+      : t(280, 204, '자동차 한 대에 한 명, 버스 한 대에 30명까지 탄다고 해 볼게요.', { f: 12, c: '#776', w: 700 });
+    return svg(W, H, s, 0, 's4bs');
   }
   function playBus(el, update) {
     el.innerHTML = KSTYLE + '<p class="tip">구름시 사람 30명이 아침에 회사로 가요. 자동차와 버스, 무엇을 타고 갈지 바꿔 봐요.</p>';
@@ -1260,14 +1270,14 @@ const Voice = (function () {
     for (let x = 6; x < W; x += 16) s += `<rect x="${x}" y="252" width="5" height="18" fill="#6d5230"/>`;
     const p = along(TRACK, k == null ? 0.3 : k);
     s += em(p[0], 262, '🚂', 34);
-    return svg(W, H, s);
+    return svg(W, H, s, 0, 's4mp');
   };
   const twoPic = (a, b, la, lb, ea, eb) => {
     let s = bg(520, 240, '#fff') + zoneArt(a, 8, 36, 248, 196) + zoneArt(b, 264, 36, 248, 196);
     s += t(132, 26, la, { f: 16 }) + t(388, 26, lb, { f: 16 });
     ea.forEach((e, i) => { s += `<circle cx="${50 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + em(50 + i * 80, 206, e, 28); });
     eb.forEach((e, i) => { s += `<circle cx="${306 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + em(306 + i * 80, 206, e, 28); });
-    return svg(520, 240, s);
+    return svg(520, 240, s, 0, 's4tw');
   };
   const cards = list => KSTYLE + '<div class="gcards">' + list.map(([e, b, s]) => `<div><div class="e">${e}</div><b>${b}</b>${s || ''}</div>`).join('') + '</div>';
 
@@ -1280,7 +1290,7 @@ const Voice = (function () {
       vis: twoPic('sea', 'mtn', '🐟 물결 마을', '⛰️ 솔숲 마을', ['🎣', '🦪', '🐚'], ['🪵', '🍄', '🌿']),
       check: { q: '솔숲 마을 사람들이 주로 이용하는 자연은 무엇일까요?', a: ['산과 숲', '넓은 들', '바다'], hint: '솔숲 마을 그림 둘레에 무엇이 있었는지 떠올려 봐요.' } },
     { say: '마지막 역 <b>구름시</b>에 왔어요. 높은 아파트와 건물이 빽빽하고, 버스와 지하철이 바쁘게 다녀요. 이렇게 사람이 많이 모여 사는 큰 고장을 <b>도시</b>라고 해요.',
-      vis: svg(520, 240, bg(520, 240, '#fff') + cityArt(8, 8, 504, 224) + em(120, 226, '🚌', 26) + em(260, 226, '🚗', 22) + em(330, 226, '🚕', 22) + `<rect x="380" y="200" width="110" height="20" rx="6" fill="#3b6fb6"/>` + t(435, 215, '🚇 지하철역', { f: 12, c: '#fff' })),
+      vis: svg(520, 240, bg(520, 240, '#fff') + cityArt(8, 8, 504, 224) + em(120, 226, '🚌', 26) + em(260, 226, '🚗', 22) + em(330, 226, '🚕', 22) + `<rect x="380" y="200" width="110" height="20" rx="6" fill="#3b6fb6"/>` + t(435, 215, '🚇 지하철역', { f: 12, c: '#fff' }), 0, 's4ct'),
       check: { q: '구름시에서 많이 볼 수 있는 것은 무엇일까요?', a: ['높은 건물과 지하철', '넓은 논과 비닐하우스', '갯벌과 고깃배'], hint: '사람이 많이 모여 사는 곳의 그림을 다시 떠올려 봐요.' } },
     { say: '도시에는 회사, 공장, 큰 병원, 백화점, 공연장이 많아요. 그래서 사람들이 <b>여러 가지 일</b>을 하고, 일자리를 찾아 사람들이 더 모여들어요.',
       vis: cards([['🏢', '회사'], ['🏭', '공장'], ['🏥', '큰 병원'], ['🏬', '백화점'], ['🎭', '공연장'], ['🚇', '지하철']]) },
@@ -1299,11 +1309,11 @@ const Voice = (function () {
         const go = k < 0.5, u = go ? k * 2 : (k - 0.5) * 2, x = go ? 190 + u * 150 : 340 - u * 150;
         s += em(x, 150, '🚂', 32) + em(x, 112, go ? '🥬🍚🐟' : '📺🩺🎭', 22);
         s += t(270, 190, go ? '촌락 → 도시' : '도시 → 촌락', { f: 14, c: '#a8661f' });
-        b.innerHTML = svg(540, 200, s);
+        b.innerHTML = svg(540, 200, s, 0, 's4tr');
       }, 400); } },
     { say: '주말에는 구름시 광장에 <b>직거래 장터</b>가 열려요. 농부가 기른 사과를 가게를 거치지 않고 바로 팔아요. 도시 아이들은 들빛 마을에 가서 모내기를 해 봐요.',
       vis: svg(520, 220, bg(520, 220, '#fff') + `<rect x="20" y="40" width="230" height="160" rx="14" fill="#fdf3e1"/>` + t(135, 66, '🍎 직거래 장터', { f: 16 }) + em(80, 140, '🧑‍🌾', 40) + em(135, 140, '🍎', 30) + em(190, 140, '🙋', 40) + t(135, 186, '농부 → 도시 사람', { f: 13 })
-        + `<rect x="270" y="40" width="230" height="160" rx="14" fill="#eef7dc"/>` + t(385, 66, '🌾 모내기 체험', { f: 16 }) + paddy(300, 110, 170, 50) + em(340, 132, '🧒', 30) + em(420, 132, '👧', 30) + t(385, 186, '도시 아이 → 촌락', { f: 13 })),
+        + `<rect x="270" y="40" width="230" height="160" rx="14" fill="#eef7dc"/>` + t(385, 66, '🌾 모내기 체험', { f: 16 }) + paddy(300, 110, 170, 50) + em(340, 132, '🧒', 30) + em(420, 132, '👧', 30) + t(385, 186, '도시 아이 → 촌락', { f: 13 }), 0, 's4mk'),
       check: { q: '직거래 장터에서는 누가 사과를 팔까요?', a: ['사과를 기른 농부', '도시의 큰 백화점', '기차의 곰 기관사'], hint: '가게를 거치지 않고 바로 팔아요.' } }
   ];
 

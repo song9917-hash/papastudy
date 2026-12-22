@@ -706,6 +706,186 @@ const Voice = (function () {
   return api;
 })();
 
+// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+//   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
+//   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
+//   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
+//   - 자리가 모자라면 두 줄로 나누고, 그래도 안 되면 조금 덜 키운다(원래보다 작아지지는 않는다).
+//   - 자리가 뜻인 글자: 숫자(눈금, 온도, '12 cm', '30%')는 저절로 3px 안에서만 옮긴다. 지도·그래프의 이름처럼 자리가 뜻인 글자는
+//     그 글자나 바깥 <g> 에 data-pt-move="3" 을 적는다(옮겨도 되는 거리 px. 0 이면 크기만 바뀐다). 자리가 모자라면 옮기는 대신 덜 키운다.
+//     반대로 숫자라도 옮겨도 되면 data-pt-move="20" 처럼 크게 적는다.
+//   - data-pt="off" 를 단 글자나 그 바깥 요소는 건드리지 않는다. data-pt="10" 처럼 숫자를 적으면 그 크기(px)를 목표로 한다.
+//   단원이 휴대폰에서만 자리를 손볼 때: PhoneText.on() 은 휴대폰인지, PhoneText.mv(dx, dy, 글) 은 휴대폰에서만 (viewBox 단위로) 옮긴 글을 준다.
+//     PhoneText.on() 으로 고른 그림은 그릴 때의 너비를 따른다. 화면을 돌리면 글자 크기는 저절로 바뀌지만 그 그림은 다시 그릴 때 바뀐다.
+//   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
+(function () {
+  if (typeof window === 'undefined') return;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
+  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
+  const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
+  const NAMES = ['x', 'y', 'width', 'height'];
+  function keep(el) {
+    if (!was.has(el)) was.set(el, { a: NAMES.map(n => el.getAttribute(n)), fs: el.style.fontSize, txt: null });
+    return was.get(el);
+  }
+  function seal(el) { const w = was.get(el); if (w) { w.now = NAMES.map(n => el.getAttribute(n)); w.fsNow = el.style.fontSize; } }
+  function undo(el) {
+    const w = was.get(el); if (!w || !w.now) return;
+    NAMES.forEach((n, i) => { if (el.getAttribute(n) === w.now[i] && w.a[i] !== w.now[i]) { if (w.a[i] == null) el.removeAttribute(n); else el.setAttribute(n, w.a[i]); } });   // 그사이 단원이 바꾼 값은 그대로 둔다
+    if (el.style.fontSize === w.fsNow) el.style.fontSize = w.fs;
+    if (w.txt != null && el.querySelector('tspan[data-pt-w]')) el.textContent = w.txt;
+    was.delete(el);
+  }
+  const OFF = [];
+  for (const dy of [0, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12, 15, -15]) for (const dx of [0, 3, -3, 6, -6, 10, -10, 15, -15, 22, -22, 30, -30]) OFF.push([dx, dy, Math.hypot(dx * .8, dy)]);
+  OFF.sort((a, b) => a[2] - b[2]);
+
+  function fit(svg) {
+    const R = svg.getBoundingClientRect();
+    if (R.width < 60) return;
+    const all = [];
+    svg.querySelectorAll('text,rect').forEach(undo);
+    svg.querySelectorAll('text').forEach(el => {
+      const s = el.textContent.trim();
+      if (!s) return;
+      const m = el.getScreenCTM(), q = el.getBoundingClientRect();
+      if (!m || !q.width) return;
+      const k = Math.hypot(m.a, m.b), fs = parseFloat(getComputedStyle(el).fontSize), z = fs * k, off = el.closest('[data-pt]'), v = off && off.dataset.pt, mv = el.closest('[data-pt-move]'), max = mv ? +mv.dataset.ptMove : NUM.test(s) ? 3 : 99;
+      const goal = v === 'off' ? 0 : +v || (EMOJI.test(s) ? 9.2 : GOAL), cy = (q.top + q.bottom) / 2, turn = Math.abs(m.b) > .02 * k;
+      all.push({ el, s, k, m, z, fs, cy, turn, goal, max, small: z < goal - .1,
+        o: { l: q.left, r: q.right, t: cy - z * .5, b: cy + z * .5 }, w: q.width, a: { middle: .5, end: 1 }[getComputedStyle(el).textAnchor] || 0 });
+    });
+    const todo = all.filter(t => t.small);
+    if (!todo.length) return;
+    // 이름표 상자: 글자를 담은 작은 rect
+    const boxes = [];
+    svg.querySelectorAll('rect').forEach(el => {
+      const q = el.getBoundingClientRect();
+      if (!q.width || q.width > R.width * .62 || q.height > 74 || el.closest('[data-pt="off"],defs,clipPath,pattern') || el.hasAttribute('transform')) return;
+      const m = el.getScreenCTM(); if (Math.abs(m.b) > .02) return;
+      boxes.push({ el, k: m.a, o: { l: q.left, r: q.right, t: q.top, b: q.bottom }, area: q.width * q.height, T: [] });
+    });
+    boxes.sort((a, b) => a.area - b.area);
+    all.forEach(t => {
+      const b = boxes.find(b => t.o.l >= b.o.l - 2 && t.o.r <= b.o.r + 2 && t.o.t >= b.o.t - 2 && t.o.b <= b.o.b + 2 && t.w > (b.o.r - b.o.l) * .3);
+      if (b) { b.T.push(t); t.box = b; }
+    });
+    const mem = last.get(svg.parentElement) || {}, now = performance.now(), quick = now - mem.at < 120; mem.at = now; last.set(svg.parentElement || svg, mem);   // quick: 움직이거나 끄는 중
+    all.forEach(t => { t.n = t.o; });
+    todo.forEach((t, ti) => {
+      const key = t.s.replace(/[\d.,]+/g, '#') + ti, words = t.s.split(/\s+/), canWrap = !t.turn && words.length > 1 && !t.el.children.length;
+      const rest = all.filter(x => x !== t).map(x => ({ x, base: hit(t.o, x.o) }));
+      const place = (z, dx, dy, wrap) => {
+        let w = t.w * z / t.z, h = z;
+        if (wrap) { w = w * wrap.f; h = z * 2.05; }
+        const ax = t.o.l + t.w * t.a;
+        const n = { l: ax - w * t.a + dx, t: t.cy - h / 2 + dy }; n.r = n.l + w; n.b = n.t + h;
+        // 그림 밖으로 나가면 안으로 민다
+        let sx = 0, sy = 0;
+        if (n.r > R.right - PAD) sx = R.right - PAD - n.r; if (n.l + sx < R.left + PAD) sx = R.left + PAD - n.l;
+        if (n.b > R.bottom - 1) sy = R.bottom - 1 - n.b; if (n.t + sy < R.top + 1) sy = R.top + 1 - n.t;
+        const cx = (t.o.l + t.o.r) / 2;
+        if (cx < R.left || cx > R.right || t.cy < R.top || t.cy > R.bottom) sx = sy = 0;   // 그림 밖에 있는(지나가는) 글자는 그대로
+        if (Math.abs(dx + sx) > t.max) sx = Math.sign(sx) * Math.max(0, t.max - Math.abs(dx));
+        if (Math.abs(dy + sy) > t.max) sy = Math.sign(sy) * Math.max(0, t.max - Math.abs(dy));
+        n.l += sx; n.r += sx; n.t += sy; n.b += sy;
+        return { n, z, dx: dx + sx, dy: dy + sy, wrap, over: Math.max(0, w - (R.width - 2 * PAD)) + (cx > R.left && cx < R.right && t.max < 99 ? Math.max(0, R.left - n.l, n.r - R.right) : 0) };
+      };
+      const cost = c => {
+        let v = c.over * 40;
+        for (const { x, base } of rest) { const h = hit(c.n, x.n); if (h > base * 1.5 + 1) v += h; }
+        if (t.box) for (const b of boxes) if (b !== t.box && b.T.length) { const h = hit(c.n, b.o); if (h > 2) v += h * .5; }
+        return v;
+      };
+      let wraps = [null];
+      if (canWrap) {
+        const len = a => [...a.join(' ')].reduce((s, ch) => s + (/[ -~]/.test(ch) ? .55 : 1), 0), tot = len(words);
+        let bi = 1, bf = 9;
+        for (let i = 1; i < words.length; i++) { const f = Math.max(len(words.slice(0, i)), len(words.slice(i))) / tot; if (f < bf) { bf = f; bi = i; } }
+        if (bf < .8) wraps.push({ f: bf, a: words.slice(0, bi).join(' '), b: words.slice(bi).join(' ') });
+      }
+      let best = null, bv = 1e9;
+      const see = (c, ok) => { const v = cost(c); if (v < bv) { bv = v; best = c; } return v < (ok || .5); };
+      const pre = mem[key];
+      if (!(pre && see(place(pre.z, pre.dx0, pre.dy0, pre.wrap && wraps[1]), quick ? pre.z * pre.z * 2 : .5))) {
+        search: for (const [z, wi, lim] of [[t.goal, 0, 7], [t.goal, 1, 7], [t.goal, 0, 40], [t.goal, 1, 16], [10.2, 0, 16], [10.2, 1, 16], [9.6, 0, 20], [9.6, 1, 20], [9.1, 0, 40], [t.z, 0, 0]]) {
+          if (!wraps[wi] && wi) continue;
+          if (z > t.goal || (z < t.z && z !== t.z)) continue;
+          for (const [dx, dy, d] of OFF) {
+            if (d > (t.box ? Math.min(lim, 7) : lim)) break;
+            if (Math.abs(dx) > t.max || Math.abs(dy) > t.max) continue;
+            const c = place(z, dx, dy, wraps[wi]); c.dx0 = dx; c.dy0 = dy;
+            if (see(c)) break search;
+          }
+        }
+      } else { best.dx0 = pre.dx0; best.dy0 = pre.dy0; if (pre.dx0 || pre.dy0 || pre.wrap || pre.z < t.goal - .1) calm(svg); }
+      mem[key] = { z: best.z, dx0: best.dx0, dy0: best.dy0, wrap: best.wrap };
+      t.c = best; t.n = best.n;
+    });
+    // 쓰기
+    todo.forEach(t => {
+      const c = t.c, el = t.el, g = c.z / t.z;
+      if (g < 1.01 && !c.dx && !c.dy) return;
+      const nf = t.fs * g, num = a => { const v = parseFloat(el.getAttribute(a)); return isFinite(v) ? v : 0; };
+      // 글자의 세로 가운데가 그대로이게: 가운데 맞춤이 아닌 글자는 커진 만큼 아래로
+      const base = getComputedStyle(el).dominantBaseline, down = /middle|central/.test(base) ? 0 : (nf - t.fs) * .35;
+      const det = t.m.a * t.m.d - t.m.b * t.m.c, ux = (t.m.d * c.dx - t.m.c * c.dy) / det, uy = (t.m.a * c.dy - t.m.b * c.dx) / det;
+      const x = num('x') + ux, y = num('y') + uy + down;
+      const w = keep(el);
+      el.style.fontSize = nf.toFixed(2) + 'px';
+      el.setAttribute('x', x.toFixed(2)); el.setAttribute('y', (c.wrap ? y - nf * .53 : y).toFixed(2));
+      if (c.wrap) {
+        w.txt = el.textContent; el.textContent = '';
+        [c.wrap.a, c.wrap.b].forEach((s, i) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); p.setAttribute('x', x.toFixed(2)); p.setAttribute('data-pt-w', ''); if (i) p.setAttribute('dy', (nf * 1.06).toFixed(2)); p.textContent = s; el.appendChild(p); });
+      }
+      seal(el);
+    });
+    boxes.forEach(b => {
+      if (!b.T.some(t => t.c)) return;
+      const f = (side, sg) => Math.max(0, ...b.T.map(t => { const pad = Math.min(4, Math.max(1, sg * (b.o[side] - t.o[side]))); return sg * (t.n[side] - b.o[side]) + pad; }));
+      const L = f('l', -1), Rr = f('r', 1), T = f('t', -1), B = f('b', 1);
+      const v = (a, d) => b.el.setAttribute(a, (parseFloat(b.el.getAttribute(a) || 0) + d / b.k).toFixed(2));
+      if (!(L || Rr || T || B)) return;
+      keep(b.el);
+      if (L) { v('x', -L); } if (L + Rr) v('width', L + Rr); if (T) v('y', -T); if (T + B) v('height', T + B);
+      seal(b.el);
+    });
+  }
+
+  let mo = null, ct = 0; const held = new Set();
+  // 움직이는 동안 비켜 준 글자는, 움직임이 멎으면 제자리로 돌려놓는다
+  function calm(svg) {
+    held.add(svg); clearTimeout(ct);
+    ct = setTimeout(() => { const set = new Set(held); held.clear(); if (!MQ.matches) return; set.forEach(s => last.delete(s.parentElement)); run(set); }, 260);
+  }
+  const opt = { childList: true, subtree: true };
+  function run(set) { set.forEach(s => { if (s.isConnected) try { fit(s); } catch (e) { if (window.PT_DEBUG) throw e; } }); mo.takeRecords(); }
+  mo = new MutationObserver(list => {
+    if (!MQ.matches) return;
+    const set = new Set(), root = s => { while (s.ownerSVGElement) s = s.ownerSVGElement; return s; };
+    list.forEach(r => {
+      const s = r.target.closest && r.target.closest('svg'); if (s) set.add(root(s));
+      r.addedNodes.forEach(n => { if (n.nodeType !== 1) return; const o = n.closest('svg'); if (o) set.add(root(o)); else n.querySelectorAll('svg').forEach(x => { if (!x.ownerSVGElement) set.add(x); }); });
+    });
+    if (set.size) run(set);
+  });
+  mo.observe(document.documentElement, opt);
+  // 휴대폰을 돌리거나 창 너비가 바뀌면: 좁으면 다시 맞추고, 넓으면 처음 모습으로 되돌린다
+  let tm = 0, was420 = MQ.matches;
+  addEventListener('resize', () => {
+    clearTimeout(tm);
+    tm = setTimeout(() => {
+      if (MQ.matches) run(new Set([...document.querySelectorAll('svg')].filter(s => !s.ownerSVGElement)));
+      else if (was420) { document.querySelectorAll('svg text, svg rect').forEach(undo); mo.takeRecords(); }
+      was420 = MQ.matches;
+    }, 120);
+  });
+})();
+
 // 영어 단원(학교 영어 g3_eng1 ~ g5_eng3, 낱말 레고 word1 ~ word7)이 함께 쓰는 코드. 단원 머리말에 lib=eng 을 적으면 빌드가 단원 앞에 넣어 준다.
 // window.EngLib. 본보기 단원: src/g3_eng2.js (낱말·소리·글자 타일), src/word1.js (조각 붙이기·쪼개기·짐작). 이 주석과 두 단원만 보면 새 영어 단원을 만들 수 있다.
 //
@@ -6744,7 +6924,7 @@ const Voice = (function () {
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=수학 | order=460 | label=여러 가지 그래프 | sub=띠그래프와 원그래프, 전체를 100으로 | area=자료와 가능성
+//@ grade=6 | subject=수학 | order=460 | label=여러 가지 그래프 | sub=띠그래프와 원그래프, 전체를 100으로 | area=자료와 가능성 | lib=phonetext
 // 6학년 · 여러 가지 그래프: 그림그래프 다시 보기, 전체를 100으로(백분율), 띠그래프, 원그래프, 알맞은 그래프 고르기
 // 그래프는 모두 SVG 로 직접 그린다. 띠·원은 경계를 끌어(1% 씩 자석처럼) 나눈다
 (function () {
@@ -8492,7 +8672,7 @@ const Voice = (function () {
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=수학 | order=510 | label=분수의 나눗셈 ② | sub=(분수)÷(분수): 몇 번 들어가나, 통분, 뒤집어 곱하기 | area=수와 연산
+//@ grade=6 | subject=수학 | order=510 | label=분수의 나눗셈 ② | sub=(분수)÷(분수): 몇 번 들어가나, 통분, 뒤집어 곱하기 | area=수와 연산 | lib=phonetext
 // 6학년 · 분수의 나눗셈 ②. 무대: 리본에 자 대기(몇 번 들어가나), 주스를 컵에 붓기(남는 양도 몫), 두 띠를 같은 크기로 자르기(통분), 호스 물 1분 만큼 늘리기(뒤집어 곱하기)
 (function () {
   const ACC = '#4a63c9', LINE = '#6b4a2b', RED = '#e2574c', YEL = '#ffd66b', GREEN = '#58c08a', EMPTY = '#fffaf0';
@@ -8520,7 +8700,7 @@ const Voice = (function () {
   // 대분수 w n/d 또는 진분수 n/d 를 쓰기 (w 가 0 이면 진분수)
   const fx = (w, n, d) => w ? mx(w, n, d) : frac(n, d);
   const svg = (W, H, s, attr = '') => `<svg ${attr} width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
-  const txt = (x, y, t, o = {}) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 15}" font-weight="800" fill="${o.c || '#3a3226'}" pointer-events="none">${t}</text>`;
+  const txt = (x, y, t, o = {}) => `<text${o.off ? ' data-pt="off"' : ''} x="${f1(x)}" y="${f1(y)}" text-anchor="${o.a || 'middle'}" font-size="${o.s || 15}" font-weight="800" fill="${o.c || '#3a3226'}" pointer-events="none">${t}</text>`;
   const coprime = (lo, hi) => { for (;;) { const d = R.int(lo, hi), n = R.int(1, d - 1); if (gcd(n, d) === 1) return [n, d]; } };
   const ex = h => `<div class="f2-ex">${h}</div>`;
 
@@ -8602,7 +8782,13 @@ const Voice = (function () {
     for (let i = 0; i < U * d; i++) s += `<rect x="${f1(x0 + i * cw)}" y="${top}" width="${f1(cw)}" height="${H1}" fill="${i < a ? (o.col || YEL) : EMPTY}" stroke="${LINE}" stroke-width="${o.grid === false ? 0 : 1.5}"/>`;
     s += `<rect x="${x0}" y="${top}" width="${f1(U * d * cw)}" height="${H1}" fill="none" stroke="${LINE}" stroke-width="3"/>`;
     for (let u = 1; u < U; u++) s += `<line x1="${f1(x0 + u * d * cw)}" y1="${top - 6}" x2="${f1(x0 + u * d * cw)}" y2="${top + H1 + 4}" stroke="${LINE}" stroke-width="4"/>`;
-    for (let u = 0; u <= U; u++) s += txt(Math.max(12, x0 + u * d * cw), 15, `${u}${unit ? ' ' + unit : ''}`, { s: 13, c: '#7a6a55' });
+    // 휴대폰(420px 이하): 그림이 0.5배로 줄어 '0 m' 눈금 글자가 7px 이 된다. 여기서 키우고(끝 글자는 그림 안으로 붙이고) data-pt="off" 로 두어 phonetext 가 옆으로 옮기지 않게 한다
+    const nb = typeof matchMedia === 'function' && matchMedia('(max-width:420px)').matches;
+    for (let u = 0; u <= U; u++) {
+      const lx = x0 + u * d * cw, lt = `${u}${unit ? ' ' + unit : ''}`;
+      s += nb ? txt(u === 0 ? 2 : Math.min(lx, W - 2), 17, lt, { s: 20, c: '#7a6a55', off: 1, a: u === 0 ? 'start' : lx + 18 > W ? 'end' : 'middle' })
+        : txt(Math.max(12, lx), 15, lt, { s: 13, c: '#7a6a55' });
+    }
     for (let j = 0; j < k; j++) {
       const xs = x0 + j * b * cw, over = (j + 1) * b > a;
       s += `<rect x="${f1(xs + 1)}" y="${py}" width="${f1(b * cw - 2)}" height="30" rx="5" fill="${over ? '#f4b6ae' : j % 2 ? PC2 : PC1}" stroke="${over ? RED : '#3f63b5'}" stroke-width="2.5"/>` + txt(xs + b * cw / 2, py + 21, j + 1, { s: 16 });
@@ -9358,7 +9544,7 @@ const Voice = (function () {
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=수학 | order=520 | label=소수의 나눗셈 ② | sub=(소수)÷(소수), 몫을 반올림, 나누어 주고 남는 양 | area=수와 연산
+//@ grade=6 | subject=수학 | order=520 | label=소수의 나눗셈 ② | sub=(소수)÷(소수), 몫을 반올림, 나누어 주고 남는 양 | area=수와 연산 | lib=phonetext
 // 6학년 · 소수의 나눗셈 ②. 무대: 끈을 m 에서 cm 로(똑같이 10배), 소수점 개구리 점프(세로셈), 끝나지 않는 나눗셈과 반올림, 물을 병에 나누어 담고 남는 양
 (function () {
   const ACC = '#4a63c9', LINE = '#6b4a2b', RED = '#e2574c', YEL = '#ffd66b', GREEN = '#58c08a', EMPTY = '#fffaf0', WATER = '#7cc4ef', PC1 = '#8fb5f3', PC2 = '#9ad8b3';
@@ -11939,7 +12125,7 @@ const Voice = (function () {
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=수학 | order=550 | label=원의 넓이 | sub=바퀴를 굴려 원주율을 찾고, 원을 잘라 펼쳐 넓이를 구해요 | area=도형과 측정
+//@ grade=6 | subject=수학 | order=550 | label=원의 넓이 | sub=바퀴를 굴려 원주율을 찾고, 원을 잘라 펼쳐 넓이를 구해요 | area=도형과 측정 | lib=phonetext
 // 6학년 · 원의 넓이. 무대: 바퀴 굴리기(원주율), 굴렁쇠 거리, 모눈 칠하기(넓이 어림), 원 잘라 펼치기(넓이 공식), 오려 낸 모양
 (function () {
   const INK = '#3a3226', RED = '#e2574c', BLUE = '#4a63c9', ORG = '#f08a24', SKY = '#cfdcfb', PALE = '#eef2fd', SUN = '#ffd98a';
@@ -20837,7 +21023,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=과학 | order=10 | label=빛과 렌즈 | sub=프리즘, 빛의 굴절, 볼록 렌즈 | area=운동과 에너지 | lib=sci
+//@ grade=6 | subject=과학 | order=10 | label=빛과 렌즈 | sub=프리즘, 빛의 굴절, 볼록 렌즈 | area=운동과 에너지 | lib=sci,phonetext
 // 6학년 과학: 빛과 렌즈 (무대: 빛 실험실)
 (function () {
   const C = window.CHILD;
@@ -20865,7 +21051,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       RAIN.forEach(([n, c], i) => {
         s += `<path d="M${f1(rx)} ${f1(BY + 8 + i * 1.3)} L522 ${f1(top(i))} L522 ${f1(top(i + 1))} L${f1(rx)} ${f1(BY + 9.3 + i * 1.3)}Z" fill="${c}" opacity=".55"/>`;
         s += `<rect x="522" y="${f1(top(i))}" width="16" height="${f1(top(i + 1) - top(i))}" fill="${c}"/>`;
-        if (reach > 240) s += `<text x="514" y="${f1((top(i) + top(i + 1)) / 2 + 4)}" text-anchor="end" font-size="11" font-weight="800" fill="${c}">${n}</text>`;
+        if (reach > 240 && window.PhoneText.on()) s += `<text x="514" y="${f1((top(3) + top(4)) / 2 + 4 + (i - 3) * 20)}" text-anchor="end" font-size="11" font-weight="800" fill="${i === 2 ? '#b38600' : c}" stroke="#fff" stroke-width="5" paint-order="stroke">${n}</text>`;   // 휴대폰: 빛 띠 차례대로 벌려 적는다
+        else if (reach > 240) s += `<text x="514" y="${f1((top(i) + top(i + 1)) / 2 + 4)}" text-anchor="end" font-size="11" font-weight="800" fill="${c}">${n}</text>`;
       });
     }
     s += `<path d="M${f1(px)} ${f1(py - 40)} L${f1(px + 44)} ${f1(py + 26)} L${f1(px - 44)} ${f1(py + 26)}Z" fill="#cfe8f7" fill-opacity=".75" stroke="#5f93b8" stroke-width="3" stroke-linejoin="round"/>`;
@@ -20916,7 +21103,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     s += `<line x1="${hx}" y1="16" x2="${hx}" y2="${H - 12}" stroke="#8a99a6" stroke-dasharray="6 6" stroke-width="2"/>` + T(hx + 30, 30, '수직선', 11, '#8a99a6');
     const L1 = 100, ax = hx - L1 * Math.sin(r), ay = sy - L1 * Math.cos(r);
     const ph = Math.asin(Math.sin(r) / n), L2 = Math.min(260, (H - 14 - sy) / Math.cos(ph)), bx = hx + L2 * Math.sin(ph), by2 = sy + L2 * Math.cos(ph);
-    if (n > 1 && th > 0) { const L3 = Math.min(240, (H - 14 - sy) / Math.cos(r)); s += `<line x1="${hx}" y1="${sy}" x2="${f1(hx + L3 * Math.sin(r))}" y2="${f1(sy + L3 * Math.cos(r))}" stroke="#d9b54a" stroke-width="2.5" stroke-dasharray="4 6"/>` + T(hx + L3 * Math.sin(r) - 6, sy + L3 * Math.cos(r) - 8, '그대로 갔다면', 11, '#b8942a'); }
+    if (n > 1 && th > 0) { const L3 = Math.min(240, (H - 14 - sy) / Math.cos(r)); s += `<line x1="${hx}" y1="${sy}" x2="${f1(hx + L3 * Math.sin(r))}" y2="${f1(sy + L3 * Math.cos(r))}" stroke="#d9b54a" stroke-width="2.5" stroke-dasharray="4 6"/>` + window.PhoneText.mv(70, 0, T(hx + L3 * Math.sin(r) - 6, sy + L3 * Math.cos(r) - 8, '그대로 갔다면', 11, '#b8942a')); }
     s += `<line x1="${f1(ax)}" y1="${f1(ay)}" x2="${hx}" y2="${sy}" stroke="#ffd84d" stroke-width="9" opacity=".55"/><line x1="${f1(ax)}" y1="${f1(ay)}" x2="${hx}" y2="${sy}" stroke="#f2b705" stroke-width="3.5"/>`;
     s += `<line x1="${hx}" y1="${sy}" x2="${f1(bx)}" y2="${f1(by2)}" stroke="#ffd84d" stroke-width="9" opacity=".55"/><line x1="${hx}" y1="${sy}" x2="${f1(bx)}" y2="${f1(by2)}" stroke="#f2b705" stroke-width="3.5"/>`;
     if (n > 1 && th > 0) s += `<circle cx="${hx}" cy="${sy}" r="9" fill="none" stroke="#e0603c" stroke-width="3"/>`;
@@ -21051,7 +21238,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     s += `<text x="58" y="${cy + 10}" text-anchor="middle" font-size="28" font-weight="800" fill="#2c6e49">${obj}</text>` + T(58, cy + 50, '바깥 풍경', 12, '#666');
     if (lens) s += `<line x1="30" y1="${cy - 22}" x2="${xs}" y2="${f1(cy + 22 * (xs - 120) / 90)}" stroke="#f2b705" stroke-width="2" opacity=".7"/><line x1="30" y1="${cy + 22}" x2="${xs}" y2="${f1(cy - 22 * (xs - 120) / 90)}" stroke="#f2b705" stroke-width="2" opacity=".7"/>`;
     s += `<rect x="120" y="${cy - 40}" width="170" height="80" fill="#d9b88f" fill-opacity=".55" stroke="#8a6a44" stroke-width="3"/>` + T(205, cy - 48, '겉 상자', 12, '#7a5a34');
-    s += `<rect x="${xs}" y="${cy - 32}" width="140" height="64" fill="#f0dcc0" fill-opacity=".7" stroke="#a07c50" stroke-width="3"/><rect x="${xs - 3}" y="${cy - 32}" width="6" height="64" fill="#fffbe9" stroke="#c9b48a"/>` + T(xs + 70, cy + 52, '속 상자 ↔', 12, '#7a5a34') + T(xs + 4, cy + 68, '기름종이', 11, '#998');
+    s += `<rect x="${xs}" y="${cy - 32}" width="140" height="64" fill="#f0dcc0" fill-opacity=".7" stroke="#a07c50" stroke-width="3"/><rect x="${xs - 3}" y="${cy - 32}" width="6" height="64" fill="#fffbe9" stroke="#c9b48a"/>` + window.PhoneText.mv(28, 9, T(xs + 70, cy + 52, '속 상자 ↔', 12, '#7a5a34')) + T(xs + 4, cy + 68, '기름종이', 11, '#998');
     s += lens ? `<ellipse cx="120" cy="${cy}" rx="7" ry="26" fill="#cfe8f7" stroke="#5f93b8" stroke-width="2.5"/>` : `<rect x="116" y="${cy - 26}" width="8" height="52" fill="#fff" stroke="#bbb" stroke-dasharray="3 3"/>`;
     const blur = lens ? Math.min(7, Math.abs(p - p0) * 1.1) : 9;
     s += `<defs><clipPath id="cc${uid}"><circle cx="${cx}" cy="${cy}" r="60"/></clipPath><filter id="cb${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${f1(blur)}"/></filter></defs>`;
@@ -21394,7 +21581,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=과학 | order=20 | label=식물의 구조와 기능 | sub=세포, 물이 오르는 길, 광합성, 증산 작용, 꽃과 씨 | area=생명 | lib=sci
+//@ grade=6 | subject=과학 | order=20 | label=식물의 구조와 기능 | sub=세포, 물이 오르는 길, 광합성, 증산 작용, 꽃과 씨 | area=생명 | lib=sci,phonetext
 // 6학년 과학: 식물의 구조와 기능 (무대: 초록 연구소). 4학년 식물의 생활(g4_sci1)에서 한 걸음 더
 (function () {
   const C = window.CHILD;
@@ -21495,7 +21682,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   function stemSvg(t, cut) {
     const W = 560, H = 280, px = 170, top = 70, base = 214;
     let s = bg(W, H, '#f4f8fb');
-    s += `<rect x="${px - 60}" y="150" width="120" height="110" rx="10" fill="#fff" stroke="#8a96a3" stroke-width="3"/><rect x="${px - 56}" y="196" width="112" height="60" rx="8" fill="${RED}" opacity=".75"/>` + T(px, 274, '붉은 색소 물', 12, '#a02a3a');
+    s += `<rect x="${px - 60}" y="150" width="120" height="110" rx="10" fill="#fff" stroke="#8a96a3" stroke-width="3"/><rect x="${px - 56}" y="196" width="112" height="60" rx="8" fill="${RED}" opacity=".75"/>` + window.PhoneText.mv(114, -20, T(px, 274, '붉은 색소 물', 12, '#a02a3a'));
     // 뿌리
     const rootRed = t >= 1;
     [[-30, 252], [-14, 258], [0, 256], [16, 258], [32, 250]].forEach(([dx, y]) => { s += `<path d="M${px} ${base} Q${px + dx * .4} ${(base + y) / 2} ${px + dx} ${y}" fill="none" stroke="${rootRed ? '#b8505a' : '#c9b48a'}" stroke-width="3"/>`; });
@@ -21639,7 +21826,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   function transSvg(days, shade) {
     const W = 560, H = 300, k = shade ? .45 : 1;
     let s = bg(W, H, shade ? '#e6eaee' : '#f4f8fb') + T(510, 40, shade ? '🌥️' : '☀️', 30) + T(510, 66, shade ? '그늘' : '햇빛', 12, '#667');
-    TR.forEach((t, i) => { const drop = Math.min(100, days * 25 * t.rate * k); s += cylinder(110 + i * 150, drop, t.n, t.k); if (days > 0) s += T(110 + i * 150 + 44, 140, '↓' + f1(drop / 25) + '칸', 13, '#1e78b4'); });
+    TR.forEach((t, i) => { const drop = Math.min(100, days * 25 * t.rate * k); s += cylinder(110 + i * 150, drop, t.n, t.k); if (days > 0) s += T(110 + i * 150 + (window.PhoneText.on() ? 58 : 44), 140, '↓' + f1(drop / 25) + '칸', 13, '#1e78b4'); });
     return svg(W, H, s);
   }
   // 현미경으로 본 잎 껍질의 기공
@@ -21845,7 +22032,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       init: el => { const b = stage(el); loop(el, 3000, k => {   // 활동(바셀린 견주기)의 결과를 미리 보이지 않게, 잎이 있는 가지와 잎을 딴 가지만 보여 준다
         const d = Math.round(k * 4), a = d * 25, n = d * 3;
         let s = bg(560, 300, '#f4f8fb') + T(510, 40, '☀️', 30) + cylinder(200, a, '잎이 달린 가지', 'a') + cylinder(380, n, '잎을 딴 가지', 'a', { noLeaf: true });
-        if (d > 0) s += T(150, 52, '💨', 20) + T(252, 40, '💨', 20) + T(244, 140, '↓' + f1(a / 25) + '칸', 13, '#1e78b4') + T(424, 140, '↓' + f1(n / 25) + '칸', 13, '#1e78b4');
+        if (d > 0) s += T(150, 52, '💨', 20) + T(252, 40, '💨', 20) + T(window.PhoneText.on() ? 260 : 244, 140, '↓' + f1(a / 25) + '칸', 13, '#1e78b4') + T(window.PhoneText.on() ? 440 : 424, 140, '↓' + f1(n / 25) + '칸', 13, '#1e78b4');
         b.innerHTML = svg(560, 300, s); }); } },
     { say: '꽃에는 <b>암술, 수술, 꽃잎, 꽃받침</b>이 있어요. 수술에서 만든 <b>꽃가루</b>가 암술에 옮겨 붙으면 씨가 생기고, 씨를 감싼 부분이 자라 <b>열매</b>가 돼요.',
       check: { q: '꽃가루를 만드는 곳은?', a: ['수술', '암술', '꽃받침'], hint: '노란 가루가 달린 가는 대를 봐요.' },
@@ -22122,7 +22309,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=과학 | order=30 | label=연소와 소화 | sub=불이 타는 조건, 탈 때 생기는 물질, 불 끄기와 화재 안전 | area=물질 | lib=sci
+//@ grade=6 | subject=과학 | order=30 | label=연소와 소화 | sub=불이 타는 조건, 탈 때 생기는 물질, 불 끄기와 화재 안전 | area=물질 | lib=sci,phonetext
 // 6학년 과학: 연소와 소화 (무대: 불 안전 교실). 불이 타는 세 조건과 불을 끄는 방법, 화재 안전
 (function () {
   const C = window.CHILD;
@@ -22216,7 +22403,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     s += `<line x1="100" y1="${py + 10}" x2="100" y2="312" stroke="#888" stroke-width="5"/><line x1="420" y1="${py + 10}" x2="420" y2="312" stroke="#888" stroke-width="5"/>`;
     s += `<rect x="70" y="${py}" width="380" height="10" rx="3" fill="${IRON}"/><rect x="70" y="${py}" width="380" height="10" rx="3" fill="#e0442a" opacity="${f1(Tp * .6)}"/>`;
     s += `<path d="M${cx - 26} 312 L${cx - 22} 266 Q${cx} 256 ${cx + 22} 266 L${cx + 26} 312Z" fill="#dcecf3" stroke="#7aa8b8" stroke-width="2.5"/><rect x="${cx - 8}" y="250" width="16" height="12" fill="#999"/>` + (lit ? flame(cx, 252, 1.4) : '');
-    s += T(cx, 304, '알코올램프', 11, '#567');
+    s += window.PhoneText.mv(80, 0, T(cx, 304, '알코올램프', 11, '#567'));
     const L = cx - 120, Rr = cx + 120, hx = swap ? Rr : L, wx = swap ? L : Rr;
     s += `<ellipse cx="${hx}" cy="${py - 6}" rx="9" ry="7" fill="#b2352b"/>` + `<rect x="${wx - 22}" y="${py - 8}" width="44" height="7" rx="2" fill="#e2bf86" stroke="#b08a50"/>`;
     if (!o.noLab) s += T(hx, py - 44, '성냥 머리', 14, '#8a2a20') + T(wx, py - 44, '나무 조각', 14, '#8a6a24');
@@ -22226,7 +22413,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     if (!o.noTherm) {
       const tx = 515, y0 = 290, y1 = 60, yy = v => y0 - v * (y0 - y1);
       s += T(tx, 46, '철판 온도', 12, '#666') + `<rect x="${tx - 9}" y="${y1}" width="18" height="${y0 - y1}" rx="9" fill="#fff" stroke="#aaa" stroke-width="2"/><rect x="${tx - 6}" y="${f1(yy(Tp))}" width="12" height="${f1(y0 - yy(Tp))}" rx="6" fill="#e0442a"/><circle cx="${tx}" cy="${y0 + 6}" r="12" fill="#e0442a"/>`;
-      s += `<line x1="${tx - 20}" y1="${yy(IGN.head)}" x2="${tx + 14}" y2="${yy(IGN.head)}" stroke="#8a2a20" stroke-width="2.5"/>` + `<text x="${tx - 24}" y="${yy(IGN.head) + 5}" text-anchor="end" font-size="12" font-weight="800" fill="#8a2a20">성냥 머리</text>`;
+      s += `<line x1="${tx - 20}" y1="${yy(IGN.head)}" x2="${tx + 14}" y2="${yy(IGN.head)}" stroke="#8a2a20" stroke-width="2.5"/>` + window.PhoneText.mv(0, -16, `<text x="${tx - 24}" y="${yy(IGN.head) + 5}" text-anchor="end" font-size="12" font-weight="800" fill="#8a2a20">성냥 머리</text>`);
       s += `<line x1="${tx - 20}" y1="${yy(IGN.wood)}" x2="${tx + 14}" y2="${yy(IGN.wood)}" stroke="#8a6a24" stroke-width="2.5"/>` + `<text x="${tx - 24}" y="${yy(IGN.wood) + 5}" text-anchor="end" font-size="12" font-weight="800" fill="#8a6a24">나무</text>`;
     }
     return svg(W, H, s);
@@ -22414,7 +22601,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     s += T(150, st.sq ? 88 : 70, '손잡이', 12, '#333');
     // 안전핀
     s += st.pin ? `<g opacity=".7"><circle cx="190" cy="270" r="8" fill="none" stroke="#e6b800" stroke-width="3"/><line x1="182" y1="270" x2="160" y2="272" stroke="#e6b800" stroke-width="3"/></g>`
-      : `<circle cx="146" cy="95" r="9" fill="none" stroke="#e6b800" stroke-width="4"/><line x1="128" y1="97" x2="146" y2="95" stroke="#e6b800" stroke-width="3"/>` + T(150, 132, '안전핀', 12, '#8a6d00');
+      : `<circle cx="146" cy="95" r="9" fill="none" stroke="#e6b800" stroke-width="4"/><line x1="128" y1="97" x2="146" y2="95" stroke="#e6b800" stroke-width="3"/>` + window.PhoneText.mv(38, -10, T(150, 132, '안전핀', 12, '#8a6d00'));
     // 호스
     if (!st.aim) s += `<path d="M104 112 Q60 120 62 180 L62 236" fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"/><rect x="54" y="232" width="16" height="22" rx="3" fill="#222"/>` + T(40, 170, '호스', 12, '#333');
     else s += `<path d="M104 112 Q190 110 230 200" fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"/><rect x="222" y="196" width="22" height="16" rx="3" fill="#222" transform="rotate(30 233 204)"/>`;
@@ -22781,7 +22968,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=과학 | order=40 | label=전기의 이용 | sub=불을 켜는 길, 직렬과 병렬, 전자석 | area=운동과 에너지 | lib=sci
+//@ grade=6 | subject=과학 | order=40 | label=전기의 이용 | sub=불을 켜는 길, 직렬과 병렬, 전자석 | area=운동과 에너지 | lib=sci,phonetext
 // 6학년 과학: 전기의 이용 (무대: 전기 박사 고양이의 작업실)
 (function () {
   const C = window.CHILD;
@@ -22884,7 +23071,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       s += `<rect x="48" y="160" width="124" height="16" rx="5" fill="#d9cbb2"/><circle cx="150" cy="150" r="8" fill="#b9c0c8" stroke="#7a8794" stroke-width="2"/>`;
       const ex = swOn ? 150 : 70 + 74 * Math.cos(.7), ey = swOn ? 150 : 150 - 74 * Math.sin(.7);
       s += `<line x1="70" y1="150" x2="${f1(ex)}" y2="${f1(ey)}" stroke="#6b7480" stroke-width="8" stroke-linecap="round"/><circle cx="${f1(ex)}" cy="${f1(ey)}" r="9" fill="#e0913a"/><circle cx="70" cy="150" r="8" fill="#b9c0c8" stroke="#7a8794" stroke-width="2"/>`;
-      if (!mini) s += T(110, 198, swOn ? '스위치: 닫힘' : '스위치: 열림', 14, '#555');
+      if (!mini) s += window.PhoneText.mv(88, 8, T(110, 198, swOn ? '스위치: 닫힘' : '스위치: 열림', 14, '#555'));
     }
     // 전선
     const fwd = lit ? flowFwd(st.wires, swOn) : null;
@@ -24417,7 +24604,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=과학 | order=60 | label=에너지와 생활 | sub=에너지의 형태와 전환, 효율적인 이용 | area=운동과 에너지 | lib=sci
+//@ grade=6 | subject=과학 | order=60 | label=에너지와 생활 | sub=에너지의 형태와 전환, 효율적인 이용 | area=운동과 에너지 | lib=sci,phonetext
 // 6학년 과학: 에너지와 생활 (무대: 에너지 박사 부엉이의 연구소)
 (function () {
   const C = window.CHILD;
@@ -24553,7 +24740,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     else s += `<path d="M162 86 Q162 70 190 70 Q218 70 218 86 V116 Q218 132 190 132 Q162 132 162 116 Z" fill="${on ? '#fffde7' : '#f2f2f2'}" stroke="#999" stroke-width="3"/><path d="M174 100 H206 M174 110 H206" stroke="${on ? '#ffca28' : '#ccc'}" stroke-width="5" stroke-linecap="round"/><rect x="176" y="132" width="28" height="22" rx="3" fill="#bbb"/>`;
     s += `<path d="M150 124 Q160 140 176 144" stroke="#555" stroke-width="4" fill="none"/>` + LB(190, 186, L.n, 16);
     const heat = o.heat || 0;
-    s += `<rect x="236" y="44" width="12" height="120" rx="6" fill="#fff" stroke="#999" stroke-width="2"/><rect x="238" y="${f1(162 - 112 * heat)}" width="8" height="${f1(112 * heat + 2)}" rx="4" fill="#e4572e"/><circle cx="242" cy="170" r="10" fill="#e4572e"/>` + LB(242, 200, '🌡️ 전구 온도', 12);
+    s += `<rect x="236" y="44" width="12" height="120" rx="6" fill="#fff" stroke="#999" stroke-width="2"/><rect x="238" y="${f1(162 - 112 * heat)}" width="8" height="${f1(112 * heat + 2)}" rx="4" fill="#e4572e"/><circle cx="242" cy="170" r="10" fill="#e4572e"/>` + window.PhoneText.mv(-14, 6, LB(242, 200, '🌡️ 전구 온도', 12));
     s += `<rect x="290" y="30" width="140" height="80" rx="12" fill="#fffbe6" stroke="#f5b400" stroke-width="3"/>` + LB(360, 50, '💡 빛으로', 14, 'middle', '#a87a00');
     s += `<rect x="290" y="130" width="140" height="100" rx="12" fill="#fdecea" stroke="#e4572e" stroke-width="3"/>` + LB(360, 150, '🔥 열로', 14, 'middle', '#b23b1e');
     const put = (n, x0, y0, c) => { let r = ''; for (let i = 0; i < n; i++) r += `<rect x="${x0 + (i % 7) * 18}" y="${y0 + Math.floor(i / 7) * 18}" width="14" height="14" rx="3" fill="${c}"/>`; return r; };
@@ -24566,7 +24753,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     const C = ['#2e9e6a', '#7cb342', '#f5b400', '#f57c00', '#d84315'];
     let s = `<rect width="260" height="190" rx="14" fill="#fff" stroke="#0e8fb3" stroke-width="3"/>` + LB(130, 30, '에너지 소비 효율 등급', 16, 'middle', '#0b6f8c');
     C.forEach((c, i) => { s += `<rect x="20" y="${44 + i * 27}" width="${70 + i * 28}" height="22" rx="4" fill="${c}"/><text x="30" y="${60 + i * 27}" font-size="14" font-weight="900" fill="#fff">${i + 1}등급</text>`; });
-    s += LB(98, 60, '⬅ 가장 아껴요', 13, 'start', '#2e7d32') + LB(240, 168, '더 써요', 13, 'end', '#bf360c');
+    s += LB(98, 60, '⬅ 가장 아껴요', 13, 'start', '#2e7d32') + window.PhoneText.mv(6, 0, LB(240, 168, '더 써요', 13, 'end', '#bf360c'));
     return svg(260, 190, s, w);
   };
 
@@ -25632,7 +25819,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     });
     s += '<circle cx="90" cy="130" r="58" fill="#fff" stroke="#a8661f" stroke-width="3"/><text x="90" y="130" text-anchor="middle" font-size="40">🏠</text><text x="90" y="160" text-anchor="middle" font-size="15" font-weight="800" fill="#5a3a10">가계</text><text x="90" y="178" text-anchor="middle" font-size="12" font-weight="700" fill="#8a7a60">다람쥐 가족</text>';
     s += '<circle cx="370" cy="130" r="58" fill="#fff" stroke="#a8661f" stroke-width="3"/><text x="370" y="130" text-anchor="middle" font-size="40">🏭</text><text x="370" y="160" text-anchor="middle" font-size="15" font-weight="800" fill="#5a3a10">기업</text><text x="370" y="178" text-anchor="middle" font-size="12" font-weight="700" fill="#8a7a60">곰 빵집</text>';
-    return `<div class="ec-svg"><svg viewBox="0 0 460 260" width="${w || 440}">${s}</svg></div>`;
+    // 휴대폰(420px 이하): 빈 가장자리를 잘라 그림 전체를 키운다(원 속 '다람쥐 가족' 글자가 9px 아래로 작아지지 않게). 768·1280 은 그대로
+    const phone = typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
+    return `<div class="ec-svg"><svg viewBox="${phone ? '26 8 408 240' : '0 0 460 260'}"${phone ? ' style="border-radius:14px"' : ''} width="${w || 440}">${s}</svg></div>`;
   }
 
   // ===== 산업의 시대 =====
@@ -26088,7 +26277,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
 ;REG.push(window.LESSON);
 
-//@ grade=6 | subject=사회 | order=30 | label=세계 여러 나라 | sub=지구본과 세계 지도, 6대륙 5대양, 위도와 기후, 기후에 따른 생활 | area=지리 | lib=sci
+//@ grade=6 | subject=사회 | order=30 | label=세계 여러 나라 | sub=지구본과 세계 지도, 6대륙 5대양, 위도와 기후, 기후에 따른 생활 | area=지리 | lib=sci,phonetext
 // 6학년 사회: 세계 여러 나라 (무대: 부엉이 선생님의 지구촌 여행 비행기)
 // 세계 지도는 직접 그린 단순한 모양이다(정확한 해안선이 아니다). 태평양을 가운데 두었다(우리나라 교과서처럼).
 // 나라와 사람에 대한 고정관념을 쓰지 않는다. 생활 모습은 "기후에 맞춘 전통적인 모습"으로만 말한다.
@@ -26146,21 +26335,21 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     const LAT = [60, 30, 0, -30, -60];
     if (o.lines) LAT.forEach(l => { s += `<path d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#8aa9c0'}" stroke-width="${l === 0 ? 2.5 : 1.2}" stroke-dasharray="${l === 0 ? '0' : '5 5'}"/>`; });
     s += `<path d="M0 ${MH} ${ANT.map((la, i) => `L${f1(i * MW / (ANT.length - 1))} ${f1(py(la))}`).join(' ')} L${MW} ${MH} Z" fill="#f4f7fa" stroke="#8fa3b3" stroke-width="1.5"/>`;
-    if (o.labels) s += `<text x="${f1(px(40))}" y="${f1(py(-80))}" text-anchor="middle" font-size="12" font-weight="800" fill="#5a7a90" pointer-events="none">남극 대륙</text>`;
+    if (o.labels) s += `<text x="${f1(px(40))}" y="${f1(py(-80))}" text-anchor="middle" font-size="12" font-weight="800" fill="#5a7a90" pointer-events="none" data-pt-move="3">남극 대륙</text>`;
     Object.entries(LAND).forEach(([k, L]) => {
       const hl = o.hl === k, done = o.done && o.done[k];
       const fill = o.plain ? '#d9cbb0' : (hl ? L.c : done ? L.c : (o.mute ? '#ddd2bd' : L.c));
       const d = poly(L.pts) + (L.extra || []).map(poly).join(' ');
       s += `<path d="${d}" fill="${fill}" stroke="${hl ? '#5a3a10' : '#8c7a5c'}" stroke-width="${hl ? 3 : 1}" ${o.tap ? `data-k="${k}"` : ''}/>`;
-      if (o.labels || done) s += `<text x="${f1(px(L.lab[0]))}" y="${f1(py(L.lab[1]))}" text-anchor="middle" font-size="13" font-weight="800" fill="#3a2a10" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${L.n}</text>`;
+      if (o.labels || done) s += `<text x="${f1(px(L.lab[0]))}" y="${f1(py(L.lab[1]))}" text-anchor="middle" font-size="13" font-weight="800" fill="#3a2a10" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none" data-pt-move="3">${L.n}</text>`;
     });
     if (o.seas || o.seaTap || o.seaDone) Object.entries(SEA).forEach(([k, S]) => {
       const x = px(S.lon), y = py(S.lat), hl = o.seaHl === k, show = o.seas || (o.seaDone && o.seaDone[k]);
       if (o.seaTap) s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="16" fill="${hl ? '#fff' : '#ffffff55'}" stroke="#2a6f97" stroke-width="2" stroke-dasharray="4 3" data-k="${k}"/>`;
-      if (show) s += `<text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="14" font-weight="800" fill="#1d4e6e" stroke="#cfe8f5" stroke-width="3" paint-order="stroke" pointer-events="none">${S.n}</text>`;
+      if (show) s += `<text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="14" font-weight="800" fill="#1d4e6e" stroke="#cfe8f5" stroke-width="3" paint-order="stroke" pointer-events="none" data-pt-move="3">${S.n}</text>`;
     });
     // 위도 이름은 땅 위에 겹쳐도 읽히게 맨 나중에, 흰 테두리를 둘러 쓴다. 선도 땅 위로 한 번 더 옅게 긋는다
-    if (o.lines) LAT.forEach(l => { s += `<path d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#5a7a90'}" stroke-width="${l === 0 ? 2 : 1}" stroke-dasharray="${l === 0 ? '0' : '5 5'}" opacity=".55" pointer-events="none"/><text x="${MW - 4}" y="${f1(py(l) - 3)}" text-anchor="end" font-size="11" font-weight="800" fill="${l === 0 ? '#d1495b' : '#3f5f75'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${l === 0 ? '적도 0°' : (l > 0 ? '북위 ' : '남위 ') + Math.abs(l) + '°'}</text>`; });
+    if (o.lines) LAT.forEach(l => { s += `<path d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#5a7a90'}" stroke-width="${l === 0 ? 2 : 1}" stroke-dasharray="${l === 0 ? '0' : '5 5'}" opacity=".55" pointer-events="none"/><text x="${MW - 4}" y="${f1(py(l) - 3)}" text-anchor="end" font-size="11" font-weight="800" fill="${l === 0 ? '#d1495b' : '#3f5f75'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none" data-pt-move="2">${l === 0 ? '적도 0°' : (l > 0 ? '북위 ' : '남위 ') + Math.abs(l) + '°'}</text>`; });
     if (o.star) s += `<text x="${f1(px(KOREA[0]))}" y="${f1(py(KOREA[1]) + 5)}" text-anchor="middle" font-size="14" pointer-events="none">⭐</text>`;
     if (o.extra) s += o.extra;
     return `<div class="wd-svg"><svg viewBox="0 0 ${MW} ${MH}" width="${o.w || 440}">${s}</svg></div>`;
@@ -26634,6 +26823,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.ea-cards button.sel{border-color:var(--accent);background:var(--soft)}.ea-cards button.done{border-color:#2e9e6a;background:#eef9f1;color:#2e7d32}' +
     '.ea-sit{background:#fff7e8;border:3px solid #f0d9b5;border-radius:16px;padding:10px 14px;font-size:16px;font-weight:800;color:#444;text-align:center;max-width:480px;margin:6px auto}' +
     '</style>';
+  // 휴대폰: 큰 지도(450칸)가 화면 너비로 줄면 ⭐와 나라 이름이 8px 아래로 작아져서, 420px 이하에서만 글자를 키운다
+  const PHONE_CSS = '@media (max-width:420px){.s4m text[font-size="11.0"],.s4m text[font-size="12.0"],.s4m text[font-size="13.0"],.s4m text[font-size="12"]{font-size:16px}.s4m .s4k{font-size:15px}.s4s{font-size:16px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   const row = items => XSTYLE + `<div class="ea-row">${items.map(([e, t]) => `<div><div class="e">${e}</div>${t}</div>`).join('')}</div>`;
   const P = (w, f) => f(w).slice(String(w).length);
   const f1 = v => (+v).toFixed(1);
@@ -26671,11 +26863,11 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     if (o.over) s += o.over;
     Object.entries(NAT).forEach(([k, N]) => {
       const show = o.labels === true || (o.labels && o.labels[k]) || (o.done && o.done[k]) || o.hl === k;
-      if (show) s += `<text x="${f1(mx(N.lab[0]))}" y="${f1(my(N.lab[1]))}" text-anchor="middle" font-size="${f1((k === 'russia' || k === 'china' ? 16 : k === 'korea' ? 12 : 13) * fs)}" font-weight="800" fill="#3a2a10" stroke="#fff" stroke-width="${f1(3 * fs)}" paint-order="stroke" pointer-events="none">${N.n}</text>`;
+      if (show) s += `<text x="${f1(mx(N.lab[0]))}" y="${f1(my(N.lab[1]))}" text-anchor="middle" font-size="${f1((k === 'russia' || k === 'china' ? 16 : k === 'korea' ? 12 : 13) * fs)}" font-weight="800" fill="#3a2a10" stroke="#fff" stroke-width="${f1(3 * fs)}" paint-order="stroke" pointer-events="none"${k === 'korea' ? ' class="s4k"' : ''}>${N.n}</text>`;
     });
-    if (o.star !== false) s += `<text x="${f1(mx(STAR[0]))}" y="${f1(my(STAR[1]) + 4 * fs)}" text-anchor="middle" font-size="${f1(11 * fs)}" pointer-events="none">⭐</text>`;
+    if (o.star !== false) s += `<text x="${f1(mx(STAR[0]))}" y="${f1(my(STAR[1]) + 4 * fs)}" text-anchor="middle" font-size="${f1(11 * fs)}" pointer-events="none"${o.vb ? '' : ' class="s4s"'}>⭐</text>`;
     if (o.top) s += o.top;
-    return `<div class="ea-svg"><svg viewBox="${o.vb || `0 0 ${EW} ${EH}`}" width="${o.w || 440}">${s}</svg></div>`;
+    return `<div class="ea-svg"><svg${o.vb ? '' : ' class="s4m"'} viewBox="${o.vb || `0 0 ${EW} ${EH}`}" width="${o.w || 440}">${s}</svg></div>`;
   }
   const inner = html => html.replace(/^<div class="ea-svg"><svg[^>]*>/, '').replace(/<\/svg><\/div>$/, '');
 
@@ -27245,6 +27437,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     return SV(440, 230, s, 440);
   }
 
+  // 휴대폰(420px 이하): 연못 그림 오른쪽 막대 밑 글자가 9px 아래로 작아져서 키운다. 768·1280 은 그대로
+  const PHONE_CSS = '@media (max-width:420px){.s5h{font-size:13px}}';
+  if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   // ===== 그림: 연못 =====
   function pondSvg(n, hist) {
     let s = '<rect width="440" height="230" rx="16" fill="#eef6ee"/><ellipse cx="160" cy="112" rx="146" ry="92" fill="#8cc8e8" stroke="#5aa0c8" stroke-width="3"/>';
@@ -27252,7 +27447,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     if (!n) s += T(160, 118, '물고기가 없어요', 16, '#5a6a7a');
     s += T(160, 216, `연못의 물고기: ${n}마리`, 14, '#245');
     const bw = 10, x0 = 326;
-    s += `<line x1="${x0 - 4}" y1="200" x2="${x0 + 104}" y2="200" stroke="#999" stroke-width="2"/>` + T(x0 + 50, 222, '해마다 남은 수', 11, '#666');
+    s += `<line x1="${x0 - 4}" y1="200" x2="${x0 + 104}" y2="200" stroke="#999" stroke-width="2"/>` + T(x0 + 50, 222, '해마다 남은 수', 11, '#666').replace('<text', '<text class="s5h"');
     (hist || []).forEach((v, i) => { s += `<rect x="${x0 + i * 10.5}" y="${200 - v * 4.5}" width="${bw - 2}" height="${v * 4.5}" fill="${v ? '#4a90c2' : '#ccc'}"/>`; });
     return SV(440, 230, s, 440);
   }
@@ -61582,7 +61777,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=국어 | order=80 | label=국어 ⑧ | sub=사실과 의견
+//@ grade=공통 | subject=국어 | order=80 | label=국어 ⑧ | sub=사실과 의견 | lib=phonetext
 // 국어 ⑧ 사실과 의견
 // 사실 = 실제로 있었던 일, 누구나 확인할 수 있는 것 (자·달력·도감·기록). 의견 = 생각이나 느낌, 사람마다 다를 수 있다.
 // 의견을 나타내는 말(생각해요·해야 해요·좋겠어요·좋다/멋지다/가장). 의견에는 알맞은 까닭. 광고·글에서 가려 읽기.
@@ -64726,6 +64921,8 @@ b.hl,.hl{color:#d1477a}
     // 이름표 (돌지 않게 따로)
     const lab = (t, r, text, color) => {
       const p = P(t, r);
+      const d = p[1] - 86;   // '도는 방향' 글자와 겹치는 자리(새벽 2시쯤)의 이름은 그 위로. 도는 동안 튀지 않게 이어서 올린다
+      if (+p[0] > ECX && d > -28 && d < 28) p[1] = f1(d < 14 ? 58 : 58 + (d - 14) * 4);
       return `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="${color}" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${text}</text>`;
     };
     const kr = o.time ? `우리나라 ${timeText(hourOf(a))}` : '우리나라';
@@ -64769,7 +64966,7 @@ b.hl,.hl{color:#d1477a}
     const right = sx >= 0, rx = f1(r * Math.abs(sz)), s1 = right ? 1 : 0, s2 = right ? (sz > 0 ? 1 : 0) : (sz > 0 ? 0 : 1);
     return s + `<path d="M${f1(cx)} ${f1(cy - r)}A${r} ${r} 0 0 ${s1} ${f1(cx)} ${f1(cy + r)}A${rx} ${r} 0 0 ${s2} ${f1(cx)} ${f1(cy - r)}Z" fill="${lit}"/>`;
   }
-  const OW = 520, OH = 270, OCX = 260, OCY = 128, ORX = 205, ORY = 80;
+  const OW = 520, OH = 288, OCX = 260, OCY = 146, ORX = 205, ORY = 80;   // 지구가 맨 위에 있을 때 축의 N 이 그림 안에 들어오는 높이
   const orbitPos = th => [OCX + ORX * Math.cos(rad(th)), OCY - ORY * Math.sin(rad(th))];
   const monthOf = th => (Math.round(12 + norm(th) / 30) % 12) || 12;
   const SEASON_N = m => m >= 3 && m <= 5 ? '봄' : m >= 6 && m <= 8 ? '여름' : m >= 9 && m <= 11 ? '가을' : '겨울';
@@ -64804,7 +65001,7 @@ b.hl,.hl{color:#d1477a}
     e += `</g>`;
     let lab = '';
     if (o.label && o.labelBottom) lab += `<text x="${OCX}" y="${OH - 14}" text-anchor="middle" font-size="18" font-weight="800" fill="#ffe680">${o.label}</text>`;
-    else if (o.label) lab += `<text x="${f1(p[0])}" y="${f1(p[1] + er + 26)}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${o.label}</text>`;
+    else if (o.label) lab += `<text x="${f1(isPhone() && o.label.length > 5 ? clamp(p[0], 66, OW - 66) : p[0])}" y="${f1(p[1] + er + 26)}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${o.label}</text>`;
     s += (back ? e + sunG : sunG + e) + lab;
     if (o.extra) s += o.extra;
     return `<svg class="s1o" viewBox="0 0 ${OW} ${OH}" width="${o.w || OW}">${s}</svg>`;
@@ -65033,7 +65230,7 @@ b.hl,.hl{color:#d1477a}
   function dayPic(D, sel, o = {}) {
     // D: { sun: 해 쪽 방향(°, 0 = 오른쪽) 또는 null, shade, kr: { t, txt } 또는 null, marks: [{ t }] }
     // 휴대폰: 해·지구의 방향은 그대로 두고 지구를 키워 누르는 동그라미 사이를 벌린다. 해가 위아래에도 올 수 있는 그림(kr)은 세로로 길게, 우리나라 시각은 맨 아래에 쓴다
-    const ph = isPhone(), dr = ph ? 140 : DR, mr = ph ? 112 : DR * .72, top = ph && D.kr ? -72 : 0, dh = ph && D.kr ? 480 : DH;
+    const ph = isPhone(), dr = ph ? 140 : DR, mr = ph ? 112 : DR * .72, tall = D.kr && (ph || D.sun !== null), top = tall ? -72 : 0, dh = tall ? 480 : DH;   // 해를 그리는 풀이는 큰 화면에서도 길게 (해가 위아래로 잘리지 않게)
     const P = (t, r) => [DCX + r * Math.cos(rad(t)), DCY - r * Math.sin(rad(t))];
     let s = `<rect y="${top}" width="${DW}" height="${dh}" rx="18" fill="#0f1a3a"/>` + STARS.map(([x, y]) => `<circle cx="${f1(x * .78)}" cy="${y}" r="1.5" fill="#fff" opacity=".6"/>`).join('');
     if (D.sun !== null) {
@@ -65049,7 +65246,7 @@ b.hl,.hl{color:#d1477a}
     s += `<circle cx="${DCX}" cy="${DCY}" r="${dr}" fill="none" stroke="#9cc3f0" stroke-width="2"/><circle cx="${DCX}" cy="${DCY}" r="4" fill="#fff"/>` +
       `<text x="${DCX + 8}" y="${DCY - 6}" font-size="13" fill="#fff" opacity=".85">북극</text>`;
     if (D.kr) {
-      const k = P(D.kr.t, mr), l = ph ? [DCX, top + dh - 20] : P(D.kr.t, DR + 24);
+      const k = P(D.kr.t, mr), l = tall ? [DCX, top + dh - 20] : P(D.kr.t, DR + 24);
       s += `<circle cx="${f1(k[0])}" cy="${f1(k[1])}" r="11" fill="#e2574c" stroke="#fff" stroke-width="3"/>` +
         `<text x="${f1(l[0])}" y="${f1(l[1])}" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="800" fill="#ffb3ab" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">우리나라 ${D.kr.txt}</text>`;
     }
@@ -65911,7 +66108,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=20 | label=상식 ② | sub=달의 모양과 물의 여행
+//@ grade=공통 | subject=상식 | order=20 | label=상식 ② | sub=달의 모양과 물의 여행 | lib=phonetext
 // 상식 ② 달의 모양과 물의 여행
 (function () {
   const C = window.CHILD;
@@ -67160,7 +67357,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=30 | label=상식 ③ | sub=자석은 왜 붙을까 | min=2
+//@ grade=공통 | subject=상식 | order=30 | label=상식 ③ | sub=자석은 왜 붙을까 | min=2 | lib=phonetext
 // 상식 ③ 자석은 왜 붙을까
 (function () {
   const C = window.CHILD;
@@ -67298,27 +67495,27 @@ b.hl,.hl{color:#d1477a}
   function playStick(el, update) {
     el.innerHTML = STYLE + `<div class="mg-row"><div id="sb"></div></div>` +
       `<p class="tip">물건을 잡아서 위쪽 자석에 대 봐요. 붙는 물건은 자석에 착! 매달려요.</p>`;
-    const fx = cheer(el), sb = $('#sb', el), W = 640, H = 340;
+    const fx = cheer(el), sb = $('#sb', el), W = 640, ph = window.PhoneText.on(), TY = ph ? 306 : 210, H = ph ? 484 : 340;   // 휴대폰에서는 '안 붙어요' 칸을 가운데 한 줄로 넓게 펴고 바구니를 내려, 이름이 엉키지 않게
     const pool = R.shuffle(IRON).slice(0, 4).concat(R.shuffle(OTHERM).slice(0, 3), R.shuffle(NONM).slice(0, 4));
-    const its = R.shuffle(pool).map((it, i) => ({ it, x: 50 + (i % 6) * 108, y: 232 + Math.floor(i / 6) * 70, home: null, state: 'tray' }));
+    const its = R.shuffle(pool).map((it, i) => ({ it, x: (ph ? 58 : 50) + (i % 6) * (ph ? 105 : 108), y: (ph ? 332 : 232) + Math.floor(i / 6) * (ph ? 88 : 70), home: null, state: 'tray' }));
     its.forEach(o => { o.home = [o.x, o.y]; });
     const S = { tested: new Set(), stuck: 0, metalNo: false };
     let drag = null, off = [0, 0];
     const draw = () => {
-      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/><rect x="20" y="210" width="${W - 40}" height="${H - 222}" rx="14" fill="#fff" stroke="#e5ddd0" stroke-width="2"/>` +
-        `<text x="34" y="204" font-size="14" font-weight="800" fill="#998">물건 바구니</text>` +
+      let s = `<rect width="${W}" height="${H}" rx="18" fill="#f6f1e8"/><rect x="${ph ? 4 : 20}" y="${TY}" width="${W - (ph ? 8 : 40)}" height="${H - TY - (ph ? 6 : 12)}" rx="14" fill="#fff" stroke="#e5ddd0" stroke-width="2"/>` +
+        `<text x="34" y="${TY - 6}" font-size="14" font-weight="800" fill="#998">물건 바구니</text>` +
         barMag(190, 36, 260, 54, false) + `<text x="${W / 2}" y="26" text-anchor="middle" font-size="15" font-weight="800" fill="#776">여기에 대 봐요</text>` +
-        `<rect x="470" y="104" width="150" height="96" rx="12" fill="#fdeceb" stroke="#f2b8b2" stroke-width="2" stroke-dasharray="6 5"/><text x="545" y="124" text-anchor="middle" font-size="14" font-weight="800" fill="#c0392b">안 붙어요</text>`;
+        `<rect x="${ph ? 4 : 470}" y="${ph ? 174 : 104}" width="${ph ? 632 : 150}" height="${ph ? 108 : 96}" rx="12" fill="#fdeceb" stroke="#f2b8b2" stroke-width="2" stroke-dasharray="6 5"/><text x="${ph ? 320 : 545}" y="${ph ? 194 : 124}" text-anchor="middle" font-size="14" font-weight="800" fill="#c0392b">안 붙어요</text>`;
       its.forEach(o => {
         s += `<g${o === drag ? ' opacity=".85"' : ''}><text x="${f1(o.x)}" y="${f1(o.y + 10)}" text-anchor="middle" font-size="${o.state === 'no' ? 22 : 30}">${o.it.emo}</text>` +
-          `<text x="${f1(o.x)}" y="${f1(o.y + (o.state === 'no' ? 26 : 32))}" text-anchor="middle" font-size="${o.state === 'no' ? 11 : 13}" font-weight="700" fill="#555">${o.it.name}</text></g>`;
+          `<text x="${f1(o.x)}" y="${f1(o.y + (o.state === 'no' ? (ph ? 32 + (o.low ? 22 : 0) : 26) : ph && o.state === 'yes' ? 40 : 32))}" text-anchor="middle" font-size="${o.state === 'no' ? 11 : 13}" font-weight="700" fill="#555">${o.it.name}</text></g>`;
       });
       sb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
     };
     const place = () => {
       const st = its.filter(o => o.state === 'yes'), no = its.filter(o => o.state === 'no');
-      st.forEach((o, i) => { o.x = 210 + i * 46; o.y = 112; });
-      no.forEach((o, i) => { o.x = 488 + (i % 4) * 38; o.y = 146 + Math.floor(i / 4) * 36; });
+      st.forEach((o, i) => { o.x = ph ? 146 + i * 116 : 210 + i * 46; o.y = 112; });
+      no.forEach((o, i) => { o.low = i % 2; o.x = ph ? 52 + i * 89 : 488 + (i % 4) * 38; o.y = ph ? 216 : 146 + Math.floor(i / 4) * 36; });
     };
     dragSvg(sb, W, H, {
       down(p) {
@@ -67988,7 +68185,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=40 | label=상식 ④ | sub=물이 얼고, 녹고, 사라지는 까닭
+//@ grade=공통 | subject=상식 | order=40 | label=상식 ④ | sub=물이 얼고, 녹고, 사라지는 까닭 | lib=phonetext
 // 상식 ④ 물이 얼고, 녹고, 사라지는 까닭
 (function () {
   const C = window.CHILD;
@@ -68110,7 +68307,7 @@ b.hl,.hl{color:#d1477a}
     s += `<rect x="102" y="${f1(top)}" width="96" height="${f1(244 - top)}" fill="${k > .5 ? '#dff3ff' : '#7cc4ff'}" ${k > .5 ? 'stroke="#8cc8f0" stroke-width="2"' : ''}/>`;
     if (k > .5) for (let i = 0; i < 6; i++) s += `<path d="M${112 + (i * 31) % 70} ${f1(top + 20 + (i * 37) % (220 - top))} l10 6" stroke="#fff" stroke-width="3"/>`;
     s += `<path d="M100 ${full ? 70 : 70} L100 246 L200 246 L200 70 L178 50 L178 30 L122 30 L122 50 Z" fill="none" stroke="#7a8696" stroke-width="5" stroke-linejoin="round"/>`;
-    if (full) s += `<rect x="${118}" y="${f1(18 - 14 * k)}" width="64" height="14" rx="4" fill="#e2574c"/>` + (k > .9 ? `<text x="240" y="40" font-size="15" font-weight="900" fill="#c0392b">뚜껑이 밀려요!</text>` : '');
+    if (full) s += `<rect x="${118}" y="${f1(18 - 14 * k)}" width="64" height="14" rx="4" fill="#e2574c"/>` + (k > .9 ? `<text x="190" y="40" font-size="15" font-weight="900" fill="#c0392b">뚜껑이 밀려요!</text>` : '');
     else s += `<rect x="118" y="18" width="64" height="14" rx="4" fill="#e2574c"/>`;
     if (!full && !o.noLine) s += `<line x1="86" y1="${base}" x2="214" y2="${base}" stroke="#e2574c" stroke-width="3" stroke-dasharray="6 4"/><text x="218" y="${base + 5}" font-size="13" font-weight="800" fill="#e2574c">얼기 전</text>`;
     if (o.label) s += `<text x="16" y="26" font-size="16" font-weight="900" fill="#3f7fd6">${o.label}</text>`;
@@ -68135,7 +68332,7 @@ b.hl,.hl{color:#d1477a}
     let s = `<rect width="${W}" height="${H}" rx="16" fill="#e9eef4"/>` +
       `<path d="M70 250 Q60 150 150 140 Q240 150 230 250Z" fill="#b0b8c4" stroke="#7a8696" stroke-width="4"/><rect x="130" y="124" width="40" height="18" rx="6" fill="#7a8696"/>` +
       `<path d="M220 190 L300 140 L310 152 L232 212Z" fill="#b0b8c4" stroke="#7a8696" stroke-width="4"/>` +
-      `<rect x="60" y="250" width="180" height="12" rx="4" fill="#e2574c"/><text x="150" y="276" text-anchor="middle" font-size="13" font-weight="800" fill="#c0392b">🔥 끓는 물</text>`;
+      `<rect x="60" y="250" width="180" height="12" rx="4" fill="#e2574c"/>` + window.PhoneText.mv(0, 2, `<text x="150" y="276" text-anchor="middle" font-size="13" font-weight="800" fill="#c0392b">🔥 끓는 물</text>`);
     // 하얀 김 (주둥이에서 조금 떨어진 곳)
     for (let i = 0; i < 9; i++) {
       const x = 370 + i * 16 + Math.sin(t * 2 + i) * 6, y = 112 - i * 9 + Math.cos(t * 3 + i) * 5;
@@ -68160,7 +68357,7 @@ b.hl,.hl{color:#d1477a}
     s += `<line x1="150" y1="70" x2="440" y2="70" stroke="#7a6447" stroke-width="3"/><rect x="146" y="60" width="8" height="150" fill="#8d6e63"/><rect x="436" y="60" width="8" height="150" fill="#8d6e63"/>`;
     s += spread ? `<path d="M200 70 L360 70 L370 170 L190 170Z" fill="#9fd0ff" stroke="#5b8fd0" stroke-width="2"/>`
       : `<path d="M260 70 L300 70 L312 150 Q280 166 248 150Z" fill="#9fd0ff" stroke="#5b8fd0" stroke-width="2"/>`;
-    s += `<text x="${W / 2}" y="${H - 10}" text-anchor="middle" font-size="15" font-weight="800" fill="#333">${sun ? '☀️ 햇볕' : '☁️ 그늘'} · ${wind ? '🌬️ 바람' : '바람 없음'} · ${spread ? '쫙 펼쳐 널기' : '뭉쳐 널기'}</text>`;
+    s += `<text x="${W / 2 + (window.PhoneText.on() ? 30 : 0)}" y="${H - 10}" text-anchor="middle" font-size="15" font-weight="800" fill="#333">${sun ? '☀️ 햇볕' : '☁️ 그늘'} · ${wind ? '🌬️ 바람' : '바람 없음'} · ${spread ? '쫙 펼쳐 널기' : '뭉쳐 널기'}</text>`;
     return `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`;
   }
 
@@ -68398,7 +68595,7 @@ b.hl,.hl{color:#d1477a}
           let s = `<rect width="460" height="220" rx="16" fill="#bfe3ff"/><circle cx="60" cy="46" r="24" fill="#ffc83d"/><rect y="160" width="460" height="60" fill="#c8a675"/>` +
             `<ellipse cx="230" cy="176" rx="${f1(150 * (1 - k * .9))}" ry="${f1(14 * (1 - k * .85))}" fill="#4fa3f0"/>`;
           for (let i = 0; i < 12; i++) { const u = ((k * 5 + i / 12) % 1); s += vDot(110 + (i * 23) % 240, 168 - u * 130, 4.5); }
-          s += `<text x="330" y="40" font-size="14" font-weight="800" fill="#2b5c8f">○ 수증기 (실제로는 안 보여요)</text>`;
+          s += `<text x="278" y="40" font-size="14" font-weight="800" fill="#2b5c8f">○ 수증기 (실제로는 안 보여요)</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 220" width="460">${s}</svg>`;
         };
         while (el.isConnected) { if (!await tween(el, 7000, draw)) return; await wait(1200); }
@@ -68755,7 +68952,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=50 | label=상식 ⑤ | sub=그림자와 거울 | min=2
+//@ grade=공통 | subject=상식 | order=50 | label=상식 ⑤ | sub=그림자와 거울 | min=2 | lib=phonetext
 // 상식 ⑤ 그림자와 거울
 (function () {
   const C = window.CHILD;
@@ -68862,7 +69059,7 @@ b.hl,.hl{color:#d1477a}
     for (let y = 10; y <= 290; y += cell) s += `<line x1="${sx}" y1="${y}" x2="${sx + 30}" y2="${y}" stroke="#cbbfa8" stroke-width="1"/>`;
     s += `<rect x="${sx}" y="${f1(Math.max(10, t))}" width="30" height="${f1(Math.min(290, b) - Math.max(10, t))}" fill="${DARK}"/>`;
     s += `<rect x="${f1(ox - 6)}" y="${f1(y1)}" width="12" height="${oh}" rx="3" fill="#c98b55" stroke="#8d5e33" stroke-width="2"/>` + (o.grab ? `<circle cx="${f1(ox)}" cy="${ly}" r="28" fill="#fff" opacity=".15"/>` : '');
-    s += lamp(lx, ly) + `<text x="${sx + 15}" y="${H - 2}" text-anchor="middle" font-size="12" font-weight="800" fill="#f4efe4">벽</text>`;
+    s += lamp(lx, ly) + window.PhoneText.mv(-32, -2, `<text x="${sx + 15}" y="${H - 2}" text-anchor="middle" font-size="12" font-weight="800" fill="#f4efe4">벽</text>`);
     if (o.note) s += `<text x="20" y="28" font-size="16" font-weight="800" fill="#ffe680">${o.note}</text>`;
     return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, cells: (b - t) / cell, objCells: oh / cell };
   }
@@ -69478,7 +69675,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=60 | label=상식 ⑥ | sub=소리는 어떻게 들릴까 | min=2
+//@ grade=공통 | subject=상식 | order=60 | label=상식 ⑥ | sub=소리는 어떻게 들릴까 | min=2 | lib=phonetext
 // 상식 ⑥ 소리는 어떻게 들릴까
 // 떨림 → 소리, 세기(떨림의 크기), 높낮이(떨림의 빠르기: 줄 길이·굵기, 막대 길이), 전달(공기·물·고체, 우주에서는 안 됨), 소음 줄이기
 (function () {
@@ -69533,7 +69730,7 @@ b.hl,.hl{color:#d1477a}
     '.so-seg{display:inline-flex;border:2px solid #e5ddd0;border-radius:999px;overflow:hidden}' +
     '.so-seg button{border:0;background:#fff;padding:10px 16px;font-size:18px;font-weight:800;color:#665;cursor:pointer;min-height:46px}' +
     '.so-seg button.on{background:var(--accent);color:#fff}' +
-    '@media (max-width:480px){.so-seg{flex-wrap:wrap;justify-content:center;border-radius:22px}}' +
+    '@media (max-width:420px){.ln{height:44px}}@media (max-width:480px){.so-seg{flex-wrap:wrap;justify-content:center;border-radius:22px}}' +
     '.so-meter{display:inline-flex;gap:4px;align-items:flex-end;height:46px;vertical-align:middle;margin:0 6px}' +
     '.so-row svg{user-select:none;-webkit-user-select:none}' +
     '.so-meter i{width:16px;border-radius:4px;background:#e8e0d2}' +
@@ -71112,7 +71309,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=90 | label=상식 ⑨ | sub=섞인 것 나누기
+//@ grade=공통 | subject=상식 | order=90 | label=상식 ⑨ | sub=섞인 것 나누기 | lib=phonetext
 // 상식 ⑨ 섞인 것 나누기
 (function () {
   const C = window.CHILD;
@@ -71885,7 +72082,7 @@ b.hl,.hl{color:#d1477a}
 
 ;REG.push(window.LESSON);
 
-//@ grade=공통 | subject=상식 | order=100 | label=상식 ⑩ | sub=지도 읽기
+//@ grade=공통 | subject=상식 | order=100 | label=상식 ⑩ | sub=지도 읽기 | lib=phonetext
 // 상식 ⑩ 지도 읽기 (지어낸 마을)
 (function () {
   const C = window.CHILD;
@@ -72009,7 +72206,7 @@ b.hl,.hl{color:#d1477a}
     D.forEach(([t, a, c]) => {
       const A = rad(a + rot), ux = Math.sin(A), uy = -Math.cos(A);
       s += `<line x1="${x}" y1="${y}" x2="${f1(x + ux * r * .62)}" y2="${f1(y + uy * r * .62)}" stroke="${c}" stroke-width="${a ? 2 : 4}"/>` +
-        `<text x="${f1(x + ux * r * .95)}" y="${f1(y + uy * r * .95 + 5)}" text-anchor="middle" font-size="13" font-weight="900" fill="${c}">${t}</text>`;
+        `<text x="${f1(x + ux * r * .95)}" y="${f1(y + uy * r * .95 + 5)}" text-anchor="middle" font-size="13" font-weight="900" fill="${c}" data-pt="10">${t}</text>`;
     });
     return s;
   }
@@ -72037,7 +72234,7 @@ b.hl,.hl{color:#d1477a}
       s += `<rect x="488" y="100" width="104" height="${30 + kinds.length * 30}" rx="10" fill="#fff" stroke="#c9ced8" stroke-width="2"/><text x="540" y="120" text-anchor="middle" font-size="13" font-weight="900" fill="#555">범례</text>`;
       kinds.forEach((k, i) => { s += sym(k, 506, 142 + i * 30, .7) + `<text x="522" y="${147 + i * 30}" font-size="13" font-weight="800" fill="#333">${SYM[k]}</text>`; });
     }
-    if (o.scale) s += `<g transform="translate(${GX} ${MH - 22})"><rect x="0" y="0" width="${CW}" height="8" fill="#333"/><rect x="${CW}" y="0" width="${CW}" height="8" fill="#fff" stroke="#333"/><text x="0" y="22" font-size="12" font-weight="800" fill="#333">0</text>` +
+    if (o.scale) s += `<g transform="translate(${GX} ${MH - (window.PhoneText.on() ? 30 : 22)})"><rect x="0" y="0" width="${CW}" height="8" fill="#333"/><rect x="${CW}" y="0" width="${CW}" height="8" fill="#fff" stroke="#333"/><text x="0" y="22" font-size="12" font-weight="800" fill="#333">0</text>` +
       `<text x="${CW}" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#333">${o.scale}m</text><text x="${CW * 2 + 12}" y="9" font-size="13" font-weight="800" fill="#333">한 칸 = 지도에서 1cm = 실제 ${o.scale}m</text></g>`;
     if (o.note) s += `<text x="20" y="34" font-size="16" font-weight="900" fill="#1d4f8f">${o.note}</text>`;
     return `<svg viewBox="0 0 ${MW} ${MH}" width="${o.w || MW}">${s}</svg>`;
