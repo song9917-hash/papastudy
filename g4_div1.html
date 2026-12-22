@@ -900,6 +900,7 @@ table.ld tr.n td.g0{border-left:3.5px solid #333;border-top-left-radius:16px}
 table.ld tr.ln td.g{border-top:3px solid #333}
 table.ld tr.q td.g{color:var(--accent)}
 table.ld td.lab{width:auto;font-size:16px;color:#666;text-align:left;padding-left:12px;white-space:nowrap;font-weight:700}
+@media (max-width:380px){table.ld td.lab{font-size:14px;padding-left:6px}}
 table.ld td.gz{color:#c4bcae}
 table.ld td input{width:38px;height:42px;font:inherit;font-size:28px;text-align:center;border:2.5px solid #cfc6b6;border-radius:8px;padding:0;background:#fff;color:#2b2b2b}
 table.ld td input:focus{outline:3px solid var(--accent)}
@@ -958,7 +959,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
 
   // 구슬 그림: 한 줄 = 한 상자(d개). groups: [{from, to, color, label}] 은 상자에 담은 줄
   function beads(N, d, groups = [], o = {}) {
-    const PT = d > 30 ? 11 : 14, rr = PT * .38, rows = Math.ceil(N / d), W = d * PT + 100, H = rows * PT + 12, part = N % d;
+    const PT = d > 30 ? 11 : 14, rr = PT * .38, rows = Math.ceil(N / d), W = d * PT + 100, part = N % d, gap = part ? 8 : 0, H = rows * PT + 12 + gap;      // gap: 다 못 채운 줄은 상자 테두리에서 조금 떼어 놓는다
     const colorOf = r => {
       const g = groups.find(g => r >= g.from && r < g.to);
       if (g) return g.color;
@@ -967,14 +968,14 @@ table.ld tr.cur td.lab{color:var(--accent)}
     };
     let s = `<svg class="bds" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
     groups.forEach(g => {
-      s += `<rect x="1" y="${3 + g.from * PT}" width="${d * PT + 6}" height="${(g.to - g.from) * PT + 4}" rx="5" fill="${g.color}22" stroke="${g.color}" stroke-width="2"/>`;
+      s += `<rect x="1" y="${6 + g.from * PT}" width="${d * PT + 6}" height="${(g.to - g.from) * PT - 2}" rx="5" fill="${g.color}22" stroke="${g.color}" stroke-width="2"/>`;
       if (g.label) s += `<text x="${d * PT + 12}" y="${9 + (g.from + g.to) / 2 * PT}" font-size="14" font-weight="800" fill="${g.color}">${g.label}</text>`;
     });
     for (let i = 0; i < N; i++) {
       const r = Math.floor(i / d), c = i % d, last = part && r === rows - 1;
-      s += `<circle cx="${4 + c * PT + PT / 2}" cy="${5 + r * PT + PT / 2}" r="${rr}" fill="${last && o.rem ? RED : colorOf(r)}"/>`;
+      s += `<circle cx="${4 + c * PT + PT / 2}" cy="${5 + r * PT + PT / 2 + (last ? gap : 0)}" r="${rr}" fill="${last && o.rem ? RED : colorOf(r)}"/>`;
     }
-    if (o.rem && part) s += `<text x="${8 + part * PT}" y="${9 + (rows - .5) * PT}" font-size="14" font-weight="800" fill="${RED}">← 남은 ${part}개</text>`;
+    if (o.rem && part) s += `<text x="${8 + part * PT}" y="${10 + (rows - .5) * PT + gap}" font-size="14" font-weight="800" fill="${RED}">← 남은 ${part}개</text>`;
     return s + '</svg>';
   }
 
@@ -1359,7 +1360,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       taken += n;
       if (n === 10) st.used10 = true; else st.used1 = true;
       log.push(kor(`${n}상자: ${d} × ${n} = ${d * n}개 덜어 냄 → 남은 ${N - taken * d}개`));
-      msg(R.pick(['📦 쏙!', '📦 영차!', '📦 하나 더 담았어요!']));
+      msg(R.pick(['📦 쏙!', '📦 영차!', n === 10 ? '📦 10상자를 한꺼번에 담았어요!' : '📦 하나 더 담았어요!']));
       if (N - taken * d < d) { fin = true; st.done++; msg(N === taken * d ? '🎉 남은 구슬이 없어요. 딱 맞게 다 담았어요!' : `남은 구슬 ${N - taken * d}개는 ${d}개보다 적어서 더 담을 수 없어요. 끝!`); }
       draw();
       update(Object.assign({}, st));
@@ -1420,7 +1421,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       update(Object.assign({}, st));
     }
     function draw() {
-      const S = d * 21, pc = v => (v / S * 100) + '%', a = d * sl[0], b = d * sl[1], tot = a + b;
+      const S = d * 30, pc = v => (v / S * 100) + '%', a = d * sl[0], b = d * sl[1], tot = a + b;
       $('#tk', el).innerHTML = `<span class="z">0</span><div class="nm" style="left:${pc(N)}"><span>${N}</span></div>` +
         (a ? `<div class="bar" style="left:0;width:${pc(a)};background:${TEN}">${d}×${sl[0]}</div>` : '') +
         (b ? `<div class="bar" style="left:${pc(a)};width:${pc(b)};background:${ONE}">${d}×${sl[1]}</div>` : '') +
@@ -1482,7 +1483,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
         msg(`🎉 다 했어요! ${N} ÷ ${d} = ${q}${r ? ` … ${r}` : ''} &nbsp; 검산: ${d} × ${q} + ${r} = ${N}`);
       }
     }
-    $('#nw', el).onclick = () => { const z = R.int(0, 3) === 0; if (z) { d = pickD(); N = d * R.pick([10, 20]) + R.int(1, d - 1); } else [N, d] = genPlay(true); start(); };
+    $('#nw', el).onclick = () => { const z = R.int(0, 3) === 0; if (z) { d = pickD(); N = d * R.pick([10, 20]) + R.int(1, d - 1); } else do [N, d] = genPlay(true); while (N < 100); start(); };   // 세로셈 칸이 세 자리 수에 맞춰 있다
     start();
   }
 

@@ -749,7 +749,7 @@ const Voice = (function () {
   // 모든 그림은 1 cm = 모눈 한 칸으로 정확한 크기(축척)로 그린다. o: { w, h(칸), pts:[[x,y]], grid, fill, labels:[[x,y,글,'middle'|'start'|'end', 키]], dash:[[x1,y1,x2,y2]], right:[[x,y,가로 방향,세로 방향]], extra(X,Y) }
   const CELL = 26, MG = 48;
   function fig(o) {
-    const c = o.cell || CELL, X = x => f1(MG + x * c), Y = y => f1(MG + y * c), W = o.w * c + 2 * MG, H = o.h * c + 2 * MG;
+    const c = o.cell || CELL, X = x => f1(MG + x * c), Y = y => f1(MG + y * c), W = o.w * c + 2 * MG + (o.xr || 0), H = o.h * c + 2 * MG;
     let s = '';
     if (o.grid) {
       for (let i = 0; i <= o.w; i++) s += `<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(o.h)}" stroke="#e3dccf" stroke-width="1.4"/>`;
@@ -848,7 +848,7 @@ const Voice = (function () {
       say: '한 줄에 <b>가로 5개</b>씩, 그런 줄이 <b>세로 3줄</b>이라 하나씩 세지 않아도 5 × 3 = 15개예요.<br>그래서 직사각형의 넓이는 <b>가로 × 세로</b>예요.',
       init(el) {
         const S = stage(el);
-        const draw = rows => S.pic(fig({ w: 5, h: 3, pts: rectPts(5, 3), grid: true, extra: tiles(5, rows, 0, 0, false), labels: [[2.5, -0.35, '가로 5 cm'], [5.35, 1.6, '세로 3 cm', 'start']] }));
+        const draw = rows => S.pic(fig({ w: 5, h: 3, xr: 40, pts: rectPts(5, 3), grid: true, extra: tiles(5, rows, 0, 0, false), labels: [[2.5, -0.35, '가로 5 cm'], [5.35, 1.6, '세로 3 cm', 'start']] }));
         draw(0);
         seq(el, [
           [1000, () => { draw(1); S.line('첫째 줄: 5개'); }],
@@ -1296,7 +1296,7 @@ const Voice = (function () {
           const pts = [[0, 0], [Wd - nw, 0], [Wd - nw, nh], [Wd, nh], [Wd, Hd], [0, Hd]];
           A = 2 * (Wd + Hd);
           visual = figBox(fig({ w: Wd, h: Hd, pts, labels: [[(Wd - nw) / 2, -0.35, cm(Wd - nw)], [Wd - nw - 0.2, nh / 2 + 0.2, cm(nh), 'end'], [Wd - nw / 2, nh - 0.3, cm(nw)], [Wd + 0.3, (nh + Hd) / 2 + 0.2, cm(Hd - nh), 'start'], [Wd / 2, Hd + 0.8, cm(Wd)], [-0.3, Hd / 2 + 0.2, cm(Hd), 'end']] }));
-          prompt = 'ㄱ자 모양 도형의 둘레는 몇 cm일까요?';
+          prompt = 'ㄴ자 모양 도형의 둘레는 몇 cm일까요?';
           wrongs = [[2 * (Wd + Hd) - 2 * nw, 'miss', '빠뜨린 변이 있어요. 변 6개를 하나씩 짚으며 더해 봐요.'], [2 * (Wd + Hd) - 2 * nh, 'miss2', '빠뜨린 변이 있어요. 변 6개를 하나씩 짚으며 더해 봐요.'], [Wd * Hd - nw * nh, 'area', '넓이를 구했어요. 둘레는 가장자리의 <b>길이</b>예요.']];
           generic = '변 6개의 길이를 모두 더해 봐요. 들어간 부분의 변을 밖으로 밀면 큰 직사각형의 둘레와 같아져요.';
           sol = `변 6개를 모두 더하면 ${Wd - nw} + ${nh} + ${nw} + ${Hd - nh} + ${Wd} + ${Hd} = <b>${A} cm</b><br><small>들어간 변을 밖으로 밀면 가로 ${Wd}, 세로 ${Hd}인 직사각형의 둘레 (${Wd} + ${Hd}) × 2 와 같아요.</small>`;
@@ -1326,7 +1326,7 @@ const Voice = (function () {
         }
         const Wd = R.int(5, 9), Hd = R.int(4, 6), nw = R.int(1, Wd - 2), nh = R.int(1, Hd - 2), Ar = Wd * Hd - nw * nh;
         const pts = [[0, 0], [Wd - nw, 0], [Wd - nw, nh], [Wd, nh], [Wd, Hd], [0, Hd]];
-        return areaQ(type, `ㄱ자 모양 도형의 넓이는 몇 ${CM2}일까요?`, figBox(fig({ w: Wd, h: Hd, pts, labels: [[(Wd - nw) / 2, -0.35, cm(Wd - nw)], [Wd - nw - 0.2, nh / 2 + 0.2, cm(nh), 'end'], [Wd - nw / 2, nh - 0.3, cm(nw)], [Wd + 0.3, (nh + Hd) / 2 + 0.2, cm(Hd - nh), 'start'], [Wd / 2, Hd + 0.8, cm(Wd)], [-0.3, Hd / 2 + 0.2, cm(Hd), 'end']] })), Ar, CM2,
+        return areaQ(type, `ㄴ자 모양 도형의 넓이는 몇 ${CM2}일까요?`, figBox(fig({ w: Wd, h: Hd, pts, labels: [[(Wd - nw) / 2, -0.35, cm(Wd - nw)], [Wd - nw - 0.2, nh / 2 + 0.2, cm(nh), 'end'], [Wd - nw / 2, nh - 0.3, cm(nw)], [Wd + 0.3, (nh + Hd) / 2 + 0.2, cm(Hd - nh), 'start'], [Wd / 2, Hd + 0.8, cm(Wd)], [-0.3, Hd / 2 + 0.2, cm(Hd), 'end']] })), Ar, CM2,
           [[Wd * Hd, 'whole', '큰 직사각형 전체의 넓이예요. 오른쪽 위에 비어 있는 부분을 빼야 해요.'], [2 * (Wd + Hd), 'perim', '둘레를 구했어요. 넓이는 안에 깔리는 타일의 개수예요.']],
           '직사각형 두 개로 나누어 더하거나, 큰 직사각형에서 빈 부분을 빼 봐요.',
           `큰 직사각형 ${Wd} × ${Hd} = ${Wd * Hd}에서 빈 부분 ${nw} × ${nh} = ${nw * nh}${P(nw * nh, '을', '를')} 빼요: <b>${Ar} ${CM2}</b>`);
@@ -1420,12 +1420,14 @@ const Voice = (function () {
         const kind = lv === 1 ? 'para' : lv === 2 ? 'tri' : R.pick(['obtuse', 'trap']);
         let pts, segs, W, Hh;
         if (kind === 'para') { const b = R.int(4, 6), h = R.int(3, 4), s = R.int(2, 3); pts = paraPts(b, h, s); W = b + s; Hh = h; segs = { h: [s + 1, 0, s + 1, h], side: [0, h, s, 0], ob: [b + s - 1, 0, b - 2, h] }; }
-        else if (kind === 'tri') { const b = R.int(4, 6), h = R.int(3, 4), p = R.int(1, b - 1); pts = triPts(b, h, p); W = b; Hh = h; segs = { h: [p, 0, p, h], side: [0, h, p, 0], ob: [p, 0, p === 1 ? 3 : p - 1.5, h] }; }
+        else if (kind === 'tri') { const b = R.int(4, 6), h = R.int(3, 4), p = R.int(1, b - 1); pts = triPts(b, h, p); W = b; Hh = h; segs = { h: [p, 0, p, h], side: [0, h, p, 0], ob: [p, 0, p === 1 ? 3 : p === 2 ? 3.5 : p - 1.5, h] }; }
         else if (kind === 'obtuse') { const b = R.int(3, 4), h = R.int(3, 4), p = b + R.int(1, 2); pts = triPts(b, h, p); W = p; Hh = h; segs = { h: [p, 0, p, h], side: [b, h, p, 0], ob: [p, 0, b - 1, h] }; }
         else { const a = R.int(2, 3), c = R.int(4, 6), h = R.int(3, 4), p = R.int(1, c - a); pts = trapPts(a, c, h, p); W = c; Hh = h; segs = { h: [p + 1, 0, p + 1, h], side: [0, h, p, 0], ob: [p + a, 0, p + a - 2, h] }; }
         const order = R.shuffle(['h', 'side', 'ob']), names = ['㉠', '㉡', '㉢'];
-        const extra = (X, Y) => order.map((k, i) => { const sg = segs[k], c = ['#1565c0', '#c2185b', '#2e7d32'][i]; return `<line x1="${X(sg[0])}" y1="${Y(sg[1])}" x2="${X(sg[2])}" y2="${Y(sg[3])}" stroke="${c}" stroke-width="${k === 'side' ? 6 : 3}" stroke-dasharray="${k === 'side' ? '' : '6 4'}" stroke-linecap="round"/>` +
-          `<text x="${X((sg[0] + sg[2]) / 2) + 14}" y="${Y((sg[1] + sg[3]) / 2) + 6}" font-size="20" font-weight="800" fill="${c}" stroke="#fff" stroke-width="4" paint-order="stroke">${names[i]}</text>`; }).join('') +
+        const low = kind === 'tri' || kind === 'obtuse', end = (sg, X) => X((sg[1] > sg[3]) === low ? sg[0] : sg[2]), COLR = ['#1565c0', '#c2185b', '#2e7d32'], nm = i => `<span style="color:${COLR[i]}">${names[i]}</span>`;
+        const extra = (X, Y) => order.map((k, i) => { const sg = segs[k], c = COLR[i]; return `<line x1="${X(sg[0])}" y1="${Y(sg[1])}" x2="${X(sg[2])}" y2="${Y(sg[3])}" stroke="${c}" stroke-width="${k === 'side' ? 6 : 3}" stroke-dasharray="${k === 'side' ? '' : '6 4'}" stroke-linecap="round"/>` +
+          // 이름은 세 선이 서로 벌어지는 끝에 붙인다 (삼각형은 밑변 쪽, 사각형은 윗변 쪽)
+          `<text x="${end(sg, X)}" y="${low ? +Y(Hh) + 24 : +Y(0) - 10}" text-anchor="middle" font-size="20" font-weight="800" fill="${c}" stroke="#fff" stroke-width="4" paint-order="stroke">${names[i]}</text>`; }).join('') +
           (kind === 'obtuse' ? `<line x1="${X(pts[1][0])}" y1="${Y(Hh)}" x2="${X(W)}" y2="${Y(Hh)}" stroke="#999" stroke-width="2" stroke-dasharray="3 4"/>` : '');
         const what = { para: '평행사변형', tri: '삼각형', obtuse: '삼각형', trap: '사다리꼴' }[kind];
         const base = kind === 'trap' ? '윗변과 아랫변' : '아래쪽 밑변';
@@ -1433,7 +1435,7 @@ const Voice = (function () {
           type, layout: 'row', noShuffle: true,
           prompt: `${what}의 <b>높이</b>를 나타낸 선은 어느 것일까요? <small>(${base}${HK(base, '을', '를')} 기준으로 해요)</small>`,
           visual: figBox(fig({ w: W, h: Hh, grid: true, pts, extra })),
-          choices: order.map((k, i) => k === 'h' ? { html: names[i], ok: 1 } : { html: names[i], why: k, msg: k === 'side' ? '이건 도형의 <b>변</b>이에요. 비스듬해서 높이가 아니에요. 높이는 밑변과 <b>직각</b>을 이루는 선이에요.' : '이 선은 밑변과 <b>직각</b>이 아니에요. 모눈의 세로줄과 나란한지 봐요.' }),
+          choices: order.map((k, i) => k === 'h' ? { html: nm(i), ok: 1 } : { html: nm(i), why: k, msg: k === 'side' ? '이건 도형의 <b>변</b>이에요. 비스듬해서 높이가 아니에요. 높이는 밑변과 <b>직각</b>을 이루는 선이에요.' : '이 선은 밑변과 <b>직각</b>이 아니에요. 모눈의 세로줄과 나란한지 봐요.' }),
           solution: `높이는 ${kind === 'trap' ? '두 밑변 사이를' : '꼭짓점에서 밑변(또는 밑변을 늘인 선)까지'} <b>직각으로</b> 잰 길이예요. 모눈의 세로줄과 나란한 선 <b>${names[order.indexOf('h')]}</b>${kind === 'obtuse' ? '<br><small>둔각삼각형은 높이가 도형 밖에 있을 수 있어요. 밑변을 늘인 회색 점선까지 재요.</small>' : ''}`
         };
       }

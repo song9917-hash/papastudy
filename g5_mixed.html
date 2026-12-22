@@ -919,15 +919,15 @@ const Voice = (function () {
   const MSG = {
     nop: fp => `괄호를 먼저 계산하지 않았나요? <b>( ) 안</b>은 가장 먼저 계산하기로 약속했어요. 가장 먼저 할 곳: <b>${fp}</b>`,
     lr: fp => `혹시 앞에서부터 차례로만 계산했나요? <b>×와 ÷</b>는 +와 −보다 먼저 계산해요. 가장 먼저 할 곳: <b>${fp}</b>`,
-    rl: fp => `뒤에서부터 계산했나요? +와 −만 있으면 <b>앞에서부터</b> 차례로 계산해요. 가장 먼저 할 곳: <b>${fp}</b>`,
+    rl: (fp, tk) => tk.some(x => x.o === '×' || x.o === '÷') ? `뒤에서부터 계산했나요? ${tk.includes('(') ? '( ) 안, ' : ''}×와 ÷, +와 − 차례로 하고, 같은 것끼리는 <b>앞에서부터</b> 계산해요. 가장 먼저 할 곳: <b>${fp}</b>` : `뒤에서부터 계산했나요? +와 −만 있으면 <b>앞에서부터</b> 차례로 계산해요. 가장 먼저 할 곳: <b>${fp}</b>`,
     muldiv: fp => `×를 ÷보다 먼저 했나요? ×와 ÷끼리는 <b>앞에서부터</b> 차례로 계산해요. 가장 먼저 할 곳: <b>${fp}</b>`,
     afirst: fp => `+를 −보다 먼저 했나요? +와 −끼리는 <b>앞에서부터</b> 차례로 계산해요. 가장 먼저 할 곳: <b>${fp}</b>`
   };
   function diagNum(tk, v) {
     const ans = evalM(tk, 'std'), fp = firstPart(tk);
-    for (const m of ['nop', 'lr', 'rl', 'muldiv', 'afirst']) {
+    for (const m of ['nop', 'lr', 'muldiv', 'rl', 'afirst']) {
       const w = evalM(tk, m);
-      if (w != null && w !== ans && w === v) return [m, MSG[m](fp)];
+      if (w != null && w !== ans && w === v) return [m, MSG[m](fp, tk)];
     }
     return ['calc', `순서를 다시 확인하고, 한 단계씩 천천히 계산해 봐요. 가장 먼저 할 곳: <b>${fp}</b>`];
   }

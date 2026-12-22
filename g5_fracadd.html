@@ -795,11 +795,11 @@ const Voice = (function () {
     return Array.from({ length: m }, (_, j) => pieC(d, cols.slice(j * d, j * d + d), size)).join('');
   }
   // 떨어진 조각 하나
-  function piece(d, col = CA, sz = 40) {
+  function piece(d, col = CA, R0 = 42) {   // R0: 조각의 반지름. 온전한 판 whole(92) 의 반지름과 같다
     const r = 60, a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
     for (let t = 0; t <= 20; t++) { const a = a0 + (a1 - a0) * t / 20; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minx = Math.min(...xs) - 3, miny = Math.min(...ys) - 3;
-    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3, sc = sz / Math.max(w, h);
+    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3, sc = R0 / r;
     return `<svg width="${f1(w * sc)}" height="${f1(h * sc)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, col)}</svg>`;
   }
   const op = s => `<span class="f5-op">${s}</span>`;
@@ -1395,7 +1395,7 @@ const Voice = (function () {
           ? `자연수끼리: ${w1} + ${w2} = ${w1 + w2}<br>분수끼리: ${frac(A, L)} + ${frac(C, L)} = ${frac(A + C, L)}${A + C >= L ? ` = ${tidy(A + C, L)} → 자연수에 1을 올려요` : ''}<br>${lhs} = <b>${tidy(N, D)}</b>`
           : (mode === 'borrow'
             ? `통분: ${mx(w1, A, L)} − ${mx(w2, C, L)}<br>조각 ${A}개에서 ${C}개를 덜 수 없어요. 한 판을 ✂ ${L}조각으로: ${mx(w1, A, L)} = ${mx(w1 - 1, A + L, L)}<br>자연수끼리 ${w1 - 1} − ${w2} = ${w1 - 1 - w2}, 분수끼리 ${frac(A + L, L)} − ${frac(C, L)} = ${frac(A + L - C, L)}<br>${lhs} = <b>${tidy(N, D)}</b>` +
-              row(Array.from({ length: w1 - 1 }, () => whole(64)).join('') + platesOf(fill(A + L), L, 64))
+              (L > 24 ? '' : row(Array.from({ length: w1 - 1 }, () => whole(64)).join('') + platesOf(fill(A + L), L, 64)))
             : `통분: ${mx(w1, A, L)} − ${mx(w2, C, L)}<br>자연수끼리 ${w1} − ${w2} = ${w1 - w2}, 분수끼리 ${frac(A, L)} − ${frac(C, L)} = ${frac(A - C, L)}<br>${lhs} = <b>${tidy(N, D)}</b>`);
         const q = {
           type, prompt: '계산해 보세요.' + (mode === 'borrow' ? ' <small>조각이 모자라면 어떻게 할까요?</small>' : ''),

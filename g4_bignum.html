@@ -1250,9 +1250,9 @@ const Voice = (function () {
   function boardMsg(st) {
     if (st.empty) return '<span style="color:#998">숫자 카드를 끌어 칸에 놓아 보세요.</span>';
     if (st.gaps.length) {
-      const fill = st.raw.replace(/\?/g, '0');
+      const fill = st.raw.replace(/\?/g, '0'), join = st.raw.replace(/\?/g, '');
       return `<span class="bad">빈 자리가 있어요!</span> 빈 칸에 <b>0</b> 카드를 넣어 자리를 지켜 줘요.<br>` +
-        `0을 넣으면 <b>${fmt(fill)}</b> (${readKo(fill)}) · 그냥 붙이면 <b>${ro(fmt(st.raw.replace(/\?/g, '')))}</b> 달라져요.`;
+        (+fill === +join ? '그런데 맨 앞자리에는 <b>0</b>을 쓰지 않아요. 맨 앞 카드도 바꿔 봐요.' : `0을 넣으면 <b>${fmt(fill)}</b> (${readKo(fill)}) · 그냥 붙이면 <b>${ro(fmt(join))}</b> 달라져요.`);
     }
     if (st.lead0) return `맨 앞자리에는 0을 쓰지 않아요. 지금 수는 <b>${fmt(st.value)}</b> (${readKo(st.value)})`;
     return `<div class="bn-num">${fmt(st.value)}</div><div class="bn-read">${readHTML(st.value)}</div>`;
@@ -1287,7 +1287,7 @@ const Voice = (function () {
       update(st);
       if (st.blocks === 10) {
         await wait(700);
-        if (!el.isConnected) return;
+        if (!el.isConnected || st.blocks !== 10) return;   // 기다리는 사이 '처음부터'를 눌렀으면 합치지 않는다
         st.merged = true; showBlocks(); update(st);
       }
     };
@@ -1505,7 +1505,7 @@ const Voice = (function () {
   };
   const THOU = [
     { q: '1000이 <b>□개</b>이면 10000이에요.', a: '10', why: { '100': '1000이 100개면 100000(십만)이에요. 천, 이천, 삼천 … 하고 1000씩 몇 번 세면 만이 되는지 세어 봐요.' } },
-    { q: '10000은 9000보다 <b>□만큼</b> 더 큰 수예요.', a: '1000', why: { '100': '9000에서 100만 더하면 9100이에요. 천의 자리를 봐요. 9천 다음 천을 하나 더하면?' } },
+    { q: '10000은 9000보다 <b>□만큼</b> 더 큰 수예요.', a: '1000', why: { '100': '9000에 100을 더하면 9100이에요. 천의 자리를 봐요. 9천 다음 천을 하나 더하면?' } },
     { q: '10000은 9900보다 <b>□만큼</b> 더 큰 수예요.', a: '100', why: { '10': '9900에 10을 더하면 9910이에요. 백의 자리를 봐요. 9900 → 10000은 백이 몇 개 더 필요할까요?', '1000': '9900에 1000을 더하면 10900이 돼요. 너무 커요.' } },
     { q: '10000은 9990보다 <b>□만큼</b> 더 큰 수예요.', a: '10', why: { '1': '9990에 1을 더하면 9991이에요. 십의 자리를 봐요.', '100': '9990에 100을 더하면 10090이 돼요. 너무 커요.' } },
     { q: '10000은 9999보다 <b>□만큼</b> 더 큰 수예요.', a: '1', why: { '10': '9999에 10을 더하면 10009가 돼요. 일의 자리만 하나 더 있으면 돼요.' } },

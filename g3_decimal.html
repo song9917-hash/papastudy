@@ -1170,7 +1170,7 @@ const Voice = (function () {
   // 활동 2: 자를 끌어 물건에 대고, 돋보기로 mm 까지 읽어 소수로 쓰기
   function actRuler(el, update) {
     const k = 5, X0 = 40, VW = 660;
-    let mm, thing, rx, drag = null, aligned = false, solved = 0, ok1 = false, msg = '';
+    let mm, thing, rx, drag = null, aligned = false, solved = 0, ok1 = false, fin = false, msg = '';      // fin: 이 물건은 다 쟀다
     el.innerHTML = CSS + `<div class="drag"><svg id="rs" width="${VW}" height="150" viewBox="0 0 ${VW} 150"></svg></div>` +
       `<div id="zm" style="min-height:150px;display:flex;justify-content:center"></div>` +
       `<div class="drow" id="ins" style="font-size:22px;font-weight:800"><input class="din s" id="ic" inputmode="numeric">cm <input class="din s" id="im" inputmode="numeric">mm = <input class="din" id="id" inputmode="decimal">cm <button class="big" id="ok">확인</button></div>` +
@@ -1179,7 +1179,7 @@ const Voice = (function () {
     function fresh() {
       thing = R.pick(THINGS);
       do { mm = R.int(21, 96); } while (mm % 10 === 0);
-      rx = X0 + R.int(8, 20) * 5; aligned = false; msg = '';
+      rx = X0 + R.int(8, 20) * 5; aligned = false; fin = false; msg = '';
       ['#ic', '#im', '#id'].forEach(s => { $(s, el).value = ''; });
       draw();
     }
@@ -1189,7 +1189,7 @@ const Voice = (function () {
         `<g id="rg" style="cursor:grab">${rulerG(rx, 60, 100, k, { h: 60 })}</g>`;
       $('#zm', el).innerHTML = aligned ? measurePic(mm, thing, 1)
         : `<p class="tip" style="align-self:center">👆 자를 끌어서 <b>0 눈금</b>을 ${thing.n}의 왼쪽 끝(점선)에 맞춰요.</p>`;
-      el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = !aligned; });
+      el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = !aligned || fin; });
       $('#rd', el).innerHTML = msg;
       update({ aligned, solved, ok1 });
     }
@@ -1211,18 +1211,18 @@ const Voice = (function () {
       const was = aligned;
       aligned = rx === X0;
       if (!aligned) msg = '<span style="color:#a8720a">자의 0 눈금이 물건 끝과 맞지 않아요. 조금 더 옮겨 봐요.</span>';
-      else if (!was) msg = '딱 맞았어요! 아래 돋보기로 끝부분을 크게 봐요.';
+      else if (!was) msg = fin ? '이 물건은 다 쟀어요. <b>다른 물건 재기</b>를 눌러 봐요.' : '딱 맞았어요! 아래 돋보기로 끝부분을 크게 봐요.';
       draw();
     };
     $('#ok', el).onclick = () => {
-      const c = Math.floor(mm / 10), m = mm % 10, a = $('#ic', el).value.trim(), b = $('#im', el).value.trim(), d = $('#id', el).value.trim();
+      const c = Math.floor(mm / 10), m = mm % 10, a = $('#ic', el).value.trim(), b = $('#im', el).value.trim(), d = clean($('#id', el).value);
       if (!a || !b || !d) { msg = '세 칸을 모두 채워요.'; draw(); return; }
       if (+a !== c) msg = `cm부터 다시 봐요. ${thing.n} 끝이 <b>${Jn(c, '과', '와')} ${c + 1} 사이</b>에 있어요. 지나온 큰 눈금은 ${Jn(c, '이에요', '예요')}.`;
       else if (+b !== m) msg = `mm를 다시 세어 봐요. 돋보기에서 ${c}cm 눈금부터 <b>작은 칸</b>을 하나씩 세어요.`;
       else if (d === `${c}.0${m}`) msg = `${m}mm는 0.0${m}cm가 아니에요. 1cm 안에 칸이 <b>10개</b>니까 ${m}mm는 <b>0.${m}cm</b>예요.`;
       else if (d === `${c}${m}`) msg = `${c}${m}cm는 아주 길어요! ${thing.t} ${c + 1}cm도 안 돼요. ${m}mm는 1cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`;
-      else if (d !== `${c}.${m}`) msg = `${c}cm와 ${m}mm = 0.${m}cm를 합해요. 소수점 왼쪽에 cm, 오른쪽에 mm 수를 써요.`;
-      else { msg = `<b style="color:${GREEN}">⭕ ${c}cm ${m}mm = ${c}.${m}cm 맞아요!</b>`; solved++; ok1 = true; el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = true; }); $('#rd', el).innerHTML = msg; update({ aligned, solved, ok1 }); return; }
+      else if (tenths(d) !== mm) msg = `${c}cm와 ${m}mm = 0.${m}cm를 합해요. 소수점 왼쪽에 cm, 오른쪽에 mm 수를 써요.`;
+      else { msg = `<b style="color:${GREEN}">⭕ ${c}cm ${m}mm = ${c}.${m}cm 맞아요!</b>`; solved++; ok1 = true; fin = true; el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = true; }); $('#rd', el).innerHTML = msg; update({ aligned, solved, ok1 }); return; }
       draw();
     };
     $('#nw', el).onclick = fresh;
@@ -1308,8 +1308,8 @@ const Voice = (function () {
   const pickT = (lo, hi) => { let t; do { t = R.int(lo, hi); } while (t % 10 === 0); return t; };
   const clean = s => s.trim().replace(/\s+/g, '').replace(/,/g, '.').replace(/cm$/, '');
   const okNum = s => /^\d+(\.\d+)?$/.test(s);
-  // 소수 한 자리까지 쓴 답을 0.1의 개수로 ("1.0" 과 "1" 은 같은 값). 두 자리 이상이면 null
-  const tenths = s => { const m = /^(\d+)(?:\.(\d))?$/.exec(s); return m ? +m[1] * 10 + (m[2] ? +m[2] : 0) : null; };
+  // 소수 한 자리까지 쓴 답을 0.1의 개수로 ("1.0", "1.00" 과 "1" 은 같은 값). 0 이 아닌 숫자가 둘째 자리에 있으면 null
+  const tenths = s => { const m = /^(\d+)(?:\.(\d)0*)?$/.exec(s); return m ? +m[1] * 10 + (m[2] ? +m[2] : 0) : null; };
 
   // 소수 답을 입력하는 문제. diag(s) 가 맞으면 '' 를 아니면 설명을 돌려준다
   function decQ(type, prompt, visual, solution, t, diag, unit) {
@@ -1335,7 +1335,7 @@ const Voice = (function () {
   function common(t, s) {
     const w = W(t), d = D(t);
     if (t >= 10 && s === `0.${t}`) return `0.1이 ${t}개를 0.${t}${bat(t) ? '이' : ''}라고 썼어요. 0.1이 <b>10개면 1</b>이 돼요. 그래서 0.1이 ${t}개면 ${d ? `1이 ${w}개, 0.1이 ${d}개예요` : `1이 ${w}개예요`}.`;
-    if (s === String(t)) return `소수점을 빠뜨렸어요. ${Jn(t, '은', '는')} 1이 ${t}개인 아주 큰 수예요. 0.1이 ${t}개라는 걸 떠올려요.`;
+    if (s === String(t)) return `${d ? '소수점을 빠뜨렸어요. ' : ''}${Jn(t, '은', '는')} 1이 ${t}개인 아주 큰 수예요. 0.1이 ${t}개라는 걸 떠올려요.`;
     if (d && s === `${d}.${w}`) return '소수점 왼쪽과 오른쪽이 바뀌었어요. <b>왼쪽은 꽉 찬 것(1)의 개수</b>, 오른쪽은 10조각 중 몇 조각이에요.';
     if (s === `${w}.0${d}` || s === `0.0${t}`) return '0.1은 소수점 바로 다음 자리에 써요. 사이에 0을 넣으면 <b>훨씬 작은 수</b>가 돼요.';
     if (t === 10 && s === '0.10') return '0.1이 10개를 0.10이라고 썼어요. 10칸이 꽉 차면 한 줄, 곧 <b>1</b>이에요.';
@@ -1412,8 +1412,9 @@ const Voice = (function () {
         const r = Math.random(), t = LV === 1 ? (r < 0.25 ? 10 : pickT(1, 9)) : LV === 3 ? pickT(11, 39) : r < 0.2 ? 10 : r < 0.55 ? pickT(1, 9) : pickT(11, 29);
         return decQ(type, '색칠한 초콜릿을 소수로 써 보세요. <small>(한 줄이 1이에요)</small>', chocOf(t),
           `꽉 찬 줄 ${W(t)}개 → 소수점 왼쪽 <b>${W(t)}</b>, 남은 칸 ${D(t)}개 → 오른쪽 <b>${D(t)}</b>.<br>그래서 <b>${fmt(t)}</b>${t === 10 ? ' (0.1이 10개면 1)' : ''}<div class="vis">${chocOf(t, 1)}</div>`,
-          t, s => common(t, s) || (W(t) && s === `0.${D(t)}` ? `꽉 찬 줄을 빠뜨렸어요. 꽉 찬 줄이 ${W(t)}개 있어요. 소수점 왼쪽에 그 수를 써요.`
-            : s === String(D(t)) ? `칠한 칸이 ${D(t)}개라서 ${Jn(D(t), '이라고', '라고')} 썼나요? 한 칸은 1이 아니라 <b>0.1</b>이에요.`
+          t, s => common(t, s) || (W(t) && s === `0.${D(t)}` ? '꽉 찬 줄을 빠뜨렸어요. 꽉 찬 줄이 몇 개인지 세어 소수점 왼쪽에 써요.'
+            : W(t) && D(t) && s === String(D(t)) ? '남은 칸 수만 썼어요. 꽉 찬 줄은 1, 남은 칸 하나는 <b>0.1</b>이에요. 꽉 찬 줄 수는 소수점 왼쪽, 남은 칸 수는 오른쪽에 써요.'
+            : D(t) && s === String(D(t)) ? `칠한 칸이 ${D(t)}개라서 ${Jn(D(t), '이라고', '라고')} 썼나요? 한 칸은 1이 아니라 <b>0.1</b>이에요.`
               : '한 줄이 1, 한 칸이 0.1이에요. 꽉 찬 줄과 남은 칸을 따로 세어 봐요.'));
       }
       case 'frac2dec': {

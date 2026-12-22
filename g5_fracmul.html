@@ -1316,9 +1316,10 @@ const Voice = (function () {
         const N = a * c, D = b * d, mis = [
           { N: a + c, D: b + d, key: 'add', msg: '분자끼리, 분모끼리 <b>더했어요</b>. 곱셈은 밭을 나눈 칸으로 생각해요. 전체 칸 수와 겹친 칸 수는 어떻게 구했나요?' },
           lv > 1 ? { N: a * d, D: b * c, key: 'cross', msg: '분자와 분모를 엇갈려 곱했어요. <b>분자는 분자끼리</b>(겹친 칸), <b>분모는 분모끼리</b>(전체 칸) 곱해요.' } : null,
-          { N: a * c, D: b + d, key: 'densum', msg: `분모를 더했어요. 세로 ${b}칸, 가로 ${d}줄로 나누면 전체 칸은 ${b} + ${d}개가 아니라 <b>${b} × ${d}</b>개예요.` },
-          b === d ? { N: a * c, D: b, key: 'keep', msg: `분모를 그대로 두었어요. 덧셈과 달라요! 세로 ${b}칸, 가로 ${d}줄로 나누면 전체 칸은 <b>${b} × ${d}</b>개예요.` } : null];
-        const judge = v => gradeFrac(v, N, D, mis, `밭을 세로 ${b}칸, 가로 ${d}줄로 나눈다고 생각해요. 전체는 몇 칸이고(분모), 겹친 곳은 몇 칸일까요(분자)?`);
+          { N: a * c, D: b + d, key: 'densum', msg: `분모를 더했어요. 세로 ${b}칸, 가로 ${d}줄로 나누면 전체 칸은 ${b} + ${d}개가 아니라 <b>${b} × ${d}</b>개예요.` }];
+        const keep = b === d ? { N: a * c, D: b, key: 'keep', msg: `분모를 그대로 두었어요. 덧셈과 달라요! 세로 ${b}칸, 가로 ${d}줄로 나누면 전체 칸은 <b>${b} × ${d}</b>개예요.` } : null;
+        // 1/3 × 1/3 에 1/3 을 쓴 것(분모를 그대로)과 2/6 을 쓴 것(더함)은 값이 같다. 쓴 분모로 가른다
+        const judge = v => gradeFrac(v, N, D, keep && v.d === b ? [keep, ...mis] : [...mis, keep], `밭을 세로 ${b}칸, 가로 ${d}줄로 나눈다고 생각해요. 전체는 몇 칸이고(분모), 겹친 곳은 몇 칸일까요(분자)?`);
         return {
           type, data: { a, b, c, d }, ans: [N, D], judge,
           prompt: '계산해 보세요.' + ex(`${frac(a, b)} × ${frac(c, d)}`),

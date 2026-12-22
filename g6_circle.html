@@ -951,19 +951,24 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
   const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
     const raf = window.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
     const now = () => (window.performance ? performance.now() : Date.now());
-    const t0 = now();
+    const t0 = now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f() {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const t = Math.min(1, (now() - t0) / ms);
-      fn(t);
-      if (t < 1) raf(f); else if (done) done();
+      if (t < 1) { fn(t); raf(f); } else w.fin();
     })();
   }
   function stage(el) {
@@ -1165,14 +1170,14 @@ const Voice = (function () {
     { vis: '', say: '<b>반원</b>은 원을 반으로 자른 것이라 원의 넓이 ÷ 2, 원을 4조각 낸 한 조각은 원의 넓이 ÷ 4예요.',
       init(el) {
         const S = stage(el);
-        S.pic(svg(340, 150, '<g id="sh"></g>'));
+        S.pic(svg(340, 164, '<g id="sh"></g>'));
         const g = $('#sh', el);
         const draw = t => {
           const e = ease(t), r = 58;
           g.innerHTML = `<path d="M${30} ${80} A${r} ${r} 0 0 1 ${30 + 2 * r} 80 Z" fill="${SKY}" stroke="${INK}" stroke-width="2.5"/>` +
             `<path d="M30 ${f1(80 + 20 * e)} A${r} ${r} 0 0 0 ${30 + 2 * r} ${f1(80 + 20 * e)} Z" fill="#eee" stroke="#bbb" stroke-width="2" opacity="${f1(1 - 0.7 * e)}"/>` +
             `<path d="M${250} 80 L${250} ${80 - r} A${r} ${r} 0 0 1 ${250 + r} 80 Z" fill="#fbd0a2" stroke="${INK}" stroke-width="2.5"/>` +
-            `<path d="M250 80 L${250 + r} 80 A${r} ${r} 0 1 1 250 ${80 - r} Z" fill="#eee" stroke="#bbb" stroke-width="2" opacity="${f1(1 - 0.7 * e)}" transform="translate(${f1(12 * e)} ${f1(12 * e)})"/>`;
+            `<path d="M250 80 L${250 + r} 80 A${r} ${r} 0 1 1 250 ${80 - r} Z" fill="#eee" stroke="#bbb" stroke-width="2" opacity="${f1(1 - 0.7 * e)}" transform="translate(${f1(-12 * e)} ${f1(12 * e)})"/>`;
         };
         draw(0);
         film(el, [[800, () => tween(el, 1200, draw)],
@@ -1293,7 +1298,8 @@ const Voice = (function () {
       `<div class="ci-act"><button class="big" id="go">▶ 굴리기</button></div>` +
       `<div class="ci-board">${svg(440, 120, '<g id="tk"></g><g id="hp"></g>')}</div><div class="ci-rd" id="rd">지름과 바퀴 수를 정하고 굴려 봐요.</div>`;
     const tk = $('#tk', el), hp = $('#hp', el), rd = $('#rd', el), sc = 380 / 600, X = 36;   // 600 cm 까지
-    const show = () => { $('#v-d', el).textContent = d; $('#v-n', el).textContent = n; segOn(el, 'pi', PIS.indexOf(pi)); };
+    const HINT = rd.innerHTML;
+    const show = () => { $('#v-d', el).textContent = d; $('#v-n', el).textContent = n; segOn(el, 'pi', PIS.indexOf(pi)); rd.innerHTML = HINT; };   // 값을 바꾸면 앞에 굴린 결과 글을 지운다
     function draw(dist, done) {
       let s = ln(X - 26, 100, X + 396, 100, '#b9ad98', 2);
       for (let m = 0; m <= 600; m += 50) s += ln(X + m * sc, 96, X + m * sc, 104, '#b9ad98', 2) + (m % 100 === 0 ? txt(X + m * sc, 117, m, { s: 11, c: '#8a7f6c' }) : '');
@@ -1302,7 +1308,7 @@ const Voice = (function () {
       for (let k = 1; k <= n; k++) if (C * k <= dist + 1e-6) s += `<circle cx="${f1(X + C * k * sc)}" cy="100" r="5" fill="${ORG}" stroke="#fff" stroke-width="1.5"/>`;
       tk.innerHTML = s;
       const r = 10 + d / 3;
-      hp.innerHTML = wheel(X + dist * sc, 100 - r, r, dist / (d / 2), { fill: '#fff' });
+      hp.innerHTML = wheel(X + dist * sc, 100 - r, r, dist / C * TAU, { fill: '#fff' });
       if (done) tk.innerHTML += txt(X + dist * sc, 92 - 2 * r, `${fmt(dist)} cm`, { c: RED, s: 15 });
     }
     el.querySelectorAll('.ci-stp button').forEach(b => {
@@ -1397,7 +1403,7 @@ const Voice = (function () {
       // 펼친 모양의 아래 둥근 변을 누르는 자리
       if (t > 0.99) {
         const y = pos.y0 + R * Math.cos(Math.PI / n) + 10, xL = pos.x0 - sw, xR = pos.x0 + (n - 1) * sw;
-        lb.innerHTML = (hi ? ln(xL + sw, pos.y0 + R + 3, xR, pos.y0 + R + 3, BLUE, 5) : '') + `<rect class="ci-tap" id="bt" x="${f1(xL)}" y="${f1(y - 28)}" width="${f1(xR - xL)}" height="60" fill="transparent"/>` +
+        lb.innerHTML = (hi ? ln(xL, pos.y0 + R + 3, xR, pos.y0 + R + 3, BLUE, 5) : '') + `<rect class="ci-tap" id="bt" x="${f1(xL)}" y="${f1(y - 28)}" width="${f1(xR - xL)}" height="60" fill="transparent"/>` +
           txt((xL + xR) / 2, y + 22, hi ? '파란 둥근 변 = 원주의 절반!' : '👆 아래쪽 둥근 변을 눌러 봐요', { c: BLUE, s: 14 }) +
           ln(xR + 14, pos.y0, xR + 14, pos.y0 + R, RED, 3) + txt(xR + 20, pos.y0 + R / 2 + 5, '반지름', { a: 'start', c: RED, s: 13 });
         const bt = $('#bt', el); if (bt) bt.onclick = () => { hi = true; draw(1); read(); update({ seen: [...seen], hi }); };
@@ -1428,7 +1434,7 @@ const Voice = (function () {
     const did = new Set(); let ringChanged = false;
     el.innerHTML = segHTML('ks', KS) + `<div class="ci-act" id="st"></div>` +
       `<div class="ci-act"><button class="big" id="ct">✂ 오려 내기</button></div>` +
-      `<div class="ci-board">${svg(340, 170, '<g id="sh"></g>')}</div><div class="ci-rd" id="rd"></div>`;
+      `<div class="ci-board">${svg(352, 170, '<g id="sh"></g>')}</div><div class="ci-rd" id="rd"></div>`;
     const sh = $('#sh', el), rd = $('#rd', el), U = 15;
     const area = x => x * x * 3.14;
     function steppers() {

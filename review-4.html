@@ -4060,9 +4060,9 @@ const Voice = (function () {
   function boardMsg(st) {
     if (st.empty) return '<span style="color:#998">숫자 카드를 끌어 칸에 놓아 보세요.</span>';
     if (st.gaps.length) {
-      const fill = st.raw.replace(/\?/g, '0');
+      const fill = st.raw.replace(/\?/g, '0'), join = st.raw.replace(/\?/g, '');
       return `<span class="bad">빈 자리가 있어요!</span> 빈 칸에 <b>0</b> 카드를 넣어 자리를 지켜 줘요.<br>` +
-        `0을 넣으면 <b>${fmt(fill)}</b> (${readKo(fill)}) · 그냥 붙이면 <b>${ro(fmt(st.raw.replace(/\?/g, '')))}</b> 달라져요.`;
+        (+fill === +join ? '그런데 맨 앞자리에는 <b>0</b>을 쓰지 않아요. 맨 앞 카드도 바꿔 봐요.' : `0을 넣으면 <b>${fmt(fill)}</b> (${readKo(fill)}) · 그냥 붙이면 <b>${ro(fmt(join))}</b> 달라져요.`);
     }
     if (st.lead0) return `맨 앞자리에는 0을 쓰지 않아요. 지금 수는 <b>${fmt(st.value)}</b> (${readKo(st.value)})`;
     return `<div class="bn-num">${fmt(st.value)}</div><div class="bn-read">${readHTML(st.value)}</div>`;
@@ -4097,7 +4097,7 @@ const Voice = (function () {
       update(st);
       if (st.blocks === 10) {
         await wait(700);
-        if (!el.isConnected) return;
+        if (!el.isConnected || st.blocks !== 10) return;   // 기다리는 사이 '처음부터'를 눌렀으면 합치지 않는다
         st.merged = true; showBlocks(); update(st);
       }
     };
@@ -4315,7 +4315,7 @@ const Voice = (function () {
   };
   const THOU = [
     { q: '1000이 <b>□개</b>이면 10000이에요.', a: '10', why: { '100': '1000이 100개면 100000(십만)이에요. 천, 이천, 삼천 … 하고 1000씩 몇 번 세면 만이 되는지 세어 봐요.' } },
-    { q: '10000은 9000보다 <b>□만큼</b> 더 큰 수예요.', a: '1000', why: { '100': '9000에서 100만 더하면 9100이에요. 천의 자리를 봐요. 9천 다음 천을 하나 더하면?' } },
+    { q: '10000은 9000보다 <b>□만큼</b> 더 큰 수예요.', a: '1000', why: { '100': '9000에 100을 더하면 9100이에요. 천의 자리를 봐요. 9천 다음 천을 하나 더하면?' } },
     { q: '10000은 9900보다 <b>□만큼</b> 더 큰 수예요.', a: '100', why: { '10': '9900에 10을 더하면 9910이에요. 백의 자리를 봐요. 9900 → 10000은 백이 몇 개 더 필요할까요?', '1000': '9900에 1000을 더하면 10900이 돼요. 너무 커요.' } },
     { q: '10000은 9990보다 <b>□만큼</b> 더 큰 수예요.', a: '10', why: { '1': '9990에 1을 더하면 9991이에요. 십의 자리를 봐요.', '100': '9990에 100을 더하면 10090이 돼요. 너무 커요.' } },
     { q: '10000은 9999보다 <b>□만큼</b> 더 큰 수예요.', a: '1', why: { '10': '9999에 10을 더하면 10009가 돼요. 일의 자리만 하나 더 있으면 돼요.' } },
@@ -4710,11 +4710,12 @@ const Voice = (function () {
   // 각도기 (안쪽 줄: 오른쪽 0에서 시작, 파란 숫자 / 바깥 줄: 왼쪽 0에서 시작, 검은 숫자). rot 만큼 돌려 그릴 수 있다
   // 휴대폰(420px 이하): 각도기가 0.55배쯤으로 줄어 숫자가 5px 남짓이 된다. 숫자를 키우고 20°마다 적는다(눈금은 그대로 5°·10°마다)
   const NARROW = () => typeof matchMedia === 'function' && matchMedia('(max-width:420px)').matches;
-  function proto(cx, cy, Rr, zero, rot = 0) {
+  // under: 눈금 숫자 밑에 깔 그림 (0 에서 따라간 길)
+  function proto(cx, cy, Rr, zero, rot = 0, under = '') {
     const nb = NARROW();
     const P = (t, r) => [(cx + r * Math.cos(rad(t + rot))).toFixed(1), (cy - r * Math.sin(rad(t + rot))).toFixed(1)];
     const a0 = P(180, Rr), b0 = P(0, Rr);
-    let s = `<path d="M${a0[0]} ${a0[1]}A${Rr} ${Rr} 0 0 1 ${b0[0]} ${b0[1]}Z" fill="#dcecff" fill-opacity=".6" stroke="#7aa7d9" stroke-width="2"/>`;
+    let s = `<path d="M${a0[0]} ${a0[1]}A${Rr} ${Rr} 0 0 1 ${b0[0]} ${b0[1]}Z" fill="#dcecff" fill-opacity=".6" stroke="#7aa7d9" stroke-width="2"/>` + under;
     for (let t = 0; t <= 180; t += 5) {
       const a = P(t, Rr), b = P(t, Rr - (t % 10 === 0 ? 12 : 7));
       s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#4f7fb5" stroke-width="${t % 10 === 0 ? 1.6 : 1}"/>`;
@@ -4734,7 +4735,7 @@ const Voice = (function () {
   // 0에서 출발해 d 만큼 따라간 길 (주황색 띠)
   function sweepArc(cx, cy, Rr, zero, rot, d) {
     if (!(d > 0)) return '';
-    const r = Rr - (zero === 'right' ? 43 : 23), t1 = zero === 'right' ? rot : rot + 180 - d, t2 = t1 + d;
+    const r = Rr - (zero === 'right' ? (NARROW() ? 56 : 43) : 23), t1 = zero === 'right' ? rot : rot + 180 - d, t2 = t1 + d;
     const pt = t => (cx + r * Math.cos(rad(t))).toFixed(1) + ' ' + (cy - r * Math.sin(rad(t))).toFixed(1);
     return `<path d="M${pt(t1)}A${r} ${r} 0 0 0 ${pt(t2)}" fill="none" stroke="#f08a24" stroke-width="16" stroke-opacity=".45" stroke-linecap="round"/>`;
   }
@@ -4787,8 +4788,7 @@ const Voice = (function () {
     const c = o.c || o.V;
     const ray = d => `<line x1="${o.V[0]}" y1="${o.V[1]}" x2="${(o.V[0] + o.L * Math.cos(rad(d))).toFixed(1)}" y2="${(o.V[1] - o.L * Math.sin(rad(d))).toFixed(1)}" stroke="#333" stroke-width="4" stroke-linecap="round"/>`;
     let s = ray(o.d1) + ray(o.d1 + o.deg) + `<circle cx="${o.V[0]}" cy="${o.V[1]}" r="6" fill="#333"/>`;
-    s += proto(c[0], c[1], o.R, o.zero, o.rot);
-    if (o.sweep) s += sweepArc(c[0], c[1], o.R, o.zero, o.rot, o.sweep);
+    s += proto(c[0], c[1], o.R, o.zero, o.rot, o.sweep ? sweepArc(c[0], c[1], o.R, o.zero, o.rot, o.sweep) : '');
     s += `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="4.5" fill="#e2574c" stroke="#fff" stroke-width="1.5"/>`;
     if (o.handle) {
       const hx = (c[0] + (o.R + 24) * Math.cos(rad(o.rot - HOFF))).toFixed(1), hy = (c[1] - (o.R + 24) * Math.sin(rad(o.rot - HOFF))).toFixed(1);
@@ -5199,16 +5199,16 @@ const Voice = (function () {
     const P = (d, r) => [(C + r * Math.sin(rad(d))).toFixed(1), (C - r * Math.cos(rad(d))).toFixed(1)];
     const show = () => {
       const deg = h <= 180 ? h : 360 - h, tip = P(h, 128), w = P(h, 62);
-      let s = `<circle cx="${C}" cy="${C}" r="165" fill="#fff" stroke="#b9a98f" stroke-width="6"/>`;
+      let s = `<circle cx="${C}" cy="${C}" r="176" fill="#fff" stroke="#b9a98f" stroke-width="6"/>`;
       for (let i = 1; i <= 12; i++) {
-        const p = P(i * 30, 140);
+        const p = P(i * 30, 156);
         s += `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="800" fill="#555">${i}</text>`;
       }
       if (deg > 0) s += deg === 180 ? '' : `<path d="M${C} ${C}L${C} ${C - 62}A62 62 0 0 ${h <= 180 ? 1 : 0} ${w[0]} ${w[1]}Z" fill="var(--soft)" stroke="var(--accent)" stroke-width="2"/>`;
       s += `<line x1="${C}" y1="${C}" x2="${C}" y2="${C - 118}" stroke="#333" stroke-width="7" stroke-linecap="round"/>` +
         `<line x1="${C}" y1="${C}" x2="${tip[0]}" y2="${tip[1]}" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/>` +
         `<circle cx="${C}" cy="${C}" r="8" fill="#333"/><circle cx="${tip[0]}" cy="${tip[1]}" r="14" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`;
-      board.innerHTML = `<svg width="360" height="360" viewBox="0 0 360 360">${s}</svg>`;
+      board.innerHTML = `<svg width="360" height="360" viewBox="-2 -2 364 364">${s}</svg>`;      // 숫자는 바늘 손잡이 바깥에 써서 가려지지 않게 한다
       const on = h % 30 === 0, k = deg / 30;
       $('#cr', el).innerHTML = `<div class="num">${deg}°</div><div>${deg === 0 ? '두 바늘이 겹쳤어요' : deg === 180 ? '일직선 (180°)' : deg === 90 ? '네모 모서리, 직각! 📐' : h === 120 ? '4시, 간식 먹을 시간? 🍪' : ''}` +
         `${on && deg > 0 ? ` · <small>숫자 ${k}칸 × 30° = ${deg}°</small>` : ''}</div>`;
@@ -6010,7 +6010,8 @@ const Voice = (function () {
 
   // 이어 붙은 각. parts 를 base 방향부터 차례로 붙이고, outer 가 있으면 바깥 큰 호에 그 글을 쓴다
   function adjSvg(parts, base, outer) {
-    const W = 340, H = 200, V = [170, 184], R = 118;
+    // 합이 180°를 넘으면 아래로 내려온 조각까지 보이게 그림을 늘린다
+    const W = 340, V = [170, 184], R = 118, over = base + sum(parts) - 180, H = over > 0 ? Math.ceil(200 + (R + 10) * Math.sin(Math.min(90, over) * Math.PI / 180)) : 200;
     let s = '', acc = base;
     parts.forEach((w, i) => {
       s += sector(V, acc, w, R, `fill="${COL[i]}" fill-opacity=".2" stroke="none"`) + arc(V, acc, w, 36, `stroke="${COL[i]}" stroke-width="3.5"`);
@@ -6511,7 +6512,7 @@ const Voice = (function () {
       `<p class="tip">빨간 동그라미를 잡고 시계 반대 방향(↺)으로 빙 돌려 봐요.</p>`;
     const board = $('#rb', el), F = { half: false, three: false, rest60: false, full: false };
     const LAND = { 90: '직각 하나 📐', 180: '반 바퀴 = 일직선 📏', 270: '직각 세 개', 360: '한 바퀴! 제자리로 돌아왔어요 🎉' };
-    let t = 45, last = null;
+    let t = 45, raw = 45, last = null;      // raw: 손가락이 실제로 돌린 각. 자석은 보이는 각 t 에만 걸어 천천히 돌려도 빠져나온다
     const draw = () => {
       const q = Math.round(t / 5) * 5;
       let s = dial(C, R) + sector(C, 0, q, R - 26, 'fill="var(--soft)" stroke="var(--accent)" stroke-width="2.5"');
@@ -6522,13 +6523,13 @@ const Voice = (function () {
         `<div style="font-size:19px">색칠한 쪽 <b style="color:var(--accent)">${q}°</b> + 색칠 안 된 쪽 <b style="color:#887">${360 - q}°</b> = <b>360°</b></div>`;
       return q;
     };
-    board.onpointerdown = e => { last = angAt(C, at(board, e, W, H)); capture(board, e); };
+    board.onpointerdown = e => { raw = t; last = angAt(C, at(board, e, W, H)); capture(board, e); };
     board.onpointermove = e => {
       if (last == null) return;
       const a = angAt(C, at(board, e, W, H));
-      t = clamp(t + n180(a - last), 0, 360);
+      t = raw = clamp(raw + n180(a - last), 0, 360);
       last = a;
-      for (const k of [90, 180, 270, 360]) if (Math.abs(t - k) < 4) t = k;
+      for (const k of [90, 180, 270, 360]) if (Math.abs(raw - k) < 4) t = k;
       const q = draw();
       if (q === 180) F.half = true;
       if (q === 270) F.three = true;
@@ -7662,8 +7663,8 @@ const Voice = (function () {
         if (l2.length === 2 && l2[0] === l2[1] && 'HV'.includes(l2[0]) && same(m, M.I)) twice = true;
         if (l3.join() === 'CCW,CCW,CCW') ccw3 = true;
         show();
-        if (same(m, M.I) && seq.length) ro.innerHTML = '처음 모양으로 돌아왔어요! 😮<small>같은 쪽으로 두 번 뒤집으면 바뀐 것이 다시 바뀌어요</small>';
-        if (l3.join() === 'CCW,CCW,CCW' && !same(m, target)) ro.innerHTML = '↺ 세 번(270°)! ↻ 한 번 누른 모양과 견줘 봐요<small>지금: 시계 방향으로 90° 돌린 모양과 같아요</small>';
+        if (same(m, M.I) && seq.length) ro.innerHTML = `처음 모양으로 돌아왔어요! 😮<small>${l2[0] === l2[1] && 'HV'.includes(l2[0]) && seq.length === 2 ? '같은 쪽으로 두 번 뒤집으면 바뀐 것이 다시 바뀌어요' : '차례로 움직인 것이 합쳐져서 제자리가 되었어요'}</small>`;
+        if (l3.join() === 'CCW,CCW,CCW' && same(m, M.CW) && !same(m, target)) ro.innerHTML = '↺ 세 번(270°)! ↻ 한 번 누른 모양과 견줘 봐요<small>지금: 시계 방향으로 90° 돌린 모양과 같아요</small>';
         update({ made, ways: (methods[mk(target) + '|' + si] || []).length, flipMade, twice, ccw3 });
       });
     });
@@ -8003,7 +8004,7 @@ const Voice = (function () {
           type, layout: 'row', prompt: CSS + `이 도형을 <b>${nm}</b> 돌린 모양을 골라 보세요.`,
           visual: fig(img(s, 26), '처음 도형'),
           choices: ch.map(c => ({ html: img(tf(s, c.m), 22), ok: c.ok, why: c.why })),
-          feedback: { dir: FB.dir(), dir270: FB.dir270(), much: FB.much(), flip: FB.flip(), little: FB.little(), flip180: '뒤집은 모양이에요. 뒤집으면 한쪽(왼쪽·오른쪽, 또는 위·아래)만 바뀌어요. 180° 돌리면 위아래와 왼쪽·오른쪽이 <b>모두</b> 바뀌어요.' },
+          feedback: { dir: FB.dir(), dir270: FB.dir270(), much: a === 270 ? '반 바퀴(180°)만 돌린 모양이에요. 270°는 90°씩 <b>세 번</b>이에요. 주황 칸을 한 번 더 옮겨 봐요.' : FB.much(), flip: FB.flip(), little: FB.little(), flip180: '뒤집은 모양이에요. 뒤집으면 한쪽(왼쪽·오른쪽, 또는 위·아래)만 바뀌어요. 180° 돌리면 위아래와 왼쪽·오른쪽이 <b>모두</b> 바뀌어요.' },
           solution: (a === 270 ? '시계 방향 270°는 시계 반대 방향 90°와 같아요. ' : a === 180 ? '180°는 어느 쪽으로 돌려도 같아요. 위아래, 왼쪽·오른쪽이 모두 바뀌어요. ' : '주황 칸을 따라가요. ') +
             solPic(s, want, nm)
         };
@@ -8423,6 +8424,17 @@ const Voice = (function () {
       if (o.eq && o.eq[i]) s += `<line x1="${M[0] - nn[0] * 8}" y1="${M[1] - nn[1] * 8}" x2="${M[0] + nn[0] * 8}" y2="${M[1] + nn[1] * 8}" stroke="#2e9e5b" stroke-width="4"/>`;
       if (o.sides && o.sides[i]) s += text([M[0] + nn[0] * 20, M[1] + nn[1] * 20], o.sides[i], 16, '#333');
     }
+    // 각의 크기를 쓰는 자리. 뾰족해서 서로 겹치면 겹치는 글자를 꼭짓점 바깥에 쓴다
+    const spot = i => {
+      const u = unit(sub(Q[(i + 1) % n], Q[i])), v = unit(sub(Q[(i + n - 1) % n], Q[i]));
+      const b = unit([u[0] + v[0], u[1] + v[1]]), d = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
+      return { b, dist: Math.min(70, Math.max(30, 17 / Math.sin(d / 2))) };
+    };
+    const sp = Q.map((_, i) => o.angs && o.angs[i] ? spot(i) : null), put = i => [Q[i][0] + sp[i].b[0] * sp[i].dist, Q[i][1] + sp[i].b[1] * sp[i].dist];
+    if (!o.sides && !o.handles) {
+      const inn = sp.map((x, i) => x && put(i));
+      sp.forEach((x, i) => { if (x && inn.some((c, j) => j !== i && c && Math.abs(c[0] - inn[i][0]) < 38 && Math.abs(c[1] - inn[i][1]) < 17)) x.dist = -24; });
+    }
     for (let i = 0; i < n; i++) {
       if (!o.angs || !o.angs[i]) continue;
       const u = unit(sub(Q[(i + 1) % n], Q[i])), v = unit(sub(Q[(i + n - 1) % n], Q[i]));
@@ -8430,9 +8442,7 @@ const Voice = (function () {
         const k = 14;
         s += `<path d="M${Q[i][0] + u[0] * k} ${Q[i][1] + u[1] * k}L${Q[i][0] + (u[0] + v[0]) * k} ${Q[i][1] + (u[1] + v[1]) * k}L${Q[i][0] + v[0] * k} ${Q[i][1] + v[1] * k}" fill="none" stroke="#333" stroke-width="2"/>`;
       }
-      const b = unit([u[0] + v[0], u[1] + v[1]]), d = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
-      const dist = Math.min(70, Math.max(30, 17 / Math.sin(d / 2)));
-      s += text([Q[i][0] + b[0] * dist, Q[i][1] + b[1] * dist], o.angs[i], 15, o.angs[i] === '?' ? '#e2574c' : 'var(--accent)');
+      s += text(put(i), o.angs[i], 15, o.angs[i] === '?' ? '#e2574c' : 'var(--accent)');
     }
     if (o.handles) Q.forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`; });
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${s}</svg>`;
@@ -8477,12 +8487,15 @@ const Voice = (function () {
     const r = e.map(Math.round);
     r[e.indexOf(Math.max(...e))] += 180 - r[0] - r[1] - r[2];
     for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (Math.abs(e[i] - e[j]) < 0.5 && r[i] !== r[j]) { r[j] = r[i]; r[3 - i - j] = 180 - r[i] - r[j]; }
-    const same = (a, b) => Math.abs(a - b) < 1.5;
+    const same = (a, b) => Math.abs(a - b) < 1.5 || Math.round(a / CM * 10) === Math.round(b / CM * 10);      // 보이는 cm 가 같으면 같은 길이다
     const eq = [0, 1, 2].map(i => same(L[i], L[(i + 1) % 3]) || same(L[i], L[(i + 2) % 3]));
     const equi = same(L[0], L[1]) && same(L[1], L[2]), iso = eq.some(Boolean);
     const cm = L.map(x => (Math.round(x / CM * 10) / 10));
     if (equi) cm[1] = cm[2] = cm[0];
     else for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (same(L[i], L[j])) cm[j] = cm[i]; }
+    // 같은 두 변과 마주 보는 두 각은 같은 수로 보인다
+    if (equi) r.fill(60);
+    else if (iso) { const i = [0, 1, 2].find(i => same(L[i], L[(i + 1) % 3])), a = Math.round((e[i] + e[(i + 2) % 3]) / 2); r[i] = r[(i + 2) % 3] = a; r[(i + 1) % 3] = 180 - 2 * a; }
     return { L, r, eq, equi, iso, cm, kind: kindByAngle(r), ok: Math.min(...e) > 4 };
   }
 
@@ -8547,7 +8560,7 @@ const Voice = (function () {
     let t = `<path d="M${c[0].toFixed(1)} ${c[1].toFixed(1)}L${pt(s)}A${r} ${r} 0 ${w > 180 ? 1 : 0} 0 ${pt(s + w)}Z" fill="${color}" ` +
       (dash ? `stroke="#b9a98f" stroke-width="1.5" stroke-dasharray="4 4"/>` : `fill-opacity=".88" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/>`);
     if (label) {
-      const m = s + w / 2, k = w < 35 ? 0.78 : 0.6;
+      const m = s + w / 2, k = w < 45 ? 0.78 : 0.6;
       t += `<text x="${(c[0] + r * k * Math.cos(rad(m))).toFixed(1)}" y="${(c[1] - r * k * Math.sin(rad(m))).toFixed(1)}" text-anchor="middle" dominant-baseline="central" ` +
         `font-size="13" font-weight="800" fill="#fff">${label}</text>`;
     }
@@ -8633,7 +8646,7 @@ const Voice = (function () {
     return `<svg width="${W * 0.85}" height="${H * 0.85}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
   }
 
-  const SUMQ = [[80, 170], [340, 170], [170, 30]], SUMO = { W: 420, H: 320, Q: SUMQ, C: [210, 285], r: 46 };
+  const SUMQ = [[80, 170], [340, 170], [170, 30]], SUMO = { W: 420, H: 320, Q: SUMQ, C: [210, 285], r: 52 };
   const QD = [[70, 215], [300, 225], [335, 75], [120, 40]];
   const qdSvg = step => {
     const pts = a => a.map(i => QD[i]).join(' '), t = (x, y, v, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="24" font-weight="800" fill="${c}">${v}</text>`;
@@ -8820,7 +8833,7 @@ const Voice = (function () {
   function playFold(el, update) {
     el.innerHTML =
       `<div class="readout" id="fn" style="min-height:76px;font-size:21px"></div><div id="fb2" class="drag"></div>` +
-      `<div class="ctrl"><label>펴기 <input type="range" id="fs" min="0" max="100" value="0" style="width:260px"> 접기</label></div>` +
+      `<div class="ctrl"><label>펴기 <input type="range" id="fs" min="0" max="100" value="0" style="width:240px"> 접기</label></div>` +
       `<p class="tip">초록색 꼭짓점을 끌어 모양을 바꾸고, 아래 손잡이를 밀어 반으로 접어 봐요.</p>`;
     const board = $('#fb2', el), sl = $('#fs', el), F = {};
     let C = [200, 110], drag = false;
@@ -9453,7 +9466,7 @@ const Voice = (function () {
     return `<svg viewBox="0 0 ${W} ${H}" width="${n1(W * z)}" height="${n1(H * z)}" style="max-width:100%;height:auto">${s}</svg>`;
   }
   const sideVec = (p, i) => sub(p[(i + 1) % p.length], p[i]);
-  const relOf = (p, i, j) => { const a = sideVec(p, i), b = sideVec(p, j); return dot(a, b) === 0 ? 'perp' : cross(a, b) === 0 ? 'par' : 'none'; };
+  const relOf = (p, i, j) => { const a = sideVec(p, i), b = sideVec(p, j); return dot(a, b) === 0 ? 'perp' : cross(a, b) !== 0 ? 'none' : cross(a, sub(p[j], p[i])) === 0 ? 'same' : 'par'; };      // same: 한 직선 위에 있는 두 변 (평행이 아니다)
 
   const SHAPES = {
     rect: [[0, 0], [6, 0], [6, 4], [0, 4]],
@@ -9715,7 +9728,7 @@ const Voice = (function () {
     function st() {
       if (!drawn) return { drawn: false, on };
       const g = gap(drawn.a, o.L), dG = Math.abs(cross(u(drawn.a), sub(o.G, drawn.P)));
-      return { drawn: true, on: drawn.on, ang: Math.round(g), perp: Math.abs(g - 90) < 0.6, through: dG < 4, hyp: drawn.on === 'h' };
+      return { drawn: true, on, ang: Math.round(g), perp: Math.abs(g - 90) < 0.6, through: dG < 4, hyp: drawn.on === 'h' };
     }
     function draw() {
       let s = FULL(o.O, o.L, RED, 5) + lineTag(o.O, o.L, W, H, 20, '가', RED, true);
@@ -9860,13 +9873,15 @@ const Voice = (function () {
     const top0 = add(C, nv, o.D / 2), bot0 = add(C, nv, -o.D / 2), LIM = 200;
     let a = o.a, b = o.b, act = null, locked = false;
     const P = () => add(top0, w, a), Q = () => add(bot0, w, b);
-    const st = () => ({ a, b, off: b - a, perp: Math.abs(b - a) < 0.5, len: Math.hypot(o.D, b - a) / o.S, vert: Math.abs(P()[0] - Q()[0]) < 10 });
+    // txt: 비스듬한데 거리와 같은 길이로 보이면 소수 둘째 자리까지 쓴다
+    const lenTxt = v => Math.abs(b - a) >= 0.5 && cm(v) === cm(o.D / o.S) ? v.toFixed(2) + 'cm' : cm(v);
+    const st = () => ({ a, b, off: b - a, perp: Math.abs(b - a) < 0.5, len: Math.hypot(o.D, b - a) / o.S, txt: lenTxt(Math.hypot(o.D, b - a) / o.S), vert: Math.abs(P()[0] - Q()[0]) < 10 });
     function draw() {
       const A = P(), B = Q(), s0 = st(), g = s0.perp && o.showPerp;
       let s = FULL(top0, th, RED, 5) + FULL(bot0, th, RED, 5) + lineTag(top0, th, W, H, 18, '가', RED) + lineTag(bot0, th, W, H, -18, '나', RED);
       s += LN(A, B, g ? GREEN : ORANGE, 6);
       if (g) s += RM(B, th, th + 90, 15);
-      if (o.showLen) { const M = mid(A, B), side = b - a >= 0 ? 1 : -1; s += TX(add(M, w, side * 58), cm(s0.len), g ? GREEN : ORANGE, 21); }
+      if (o.showLen) { const M = mid(A, B), side = b - a >= 0 ? 1 : -1; s += TX(add(M, w, side * 58), s0.txt, g ? GREEN : ORANGE, 21); }
       s += (o.dragA ? HANDLE(A, ORANGE) : DOT(A, INK, 8)) + (locked ? DOT(B, INK, 8) : HANDLE(B, ORANGE));
       svg.innerHTML = s;
     }
@@ -9901,15 +9916,15 @@ const Voice = (function () {
       `<div class="center" id="dl" style="min-height:44px"></div>` +
       `<p class="tip">주황색 손잡이 두 개를 끌어 선분을 움직여 봐요. 손을 떼면 잰 길이가 아래에 남아요.</p>`;
     const out = $('#dr', el), chips = $('#dl', el);
-    const say = s => s.perp ? `선분이 평행선과 <b>수직</b>이에요. 길이 <b style="color:${GREEN}">${cm(s.len)}</b> → <b>가장 짧아요!</b>`
-      : `지금 길이: <b style="color:${ORANGE}">${cm(s.len)}</b><br><span style="color:#998">${tilt && s.vert ? '세로로 섰지만 평행선과 직각은 아니에요' : '비스듬하게 만나요'}</span>`;
+    const say = s => s.perp ? `선분이 평행선과 <b>수직</b>이에요. 길이 <b style="color:${GREEN}">${s.txt}</b> → <b>가장 짧아요!</b>`
+      : `지금 길이: <b style="color:${ORANGE}">${s.txt}</b><br><span style="color:#998">${tilt && s.vert ? '세로로 섰지만 평행선과 직각은 아니에요' : '비스듬하게 만나요'}</span>`;
     const build = () => {
       distBoard($('#db', el), { tilt, D: 160, S: 40, a: a0, b: b0, dragA: true, snap: true, showLen: true, showPerp: true,
         onMove: s => { a0 = s.a; b0 = s.b; out.innerHTML = say(s); },
         onUp: s => {
           list.push(s); if (list.length > 6) list.shift();
           chips.innerHTML = '잰 길이: ' + list.map(x => `<span style="display:inline-block;margin:3px;padding:3px 12px;border-radius:20px;font-weight:800;` +
-            `background:${x.perp ? GREEN : '#f3e7d6'};color:${x.perp ? '#fff' : '#7a5a2a'}">${cm(x.len)}</span>`).join('');
+            `background:${x.perp ? GREEN : '#f3e7d6'};color:${x.perp ? '#fff' : '#7a5a2a'}">${x.txt}</span>`).join('');
           if (!s.perp && Math.abs(s.off) > 40) F.slant = 1;
           if (s.perp) {
             F.perp = 1;
@@ -9918,7 +9933,7 @@ const Voice = (function () {
           }
           update(F);
         } });
-      out.innerHTML = say({ perp: Math.abs(b0 - a0) < 0.5, len: Math.hypot(160, b0 - a0) / 40, vert: false });
+      out.innerHTML = say({ perp: Math.abs(b0 - a0) < 0.5, txt: cm(Math.hypot(160, b0 - a0) / 40), vert: false });
     };
     $('#dt', el).onclick = () => { tilt = tilt ? 0 : 20; $('#dt', el).textContent = tilt ? '↘ 평행선 눕히기' : '↗ 평행선 기울이기'; build(); };
     build();
@@ -9935,7 +9950,7 @@ const Voice = (function () {
     const show = () => {
       const p = SHAPES[k], mark = {};
       let np = 0, nq = 0;
-      if (sel >= 0) p.forEach((_, j) => { if (j === sel) return; const r = relOf(p, sel, j); if (r !== 'none') { mark[j] = r; r === 'perp' ? np++ : nq++; } });
+      if (sel >= 0) p.forEach((_, j) => { if (j === sel) return; const r = relOf(p, sel, j); if (r === 'perp' || r === 'par') { mark[j] = r; r === 'perp' ? np++ : nq++; } });
       host.innerHTML = polySvg(p, { zoom: 1.25, sel: sel >= 0 ? sel : undefined, mark, hit: true, tags: true });
       el.querySelectorAll('[data-s]').forEach(b => { b.style.borderColor = b.dataset.s === k ? 'var(--accent)' : ''; });
       out.innerHTML = sel < 0 ? '<span style="color:#998">변 하나를 눌러 빨간 변으로 정해요.</span>'
@@ -10056,20 +10071,28 @@ const Voice = (function () {
     const W = 560, H = 340, C = [280, 170], ts = [-170, -57, 57, 170], NM = ['나', '다', '라', '마'];
     const nearD = lv === 1 ? 30 : lv === 2 ? R.pick([12, 15]) : R.pick([18, 20]);
     const show = lv < 3;
-    const items = roles.map((role, i) => {
+    const mk = () => roles.map((role, i) => {
       const rel = role === 'perp' ? 90 : role === 'near' ? 90 + R.pick([-1, 1]) * nearD : role === 'vert' ? m180(90 - b) : role === 'slant' ? R.pick([45, 135, 50, 130]) : 0;
       return { role, rel, X: at(C, ts[i], b), name: NM[i] };
     });
+    // 직선 이름을 쓰는 자리. 이웃한 이름끼리 겹치면 다시 뽑는다
+    const lab = it => {
+      if (it.role === 'par') return add(at(add(it.X, u(b + 90), 74), 42, b), [16, 0]);
+      const E1 = at(it.X, 88, b + it.rel), E2 = at(it.X, -88, b + it.rel), top = E1[1] < E2[1] ? E1 : E2;
+      return [clamp(top[0] + 16, 12, W - 12), clamp(top[1], 14, H - 14)];
+    };
+    let items, tries = 0;
+    do items = mk(); while (items.some((x, i) => items.some((y, j) => j > i && Math.abs(lab(x)[0] - lab(y)[0]) < 26 && Math.abs(lab(x)[1] - lab(y)[1]) < 24)) && ++tries < 200);
     const draw = sol => {
       let s = FULL(C, b, RED, 5) + TX(add(at(C, 262, b), [0, 20]), '가', RED, 20);
       items.forEach(it => {
         if (it.role === 'par') {
           const M = add(it.X, u(b + 90), 74);
-          s += LN(at(M, -42, b), at(M, 42, b), BLUE, 4) + TX(add(at(M, 42, b), [16, 0]), it.name, BLUE, 19);
+          s += LN(at(M, -42, b), at(M, 42, b), BLUE, 4) + TX(lab(it), it.name, BLUE, 19);
           return;
         }
-        const a = b + it.rel, E1 = at(it.X, 88, a), E2 = at(it.X, -88, a), top = E1[1] < E2[1] ? E1 : E2;
-        s += LN(E1, E2, BLUE, 4) + TX([clamp(top[0] + 16, 12, W - 12), clamp(top[1], 14, H - 14)], it.name, BLUE, 19);
+        const a = b + it.rel, E1 = at(it.X, 88, a), E2 = at(it.X, -88, a);
+        s += LN(E1, E2, BLUE, 4) + TX(lab(it), it.name, BLUE, 19);
         if (sol && it.role === 'perp') s += RM(it.X, b, a, 14);
         else if (show || sol) s += ARC(it.X, b, b + it.rel, 22, ORANGE) + TX(at(it.X, 40, b + it.rel / 2), it.rel + '°', ORANGE, 14);
       });
@@ -10159,8 +10182,10 @@ const Voice = (function () {
       const t = cross(sub(b.P, a.P), s) / den, v = cross(sub(b.P, a.P), r) / den;
       return t > -0.05 && t < 1.05 && v > -0.05 && v < 1.05;
     };
+    const labs = s => { const M = mid(s.P, s.Q); return [add(M, w, -22), add(M, w, 30)]; };      // 번호와 길이를 쓰는 자리
+    const apart = (a, b) => labs(a).every(A => labs(b).every(B => Math.abs(A[0] - B[0]) > 36 || Math.abs(A[1] - B[1]) > 22));
     const good = l => l.every(s => inside(s.P) && inside(s.Q)) &&
-      l.every((a, i) => l.every((b, j) => j <= i || (!meets(a, b) && dist(mid(a.P, a.Q), mid(b.P, b.Q)) > 56)));
+      l.every((a, i) => l.every((b, j) => j <= i || (!meets(a, b) && dist(mid(a.P, a.Q), mid(b.P, b.Q)) > 56 && apart(a, b))));
     let list, n = 0;
     do {
       list = R.shuffle(roles).map((r, i) => {
@@ -10168,7 +10193,7 @@ const Voice = (function () {
         const dx = r.role === 'perp' ? 0 : r.role === 'vert' ? -Math.sign(th) * base : R.pick([-1, 1]) * base;
         return Object.assign({}, r, { P: add(T0, w, slots[i]), Q: add(B0, w, slots[i] + dx), mk: '①②③④'[i] });
       });
-    } while (!good(list) && ++n < 400);
+    } while (!good(list) && ++n < 2000);
     const draw = (showLen, sol) => {
       let s = FULL(T0, th, RED, 5) + FULL(B0, th, RED, 5) + lineTag(T0, th, W, H, 18, '가', RED) + lineTag(B0, th, W, H, -18, '나', RED);
       list.forEach(sg => {
@@ -10181,7 +10206,7 @@ const Voice = (function () {
       });
       return SV(W, H, s);
     };
-    return { d, th, list, draw, ok: n < 400 };
+    return { d, th, list, draw, ok: n < 2000 };
   }
 
   // 모눈 위에 선분 하나를 끌어 긋는 판. o: { cols, rows, given:[A,B], G, start:[P,Q], onMove }
@@ -10189,14 +10214,21 @@ const Voice = (function () {
     const C = 34, P0 = 22, W = o.cols * C + 2 * P0, H = o.rows * C + 2 * P0, svg = board(el, W, H), X = v => P0 + v * C;
     let S = o.start.map(q => q.slice()), act = -1, locked = false;
     const scr = q => [X(q[0]), X(q[1])];
+    // 이름표 자리: 손잡이가 가리지 않는 첫 자리. 지금 자리가 괜찮으면 그대로 둔다
+    const at = {};
+    const place = (k, list) => {
+      const free = q => q[0] > 12 && q[0] < W - 12 && q[1] > 12 && q[1] < H - 12 && (locked || S.every(h => dist(q, scr(h)) > 34));
+      if (!at[k] || !free(at[k])) at[k] = list.find(free) || list[0];
+      return at[k];
+    };
     function draw() {
       let s = '';
       for (let i = 0; i <= o.cols; i++) for (let j = 0; j <= o.rows; j++) s += `<circle cx="${X(i)}" cy="${X(j)}" r="2" fill="#cdc3b3"/>`;
       const A = scr(o.given[0]), B = scr(o.given[1]), ga = dirOf(A, B);
-      s += FULL(A, ga, RED, 2, 'stroke-dasharray="6 7" stroke-opacity=".45"') + LN(A, B, RED, 5) + TX(add(mid(A, B), u(ga + 90), 18), '가', RED, 19);
+      s += FULL(A, ga, RED, 2, 'stroke-dasharray="6 7" stroke-opacity=".45"') + LN(A, B, RED, 5) + TX(place('ga', [.5, .25, .75, .05, .95].flatMap(t => [18, -18].map(e => add([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], u(ga + 90), e)))), '가', RED, 19);
       const P = scr(S[0]), Q = scr(S[1]), sa = dirOf(P, Q);
       s += FULL(P, sa, BLUE, 2, 'stroke-dasharray="6 7" stroke-opacity=".45"') + LN(P, Q, BLUE, 5);
-      if (o.G) s += DOT(scr(o.G), INK, 7) + TX(add(scr(o.G), [14, -14]), 'ㄱ', INK, 17);
+      if (o.G) s += DOT(scr(o.G), INK, 7) + TX(place('G', [14, 27].flatMap(e => [[e, -e], [-e, -e], [e, e], [-e, e]].map(v => add(scr(o.G), v)))), 'ㄱ', INK, 17);
       if (!locked) s += HANDLE(P, BLUE) + HANDLE(Q, BLUE);
       svg.innerHTML = s;
     }
@@ -10398,7 +10430,7 @@ const Voice = (function () {
             el.innerHTML = `<div class="readout" id="mr" style="min-height:${showLen ? 44 : 0}px;font-size:20px"></div><div id="mb"></div>` +
               `<div class="center" style="margin-top:8px"><button class="big" id="ok">확인</button></div>`;
             const out = $('#mr', el);
-            const say = s => { if (showLen) out.innerHTML = `선분의 길이: <b style="color:${ORANGE}">${cm(s.len)}</b>`; };
+            const say = s => { if (showLen) out.innerHTML = `선분의 길이: <b style="color:${ORANGE}">${s.txt}</b>`; };
             const B = distBoard($('#mb', el), { tilt, D: 160, S: 40, a, b, snap, showLen: false, showPerp: false, onMove: say });
             say(B.st());
             $('#ok', el).onclick = () => {
@@ -10500,7 +10532,7 @@ const Voice = (function () {
         do {
           key = R.pick(pool); p = SHAPES[key]; sel = R.int(0, p.length - 1); rel = lv === 1 ? R.pick(['perp', 'perp', 'par']) : R.pick(['perp', 'par']);
           want = p.map((_, j) => j !== sel && relOf(p, sel, j) === rel);
-        } while (!want.some(Boolean));
+        } while (!want.some(Boolean) || rel === 'par' && p.some((_, j) => j !== sel && relOf(p, sel, j) === 'same'));      // 빨간 변과 한 직선 위에 다른 변이 있으면 평행을 묻지 않는다
         const name = rel === 'perp' ? '수직인' : '평행한';
         const fig = (mark, sol) => polySvg(p, { zoom: 1.2, sel, mark, hit: !sol, tags: sol });
         const judge = on => {
@@ -10693,7 +10725,7 @@ const Voice = (function () {
     }
     if (o.angs && a.valid) angles(pts).forEach((v, i) => {
       const u = unit(Q[i], Q[(i + 1) % 4]), t = unit(Q[i], Q[(i + 3) % 4]), b = [u[0] + t[0], u[1] + t[1]], l = Math.hypot(b[0], b[1]) || 1;
-      const d = clamp(15 / Math.sin(rad(v / 2)), 24, 54);
+      const d = clamp(15 / Math.sin(rad(v / 2)), o.handles ? 38 : 24, 54);      // 손잡이가 있으면 가려지지 않게 더 안쪽에
       s += `<text x="${(Q[i][0] + b[0] / l * d).toFixed(1)}" y="${(Q[i][1] + b[1] / l * d).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="800" ` +
         `fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">${v}°</text>`;
     });
@@ -10970,6 +11002,8 @@ const Voice = (function () {
       `<div class="ctrl"><label>변 늘이기 <input type="range" id="xs" min="0" max="100" value="0" style="width:min(300px,52vw)"></label></div>` +
       `<p class="tip">아래 손잡이를 밀면 네 변이 길게 늘어나요. 초록색 꼭짓점을 끌어 모양도 바꿔 봐요.</p>`;
     const sl = $('#xs', el), note = $('#xn', el);
+    // 만나는 점이 지금 보이는 그림 안에 있나
+    const seen = m => { const z = 1 + 2.4 * sl.value / 100, d = (v, W) => Math.abs(PAD + v * CELL - W / 2) < W * z / 2 - 12 * z; return m.hit && d(m.pt[0], W0) && d(m.pt[1], H0); };
     const b = gridBoard($('#xb', el), {
       p: [[4, 2], [7, 1], [10, 6], [2, 5]], cols: COLS, rows: ROWS,
       opts: p => {
@@ -10989,7 +11023,7 @@ const Voice = (function () {
             for (let i = 0; i < 4; i++) s += `<line x1="${Q[i][0]}" y1="${Q[i][1]}" x2="${Q[(i + 1) % 4][0]}" y2="${Q[(i + 1) % 4][1]}" stroke="${i % 2 ? BLUE : RED}" stroke-width="${5 * z}" stroke-linecap="round"/>`;
             [0, 1].forEach(i => {
               const m = meet(p, i, ext);
-              if (m.par || !m.hit) return;
+              if (m.par || !seen(m)) return;
               s += `<circle cx="${X(m.pt[0])}" cy="${X(m.pt[1])}" r="${9 * z}" fill="#ffd400" stroke="#333" stroke-width="${2 * z}"/>` +
                 `<text x="${X(m.pt[0])}" y="${X(m.pt[1]) - 16 * z}" text-anchor="middle" font-size="${15 * z}" font-weight="800" fill="#333" stroke="#fff" stroke-width="${4 * z}" paint-order="stroke">만나요!</text>`;
             });
@@ -11003,9 +11037,10 @@ const Voice = (function () {
           const m = meet(p, i, ext);
           const txt = t === 0 ? '<span style="color:#998">늘여 봐야 알 수 있어요</span>'
             : m.par ? (t >= 0.95 ? '아무리 늘여도 간격이 똑같아요<br>→ <b>평행!</b>' : '아직 안 만나요. 간격이 그대로예요')
-              : m.hit ? '늘였더니 <b>만났어요</b><br>→ 평행이 아니에요'
+              : seen(m) ? '늘였더니 <b>만났어요</b><br>→ 평행이 아니에요'
+                : m.hit ? '점점 가까워져요. <b>그림 밖 먼 곳</b>에서 만나요<br>→ 평행이 아니에요'
                 : t >= 0.95 ? '아주 조금씩 가까워져요. 더 늘이면 만나요<br>→ 평행이 아니에요' : '점점 가까워지고 있어요…';
-          if (m.hit) F.met = 1;
+          if (seen(m)) F.met = 1;
           return `<p><b style="color:${col}">${name} 두 변</b><br>${txt}</p>`;
         };
         note.innerHTML = !a.valid ? `<p>앗, 모양이 꼬이거나 움푹 들어갔어요.<br>볼록한 사각형으로 만들어 봐요.</p>` : line(0, '빨간', RED) + line(1, '파란', BLUE) +
@@ -11574,7 +11609,7 @@ const Voice = (function () {
       let bis = [a[0] / la + b[0] / lb, a[1] / la + b[1] / lb];
       const lbi = Math.hypot(...bis) || 1; bis = [bis[0] / lbi, bis[1] / lbi];
       if (dot(bis, sub(c, q)) < 0) bis = [-bis[0], -bis[1]];
-      const d = clamp(16 / Math.sin(rad(angAt(pts, i) / 2)), 24, 44);
+      const d = clamp(16 / Math.sin(rad(angAt(pts, i) / 2)), o.dmin || 24, 44);
       s += txt(q[0] + bis[0] * d, q[1] + bis[1] * d, o.angs[i], { size: 14, c: RED });
     });
     if (o.vn) pts.forEach((q, i) => {
@@ -11744,7 +11779,7 @@ const Voice = (function () {
     hex: { pts: () => regPts(6, 0, 0, 10, 0), sides: Array(6).fill('3cm'), angs: Array(6).fill('120°'), ok: true, name: '정육각형' },
     oct: { pts: () => regPts(8, 0, 0, 10, 22.5), sides: Array(8).fill('2cm'), angs: Array(8).fill('135°'), ok: true, name: '정팔각형' }
   };
-  const regSvg = (k, o = {}) => { const r = REG[k], w = o.w || 240, h = o.h || 210; return polySvg(fit(r.pts(), w, h, 42), Object.assign({ w, h, sides: r.sides, angs: r.angs }, o)); };
+  const regSvg = (k, o = {}) => { const r = REG[k], w = o.w || 240, h = o.h || 210; return polySvg(fit(r.pts(), w, h, 42), Object.assign({ w, h, sides: r.sides, angs: r.angs, dmin: 18 }, o)); };      // dmin: 짧은 변 옆의 두 각 글자가 겹치지 않게 꼭짓점 가까이 쓴다
 
   // 대각선 그림: n각형, 꼭짓점 i 에서
   function fromOne(n, i, size = 230) {
@@ -12052,6 +12087,9 @@ const Voice = (function () {
     table(); start(4);
   }
 
+  // 길이를 소수 한 자리로 쓴다. 서로 다른데 같은 수로 보이는 길이는 둘째 자리까지
+  const cms = v => { const t = v.map(x => x.toFixed(1)); return v.map((x, i) => (v.some((y, j) => t[j] === t[i] && Math.abs(y - x) > 1e-9) ? x.toFixed(2) : t[i]) + 'cm'); };
+
   // 사각형 끌기 판 (모눈). o: { p, cols, rows, onShow(a, p), moved() }
   function quadBoard(host, o) {
     const CELL = 34, PAD = 26, W = o.cols * CELL + 2 * PAD, H = o.rows * CELL + 2 * PAD;
@@ -12061,8 +12099,7 @@ const Voice = (function () {
       const a = analyze(p), Q = p.map(X);
       let g = '';
       for (let i = 0; i <= o.cols; i++) for (let j = 0; j <= o.rows; j++) g += `<circle cx="${PAD + i * CELL}" cy="${PAD + j * CELL}" r="1.8" fill="#cdc3b3"/>`;
-      const L = v => Math.hypot(...v).toFixed(1) + 'cm';
-      g += o.draw ? o.draw(Q, a, p) : quadDiagG(Q, a, { lens: a.valid ? [L(a.d1), L(a.d2)] : null });
+      g += o.draw ? o.draw(Q, a, p) : quadDiagG(Q, a, { lens: a.valid ? cms([Math.hypot(...a.d1), Math.hypot(...a.d2)]) : null });
       if (!locked) Q.forEach(q => { g += `<circle cx="${q[0]}" cy="${q[1]}" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`; });
       host.innerHTML = svgBox(W, H, g);
       if (o.onShow) o.onShow(a, p);
@@ -12087,13 +12124,13 @@ const Voice = (function () {
     return { get p() { return p; }, lock() { locked = true; show(); } };
   }
   const angDeg = a => a.perp ? 90 : Math.round(Math.acos(Math.abs(dot(a.d1, a.d2)) / Math.hypot(...a.d1) / Math.hypot(...a.d2)) * 180 / Math.PI);
-  const diagPlain = a => !a.valid ? '볼록한 사각형이 되게 해 주세요.' : `<span style="color:${BLUE}">파란 대각선 ${Math.hypot(...a.d1).toFixed(1)}cm</span> · <span style="color:${ORG}">주황 대각선 ${Math.hypot(...a.d2).toFixed(1)}cm</span> · 만나는 각 ${angDeg(a)}°`;
+  const diagPlain = a => !a.valid ? '볼록한 사각형이 되게 해 주세요.' : `<span style="color:${BLUE}">파란 대각선 ${cms([Math.hypot(...a.d1), Math.hypot(...a.d2)])[0]}</span> · <span style="color:${ORG}">주황 대각선 ${cms([Math.hypot(...a.d1), Math.hypot(...a.d2)])[1]}</span> · 만나는 각 ${angDeg(a)}°`;
   const diagFacts = a => !a.valid ? '<span class="bad">볼록한 사각형이 되게 해 주세요.</span> (꼬이거나 움푹 들어가면 대각선이 밖으로 나가요)'
     : `두 대각선의 길이: <b>${a.eqDiag ? '같아요 ✔' : '달라요'}</b> · 만나는 각: <b>${a.perp ? '90° 수직 ✔' : Math.round(Math.acos(Math.abs(dot(a.d1, a.d2)) / Math.hypot(...a.d1) / Math.hypot(...a.d2)) * 180 / Math.PI) + '°'}</b>`;
 
   // 사각형의 변 길이와 각 크기 그림 (모눈 좌표 p, 화면 좌표 Q)
   const sideAngG = (Q, a, p) => a.valid
-    ? polyG(Q, { fill: a.eq && a.allRight ? '#c9efc9' : 'var(--soft)', sides: p.map((q, i) => Math.hypot(...sub(p[(i + 1) % 4], q)).toFixed(1) + 'cm'), angs: p.map((q, i) => Math.round(angAt(p, i)) + '°') })
+    ? polyG(Q, { fill: a.eq && a.allRight ? '#c9efc9' : 'var(--soft)', sides: cms(p.map((q, i) => Math.hypot(...sub(p[(i + 1) % 4], q)))), angs: p.map((q, i) => Math.round(angAt(p, i)) + '°') })
     : `<polygon points="${P(Q)}" fill="none" stroke="${RED}" stroke-width="3" stroke-linejoin="round"/>`;
   const sideFacts = a => !a.valid ? '<span class="bad">볼록한 사각형이 되게 해 주세요.</span> (꼬이거나 움푹 들어가지 않게)'
     : `변의 길이: <b>${a.eq ? '모두 같아요 ✔' : '모두 같지는 않아요'}</b> · 각의 크기: <b>${a.allRight ? '모두 같아요 ✔' : '모두 같지는 않아요'}</b>` +
@@ -12283,7 +12320,7 @@ const Voice = (function () {
         const yes = R.shuffle(byLv(lv, ['sq', 'tri'], ['sq', 'tri', 'pent', 'hex'], ['pent', 'hex', 'oct', 'sq'])), no = R.shuffle(byLv(lv, ['rect', 'rhom'], ['rect', 'rhom', 'hexeq'], ['hexeq', 'rhom', 'rect']));
         const ny = byLv(lv, 2, R.int(2, 3), 3), total = byLv(lv, 4, 5, 6);
         const keys = R.shuffle(yes.slice(0, ny).concat(no.slice(0, Math.min(no.length, total - ny))));
-        const svgOf = k => regSvg(k, { w: 200, h: 180 });
+        const svgOf = k => regSvg(k, { w: 236, h: 216 });
         const judge = sel => {
           const wrong = keys.filter(k => sel.includes(k) && !REG[k].ok), miss = keys.filter(k => !sel.includes(k) && REG[k].ok);
           const m = wrong.some(k => REG[k].miss === 'ang') ? '고른 것 중에 변은 모두 같지만 <b>각의 크기</b>가 다른 도형이 있어요. 빨간 글씨를 봐요.'
@@ -12294,7 +12331,7 @@ const Voice = (function () {
         return {
           type, prompt: '<b>정다각형</b>을 모두 골라요. 변(파란 글씨)과 각(빨간 글씨)을 둘 다 봐요.', keys, judge,
           solution: '변의 길이와 각의 크기가 <b>둘 다</b> 모두 같아야 정다각형이에요.' +
-            row(keys.map(k => card(regSvg(k, { w: 150, h: 140 }), REG[k].ok ? '⭕' : '❌', REG[k].name, REG[k].ok ? '' : REG[k].miss === 'ang' ? '각이 달라요' : '변이 달라요')).join('')),
+            row(keys.map(k => card(svgOf(k), REG[k].ok ? '⭕' : '❌', REG[k].name, REG[k].ok ? '' : REG[k].miss === 'ang' ? '각이 달라요' : '변이 달라요')).join('')),
           custom: (el, submit) => pickAsk(el, submit, keys, svgOf, judge, 'regPick')
         };
       }
@@ -12363,7 +12400,9 @@ const Voice = (function () {
         };
       }
       case 'diagCount': {
-        const wrongFor = (n, ans) => v => v === n * (n - 3) ? '꼭짓점마다 센 수를 그대로 더했네요. 그러면 <b>같은 선을 두 번</b> 세게 돼요. ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 같은 선이에요.'
+        // 오각형의 10 은 두 번 센 것(5 × 2)일 수도, 변까지 센 것(5 + 5)일 수도 있다
+        const wrongFor = (n, ans) => v => n === 5 && v === 10 ? '두 가지를 살펴봐요. ① ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 <b>같은 선</b>이에요. 두 번 세지 않았나요? ② <b>변</b>은 대각선이 아니에요. 변까지 세지 않았나요?'
+          : v === n * (n - 3) ? '꼭짓점마다 센 수를 그대로 더했네요. 그러면 <b>같은 선을 두 번</b> 세게 돼요. ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 같은 선이에요.'
           : v === ans + n || v === n * (n - 1) / 2 ? '<b>변</b>까지 함께 셌어요. 이웃한 꼭짓점끼리 이은 선은 변이라서 대각선이 아니에요.'
             : v === n - 3 ? '그건 <b>한 꼭짓점</b>에서 그을 수 있는 수예요. 다른 꼭짓점에서도 대각선이 나가요.'
               : '그림에 직접 그어 본다고 생각해 봐요. 꼭짓점마다 몇 개씩 나가는지 세고, 같은 선을 두 번 세지 않게 조심해요.';
@@ -12740,6 +12779,8 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
         if (nx >= 0) ins(nx)[W - 1].focus();
         return;
       }
+      const want = String(T[r]).padStart(W);
+      if (ins(r).every((i, x) => !i.value || i.value === want[x])) return;   // 오른쪽부터 바르게 쓰는 중이면 아직 판단하지 않는다
       if (!j.gap && j.count >= String(T[r]).length - allow(r) && o.onRow) o.onRow(r, false, j.msg, done, j.why);
     }
     host.onkeydown = e => {
@@ -13087,7 +13128,7 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
         onFocus: (r, done) => { paint(r, done); msg.innerHTML = info(r); },
         onRow: (r, ok, m, done, why) => {
           if (!ok) {
-            msg.innerHTML = '🤔 ' + m + (why === 'shift' && r > 0 ? ' <button class="ghost small" id="sh">◀ 한 칸 밀어 보기</button>' : '');
+            msg.innerHTML = '🤔 ' + m + (why === 'shift' && r === 1 ? ' <button class="ghost small" id="sh">◀ 한 칸 밀어 보기</button>' : '');
             if ($('#sh', msg)) $('#sh', msg).onclick = () => pad.shiftLeft(r);
             return;
           }
@@ -13122,7 +13163,7 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
         `<circle cx="${X}" cy="${Y}" r="15" fill="#1f9d8f" stroke="#fff" stroke-width="3"/>`;
       const diff = est - act;
       ro.innerHTML = `<span style="color:#1f9d8f">실제 ${a} × ${b} = <span class="num">${act}</span></span> &nbsp; <span style="color:#e2762a">어림 ${ra} × ${rb} = ${est}</span><br><span class="mini">` +
-        (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : `차이는 ${Math.abs(diff)}. 어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 크기는 비슷하죠?`) + `</span>`;
+        (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : Math.abs(diff) > act * 0.25 ? `차이는 ${Math.abs(diff)}. 이번에는 어림이 실제보다 꽤 ${diff > 0 ? '커요' : '작아요'}. 어림은 가까운 수로 바꿔 셈하니까 이만큼 차이 날 때도 있어요.` : `차이는 ${Math.abs(diff)}. 어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 크기는 비슷하죠?`) + `</span>`;
       if (moved) update({ a, b, act, est });
     }
     const pt = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * VW / r.width, (e.clientY - r.top) * VH / r.height]; };
@@ -13667,6 +13708,8 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
         if (nx >= 0) ins(nx)[W - 1].focus();
         return;
       }
+      const want = String(T[r]).padStart(W);
+      if (ins(r).every((i, x) => !i.value || i.value === want[x])) return;   // 오른쪽부터 바르게 쓰는 중이면 아직 판단하지 않는다
       if (!j.gap && j.count >= String(T[r]).length - allow(r) && o.onRow) o.onRow(r, false, j.msg, done, j.why);
     }
     host.onkeydown = e => {
@@ -13980,11 +14023,11 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       `<p class="tip">막대를 밀어 두 수를 바꿔 봐요. <b style="color:#e2762a">주황</b>은 어림한 곱, <b style="color:#1f9d8f">초록</b>은 실제 곱이에요.</p>`;
     const ra = $('#ra', el), rb = $('#rb', el);
     function draw() {
-      const ea = rnd(a), eb = rnd(b), est = ea * eb, act = a * b, M = 100000, w = v => Math.max(2, v / M * 100);
-      const bar = (v, c, t) => `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="height:26px;border-radius:8px;background:${c};width:${w(v)}%"></div><b style="white-space:nowrap">${t}</b></div>`;
+      const ea = rnd(a), eb = rnd(b), est = ea * eb, act = a * b, M = 100000;
+      const bar = (v, c, t) => `<div style="margin:8px 0"><b>${t}</b><div style="height:26px;border-radius:4px;background:${c};width:${v / M * 100}%"></div></div>`;
       $('#bars', el).innerHTML = bar(est, '#f4b37a', `어림 ${ea} × ${eb} = ${est}`) + bar(act, '#7fd0c4', `실제 ${a} × ${b} = ${act}`);
       const diff = est - act;
-      $('#ro', el).innerHTML = `<span class="mini">` + (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : `어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 <b>막대 길이</b>는 비슷하죠?`) + `</span>`;
+      $('#ro', el).innerHTML = `<span class="mini">` + (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : Math.abs(diff) > act * 0.25 ? `이번에는 어림이 실제보다 꽤 ${diff > 0 ? '커요' : '작아요'}. 어림은 가까운 수로 바꿔 셈하니까 이만큼 차이 날 때도 있어요.` : `어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 <b>막대 길이</b>는 비슷하죠?`) + `</span>`;
       update({ a, b, est, act });
     }
     ra.oninput = () => { a = +ra.value; draw(); };
@@ -14367,6 +14410,7 @@ table.ld tr.n td.g0{border-left:3.5px solid #333;border-top-left-radius:16px}
 table.ld tr.ln td.g{border-top:3px solid #333}
 table.ld tr.q td.g{color:var(--accent)}
 table.ld td.lab{width:auto;font-size:16px;color:#666;text-align:left;padding-left:12px;white-space:nowrap;font-weight:700}
+@media (max-width:380px){table.ld td.lab{font-size:14px;padding-left:6px}}
 table.ld td.gz{color:#c4bcae}
 table.ld td input{width:38px;height:42px;font:inherit;font-size:28px;text-align:center;border:2.5px solid #cfc6b6;border-radius:8px;padding:0;background:#fff;color:#2b2b2b}
 table.ld td input:focus{outline:3px solid var(--accent)}
@@ -14425,7 +14469,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
 
   // 구슬 그림: 한 줄 = 한 상자(d개). groups: [{from, to, color, label}] 은 상자에 담은 줄
   function beads(N, d, groups = [], o = {}) {
-    const PT = d > 30 ? 11 : 14, rr = PT * .38, rows = Math.ceil(N / d), W = d * PT + 100, H = rows * PT + 12, part = N % d;
+    const PT = d > 30 ? 11 : 14, rr = PT * .38, rows = Math.ceil(N / d), W = d * PT + 100, part = N % d, gap = part ? 8 : 0, H = rows * PT + 12 + gap;      // gap: 다 못 채운 줄은 상자 테두리에서 조금 떼어 놓는다
     const colorOf = r => {
       const g = groups.find(g => r >= g.from && r < g.to);
       if (g) return g.color;
@@ -14434,14 +14478,14 @@ table.ld tr.cur td.lab{color:var(--accent)}
     };
     let s = `<svg class="bds" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
     groups.forEach(g => {
-      s += `<rect x="1" y="${3 + g.from * PT}" width="${d * PT + 6}" height="${(g.to - g.from) * PT + 4}" rx="5" fill="${g.color}22" stroke="${g.color}" stroke-width="2"/>`;
+      s += `<rect x="1" y="${6 + g.from * PT}" width="${d * PT + 6}" height="${(g.to - g.from) * PT - 2}" rx="5" fill="${g.color}22" stroke="${g.color}" stroke-width="2"/>`;
       if (g.label) s += `<text x="${d * PT + 12}" y="${9 + (g.from + g.to) / 2 * PT}" font-size="14" font-weight="800" fill="${g.color}">${g.label}</text>`;
     });
     for (let i = 0; i < N; i++) {
       const r = Math.floor(i / d), c = i % d, last = part && r === rows - 1;
-      s += `<circle cx="${4 + c * PT + PT / 2}" cy="${5 + r * PT + PT / 2}" r="${rr}" fill="${last && o.rem ? RED : colorOf(r)}"/>`;
+      s += `<circle cx="${4 + c * PT + PT / 2}" cy="${5 + r * PT + PT / 2 + (last ? gap : 0)}" r="${rr}" fill="${last && o.rem ? RED : colorOf(r)}"/>`;
     }
-    if (o.rem && part) s += `<text x="${8 + part * PT}" y="${9 + (rows - .5) * PT}" font-size="14" font-weight="800" fill="${RED}">← 남은 ${part}개</text>`;
+    if (o.rem && part) s += `<text x="${8 + part * PT}" y="${10 + (rows - .5) * PT + gap}" font-size="14" font-weight="800" fill="${RED}">← 남은 ${part}개</text>`;
     return s + '</svg>';
   }
 
@@ -14826,7 +14870,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       taken += n;
       if (n === 10) st.used10 = true; else st.used1 = true;
       log.push(kor(`${n}상자: ${d} × ${n} = ${d * n}개 덜어 냄 → 남은 ${N - taken * d}개`));
-      msg(R.pick(['📦 쏙!', '📦 영차!', '📦 하나 더 담았어요!']));
+      msg(R.pick(['📦 쏙!', '📦 영차!', n === 10 ? '📦 10상자를 한꺼번에 담았어요!' : '📦 하나 더 담았어요!']));
       if (N - taken * d < d) { fin = true; st.done++; msg(N === taken * d ? '🎉 남은 구슬이 없어요. 딱 맞게 다 담았어요!' : `남은 구슬 ${N - taken * d}개는 ${d}개보다 적어서 더 담을 수 없어요. 끝!`); }
       draw();
       update(Object.assign({}, st));
@@ -14887,7 +14931,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       update(Object.assign({}, st));
     }
     function draw() {
-      const S = d * 21, pc = v => (v / S * 100) + '%', a = d * sl[0], b = d * sl[1], tot = a + b;
+      const S = d * 30, pc = v => (v / S * 100) + '%', a = d * sl[0], b = d * sl[1], tot = a + b;
       $('#tk', el).innerHTML = `<span class="z">0</span><div class="nm" style="left:${pc(N)}"><span>${N}</span></div>` +
         (a ? `<div class="bar" style="left:0;width:${pc(a)};background:${TEN}">${d}×${sl[0]}</div>` : '') +
         (b ? `<div class="bar" style="left:${pc(a)};width:${pc(b)};background:${ONE}">${d}×${sl[1]}</div>` : '') +
@@ -14949,7 +14993,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
         msg(`🎉 다 했어요! ${N} ÷ ${d} = ${q}${r ? ` … ${r}` : ''} &nbsp; 검산: ${d} × ${q} + ${r} = ${N}`);
       }
     }
-    $('#nw', el).onclick = () => { const z = R.int(0, 3) === 0; if (z) { d = pickD(); N = d * R.pick([10, 20]) + R.int(1, d - 1); } else [N, d] = genPlay(true); start(); };
+    $('#nw', el).onclick = () => { const z = R.int(0, 3) === 0; if (z) { d = pickD(); N = d * R.pick([10, 20]) + R.int(1, d - 1); } else do [N, d] = genPlay(true); while (N < 100); start(); };   // 세로셈 칸이 세 자리 수에 맞춰 있다
     start();
   }
 
@@ -15389,12 +15433,13 @@ table.ld tr.cur td.lab{color:var(--accent)}
     return Array.from({ length: m }, (_, j) => pieC(d, cols.slice(j * d, j * d + d), size)).join('');
   }
   // 떨어진 조각 하나
-  function piece(d, col = CA, sz = 46) {
-    const r = 60, a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
+  // r: 옆에 그리는 판의 반지름(size / 2 - 4)과 같게. 조각과 판의 크기가 달라 보이지 않게
+  function piece(d, r, col = CA) {
+    const a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
     for (let t = 0; t <= 20; t++) { const a = a0 + (a1 - a0) * t / 20; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minx = Math.min(...xs) - 3, miny = Math.min(...ys) - 3;
-    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3, sc = sz / Math.max(w, h);
-    return `<svg width="${f1(w * sc)}" height="${f1(h * sc)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, col)}</svg>`;
+    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3;
+    return `<svg width="${f1(w)}" height="${f1(h)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, col)}</svg>`;
   }
   const op = s => `<span class="fa-op">${s}</span>`;
   const row = h => `<div class="vis" style="min-height:0;gap:10px">${h}</div>`;
@@ -15576,6 +15621,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
 
   // 활동: 두 접시의 조각을 한 접시로 끌어 모으기. over 가 거짓이면 합이 한 판(1)을 넘지 않게 막는다
   function playGather(el, update, over) {
+    const top = () => (over ? d : d - 1);   // 한 접시에 담을 수 있는 가장 많은 조각
     let d = 5, a = over ? 4 : 2, b = over ? 3 : 1, ord = [], drag = null, flash = '', acted = false;
     const W = 680, H = 290, AX = 78, BX = 232, PY = 118, R = 58, RX = [436, 598], RY = 128, RR = 68;
     el.innerHTML = `<div class="ctrl">${stepper('d', '분모')}${stepper('a', '왼쪽 조각')}${stepper('b', '오른쪽 조각')}</div>` +
@@ -15612,7 +15658,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       let r = `${frac(a, d)} + ${frac(b, d)} = `;
       if (done && acted) {
         r += `<span class="num">${frac(s, d)}${s === d ? ' = 1' : s > d ? ' = ' + asMix(s, d) : ''}</span>` +
-          `<small>분모 ${J(d, '은', '는')} 그대로, 분자만 ${a} + ${b} = ${s} ${s > d ? `· ${d}조각이 모여 한 판, ${s - d}조각이 남았어요` : s === d ? '· 딱 한 판이에요!' : ''}</small>`;
+          `<small>분모 ${J(d, '은', '는')} 그대로, 분자만 ${a} + ${b} = ${s} ${s === 2 * d ? `· ${d}조각씩 모여 딱 2판이에요!` : s > d ? `· ${d}조각이 모여 한 판, ${s - d}조각이 남았어요` : s === d ? '· 딱 한 판이에요!' : ''}</small>`;
       } else r += `<span style="color:#bbb">?</span><small>큰 접시: ${n ? `${frac(1, d)} 조각 ${n}개 = ${frac(n, d)}` : '아직 비어 있어요'}</small>`;
       $('#rd', el).innerHTML = r + (flash ? `<small style="color:${ACC}">${flash}</small>` : '');
       flash = '';
@@ -15639,9 +15685,9 @@ table.ld tr.cur td.lab{color:var(--accent)}
     $('#rs', el).onclick = () => { ord = []; show(); };
     el.querySelectorAll('[data-m],[data-p]').forEach(btn => btn.onclick = () => {
       const k = btn.dataset.m || btn.dataset.p, dv = btn.dataset.m ? -1 : 1;
-      if (k === 'd') { d = Math.max(3, Math.min(9, d + dv)); a = Math.min(a, d - 1); b = Math.min(b, d - 1); }
-      if (k === 'a') a = Math.max(1, Math.min(d - 1, a + dv));
-      if (k === 'b') b = Math.max(1, Math.min(d - 1, b + dv));
+      if (k === 'd') { d = Math.max(3, Math.min(9, d + dv)); a = Math.min(a, top()); b = Math.min(b, top()); }
+      if (k === 'a') a = Math.max(1, Math.min(top(), a + dv));
+      if (k === 'b') b = Math.max(1, Math.min(top(), b + dv));
       if (!over && a + b > d) { if (k === 'a') b = d - a; else a = d - b; flash = '이번에는 한 판이 넘치지 않게 모아요. 넘치는 건 조금 뒤에 해 봐요!'; }
       ord = []; show();
     });
@@ -15672,7 +15718,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       $('#eq', el).innerHTML = `${amt(C.w, C.p, d)} − ${amt(C.tw, C.tp, d)} = ${took === T ? `<span style="color:${ACC}">${asMix(start - T, d)}</span>` : '?'}`;
       $('#wh', el).innerHTML = W ? Array.from({ length: W }, (_, i) => `<div class="fa-pz">${whole(d, 100)}<div><button class="ghost small" data-cut>✂ 쪼개기</button> <button class="ghost small" data-eat>🍽 덜기</button></div></div>`).join('')
         : '<p class="tip">온전한 판이 없어요</p>';
-      $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc title="한 조각 덜기">${piece(d)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
+      $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc title="한 조각 덜기">${piece(d, 46)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
       $('#ate', el).innerHTML = took ? platesOf(fill(took, '#e8c7a0'), d, 64) + `<b style="font-size:24px">${asMix(took, d)}</b>` : '<span class="tip">아직 없어요</span>';
       $('#un', el).disabled = !hist.length;
       let r = `남은 것: 판 ${W}개, 조각 ${Pc}개 → <span class="num">${asMix(W * d + Pc, d)}</span>`;
@@ -16092,7 +16138,8 @@ table.ld tr.cur td.lab{color:var(--accent)}
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
             const fix = formFix(w, n, dd, W * d + N, d); if (fix) return fix;
             let msg = same(w, n, dd, W * d + N, d) ? UNTIDY : denMsg(dd, d, '-');
-            if (!msg && n === 10 - b) msg = `1을 <b>10조각</b>으로 바꿨어요. 분모가 ${J(d, '이니까', '니까')} 한 판은 <b>${d}조각</b>, 곧 1 = ${frac(d, d)}${P(d, '이에요', '예요')}.`;
+            if (!msg && n === 5 && b === 5) msg = `한 판은 <b>${d}조각</b>이에요. ${d}조각에서 5조각을 덜어 내면 몇 조각이 남을까요?`;      // 10 − 5 인지 덜어 낸 5 인지 알 수 없다
+            else if (!msg && n === 10 - b) msg = `1을 <b>10조각</b>으로 바꿨어요. 분모가 ${J(d, '이니까', '니까')} 한 판은 <b>${d}조각</b>, 곧 1 = ${frac(d, d)}${P(d, '이에요', '예요')}.`;
             else if (!msg && w === w0 && n === N) msg = w0 === 1 ? `1을 조각 ${d}개로 바꿔서 썼으니, 자연수 1은 이제 <b>없어요</b>. 남은 조각만 써요.`
               : `조각은 맞아요! 그런데 한 판을 쪼개 썼으니 판은 ${w0}개가 아니라 <b>${w0 - 1}개</b>예요.`;
             else if (!msg && n === b) msg = `덜어 낸 양을 썼어요. 묻는 것은 <b>남은</b> 양이에요. ${d}조각에서 ${b}조각을 먹으면 몇 조각이 남을까요?`;
@@ -16120,7 +16167,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
               `<p class="tip" id="pt">&nbsp;</p><div class="center"><button class="big" id="ok">다 덜었어요</button></div>`;
             const draw = () => {
               $('#wh', el).innerHTML = W ? Array.from({ length: W }, () => `<div class="fa-pz">${whole(d, 90)}<div><button class="ghost small" data-cut>✂ 쪼개기</button> <button class="ghost small" data-eat>🍽 덜기</button></div></div>`).join('') : '<p class="tip">온전한 판이 없어요</p>';
-              $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc>${piece(d)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
+              $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc>${piece(d, 41)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
               $('#ate', el).innerHTML = took ? platesOf(fill(took, '#e8c7a0'), d, 56) + `<b style="font-size:22px">${asMix(took, d)}</b>` : '<span class="tip">아직 없어요</span>';
               $('#un', el).disabled = !hist.length || locked;
             };
@@ -16724,6 +16771,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       const A = readCount(a), B = readCount(b);
       let why;
       if (a === b) why = `칠한 넓이가 같아요.${a % 10 === 0 && a && a < 100 ? ` ${fm(a * 10)} = ${fm(a * 10)}0 처럼 끝의 0은 있어도 같아요.` : ''}`;
+      else if (a === 100 || b === 100) why = `일의 자리부터 봐요: ${Math.floor(a / 100)}${P(Math.floor(a / 100), '과', '와')} ${Math.floor(b / 100)} → 여기서 결정!`;
       else if (Math.floor(a / 10) !== Math.floor(b / 10)) why = `소수 첫째 자리(0.1 이 몇 개)부터 봐요: ${Math.floor(a / 10)}개와 ${Math.floor(b / 10)}개 → 여기서 결정!`;
       else why = `소수 첫째 자리가 같아서 소수 둘째 자리(0.01 이 몇 개)를 봐요: ${a % 10}개와 ${b % 10}개`;
       $('#rd', el).innerHTML = `${A} <span class="num">${sg}</span> ${B}<small>${why}</small>`;
@@ -17036,9 +17084,9 @@ table.ld tr.cur td.lab{color:var(--accent)}
             ? `0.1 이 10개면 1이에요.${k >= 10 ? ` ${k}개는 10개 묶음 ${Math.floor(k / 10)}개(${Math.floor(k / 10)})와 ${k % 10}개(${fm(k % 10 * 100)})` : ''} → <b>${fm(ans)}</b>${k <= 10 ? grid(k * 10, { mode: 'ten', size: 140 }) : ''}`
             : `0.01 이 10개면 0.1, 100개면 1이에요. ${k}개 → 0.1 이 ${Math.floor(k / 10)}개, 0.01 이 ${k % 10}개 → <b>${fm(ans)}</b>${grid(k, { size: 140 })}`,
           custom: (el, submit) => decBox(el, '', (m, s) => {
-            let msg = unit === 1 ? '0.1 이 10개 모이면 1이에요. 10개씩 묶어 봐요.' : '0.01 이 10개 모이면 0.1 이에요. 10개씩 묶어 봐요.';
-            if (unit === 1 && k >= 10 && m === k * 10) msg = `0.${k}(이)라고 썼어요. 0.1 이 <b>10개면 1</b>이라서 1보다 커야 해요. 0.${k}은(는) 1보다 작아요!`;
-            else if (unit === 2 && k < 10 && m === k * 100) msg = `0.${k}은(는) 0.1 이 ${k}개예요. 0.01 은 소수 <b>둘째</b> 자리라서 0.0${k}처럼 써요.`;
+            let msg = unit === 1 ? k === 10 ? '0.1 씩 뛰어 세어 봐요. 0.1, 0.2, 0.3 … 0.9 까지가 9개예요. 하나 더 가면 어디일까요?' : '0.1 이 10개 모이면 1이에요. 10개씩 묶어 봐요.' : '0.01 이 10개 모이면 0.1 이에요. 10개씩 묶어 봐요.';
+            if (unit === 1 && k > 10 && m === k * 10) msg = `0.${k}(이)라고 썼어요. 0.1 이 <b>10개면 1</b>이라서 1보다 커야 해요. 0.${k}은(는) 1보다 작아요!`;
+            else if (unit === 2 && k < 10 && m === k * 100) msg = `0.${k}은(는) 0.1 이 ${k}개예요. 0.01 은 0.1 을 다시 10으로 나눈 것이에요. 소수점 아래 <b>몇째 자리</b>에 써야 할까요?`;
             else if (m === k * 1000) msg = `${J(k, '을', '를')} 그대로 썼어요. ${u} 하나는 1보다 아주 작아요.`;
             else if (unit === 2 && m === k * 100) msg = `0.1 이 ${k}개인 수를 썼어요. 0.01 은 0.1 보다 10배 작아요.`;
             submit(m === ans, 'count', msg.replace(/(\d)\(이\)라고/, (x, d) => d + P(d, '이라고', '라고')).replace(/(\d)은\(는\)/g, (x, d) => d + P(d, '은', '는')));
@@ -17145,7 +17193,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
           custom: (el, submit) => decBox(el, `${sa} − ${sb}`, m => {
             let msg = '소수점을 세로로 맞추고 빈 자리에 0을 채운 뒤, 같은 자리끼리 빼 봐요.';
             if (decs(sa) !== decs(sb) && m === endAlign(sa, sb, -1)) msg = `<b>끝자리를 맞춰</b> 뺐어요. 소수점을 맞추고, ${sa}의 빈 자리에는 0을 채워 생각해요.`;
-            else if (m === placeSum(a, b, (x, y) => Math.abs(x - y))) msg = `작은 숫자에서 큰 숫자를 뺄 수 없을 때 <b>거꾸로</b> 뺐어요. ${sa}의 빈 자리는 0이에요. 0에서 뺄 수 없으면 윗자리에서 <b>받아내림</b>해요.`;
+            else if (m === placeSum(a, b, (x, y) => Math.abs(x - y))) msg = `작은 숫자에서 큰 숫자를 뺄 수 없을 때 <b>거꾸로</b> 뺐어요. ${decs(sa) < decs(sb) ? `${sa}의 빈 자리는 0이에요. 0에서` : '위 숫자에서'} 뺄 수 없으면 윗자리에서 <b>받아내림</b>해요.`;
             else if (m === placeSum(a, b, (x, y) => (x - y + 10) % 10)) msg = '받아내림을 했으면 <b>윗자리 숫자를 1 줄여야</b> 해요.';
             submit(m === ans, 'sub', msg.replace(/(\d)의 빈/, (x, d) => d + '의 빈'));
           }, '예: 0.75')
@@ -17173,7 +17221,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
             if (kind[0] === 'x' && (typed === sb + '0' || typed === sb + '00')) msg = `뒤에 0을 붙였어요. 소수 끝에 0을 붙이면 <b>같은 수</b>예요(${sb} = ${typed}). 10배 하면 숫자들이 <b>왼쪽 자리로</b> 옮겨 가요.`;
             else if (m === Math.round(base / f) && m !== ans) msg = `반대로 옮겼어요. ${kind[0] === 'x' ? '10배 하면 수가 <b>커지니까</b> 숫자가 <b>왼쪽</b>' : `${frac(1, 10)} 하면 수가 <b>작아지니까</b> 숫자가 <b>오른쪽</b>`}으로 가요.`;
             else if (n === 2 && m === Math.round(base * (kind[0] === 'x' ? 10 : 0.1))) msg = `한 자리만 옮겼어요. ${kind[0] === 'x' ? '100배는 10배를 두 번' : `${frac(1, 100)} 은 ${frac(1, 10)} 을 두 번`} 한 것이라 <b>두 자리</b> 옮겨요.`;
-            else if (n === 1 && m === Math.round(base * (kind[0] === 'x' ? 100 : 0.01))) msg = `두 자리를 옮겼어요. ${kind[0] === 'x' ? '10배' : frac(1, 10)} 은 <b>한 자리</b>만 옮겨요.`;
+            else if (n === 1 && m === Math.round(base * (kind[0] === 'x' ? 100 : 0.01))) msg = `두 자리를 옮겼어요. ${kind[0] === 'x' ? '10배는' : frac(1, 10) + ' 은'} <b>한 자리</b>만 옮겨요.`;
             submit(m === ans, 'shift', msg);
           })
         };
@@ -17252,8 +17300,8 @@ table.ld tr.cur td.lab{color:var(--accent)}
         ]);
         return {
           type, prompt: txt + ' <small>(식을 세워 계산해요)</small>',
-          solution: `${add ? '두 양을 <b>모으니까</b> 더하기' : '<b>남은 양(차이)</b>을 구하니까 빼기'}예요. 소수점을 맞춰 세로로 써요.${SOLV(sa, sb, op, fm(ans))}`,
-          custom: (el, submit) => decBox(el, `${sa} ${op} ${sb}`, m => {
+          solution: `${add ? '두 양을 <b>모으니까</b> 더하기' : '<b>남은 양(차이)</b>을 구하니까 빼기'}예요. 식: <b>${sa} ${op} ${sb}</b><br>소수점을 맞춰 세로로 써요.${SOLV(sa, sb, op, fm(ans))}`,
+          custom: (el, submit) => decBox(el, '', m => {
             let msg = '소수점을 세로로 맞추고, 빈 자리는 0으로 생각해서 같은 자리끼리 계산해 봐요.';
             if (decs(sa) !== decs(sb) && m === endAlign(sa, sb, add ? 1 : -1)) msg = '<b>끝자리를 맞춰</b> 계산했어요. 두 수의 끝 숫자는 서로 다른 자리예요. <b>소수점</b>을 맞춰요.';
             else if (m === (add ? Math.abs(a - b) : a + b)) msg = add ? '뺐어요. 이야기에서 두 양을 <b>모두</b> 합친 양을 묻고 있어요.' : '더했어요. 이야기에서 <b>남은 양</b>이나 <b>차이</b>를 묻고 있어요.';
@@ -17272,15 +17320,15 @@ table.ld tr.cur td.lab{color:var(--accent)}
           } else { a = R.int(1, 5) * 1000 + R.int(1, 9) * 100; b = R.int(0, Math.floor(a / 1000) - 1) * 1000 + R.int(1, 9) * 100 + R.int(1, 9) * 10; }
           sa = fm(a); sb = fm(b); ans = sub ? a - b : a + b;
           V = { right: ans, end: endAlign(sa, sb, sub ? -1 : 1), slip: sub ? placeSum(a, b, (x, y) => Math.abs(x - y)) : placeSum(a, b, (x, y) => (x + y) % 10) };
-          if (new Set(Object.values(V)).size === 3 && V.end % 10 === 0 && V.end < 100000) break;
+          if (new Set(Object.values(V)).size === 3 && V.end % 10 === 0 && V.end < 100000 && (!sub || a / 100 >= b / 10)) break;      // 끝을 맞춰도 위의 수가 더 커야 '거꾸로 뺐어요'와 헷갈리지 않는다
         }
-        const kind = R.pick(['right', 'end', 'slip']), fr = V[kind], op = sub ? '−' : '+';
+        const kind = R.pick(['right', 'end', 'slip']), fr = V[kind], op = sub ? '−' : '+', ft = kind === 'end' ? (fr / 1000).toFixed(2) : fm(fr);      // ft: 끝을 맞춘 친구는 끝의 0도 쓴다
         const LB = { right: '맞게 계산했어요', end: '소수점이 아니라 끝을 맞춰 계산했어요', slip: sub ? '뺄 수 없는 자리에서 거꾸로 뺐어요' : '받아올림을 하지 않았어요' };
-        const work = kind === 'end' ? vcalc([{ s: sa }, { s: sb, op }], fm(fr), { align: 'end' }) : vcalc([{ s: sa }, { s: sb, op }], fm(fr), { zeros: true });
+        const work = kind === 'end' ? vcalc([{ s: sa }, { s: sb, op }], ft, { align: 'end' }) : vcalc([{ s: sa }, { s: sb, op }], ft, { zeros: true });
         return {
           type, layout: '',
           prompt: `${animal} 친구가 ${sa} ${op} ${sb}${P(sb, '을', '를')} 이렇게 계산했어요. 친구의 풀이는 어떤가요?`,
-          visual: `<div class="vis" style="min-height:0">${work}</div><div class="dc-q" style="font-size:30px">${sa} ${op} ${sb} = ${fm(fr)}</div>`,
+          visual: `<div class="vis" style="min-height:0">${work}</div><div class="dc-q" style="font-size:30px">${sa} ${op} ${sb} = ${ft}</div>`,
           choices: ['right', 'end', 'slip'].map(k => k === kind ? { html: LB[k], ok: 1 } : { html: LB[k], why: k }),
           feedback: {
             right: `직접 소수점을 맞춰 계산해서 친구 답과 견주어 봐요.`,
@@ -18241,7 +18289,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
               let msg = `맨 아래 수직선은 양 끝 사이가 10칸, 한 칸은 0.001 이에요. 왼쪽 끝 ${fm(lo)} 에서부터 세어 봐요.`;
               if (k === 10 - u) msg = `오른쪽 끝에서부터 셌어요. 수는 <b>왼쪽 끝 ${fm(lo)}</b> 에서부터 오른쪽으로 커져요.`;
               else if (Math.abs(k - u) === 1) msg = '아깝다! 한 칸 차이예요. 왼쪽 끝에서부터 한 칸씩 다시 세어 봐요.';
-              else if (k === 10) msg = `오른쪽 끝은 ${fm(lo + 10)}이에요. ${ts}${P(ts, '은', '는')} 그보다 작아요.`;
+              else if (k === 10) msg = `오른쪽 끝은 ${fm(lo + 10)}${P(fm(lo + 10), '이에요', '예요')}. ${ts}${P(ts, '은', '는')} 그보다 작아요.`;
               submit(k === u, 'line', msg);
             };
             draw();
@@ -19199,7 +19247,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
           visual: mini('1반', o1, S1) + mini('2반', o2, S2),
           choices: ['1반', '2반', '두 반이 같아요'].map((html, i) => i === ans ? { html, ok: 1 } : { html, msg: msgFor(i) }),
           solution: `1반은 눈금 한 칸이 ${S1}명이고 ${it} 막대가 ${c1}칸 → <b>${v1}명</b>.<br>2반은 눈금 한 칸이 ${S2}명이고 ${it} 막대가 ${c2}칸 → <b>${v2}명</b>.<br>` +
-            (ans === 2 ? '그래서 두 반이 <b>같아요</b>.' : `그래서 <b>${ans + 1}반</b>이 더 많아요.`) + (longer >= 0 && longer !== ans ? ' 막대가 길어도 한 칸의 크기가 작으면 수가 적을 수 있어요.' : '')
+            (ans === 2 ? '그래서 두 반이 <b>같아요</b>.' : `그래서 <b>${ans + 1}반</b>이 더 많아요.`) + (ans === 2 ? ' 막대 길이는 달라도 한 칸의 크기가 다르면 나타내는 수는 같을 수 있어요.' : longer >= 0 && longer !== ans ? ' 막대가 길어도 한 칸의 크기가 작으면 수가 적을 수 있어요.' : '')
         };
       }
 
@@ -20185,7 +20233,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
           visual: graphSvg(o, 0.9),
           choices: ch.slice(0, 4),
           feedback: { cell: `칸 수를 센 것을 그대로 썼어요. ${scaleHint(sc)}`,
-            col: `가로 눈금에서 <b>${xs[i]}</b>를 먼저 찾아요. 그 바로 위에 있는 점을 봐요.`,
+            col: `가로 눈금에서 <b>${xs[i]}</b>${hasB(xs[i]) ? '을' : '를'} 먼저 찾아요. 그 바로 위에 있는 점을 봐요.`,
             off: '점에서 왼쪽 세로 눈금까지 <b>가로로 곧게</b> 따라가 봐요. 한 칸 위나 아래로 어긋나지 않았나요?' },
           solution: `${xs[i]} 위의 점에서 왼쪽으로 곧게 가요.` + (sc.step > 1 ? ` 세로 눈금 한 칸은 <b>${sc.step}${u}</b>${hasB(u) ? '이에요' : '예요'}.` : '') +
             ` → <b>${v}${u}</b><div class="vis">${graphSvg(Object.assign({}, o, { over: guide(i, v, v + u) }), 0.85)}</div>`
@@ -20291,7 +20339,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
             if (v === ans) return [true];
             if (v === vs[b]) return [false, 'late', `${xs[b]}의 ${jo(C.short, '을', '를')} 그대로 썼어요. 묻는 것은 그때의 값이 아니라 <b>얼마나 변했는지</b>예요.`];
             if (v === vs[a]) return [false, 'early', `${xs[a]}의 값을 그대로 썼어요. 두 때의 값을 모두 읽고, <b>얼마나 차이 나는지</b> 구해요.`];
-            if (sc.step > 1 && v === ans / sc.step) return [false, 'cell', `올라간 칸 수를 셌네요. 그런데 한 칸이 1이 아니에요. ${scaleHint(sc)}`];
+            if (sc.step > 1 && v === ans / sc.step) return [false, 'cell', `${vs[b] > vs[a] ? '올라간' : '내려간'} 칸 수를 셌네요. 그런데 한 칸이 1이 아니에요. ${scaleHint(sc)}`];
             if (v === vs[a] + vs[b]) return [false, 'sum', '두 값을 더했어요. 변한 양은 두 값이 <b>얼마나 차이 나는지</b>예요.'];
             return [false, 'num', `${jo(xs[a], '과', '와')} ${xs[b]}의 점에서 각각 왼쪽 눈금을 읽어요. 그다음 큰 값에서 작은 값을 빼요.`];
           }, submit)
@@ -21140,7 +21188,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       const s = stepOf(T, dir), nums = sel.map(k => valAt(T, k));
       tc.innerHTML = chainHTML(nums, s);
       tm.innerHTML = nums.length < 2 ? '그 칸에서는 이 방향으로 이웃한 칸이 없어요. 다른 칸을 눌러 봐요.'
-        : `<b>${DIRNAME[dir]}</b> 방향으로 한 칸 갈 때마다 <span class="good">${Math.abs(s)}씩 ${s >= 0 ? '커져요' : '작아져요'}</span>` + (dir === '↘' ? ` (= ${T.a} + ${T.b})` : dir === '↙' ? ` (= ${T.b} ${MI} ${T.a})` : '');
+        : `<b>${DIRNAME[dir]}</b> 방향으로 한 칸 갈 때마다 <span class="good">${Math.abs(s)}씩 ${s >= 0 ? '커져요' : '작아져요'}</span>` + (dir === '↘' ? ` (= ${T.a} + ${T.b})` : dir === '↙' ? ` (= ${Math.max(T.a, T.b)} ${MI} ${Math.min(T.a, T.b)})` : '');
     }
     host.onclick = e => {
       const td = e.target.closest('td[data-k]');
@@ -21250,30 +21298,31 @@ table.ld tr.cur td.lab{color:var(--accent)}
       `<div id="ct" style="overflow-x:auto"></div><div class="pt-msg" id="cm"></div>` +
       `<div class="center" id="ca"><input class="numin" id="cin" type="text" inputmode="numeric" autocomplete="off" placeholder="?" style="width:220px"><button class="big" id="cok">확인</button></div>`;
     const st = { right: 0, fams: new Set(), ones: false };
-    let F, kind, k, miss;
+    let F, kind, k, miss, busy = false, tm = 0;      // busy: 답을 보여 주고 다음 줄이 나올 때까지
     const ct = $('#ct', el), cm = $('#cm', el), inp = $('#cin', el);
     const MAX = { add2: 7, keep: 7, ones: 6, nine: 6 };
     function pick(kd) {
-      kind = kd; F = calcFam(kd); k = 3; miss = 0;
+      clearTimeout(tm); kind = kd; F = calcFam(kd); k = 3; miss = 0;
       el.querySelectorAll('#cf button').forEach(b => b.classList.toggle('on', b.dataset.f === kd));
       draw(); cm.innerHTML = `${ORD[k + 1]} 줄의 답을 예상해서 써 봐요. 계산하지 말고 <b>규칙</b>으로!`;
     }
-    function draw(newRow) { ct.innerHTML = calcHTML(F, 1, k + 1, { ask: k + 1, hi: true, newRow }); $('#ca', el).style.display = ''; inp.value = ''; }
+    function draw(newRow) { busy = false; ct.innerHTML = calcHTML(F, 1, k + 1, { ask: k + 1, hi: true, newRow }); $('#ca', el).style.display = ''; inp.value = ''; }
     function go() {
+      if (busy) return;
       const v = inp.value.replace(/[^0-9]/g, '');
       if (!v) { inp.focus(); return; }
       const ans = F.line(k + 1).r;
       if (+v === ans) {
-        st.right++; st.fams.add(kind); if (kind === 'ones') st.ones = true;
+        busy = true; st.right++; st.fams.add(kind); if (kind === 'ones') st.ones = true;
         k++;
         ct.innerHTML = calcHTML(F, 1, k, { hi: true, newRow: k });
         cm.innerHTML = `<span class="good">맞아요! ${F.why}</span>`;
         update(st);
         if (k + 1 > MAX[kind]) { $('#ca', el).style.display = 'none'; cm.innerHTML += '<br>끝까지 왔어요. 다른 계산식도 해 봐요.'; return; }
-        setTimeout(() => { if (el.isConnected && F && F.line && kind) { draw(); miss = 0; } }, 1600);
+        tm = setTimeout(() => { if (el.isConnected && F && F.line && kind) { draw(); miss = 0; } }, 1600);
       } else {
         miss++;
-        if (miss >= 2) { ct.innerHTML = calcHTML(F, 1, k + 1, { hi: true, newRow: k + 1 }); cm.innerHTML = `답은 <b>${ans}</b>${hasJong(ans) ? '이에요' : '예요'}. ${F.why}`; k++; if (k + 1 > MAX[kind]) $('#ca', el).style.display = 'none'; else setTimeout(() => { if (el.isConnected) { draw(); miss = 0; } }, 2400); }
+        if (miss >= 2) { busy = true; ct.innerHTML = calcHTML(F, 1, k + 1, { hi: true, newRow: k + 1 }); cm.innerHTML = `답은 <b>${ans}</b>${hasJong(ans) ? '이에요' : '예요'}. ${F.why}`; k++; if (k + 1 > MAX[kind]) $('#ca', el).style.display = 'none'; else tm = setTimeout(() => { if (el.isConnected) { draw(); miss = 0; } }, 2400); }
         else cm.innerHTML = `<span class="bad">음, 다시 볼까요?</span> ${F.hint}`;
       }
     }
@@ -21352,9 +21401,9 @@ table.ld tr.cur td.lab{color:var(--accent)}
       if (d.side) (d.side === 'L' ? st.L : st.R).splice(d.i, 1);
       if (to) {
         const arr = to === 'L' ? st.L : st.R;
-        if (st.puzzle && to === 'L') { bm.innerHTML = '🧩 문제에서는 오른쪽 접시에 올려요.'; draw(); return; }
-        if (st.puzzle && arr.length >= 2) { bm.innerHTML = '🧩 □에는 블록 <b>하나</b>만 올려요. 올린 블록을 눌러 내리고 다시 해 봐요.'; draw(); return; }
-        if (arr.length >= 8) { bm.innerHTML = '접시가 꽉 찼어요.'; draw(); return; }
+        if (st.puzzle && to === 'L') { draw(); bm.innerHTML = '🧩 문제에서는 오른쪽 접시에 올려요.'; return; }
+        if (st.puzzle && arr.length >= 2) { draw(); bm.innerHTML = '🧩 □에는 블록 <b>하나</b>만 올려요. 올린 블록을 눌러 내리고 다시 해 봐요.'; return; }
+        if (arr.length >= 8) { draw(); bm.innerHTML = '접시가 꽉 찼어요.'; return; }
         arr.push(d.v);
       }
       changed();
@@ -21455,7 +21504,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       }
     }
     if (!extra.length) return [false, `고른 칸은 맞아요. 그런데 <b>끝까지</b> 다 고르지 않았어요. 표의 끝에 닿을 때까지 같은 방향으로 계속 가 봐요.`];
-    return [false, `${G.s}씩 커지지 않는 칸이 섞였어요. 고른 칸끼리 <b>이웃한 두 수의 차이</b>를 재 봐요. 차이가 모두 ${G.s}여야 해요.`];
+    return [false, `찾는 줄에 들지 않는 칸이 섞였어요. 시작한 칸에서 <b>한 줄로</b> 이어지나요? 고른 칸끼리 <b>이웃한 두 수의 차이</b>를 재 봐요. 차이가 모두 ${G.s}${hasJong(G.s) ? '이어야' : '여야'} 해요.`];
   }
 
   // 수 배열표: 빈칸 채우기
@@ -21555,7 +21604,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       case 'gridstep': {
         const G = gridStepQ(lv);
         return {
-          type, prompt: `<b>${valAt(G.T, G.start)}</b>에서 시작해서 <b>${G.s}씩 커지는</b> 칸을 모두 눌러요.`,
+          type, prompt: `<b>${valAt(G.T, G.start)}</b>에서 시작해요. 이웃한 칸으로 한 칸 갈 때마다 <b>${G.s}씩 커지는 줄 하나</b>를 찾아 끝까지 눌러요.`,
           solution: `${DIRNAME[G.dir]} 방향으로 가면 한 칸에 ${G.s}씩 커져요.` + (G.dir === '↘' ? ` (오른쪽 ${G.T.a} + 아래 ${G.T.b})` : G.dir === '↙' ? ` (아래 ${G.T.b} ${MI} 왼쪽 ${G.T.a})` : '') +
             `<div class="vis">${gridHTML(G.T.vals, { cls: clsOf(G.want, 'on'), red: redLine(G.T, G.want) })}</div><div class="pt-chain">${chainHTML(G.want.map(k => valAt(G.T, k)), G.s)}</div>`,
           ans: G.want, G, judge: picked => gridStepJudge(G, picked),
@@ -21593,7 +21642,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
           type, prompt: '수 배열표의 규칙을 찾아 <b style="color:#e2574c">★</b>에 알맞은 수를 써요.',
           visual: `<div style="overflow-x:auto">${gridHTML(G.T.vals, { star: G.star, hide: G.hide })}</div>`,
           solution: `옆으로(→) 한 칸에 <b>${G.T.a}씩</b>, 아래로(↓) 한 칸에 <b>${G.T.b}씩</b> 커져요.` +
-            `<div class="vis">${gridHTML(G.T.vals, { cls: { [G.star]: 'on' } })}</div>★ = <b>${G.ans}</b> (왼쪽 위 끝 ${G.T.vals[0][0]}에서${sc ? ` 오른쪽으로 ${sc}칸` : ''}${sr ? ` 아래로 ${sr}칸` : ''})`,
+            `<div class="vis">${gridHTML(G.T.vals, { cls: { [G.star]: 'on' } })}</div>★ = <b>${G.ans}</b> (${sr || sc ? `왼쪽 위 끝 ${G.T.vals[0][0]}에서${sc ? ` 오른쪽으로 ${sc}칸` : ''}${sr ? ` 아래로 ${sr}칸` : ''}` : G.hide.has('0,1') ? `바로 아래 칸보다 ${G.T.b} 작아요: ${G.T.vals[1][0]} ${MI} ${G.T.b}` : `바로 오른쪽 칸보다 ${G.T.a} 작아요: ${G.T.vals[0][1]} ${MI} ${G.T.a}`})`,
           ans: G.ans, judge: v => gridFillJudge(G, v),
           custom: (el, submit) => numAsk(el, submit, v => gridFillJudge(G, v), { pre: '<b style="font-size:26px;color:#e2574c">★ = </b>' })
         };
@@ -21732,7 +21781,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
         const add = (html, msg) => { if (!ch.some(c => c.html === html)) ch.push({ html, msg }); };
         add(full(L5), '한 줄을 <b>건너뛰었어요</b>. 셋째 줄 바로 다음에 올 줄을 찾아요. 한 줄 내려갈 때 수가 얼마씩 바뀌었나요?');
         if (kind === 'keep') add(`${L4.t} = ${L4.r + 20}`, '답이 바뀐다고 생각했나요? 위의 줄들의 답을 봐요. 두 수를 직접 더해서 확인해 봐요.');
-        else add(`${L4.t} = ${L3.r}`, '두 수가 바뀌었는데 답은 그대로일까요? 직접 계산해서 확인해 봐요.');
+        else add(`${L4.t} = ${L3.r}`, '계산하는 수가 바뀌었는데 답은 그대로일까요? 직접 계산해서 확인해 봐요.');
         if (kind === 'add2' || kind === 'add10' || kind === 'keep') { const w = simpleLine(L4.a, L4.op, L3.b); add(full(w), '계산은 맞아요. 그런데 위의 줄들에서는 <b>두 수가 모두</b> 바뀌었어요. 뒤의 수도 규칙대로 바뀌었는지 봐요.'); }
         else if (kind === 'addOne') { const w = simpleLine(L4.a, '+', L4.b + 100); add(full(w), '계산은 맞아요. 그런데 위의 줄들에서 뒤의 수는 <b>그대로</b>였어요. 어느 수가 바뀌는지 다시 봐요.'); }
         else if (kind === 'sub') { const w = simpleLine(L4.a - 100, MI, L4.b); add(full(w), '계산은 맞아요. 그런데 위의 줄들에서 앞의 수는 <b>그대로</b>였어요. 어느 수가 바뀌는지 다시 봐요.'); }
@@ -21789,7 +21838,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
             draw();
             $('#ok', el).onclick = () => {
               if (locked) return;
-              if (v == null) { bm.innerHTML = '먼저 ◀ ▶ 버튼으로 □의 수를 정해요.'; return; }
+              if (v == null) { bm.innerHTML = '먼저 − + 버튼으로 □의 수를 정해요.'; return; }
               released = true; const r = draw();
               $('#ok', el).disabled = true;
               setTimeout(() => {

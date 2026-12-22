@@ -1286,7 +1286,7 @@ table.tt tr.r td{border-top:4px solid #333}
       $('#gq', el).innerHTML = run ? `😌 눈을 감고 마음속으로 세어 봐요… <b>${ds(goal)}</b>${jx(ds(goal), '이', '가').slice(-1)} 지났다 싶으면 멈춤!` : `<b>${ds(goal)}</b>${jx(ds(goal), '은', '는').slice(-1)} 얼마나 길까요? 시작을 누르고 눈을 감아요.`;
       $('#go', el).textContent = run ? '■ 멈춤' : '시작 ▶';
     }
-    btns.forEach(b => { b.onclick = () => { if (run) return; goal = +b.dataset.g; head(); }; });
+    btns.forEach(b => { b.onclick = () => { if (run) return; goal = +b.dataset.g; $('#rd', el).innerHTML = ''; head(); }; });
     $('#go', el).onclick = () => {
       if (!run) { run = true; t0 = performance.now(); $('#rd', el).innerHTML = ''; head(); return; }
       run = false;
@@ -1325,14 +1325,15 @@ table.tt tr.r td{border-top:4px solid #333}
       for (let i = 0; i < h; i++) s += hourBead(40 + i * 70, 44, i);
       const bx = Math.max(1, h) * 70 + 20, b = beads(m, { x0: bx + 14, y0: 18, k: m - added });
       s += b.s;
-      if (m >= 60) s += `<g class="hb" data-pack="1"><rect x="${bx}" y="4" width="226" height="136" rx="10" fill="rgba(46,158,91,.08)" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
+      const pack = m >= 60 && (plus || applied);   // 빼려고 푼 60분은 빼기 전에는 다시 묶으라고 하지 않는다
+      if (pack) s += `<g class="hb" data-pack="1"><rect x="${bx}" y="4" width="226" height="136" rx="10" fill="rgba(46,158,91,.08)" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
         `<text x="${bx + 113}" y="${Math.max(b.h, 140) + 22}" text-anchor="middle" font-size="16" font-weight="800" fill="${GREEN}">👆 60분! 눌러서 1시간으로 묶기</text></g>`;
       if (!h) s += `<text x="40" y="50" text-anchor="middle" font-size="14" fill="#aaa">1시간 구슬</text>`;
       const H = Math.max(b.h, 140) + 32;
       $('#bd', el).innerHTML = `<svg width="${bx + 250}" height="${H}" viewBox="0 0 ${bx + 250} ${H}">${s}</svg>`;
       done = applied && m < 60;
       if (done && !counted) { counted = true; solved++; }
-      $('#rd', el).innerHTML = `<div>지금: <b>${h}시간 ${m}분</b>${m >= 60 ? ' ← 분이 60을 넘었어요!' : ''}</div>` +
+      $('#rd', el).innerHTML = `<div>지금: <b>${h}시간 ${m}분</b>${pack ? ' ← 분이 60을 넘었어요!' : ''}</div>` +
         (done ? `<div style="color:${GREEN};font-weight:800">✅ ${$('#tq', el).textContent.replace('?', '')}${dm(h * 60 + m)}</div>` : `<div style="font-size:18px;color:#776">${msg || (applied ? '60분을 1시간으로 묶어요.' : '위의 단추를 눌러요.')}</div>`);
       $('#nx', el).style.visibility = done ? 'visible' : 'hidden';
       update({ bundled, unpacked, solved, h, m });
@@ -1347,7 +1348,7 @@ table.tt tr.r td{border-top:4px solid #333}
     $('#bd', el).onclick = e => {
       if (e.target.closest('[data-pack]')) { h++; m -= 60; added = Math.min(added, m); bundled++; msg = ''; draw(); return; }
       const hb = e.target.closest('[data-hb]');
-      if (hb && h > 0) { h--; m += 60; added = 0; unpacked++; msg = '1시간 구슬이 분 구슬 <b>60개</b>로 풀렸어요.'; draw(); }
+      if (hb && h > 0) { h--; m += 60; added = 0; unpacked++; const op = TASKS[ti % TASKS.length][2]; msg = `1시간 구슬이 분 구슬 <b>60개</b>로 풀렸어요.${op < 0 && !applied ? ` 이제 <b>${-op}분</b>을 빼요.` : ''}`; draw(); }
     };
     $('#nx', el).onclick = () => { ti++; start(); };
     start();
@@ -1367,7 +1368,7 @@ table.tt tr.r td{border-top:4px solid #333}
       $('#cw', el).innerHTML = clock({ h: t[0], m: t[1], grab: 'm', id: 't3-ck', sweep: [t[1] * 6, t[1] * 6] });
       $('#ih', el).value = ''; $('#im', el).value = '';
       const svg = $('#t3-ck', el);
-      dragHand(svg, d => { if (!d || ok) return; el2 = Math.max(0, Math.min(120, el2 + d)); touched = true; if (st % 60 + el2 >= 60) crossed = true; draw(); });
+      dragHand(svg, d => { if (!d || ok) return; el2 = Math.max(0, Math.min(120, el2 + d)); touched = true; msg = ''; if (st % 60 + el2 >= 60) crossed = true; draw(); });
       draw();
     }
     function draw() {
@@ -1398,6 +1399,8 @@ table.tt tr.r td{border-top:4px solid #333}
       else msg = '긴바늘이 가리키는 곳을 5분씩 세어 보고, 짧은바늘로 몇 시인지 읽어요.';
       draw();
     };
+    // 답을 고쳐 쓰기 시작하면 앞 답의 설명을 지운다
+    ['#ih', '#im'].forEach(q => { $(q, el).oninput = () => { if (!ok) { msg = ''; $('#fb', el).innerHTML = ''; } }; });
     $('#nx', el).onclick = () => { k++; start(); };
     start();
   }
@@ -1414,8 +1417,8 @@ table.tt tr.r td{border-top:4px solid #333}
       const lo = Math.min(v.a, v.b), hi = Math.max(v.a, v.b);
       let s = `<line x1="${X0}" y1="80" x2="${X1}" y2="80" stroke="#bbb" stroke-width="6" stroke-linecap="round"/>`;
       for (let m = 0; m <= M; m += 5) { const h = m % 60 === 0; s += `<line x1="${px(m)}" y1="${h ? 66 : 73}" x2="${px(m)}" y2="${h ? 94 : 87}" stroke="#777" stroke-width="${h ? 3 : 1.5}"/>`; if (h) s += `<text x="${px(m)}" y="118" text-anchor="middle" font-size="18" font-weight="800">${1 + m / 60}시</text>`; }
-      s += `<line x1="${px(lo)}" y1="80" x2="${px(hi)}" y2="80" stroke="${ORANGE}" stroke-width="10" stroke-linecap="round"/>`;
-      if (hi > lo) s += `<text x="${(px(lo) + px(hi)) / 2}" y="54" text-anchor="middle" font-size="18" font-weight="800" fill="${ORANGE}">시간: ${dm(hi - lo)}</text>`;
+      if (v.b >= v.a) s += `<line x1="${px(lo)}" y1="80" x2="${px(hi)}" y2="80" stroke="${ORANGE}" stroke-width="10" stroke-linecap="round"/>`;
+      if (v.b > v.a) s += `<text x="${(px(lo) + px(hi)) / 2}" y="54" text-anchor="middle" font-size="18" font-weight="800" fill="${ORANGE}">시간: ${dm(hi - lo)}</text>`;
       s += `<circle cx="${px(v.a)}" cy="80" r="14" fill="${GREEN}" stroke="#fff" stroke-width="3" style="cursor:grab"/><circle cx="${px(v.b)}" cy="80" r="14" fill="${RED}" stroke="#fff" stroke-width="3" style="cursor:grab"/>`;
       s += `<text x="${px(v.a)}" y="142" text-anchor="middle" font-size="14" font-weight="800" fill="${GREEN}">출발</text><text x="${px(v.b)}" y="142" text-anchor="middle" font-size="14" font-weight="800" fill="${RED}">도착</text>`;
       svg.innerHTML = s;
@@ -1478,6 +1481,13 @@ table.tt tr.r td{border-top:4px solid #333}
         const go = () => {
           if (ins.some(x => x.value === '')) { $('#tp', el).textContent = '칸을 모두 채워요.'; return; }
           const v = ins.map(x => +x.value), right = v.every((x, i) => x === ans[i]);
+          $('#tp', el).innerHTML = '&nbsp;';
+          // 두 칸(분·초, 시·분, 시간·분)에서 값은 같은데 아랫단위가 60을 넘으면 틀림으로 세지 않고 고쳐 쓰게 한다
+          if (!right && fields.length === 2 && v[0] * 60 + v[1] === ans[0] * 60 + ans[1]) {
+            const [big, small] = fields, up = big === '분' ? '1분' : '1시간';
+            $('#tp', el).innerHTML = `값은 맞아요! 👍 그런데 ${small} 칸에는 60보다 작은 수를 써요. 60${jx(small, '을', '를')} ${jx(up, '으로', '로')} 올려 고쳐 써 봐요.`;
+            return;
+          }
           submit(right, 'b', right ? '' : diag(v));
         };
         $('#ok', el).onclick = go;
@@ -1503,10 +1513,10 @@ table.tt tr.r td{border-top:4px solid #333}
         return boxQ(type, '시계가 가리키는 시각을 읽어 보세요.', clock({ h, m, s, sec: 1 }) + legend,
           `<b style="color:${HOUR}">짧은바늘</b>: ${jn(h, '과', '와')} ${h % 12 + 1} 사이 → <b>${h}시</b><br><b style="color:${BLUE}">긴바늘</b>: 숫자 ${Math.floor(m / 5)}${m % 5 ? `에서 작은 눈금 ${m % 5}칸 더` : ''} → <b>${m}분</b><br><b style="color:${SEC}">초바늘</b>: 숫자 ${Math.floor(s / 5)}${s % 5 ? `에서 작은 눈금 ${s % 5}칸 더` : ''} → <b>${s}초</b>` +
             `<div class="vis">${clock({ h, m, s, sec: 1, outer: 1, size: 240 })}</div>`,
-          ['시', '분', '초'], [h, m, s], v => v[1] === s && v[2] === m ? `분과 초가 바뀌었어요. <b style="color:${BLUE}">파란 긴바늘이 분</b>, <b style="color:${SEC}">초록 가는 바늘이 초</b>예요.`
+          ['시', '분', '초'], [h, m, s], v => m !== s && v[1] === s && v[2] === m ? `분과 초가 바뀌었어요. <b style="color:${BLUE}">파란 긴바늘이 분</b>, <b style="color:${SEC}">초록 가는 바늘이 초</b>예요.`
             : v[1] === Math.floor(m / 5) || v[2] === Math.floor(s / 5) ? '바늘이 가리키는 숫자를 그대로 썼어요. 긴바늘과 초바늘은 <b>숫자 한 칸이 5</b>예요. 5, 10, 15… 하고 세어요.'
               : v[0] === h % 12 + 1 ? '짧은바늘은 아직 다음 숫자에 닿지 않았어요. <b>막 지나온 숫자</b>가 "시"예요.'
-                : v[0] === Math.floor(m / 5) ? '시를 긴바늘로 읽었어요. 시는 <b>짧은바늘</b>로 읽어요.'
+                : v[0] !== h && v[0] === Math.floor(m / 5) ? '시를 긴바늘로 읽었어요. 시는 <b>짧은바늘</b>로 읽어요.'
                   : '바늘 세 개를 하나씩 읽어요. 짧은바늘은 시, 긴바늘은 분, 초록 초바늘은 초.');
       }
       case 'set': {
@@ -1543,7 +1553,8 @@ table.tt tr.r td{border-top:4px solid #333}
         const a = LV === 1 ? R.int(1, 2) : LV === 3 ? R.int(2, type === 'conv' ? 4 : 3) : R.int(1, type === 'conv' ? 4 : 3), b = LV === 1 ? R.int(2, 11) * 5 : Math.random() < 0.4 ? R.int(1, 9) : R.int(10, 59), n = a * 60 + b;
         return boxQ(type, `<span style="font-size:30px">${a}${big} ${b}${small} = □${small}</span>`, '',
           `1${big} = <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.<br>${a}${big} = ${Array(a).fill(60).join(' + ')} = ${a * 60}${small}<br>${a * 60} + ${b} = <b>${n}${small}</b>`,
-          [small], [n], ([v]) => v === a * 100 + b ? `1${jx(big, '을', '를')} 100${jx(small, '으로', '로')} 생각했어요. 1${jx(big, '은', '는')} <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.`
+          [small], [n], ([v]) => v === a * 60 && v === a * 10 + b ? `1${jx(big, '은', '는')} <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}. 거기에 남은 <b>${b}${small}</b>까지 더하면 몇 ${small}일까요?`
+            : v === a * 100 + b ? `1${jx(big, '을', '를')} 100${jx(small, '으로', '로')} 생각했어요. 1${jx(big, '은', '는')} <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.`
             : v === +`${a}${b}` ? `숫자 ${jn(a, '과', '와')} ${jn(b, '을', '를')} 그냥 붙여 썼어요. ${a}${jx(big, '은', '는')} 60${jx(small, '이', '가')} ${a}번이에요.`
               : v === a + b ? `${jn(a, '과', '와')} ${jn(b, '을', '를')} 더했어요. ${big}과 ${jx(small, '은', '는')} 단위가 달라요. 먼저 ${a}${jx(big, '을', '를')} ${jx(small, '으로', '로')} 바꿔요.`
                 : v === a * 10 + b ? `1${jx(big, '은', '는')} 10${jx(small, '이', '가')} 아니라 <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.`
@@ -1556,7 +1567,7 @@ table.tt tr.r td{border-top:4px solid #333}
         const a = Math.floor(n / 60), b = n % 60;
         return boxQ(type, `<span style="font-size:30px">${n}초 = □분 □초</span>`, '',
           `60초가 1분이에요. ${n}초에서 60초를 묶어 보면 ${a}묶음, 남은 것 ${b}초.<br>그래서 <b>${a}분 ${b}초</b> (${a * 60} + ${b} = ${n})`,
-          ['분', '초'], [a, b], v => eq(v, [Math.floor(n / 100), n % 100]) ? `100초를 1분으로 묶었어요. 1분은 <b>60초</b>예요. 60초씩 묶어요.`
+          ['분', '초'], [a, b], v => n >= 100 && eq(v, [Math.floor(n / 100), n % 100]) ? `100초를 1분으로 묶었어요. 1분은 <b>60초</b>예요. 60초씩 묶어요.`
             : v[0] === a ? `분은 맞았어요! ${n}초에서 ${a * 60}초를 빼면 몇 초가 남을까요?`
               : v[0] * 60 + v[1] === n ? `${v[1]}초 안에 60초가 또 들어 있어요. 60초를 한 번 더 <b>1분</b>으로 묶어요.`
                 : `60초씩 묶어 봐요: 60, 120, 180… 몇 번 묶을 수 있나요?`);

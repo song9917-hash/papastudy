@@ -961,15 +961,15 @@ const Voice = (function () {
     const n = Math.max(o.n || 0, Math.max(1, Math.ceil(total / d)));
     return Array.from({ length: n }, (_, i) => pie(d, Math.max(0, Math.min(d, total - i * d)), size, o)).join('');
   }
-  // 떨어진 조각 하나
-  function piece(d, size = 60) {
-    const r = size, a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
+  // 떨어진 조각 하나. r: 옆에 그리는 판의 반지름(pie 의 size / 2 - 4)과 같게 준다. 조각과 판의 크기가 달라 보이지 않게
+  function piece(d, r) {
+    const a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
     for (let t = 0; t <= 20; t++) { const a = a0 + (a1 - a0) * t / 20; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minx = Math.min(...xs) - 3, miny = Math.min(...ys) - 3;
-    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3, sc = 52 / Math.max(w, h);
-    return `<svg width="${f1(w * sc)}" height="${f1(h * sc)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, FILL)}</svg>`;
+    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3;
+    return `<svg width="${f1(w)}" height="${f1(h)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, FILL)}</svg>`;
   }
-  const pieceRow = (k, d) => Array.from({ length: k }, () => piece(d)).join('');
+  const pieceRow = (k, d, r) => Array.from({ length: k }, () => piece(d, r)).join('');
 
   // 수직선 0 ~ max, 1/d 눈금
   function numline(d, max, k, o = {}) {
@@ -1053,7 +1053,7 @@ const Voice = (function () {
       say: `${frac(5, 4)} 는 피자 <b>한 판</b>과 ${frac(1, 4)} 조각이에요.<br>이것을 ${mx(1, 1, 4)} 로 쓰고 <b>"1과 4분의 1"</b>이라고 읽어요.`,
       init(el) {
         const S = stage(el);
-        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(5, 4)}</div>`); S.line(`${frac(1, 4)} 조각이 5개 → ${frac(5, 4)}`);
+        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(5, 4, 66)}</div>`); S.line(`${frac(1, 4)} 조각이 5개 → ${frac(5, 4)}`);
         seq(el, [
           [1800, () => { S.pic(pies(5, 4, 140, { uncut: true })); S.line('4조각을 모으면 한 판, 1조각이 남아요'); }],
           [1700, () => S.line(`${frac(5, 4)} = ${mx(1, 1, 4)}`, 'big')]
@@ -1089,10 +1089,10 @@ const Voice = (function () {
       say: `<b>가분수 → 대분수</b>: ${frac(1, 3)} 조각 7개에서 <b>3조각을 모을 때마다 한 판!</b><br>2판과 1조각이 되니까 판의 수는 앞에, 남은 조각은 분자에 써요.`,
       init(el) {
         const S = stage(el);
-        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(7, 3)}</div>`); S.line(`${frac(1, 3)} 조각 7개`);
+        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(7, 3, 56)}</div>`); S.line(`${frac(1, 3)} 조각 7개`);
         seq(el, [
-          [1600, () => { S.pic(pie(3, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(4, 3)}</div>`); S.line('3조각 모아서 1판'); }],
-          [1600, () => { S.pic(pies(6, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(1, 3)}</div>`); S.line('또 3조각 모아서 2판, 1조각 남음'); }],
+          [1600, () => { S.pic(pie(3, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(4, 3, 56)}</div>`); S.line('3조각 모아서 1판'); }],
+          [1600, () => { S.pic(pies(6, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(1, 3, 56)}</div>`); S.line('또 3조각 모아서 2판, 1조각 남음'); }],
           [1600, () => S.line(`${frac(7, 3)} = ${mx(2, 1, 3)} &nbsp;(판 2개 → 자연수 2, 남은 1조각 → 분자 1)`, 'big')]
         ]);
       },
@@ -1192,7 +1192,7 @@ const Voice = (function () {
       $('#dv', el).textContent = d;
       $('#wh', el).innerHTML = W ? Array.from({ length: W }, () => `<button class="f4-pz" data-w>${pie(d, d, 110, { uncut: true })}✂ 쪼개기</button>`).join('')
         : '<p class="tip">온전한 판이 없어요</p>';
-      $('#ls', el).innerHTML = P ? pieceRow(P, d) : '<span class="tip">조각이 없어요</span>';
+      $('#ls', el).innerHTML = P ? pieceRow(P, d, 51) : '<span class="tip">조각이 없어요</span>';
       const g = $('#ga', el);
       g.textContent = `🧲 ${d}조각 모아 한 판 만들기`;
       g.disabled = P < d;
@@ -1307,7 +1307,7 @@ const Voice = (function () {
   }
 
   const activities = [
-    { title: `${frac(1, 4)} 조각을 끌어서 피자 판을 채워 봐요`, play: playFill,
+    { title: '피자 조각을 하나씩 끌어서 판을 채워 봐요', play: playFill,
       missions: [
         { text: `${frac(3, 4)} 만들기`, test: s => s.d === 4 && s.k === 3 },
         { text: `${frac(4, 4)} 만들기 (꽉 찬 한 판)`, test: s => s.d === 4 && s.k === 4 },
@@ -1358,10 +1358,11 @@ const Voice = (function () {
 
   function m2iDiag(v, G) {
     const { a, b, d } = G;
+    if (v === a + b && v === a * d) return `자연수 ${J(a, '은', '는')} 피자 <b>${a}판</b>이고, 한 판은 ${d}조각이에요. 그럼 ${a}판에 <b>남은 ${b}조각</b>까지 모두 몇 조각일까요?`;      // 1과 2/3 에 3: 더한 것인지, 남은 조각을 뺀 것인지 알 수 없다
     if (v === a + b) return `자연수 ${J(a, '과', '와')} 분자 ${J(b, '을', '를')} 더했어요. 자연수 ${J(a, '은', '는')} 조각 ${a}개가 아니라 피자 <b>${a}판</b>이에요. 한 판이 ${d}조각이면 ${a}판은 몇 조각일까요?`;
     if (v === +`${a}${b}`) return `${J(a, '과', '와')} ${J(b, '을', '를')} 이어 붙여 썼어요. 대분수는 숫자를 붙여 쓴 게 아니라 <b>${a}판과 ${b}조각</b>이에요. 모두 몇 조각인지 세어 봐요.`;
     if (v === a * d) return `${a}판은 ${a * d}조각이 맞아요. 그런데 <b>남은 ${b}조각</b>도 더해야 해요.`;
-    if (v === a * b + d || v === a * b) return `자연수 ${a}에는 <b>분모 ${d}</b>를 곱해요. 한 판이 ${d}조각이니까요.`;
+    if (v === a * b + d || v === a * b) return `자연수 ${a}에는 <b>분모 ${J(d, '을', '를')}</b> 곱해요. 한 판이 ${d}조각이니까요.`;
     return `자연수 ${J(a, '은', '는')} 피자 ${a}판이에요. 한 판은 ${d}조각. 판을 모두 조각으로 쪼개서 남은 ${b}조각과 함께 세어 봐요.`;
   }
 
@@ -1494,7 +1495,7 @@ const Voice = (function () {
         $('#ok', el).onclick = () => {
           const k = total();
           if (!k) { $('#pt', el).textContent = '먼저 조각을 눌러서 색칠해 봐요.'; return; }
-          submit(k === n, type, diag(k));
+          submit(k === n, type, diag(k, on.filter(x => x.size === d).length));
         };
         draw();
         return { lock() { locked = true; $('#ok', el).disabled = true; } };
@@ -1511,7 +1512,7 @@ const Voice = (function () {
         const k = LV === 1 ? R.int(d - 1, d + 1) : LV === 3 ? R.int(d + 2, 3 * d - 1) : R.int(2, 2 * d);
         return paintPies(type, `피자 조각을 눌러서 <b>${frac(k, d)}</b> 만큼 색칠해 보세요.`,
           `분모 ${d} → 한 판을 <b>${d}조각</b>으로 나눴어요. 분자 ${k} → <b>${k}조각</b>을 색칠해요.${k >= d ? ' 한 판을 다 채우면 다음 판으로 넘어가요.' : ''}${piesPic(k, d)}`,
-          d, k, x => x === d && k !== d ? `꽉 찬 <b>한 판</b>만 색칠했어요. 분자 ${J(k, '은', '는')} 색칠할 조각의 수예요.`
+          d, k, (x, full) => full && x === d && k !== d ? `꽉 찬 <b>한 판</b>만 색칠했어요. 분자 ${J(k, '은', '는')} 색칠할 조각의 수예요.`
             : x < k ? `지금 ${x}조각이에요. 분자만큼 색칠해요. ${k > d ? '한 판을 넘어도 괜찮아요. 다음 판에 이어서 칠해요.' : ''}`
               : `지금 ${x}조각이에요. 너무 많이 칠했어요. 분자가 몇인지 다시 봐요.`);
       }
@@ -1545,7 +1546,7 @@ const Voice = (function () {
         const H = { a: A, b, d, n: A * d + b };
         return paintPies(type, `${mx(A, b, d)} 만큼 피자 조각을 색칠해 보세요. <small>(조각을 눌러요)</small>`,
           `${mx(A, b, d)} ${P(b, '은', '는')} 피자 <b>${A}판</b>과 ${frac(b, d)}.<br>${A}판 = ${A * d}조각, 여기에 ${b}조각 더 → 모두 <b>${H.n}조각</b>${piesPic(H.n, d)}`,
-          d, H.n, k => k === A + b ? `${A + b}조각을 칠했어요. 자연수 ${J(A, '은', '는')} 조각 ${A}개가 아니라 피자 <b>${A}판</b>이에요. 한 판에는 조각이 ${d}개!`
+          d, H.n, (k, full) => k === A + b && full < A ? `${A + b}조각을 칠했어요. 자연수 ${J(A, '은', '는')} 조각 ${A}개가 아니라 피자 <b>${A}판</b>이에요. 한 판에는 조각이 ${d}개!`
             : k === b ? `${frac(b, d)} 만 칠했어요. 앞의 자연수 <b>${J(A, '은', '는')}</b> 피자 ${A}판이에요. 그것도 칠해야 해요.`
               : k === A * d ? `피자 ${A}판은 잘 칠했어요. 그런데 ${frac(b, d)}, 곧 <b>${b}조각</b>이 더 있어야 해요.`
                 : `지금 ${k}조각이에요. 자연수 ${J(A, '은', '는')} 피자 ${A}판, 분수 ${frac(b, d)} ${P(b, '은', '는')} ${b}조각이에요.`);

@@ -932,7 +932,9 @@ const Voice = (function () {
       const x0 = 15 + i * cw, x = x0 + (cw - 46) / 2, lift = o.sel === i ? 12 : 0;
       if (o.hit) s += `<rect class="av-hit" data-t="${i}" x="${x0}" y="2" width="${cw}" height="${H - 4}" rx="10" fill="${o.sel === i ? '#fff3d1' : 'transparent'}"/>`;
       for (let k = 0; k < v; k++) b += `<rect x="${x}" y="${base - (k + 1) * c + 2 - (k === v - 1 ? lift : 0)}" width="46" height="${c - 3}" rx="5" fill="${o.col ? o.col(i, k) : COLS[i % COLS.length]}" stroke="rgba(0,0,0,.28)" pointer-events="none"/>`;
-      b += `<text x="${x0 + cw / 2}" y="${base - v * c - 8 - lift}" text-anchor="middle" font-size="18" font-weight="800" fill="${INK}" pointer-events="none">${v}</text>`;
+      // 수는 탑 위에 쓴다. 평균 점선이 그 자리를 지나가면 탑의 맨 위 블록 안에 쓴다
+      const ty = base - v * c - 8 - lift, inTop = v > 0 && o.line != null && base - o.line * c > ty - 21 && base - o.line * c < ty + 6;
+      b += `<text x="${x0 + cw / 2}" y="${inTop ? base - (v - 1) * c - 5 - lift : ty}" text-anchor="middle" font-size="${inTop ? 16 : 18}" font-weight="800" fill="${INK}" pointer-events="none">${o.labels && o.labels[i] === '❓' ? '' : v}</text>`;
       if (o.labels) b += `<text x="${x0 + cw / 2}" y="${base + 28}" text-anchor="middle" font-size="22" pointer-events="none">${o.labels[i]}</text>`;
     });
     b += `<line x1="8" y1="${base}" x2="${W - 8}" y2="${base}" stroke="${INK}" stroke-width="3"/>`;
@@ -982,13 +984,13 @@ const Voice = (function () {
   }
   // 주머니
   function bagSvg(r, b, o = {}) {
-    const W = o.w || 170, H = W * 1.05, n = r + b, per = n > 6 ? 4 : n > 2 ? 3 : 2, rr = n > 9 ? 12 : 15, gapx = rr * 2 + 5, rowsN = Math.ceil(n / per);
+    const W = o.w || 170, H = W * 1.05, n = r + b, per = n > 6 ? 4 : n > 2 ? 3 : 2, k0 = W / 170, rr = (n > 9 ? 11 : n > 6 ? 12 : 15) * k0, gapx = rr * 2 + 4 * k0, rowsN = Math.ceil(n / per);
     const order = o.order || [...Array(r).fill(0), ...Array(b).fill(1)];
     let s = `<path d="M${W * 0.3} ${H * 0.2}C${W * 0.02} ${H * 0.42} ${W * 0.02} ${H * 0.96} ${W * 0.5} ${H * 0.96}C${W * 0.98} ${H * 0.96} ${W * 0.98} ${H * 0.42} ${W * 0.7} ${H * 0.2}Z" fill="#f3e3c2" stroke="#a9884f" stroke-width="3"/>` +
       `<path d="M${W * 0.26} ${H * 0.2}L${W * 0.36} ${H * 0.05}L${W * 0.5} ${H * 0.13}L${W * 0.64} ${H * 0.05}L${W * 0.74} ${H * 0.2}Z" fill="#e2c58d" stroke="#a9884f" stroke-width="3" stroke-linejoin="round"/>`;
     order.forEach((c, k) => {
-      const row = Math.floor(k / per), inRow = Math.min(per, n - row * per), x = W / 2 - (inRow - 1) * gapx / 2 + (k % per) * gapx, y = H * 0.62 - (rowsN - 1) * gapx / 2 + row * gapx;
-      s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${rr}" fill="${c ? BLUE : RED}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>`;
+      const row = Math.floor(k / per), inRow = Math.min(per, n - row * per), x = W / 2 - (inRow - 1) * gapx / 2 + (k % per) * gapx, y = H * 0.6 - (rowsN - 1) * gapx / 2 + row * gapx;
+      s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr)}" fill="${c ? BLUE : RED}" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>`;
     });
     return svg(W, f1(H), s);
   }
@@ -1011,7 +1013,7 @@ const Voice = (function () {
   const g5 = cat => `<div class="av-g5">${WORD.map((w, i) => `<span class="${i === cat ? 'on' : ''}">${w}</span>`).join('')}</div>`;
   // 수직선 0 ― 1/2 ― 1. o: { at(0~4 자리), hit, five(사이 자리도 보이기) }
   function numline(o = {}) {
-    const W = 440, H = 104, X = t => 50 + t * 340, y = 44;
+    const W = 440, H = o.words ? 124 : 104, X = t => 50 + t * 340, y = 44;
     const fr = x => `<text x="${x}" y="${y + 30}" text-anchor="middle" font-size="16" font-weight="800" fill="${INK}">1</text><line x1="${x - 8}" y1="${y + 34}" x2="${x + 8}" y2="${y + 34}" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${y + 50}" text-anchor="middle" font-size="16" font-weight="800" fill="${INK}">2</text>`;
     let s = `<line x1="${X(0)}" y1="${y}" x2="${X(1)}" y2="${y}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
     [0, 0.5, 1].forEach(t => { s += `<line x1="${X(t)}" y1="${y - 10}" x2="${X(t)}" y2="${y + 10}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`; });
@@ -1030,16 +1032,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(1 - (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(1 - (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   const svgXY = (sv, e) => { const b = sv.getBoundingClientRect(), vb = sv.viewBox.baseVal; return [(e.clientX - b.left) * vb.width / b.width, (e.clientY - b.top) * vb.height / b.height]; };
@@ -1305,7 +1312,7 @@ const Voice = (function () {
     $('#go', el).onclick = () => {
       if (busy) return;
       busy = true;
-      const a0 = ang % 360, to = a0 + 720 + R.int(0, 359) + 0.5;
+      const a0 = Math.floor(ang % 360), to = a0 + 720 + R.int(0, 359) + 0.5;
       tween(el, 1800, t => { ang = a0 + (to - a0) * t; $('#sp', el).innerHTML = spinSvg(cols, { w: 220, hit: 1, ang }); }, () => {
         busy = false; ang = to % 360; spins++;
         const hit = cols[Math.floor(ang / (360 / n)) % n] === 'b';
@@ -1414,7 +1421,7 @@ const Voice = (function () {
         const mode = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], ch = [{ html: g.m + th[1], ok: 1 }], add = (v, msg) => { if (!ch.some(c => c.html === v + th[1])) ch.push({ html: v + th[1], msg }); };
         add(mx, `${mx}${th[1]}${HK(th[1], '은', '는')} <b>가장 큰</b> 기록이에요. 평균은 많은 쪽에서 덜어 적은 쪽에 채워 <b>고르게</b> 만든 값이에요.`);
         add(md, `${md}${th[1]}${HK(th[1], '은', '는')} 크기순으로 늘어놓았을 때 <b>가운데</b> 있는 기록이에요. 평균은 가운데 수가 아니라, 블록을 옮겨 모두 같게 만든 수예요.`);
-        if (LV === 3 && cnt[mode] > 1) add(mode, `${mode}${th[1]}${HK(th[1], '은', '는')} <b>가장 여러 번 나온</b> 기록이에요. 평균은 모든 기록을 고르게 만든 값이에요.`);
+        if (LV === 3 && Object.values(cnt).filter(c => c === cnt[mode]).length === 1) add(mode, `${mode}${th[1]}${HK(th[1], '은', '는')} <b>가장 여러 번 나온</b> 기록이에요. 평균은 모든 기록을 고르게 만든 값이에요.`);
         add(S, `${S}${th[1]}${HK(th[1], '은', '는')} <b>모두 더한</b> 수예요. 이것을 ${n}명이 똑같이 나눠 가지면 한 명은 몇 ${th[1]}일까요?`);
         return { type, layout: 'row',
           prompt: `${th[0]}${HK(th[0], '이에요', '예요')}. 기록을 <b>고르게</b> 하면 한 명당 몇 ${th[1]}일까요?`,

@@ -747,6 +747,7 @@ const Voice = (function () {
       '.rt-grp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border:3px solid #cdbfa9;border-radius:14px;background:#fff;font-size:22px;line-height:1.15;animation:pop .35s}' +
       'table.rt-tb{border-collapse:collapse;margin:8px auto;font-weight:800;font-size:18px;background:#fff}' +
       'table.rt-tb th,table.rt-tb td{border:2px solid #e5ddd0;padding:4px 8px;text-align:center;min-width:44px}table.rt-tb th{background:#f6f1e8;color:#554;font-size:16px}' +
+      '@media (max-width:420px){table.rt-tb th,table.rt-tb td{padding:4px 5px;min-width:34px}}' +   // 휴대폰: 모둠 5개 표가 풀이 칸 밖으로 나가지 않게
       'table.rt-tb td.sub{color:' + RED + '}table.rt-tb td.div{color:' + ACC + '}' +
       'table.rt-tb input{width:54px;height:40px;font-size:20px;font-weight:800;text-align:center;border-radius:8px;border:2.5px solid #cdbfa9;font-family:inherit;padding:0}' +
       '.rt-big{font-size:40px;font-weight:800;text-align:center;margin:6px 0}.rt-big .base{color:' + ACC + '}' +
@@ -816,7 +817,7 @@ const Voice = (function () {
   }
   // 주스 컵: 원액 a, 물 w. 진하기(원액이 차지하는 몫)에 따라 색이 짙어진다
   function cup(a, w, S = 1) {
-    const t = a / (a + w), mix = (c0, c1) => Math.round(c0 + (c1 - c0) * Math.min(1, t * 1.6));
+    const t = a / (a + w), mix = (c0, c1) => Math.round(c0 + (c1 - c0) * Math.min(1, Math.pow(t / .86, .75)));   // 활동에서 가장 진한 6 : 1 까지 서로 다른 색
     const col = `rgb(${mix(243, 106)},${mix(233, 27)},${mix(247, 122)})`, H = 150 * S, W = 100 * S, lv = Math.min(1, (a + w) / 16);
     const top = 10 * S, bot = H - 6 * S, y = bot - (bot - top - 6 * S) * lv;
     const xAt = yy => 8 * S + (yy - top) / (bot - top) * 10 * S;
@@ -1100,7 +1101,7 @@ const Voice = (function () {
           type, data: { a, b, K }, grade,
           prompt: `모둠마다 ${A} <b>${a}명</b>, ${B} <b>${b}개</b>가 있어요. 모둠이 <b>${K}개</b>일 때 빈칸을 채워 보세요.`,
           visual: groups(1, a, b, ea, eb),
-          solution: `모둠 ${K}개: ${A} ${a} × ${K} = ${a * K}, ${B} ${b} × ${K} = ${b * K}<br>${lv > 1 ? `${A} − ${B} = ${(a - b) * K} (모둠 수에 따라 변해요)<br>` : ''}${A} ÷ ${B} = ${a * K} ÷ ${b * K} = <b>${a / b}</b> (늘 같아요)` + growTable(Math.min(K, 4), a, b, A, B),
+          solution: `모둠 ${K}개: ${A} ${a} × ${K} = ${a * K}, ${B} ${b} × ${K} = ${b * K}<br>${lv > 1 ? `${A} − ${B} = ${(a - b) * K} (모둠 수에 따라 변해요)<br>` : ''}${A} ÷ ${B} = ${a * K} ÷ ${b * K} = <b>${a / b}</b> (늘 같아요)` + growTable(K, a, b, A, B),
           custom(el, submit) {
             return okFrame(el, submit, grade, host => {
               host.innerHTML = `<table class="rt-tb"><tr><th>모둠 수</th><th>1</th><th>${K}</th></tr>` + cells.map(([k, , name]) => `<tr><th>${name}</th><td>${k === 'a' ? a : k === 'b' ? b : k === 's' ? a - b : a / b}</td><td><input inputmode="numeric" data-k="${k}" aria-label="${name}"></td></tr>`).join('') + '</table>';

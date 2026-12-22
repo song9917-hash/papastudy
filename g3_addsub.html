@@ -1314,7 +1314,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       svg.innerHTML = s;
       const done = allPut(), over = K3.some(k => cnt[k] >= 10);
       $('#rd', el).innerHTML = (msg ? `<div style="font-size:19px">${msg}</div>` : '') +
-        (done ? `<div class="sgn">${A} + ${B} = ${A + B}</div>` + (over ? '<div style="font-size:19px">앗, <b>10개가 넘는 칸</b>이 생겼어요! 어떻게 할지 다음에 배워요 🤔</div>'
+        (done ? `<div class="sgn">${A} + ${B} = ${A + B}</div>` + (over ? '<div style="font-size:19px">앗, <b>10개 이상 모인 칸</b>이 생겼어요! 어떻게 할지 다음에 배워요 🤔</div>'
           : `<div style="font-size:19px">백 판 ${cnt.h}개, 십 막대 ${cnt.t}개, 낱개 ${cnt.o}개 → <b>${A + B}</b></div>`)
           : msg ? '' : '묶음을 하나씩 끌어서 아래 칸에 모아요.');
       update({ A, B, done, made, overO: done && cnt.o >= 10 });
@@ -1499,7 +1499,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       const est = op === '+' ? ra + rb : ra - rb, ex = op === '+' ? a + b : a - b, o = op === '+' ? '+' : '−';
       const bad = [0, 1].find(i => sv[i] != null && !ok[i]);
       $('#rd', el).innerHTML = both ? `어림: 약 ${ra} ${o} 약 ${rb} = <b>약 ${est}</b><br>실제: ${a} ${o} ${b} = <b>${ex}</b> <span style="font-size:17px;color:#887">(차이 ${Math.abs(ex - est)})</span>` +
-          `<div style="font-size:18px">${ex === est ? '딱 맞았어요!' : ex < est ? '실제 답이 어림보다 조금 작아요.' : '실제 답이 어림보다 조금 커요.'} 어림과 가까우니 믿을 만해요 👍</div>`
+          `<div style="font-size:18px">${Math.abs(ex - est) > 60 ? `실제 답이 어림보다 ${ex < est ? '작아요' : '커요'}. 두 수를 모두 바꿔 셈해서 이만큼 차이 날 때도 있어요.` : (ex === est ? '딱 맞았어요!' : ex < est ? '실제 답이 어림보다 조금 작아요.' : '실제 답이 어림보다 조금 커요.') + ' 어림과 가까우니 믿을 만해요 👍'}</div>`
         : bad != null ? `${J([a, b][bad], '은', '는')} 더 가까운 백이 있어요. 양쪽 몇 백까지 얼마나 떨어졌는지 견주어 봐요.`
           : `${J(sv[0] == null ? a : b, '은', '는')} 몇 백에 가장 가까울까요? 깃발을 끌어 꽂아요.`;
       update({ op, ok: both, est, ex });
@@ -1529,7 +1529,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     { title: '두 수의 수 모형을 같은 자리 칸에 끌어 모아요', play: actJoin, missions: [
       { text: '245 + 132를 같은 자리끼리 모두 모으기', test: s => s.done && s.A === 245 && s.B === 132 },
       { text: '새 덧셈 하나를 더 모으기', test: s => s.made >= 2 },
-      { text: '낱개가 10개를 넘는 덧셈을 모아 보기', test: s => s.overO }
+      { text: '낱개가 10개 이상 모이는 덧셈을 모아 보기', test: s => s.overO }
     ] },
     { title: '10개 묶음을 끌어서 왼쪽 자리로 올려요', play: actCarry, missions: [
       { text: '낱개 10개를 묶어 십의 자리로 올리기', test: s => s.mt >= 1 },
@@ -1744,7 +1744,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           custom(el, submit) { return formAdd(el, submit, a, b, false); } };
       }
       case 'regroup': {
-        // 칸마다 10개가 넘게 쌓인 수 모형을 묶어서 정리하기
+        // 10개 이상 쌓인 칸이 있는 수 모형을 묶어서 정리하기
         let cnt;
         if (LV === 1) cnt = { th: 0, h: R.int(1, 7), t: R.int(1, 8), o: R.int(11, 18) };
         else if (LV === 2) cnt = { th: 0, h: R.int(1, 7), t: R.int(10, 17), o: R.int(11, 18) };
@@ -1757,7 +1757,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const diag = E => {
           for (const k of ['o', 't', 'h', 'th']) {
             if (E[k] === d[k]) continue;
-            if (k === 'th') return d.th ? '백 판도 10개가 넘으면 묶어서 <b>천 모형 1개</b>가 돼요. 맨 앞 칸을 봐요.' : '백 판이 10개가 안 되면 천 모형은 생기지 않아요. 맨 앞 칸은 비워 두어요.';
+            if (k === 'th') return d.th ? '백 판도 10개가 모이면 묶어서 <b>천 모형 1개</b>가 돼요. 맨 앞 칸을 봐요.' : '백 판이 10개가 안 되면 천 모형은 생기지 않아요. 맨 앞 칸은 비워 두어요.';
             const s = start[k] + cin[k];
             if (cin[k] && E[k] === start[k] % 10) return `<b>${PN[k]}의 자리</b>: 오른쪽 칸에서 묶어 올린 ${BN[k]}도 함께 세었나요?`;
             if (s >= 10 && E[k] === Math.floor(s / 10)) return `<b>${PN[k]}의 자리</b>: 그 숫자는 왼쪽으로 올라갈 묶음의 수예요. 이 칸에는 묶고 <b>남은 개수</b>를 써요.`;
@@ -1766,7 +1766,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           return '';
         };
         return { type,
-          prompt: `칸마다 수 모형이 <b>10개가 넘게</b> 쌓였어요. 10개씩 묶어 왼쪽으로 올려 정리하면 어떤 수가 될까요?` +
+          prompt: `수 모형이 <b>10개 이상</b> 쌓인 칸이 있어요. 10개씩 묶어 왼쪽으로 올려 정리하면 어떤 수가 될까요?` +
             (LV === 3 ? '<br><small>이번에는 머릿속으로 묶어 봐요.</small>' : '<br><small>점선 묶음을 왼쪽 칸으로 끌어 올려 봐도 돼요.</small>'),
           solution: `${UP.map(k => `<b>${PN[k]}의 자리</b>: ${start[k]}${cin[k] ? ' + 올라온 1' : ''} = ${start[k] + cin[k]}` + (start[k] + cin[k] >= 10 ? ` → 10개를 묶어 올리고 <b>${d[k]}</b>` : '')).join('<br>')}<br>그래서 <b>${v}</b>`,
           custom(el, submit) {
@@ -1937,6 +1937,8 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           est = op === '+' ? r100(a) + r100(b) : r100(a) - r100(b);
           tr = op === '+' ? f100(a) + f100(b) : f100(a) - f100(b);
           third = op === '+' ? est / 10 : r100(a) + r100(b);
+          const ex = op === '+' ? a + b : a - b;
+          if (Math.abs(tr - ex) <= Math.abs(est - ex)) continue;      // 뒤를 버린 값이 더 가까우면 어림의 답이 둘로 보인다
           if (est <= 0 || tr <= 0 || tr === est || third === est || third === tr) continue;
           break;
         }

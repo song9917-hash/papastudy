@@ -814,8 +814,8 @@ const Voice = (function () {
     const ra = Math.ceil(a / g), rb = Math.ceil(b / g), W = 30 + g * gap + 20, colW = W + 20, H = Math.max(ra, rb) * 30 + 30;
     let s = row(a, '#f08a8a', 20) + `<g transform="translate(${colW} 0)">${row(b, '#8fb5f3', 20)}</g>`;
     if (grouped) {
-      for (let i = 0; i < ra; i++) s += `<rect x="16" y="${7 + i * 30}" width="${g * gap - 4}" height="26" rx="13" fill="none" stroke="${RED}" stroke-width="2.5"/>`;
-      for (let i = 0; i < rb; i++) s += `<rect x="${colW + 16}" y="${7 + i * 30}" width="${g * gap - 4}" height="26" rx="13" fill="none" stroke="${OUT}" stroke-width="2.5"/>`;
+      for (let i = 0; i < ra; i++) s += `<rect x="16" y="${7 + i * 30}" width="${g * gap + 4}" height="26" rx="13" fill="none" stroke="${RED}" stroke-width="2.5"/>`;
+      for (let i = 0; i < rb; i++) s += `<rect x="${colW + 16}" y="${7 + i * 30}" width="${g * gap + 4}" height="26" rx="13" fill="none" stroke="${OUT}" stroke-width="2.5"/>`;
     }
     return svg(colW * 2, H, s);
   }
@@ -948,8 +948,8 @@ const Voice = (function () {
       `<div class="pr-pics" id="pic"></div><div class="pr-rd" id="rd"></div>`;
     function show(acted) {
       $('#v-w', el).textContent = w; $('#v-h', el).textContent = h;
-      const same = w * 3 === h * 2, cs = Math.min(22, Math.floor(240 / Math.max(w, h)));
-      $('#pic', el).innerHTML = `<div style="text-align:center;font-weight:800">처음 사진<br>${photo(2, 3, 18)}</div>` +
+      const same = w * 3 === h * 2, cs = 20;   // 두 사진의 한 칸 크기를 같게
+      $('#pic', el).innerHTML = `<div style="text-align:center;font-weight:800">처음 사진<br>${photo(2, 3, cs)}</div>` +
         `<div style="text-align:center;font-weight:800">새 사진<br>${photo(w, h, cs, { grid: 1, ghost: same ? 0 : h * 2 / 3 })}</div>`;
       $('#rd', el).innerHTML = `가로 : 세로 = <span class="num">${rt(w, h)}</span> &nbsp; 비율 ${fracR(w, h)}` +
         (same ? `<small>😀 처음 사진과 <b>모양이 같아요</b>! 2 : 3과 ${rt(w, h)}의 비율이 같아요.</small>`
@@ -980,7 +980,7 @@ const Voice = (function () {
     function show(acted, msg) {
       segOn(el, 'ps', si);
       $('#now', el).innerHTML = `${tShow(A)} : ${tShow(B)}`;
-      $('#log', el).innerHTML = log.length ? '두 수에 똑같이: ' + log.join(' → ') : '단추를 누르면 <b>두 수에 똑같이</b> 곱하거나 나눠요.';
+      $('#log', el).innerHTML = log.length ? '두 수에 똑같이: ' + (log.length > 6 ? '… → ' : '') + log.slice(-6).join(' → ') : '단추를 누르면 <b>두 수에 똑같이</b> 곱하거나 나눠요.';
       const nat = A.d === 1 && B.d === 1, g = nat ? gcd(A.n, B.n) : 0, r0 = SIMPS[si], vn = r0[0].n * r0[1].d, vd = r0[0].d * r0[1].n;
       $('#rd', el).innerHTML = msg ? `<span style="color:${RED}">${msg}</span><small>비율은 그대로 ${fracR(vn, vd)}</small>`
         : `비율 <span class="num">${fracR(vn, vd)}</span> 그대로` +
@@ -999,7 +999,7 @@ const Voice = (function () {
         if (A.n % m || B.n % m) { const bad = [A.n, B.n].filter(x => x % m), w = bad.length === 2 ? `${A.n}${P(A.n, '과', '와')} ${B.n}${P(B.n, '은', '는')} 둘 다` : `${bad[0]}${P(bad[0], '은', '는')}`; return show(true, `${w} ${m}${P(m, '으로', '로')} 나누어떨어지지 않아요.`); }
         A = Ti(A.n / m); B = Ti(B.n / m);
       }
-      log.push(t.dataset.o); if (log.length > 5) log.shift();
+      log.push(t.dataset.o);
       show(true);
     };
     $('#rs', el).onclick = () => { reset(); show(true); };

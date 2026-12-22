@@ -1298,7 +1298,7 @@ const Voice = (function () {
       const s = stepOf(T, dir), nums = sel.map(k => valAt(T, k));
       tc.innerHTML = chainHTML(nums, s);
       tm.innerHTML = nums.length < 2 ? '그 칸에서는 이 방향으로 이웃한 칸이 없어요. 다른 칸을 눌러 봐요.'
-        : `<b>${DIRNAME[dir]}</b> 방향으로 한 칸 갈 때마다 <span class="good">${Math.abs(s)}씩 ${s >= 0 ? '커져요' : '작아져요'}</span>` + (dir === '↘' ? ` (= ${T.a} + ${T.b})` : dir === '↙' ? ` (= ${T.b} ${MI} ${T.a})` : '');
+        : `<b>${DIRNAME[dir]}</b> 방향으로 한 칸 갈 때마다 <span class="good">${Math.abs(s)}씩 ${s >= 0 ? '커져요' : '작아져요'}</span>` + (dir === '↘' ? ` (= ${T.a} + ${T.b})` : dir === '↙' ? ` (= ${Math.max(T.a, T.b)} ${MI} ${Math.min(T.a, T.b)})` : '');
     }
     host.onclick = e => {
       const td = e.target.closest('td[data-k]');
@@ -1408,30 +1408,31 @@ const Voice = (function () {
       `<div id="ct" style="overflow-x:auto"></div><div class="pt-msg" id="cm"></div>` +
       `<div class="center" id="ca"><input class="numin" id="cin" type="text" inputmode="numeric" autocomplete="off" placeholder="?" style="width:220px"><button class="big" id="cok">확인</button></div>`;
     const st = { right: 0, fams: new Set(), ones: false };
-    let F, kind, k, miss;
+    let F, kind, k, miss, busy = false, tm = 0;      // busy: 답을 보여 주고 다음 줄이 나올 때까지
     const ct = $('#ct', el), cm = $('#cm', el), inp = $('#cin', el);
     const MAX = { add2: 7, keep: 7, ones: 6, nine: 6 };
     function pick(kd) {
-      kind = kd; F = calcFam(kd); k = 3; miss = 0;
+      clearTimeout(tm); kind = kd; F = calcFam(kd); k = 3; miss = 0;
       el.querySelectorAll('#cf button').forEach(b => b.classList.toggle('on', b.dataset.f === kd));
       draw(); cm.innerHTML = `${ORD[k + 1]} 줄의 답을 예상해서 써 봐요. 계산하지 말고 <b>규칙</b>으로!`;
     }
-    function draw(newRow) { ct.innerHTML = calcHTML(F, 1, k + 1, { ask: k + 1, hi: true, newRow }); $('#ca', el).style.display = ''; inp.value = ''; }
+    function draw(newRow) { busy = false; ct.innerHTML = calcHTML(F, 1, k + 1, { ask: k + 1, hi: true, newRow }); $('#ca', el).style.display = ''; inp.value = ''; }
     function go() {
+      if (busy) return;
       const v = inp.value.replace(/[^0-9]/g, '');
       if (!v) { inp.focus(); return; }
       const ans = F.line(k + 1).r;
       if (+v === ans) {
-        st.right++; st.fams.add(kind); if (kind === 'ones') st.ones = true;
+        busy = true; st.right++; st.fams.add(kind); if (kind === 'ones') st.ones = true;
         k++;
         ct.innerHTML = calcHTML(F, 1, k, { hi: true, newRow: k });
         cm.innerHTML = `<span class="good">맞아요! ${F.why}</span>`;
         update(st);
         if (k + 1 > MAX[kind]) { $('#ca', el).style.display = 'none'; cm.innerHTML += '<br>끝까지 왔어요. 다른 계산식도 해 봐요.'; return; }
-        setTimeout(() => { if (el.isConnected && F && F.line && kind) { draw(); miss = 0; } }, 1600);
+        tm = setTimeout(() => { if (el.isConnected && F && F.line && kind) { draw(); miss = 0; } }, 1600);
       } else {
         miss++;
-        if (miss >= 2) { ct.innerHTML = calcHTML(F, 1, k + 1, { hi: true, newRow: k + 1 }); cm.innerHTML = `답은 <b>${ans}</b>${hasJong(ans) ? '이에요' : '예요'}. ${F.why}`; k++; if (k + 1 > MAX[kind]) $('#ca', el).style.display = 'none'; else setTimeout(() => { if (el.isConnected) { draw(); miss = 0; } }, 2400); }
+        if (miss >= 2) { busy = true; ct.innerHTML = calcHTML(F, 1, k + 1, { hi: true, newRow: k + 1 }); cm.innerHTML = `답은 <b>${ans}</b>${hasJong(ans) ? '이에요' : '예요'}. ${F.why}`; k++; if (k + 1 > MAX[kind]) $('#ca', el).style.display = 'none'; else tm = setTimeout(() => { if (el.isConnected) { draw(); miss = 0; } }, 2400); }
         else cm.innerHTML = `<span class="bad">음, 다시 볼까요?</span> ${F.hint}`;
       }
     }
@@ -1510,9 +1511,9 @@ const Voice = (function () {
       if (d.side) (d.side === 'L' ? st.L : st.R).splice(d.i, 1);
       if (to) {
         const arr = to === 'L' ? st.L : st.R;
-        if (st.puzzle && to === 'L') { bm.innerHTML = '🧩 문제에서는 오른쪽 접시에 올려요.'; draw(); return; }
-        if (st.puzzle && arr.length >= 2) { bm.innerHTML = '🧩 □에는 블록 <b>하나</b>만 올려요. 올린 블록을 눌러 내리고 다시 해 봐요.'; draw(); return; }
-        if (arr.length >= 8) { bm.innerHTML = '접시가 꽉 찼어요.'; draw(); return; }
+        if (st.puzzle && to === 'L') { draw(); bm.innerHTML = '🧩 문제에서는 오른쪽 접시에 올려요.'; return; }
+        if (st.puzzle && arr.length >= 2) { draw(); bm.innerHTML = '🧩 □에는 블록 <b>하나</b>만 올려요. 올린 블록을 눌러 내리고 다시 해 봐요.'; return; }
+        if (arr.length >= 8) { draw(); bm.innerHTML = '접시가 꽉 찼어요.'; return; }
         arr.push(d.v);
       }
       changed();
@@ -1613,7 +1614,7 @@ const Voice = (function () {
       }
     }
     if (!extra.length) return [false, `고른 칸은 맞아요. 그런데 <b>끝까지</b> 다 고르지 않았어요. 표의 끝에 닿을 때까지 같은 방향으로 계속 가 봐요.`];
-    return [false, `${G.s}씩 커지지 않는 칸이 섞였어요. 고른 칸끼리 <b>이웃한 두 수의 차이</b>를 재 봐요. 차이가 모두 ${G.s}여야 해요.`];
+    return [false, `찾는 줄에 들지 않는 칸이 섞였어요. 시작한 칸에서 <b>한 줄로</b> 이어지나요? 고른 칸끼리 <b>이웃한 두 수의 차이</b>를 재 봐요. 차이가 모두 ${G.s}${hasJong(G.s) ? '이어야' : '여야'} 해요.`];
   }
 
   // 수 배열표: 빈칸 채우기
@@ -1713,7 +1714,7 @@ const Voice = (function () {
       case 'gridstep': {
         const G = gridStepQ(lv);
         return {
-          type, prompt: `<b>${valAt(G.T, G.start)}</b>에서 시작해서 <b>${G.s}씩 커지는</b> 칸을 모두 눌러요.`,
+          type, prompt: `<b>${valAt(G.T, G.start)}</b>에서 시작해요. 이웃한 칸으로 한 칸 갈 때마다 <b>${G.s}씩 커지는 줄 하나</b>를 찾아 끝까지 눌러요.`,
           solution: `${DIRNAME[G.dir]} 방향으로 가면 한 칸에 ${G.s}씩 커져요.` + (G.dir === '↘' ? ` (오른쪽 ${G.T.a} + 아래 ${G.T.b})` : G.dir === '↙' ? ` (아래 ${G.T.b} ${MI} 왼쪽 ${G.T.a})` : '') +
             `<div class="vis">${gridHTML(G.T.vals, { cls: clsOf(G.want, 'on'), red: redLine(G.T, G.want) })}</div><div class="pt-chain">${chainHTML(G.want.map(k => valAt(G.T, k)), G.s)}</div>`,
           ans: G.want, G, judge: picked => gridStepJudge(G, picked),
@@ -1751,7 +1752,7 @@ const Voice = (function () {
           type, prompt: '수 배열표의 규칙을 찾아 <b style="color:#e2574c">★</b>에 알맞은 수를 써요.',
           visual: `<div style="overflow-x:auto">${gridHTML(G.T.vals, { star: G.star, hide: G.hide })}</div>`,
           solution: `옆으로(→) 한 칸에 <b>${G.T.a}씩</b>, 아래로(↓) 한 칸에 <b>${G.T.b}씩</b> 커져요.` +
-            `<div class="vis">${gridHTML(G.T.vals, { cls: { [G.star]: 'on' } })}</div>★ = <b>${G.ans}</b> (왼쪽 위 끝 ${G.T.vals[0][0]}에서${sc ? ` 오른쪽으로 ${sc}칸` : ''}${sr ? ` 아래로 ${sr}칸` : ''})`,
+            `<div class="vis">${gridHTML(G.T.vals, { cls: { [G.star]: 'on' } })}</div>★ = <b>${G.ans}</b> (${sr || sc ? `왼쪽 위 끝 ${G.T.vals[0][0]}에서${sc ? ` 오른쪽으로 ${sc}칸` : ''}${sr ? ` 아래로 ${sr}칸` : ''}` : G.hide.has('0,1') ? `바로 아래 칸보다 ${G.T.b} 작아요: ${G.T.vals[1][0]} ${MI} ${G.T.b}` : `바로 오른쪽 칸보다 ${G.T.a} 작아요: ${G.T.vals[0][1]} ${MI} ${G.T.a}`})`,
           ans: G.ans, judge: v => gridFillJudge(G, v),
           custom: (el, submit) => numAsk(el, submit, v => gridFillJudge(G, v), { pre: '<b style="font-size:26px;color:#e2574c">★ = </b>' })
         };
@@ -1890,7 +1891,7 @@ const Voice = (function () {
         const add = (html, msg) => { if (!ch.some(c => c.html === html)) ch.push({ html, msg }); };
         add(full(L5), '한 줄을 <b>건너뛰었어요</b>. 셋째 줄 바로 다음에 올 줄을 찾아요. 한 줄 내려갈 때 수가 얼마씩 바뀌었나요?');
         if (kind === 'keep') add(`${L4.t} = ${L4.r + 20}`, '답이 바뀐다고 생각했나요? 위의 줄들의 답을 봐요. 두 수를 직접 더해서 확인해 봐요.');
-        else add(`${L4.t} = ${L3.r}`, '두 수가 바뀌었는데 답은 그대로일까요? 직접 계산해서 확인해 봐요.');
+        else add(`${L4.t} = ${L3.r}`, '계산하는 수가 바뀌었는데 답은 그대로일까요? 직접 계산해서 확인해 봐요.');
         if (kind === 'add2' || kind === 'add10' || kind === 'keep') { const w = simpleLine(L4.a, L4.op, L3.b); add(full(w), '계산은 맞아요. 그런데 위의 줄들에서는 <b>두 수가 모두</b> 바뀌었어요. 뒤의 수도 규칙대로 바뀌었는지 봐요.'); }
         else if (kind === 'addOne') { const w = simpleLine(L4.a, '+', L4.b + 100); add(full(w), '계산은 맞아요. 그런데 위의 줄들에서 뒤의 수는 <b>그대로</b>였어요. 어느 수가 바뀌는지 다시 봐요.'); }
         else if (kind === 'sub') { const w = simpleLine(L4.a - 100, MI, L4.b); add(full(w), '계산은 맞아요. 그런데 위의 줄들에서 앞의 수는 <b>그대로</b>였어요. 어느 수가 바뀌는지 다시 봐요.'); }
@@ -1947,7 +1948,7 @@ const Voice = (function () {
             draw();
             $('#ok', el).onclick = () => {
               if (locked) return;
-              if (v == null) { bm.innerHTML = '먼저 ◀ ▶ 버튼으로 □의 수를 정해요.'; return; }
+              if (v == null) { bm.innerHTML = '먼저 − + 버튼으로 □의 수를 정해요.'; return; }
               released = true; const r = draw();
               $('#ok', el).disabled = true;
               setTimeout(() => {

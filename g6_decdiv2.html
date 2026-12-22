@@ -903,7 +903,7 @@ const Voice = (function () {
   // 끝의 0을 떼어 간단히 (2.50 → 2.5)
   const norm = d => { let { v, s } = d; while (s > 0 && v % 10 === 0) { v /= 10; s--; } return D(v, s); };
   // 정수 n/den 을 소수로 (나누어떨어지면), 아니면 null
-  const exact = (n, den) => { for (let z = 0; z < 7; z++) { if ((n * P10(z)) % den === 0) return norm(D(n * P10(z) / den, z)); } return null; };
+  const exact = (n, den) => { for (let z = 0; z < 9; z++) { if ((n * P10(z)) % den === 0) return norm(D(n * P10(z) / den, z)); } return null; };
   // A ÷ B 를 정수 분수 { n, d } 로
   const ratio = (A, B) => { const n = A.v * P10(B.s), d = B.v * P10(A.s), g = gcd(n, d); return { n: n / g, d: d / g }; };
   const roundQ = (n, d, p) => D(Math.floor((2 * n * P10(p) + d) / (2 * d)), p);
@@ -938,7 +938,7 @@ const Voice = (function () {
       '.d2-hist small{font-size:16px;margin-left:8px;color:#665}' +
       '.d2-div{display:inline-flex;align-items:flex-end;gap:4px;font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}' +
       '.d2-div .bk{border-top:3px solid #333;border-left:3px solid #333;border-top-left-radius:14px;padding:2px 10px 0 12px}' +
-      '.d2-div .qt{display:block;text-align:right;font-size:30px;color:var(--accent);min-height:40px;padding-right:10px}' +
+      '.d2-div .qt{display:block;text-align:right;color:var(--accent);min-height:48px;padding-right:10px}' +
       '.d2-n i{font-style:normal;color:' + RED + '}.d2-n u{text-decoration:none;color:' + GREEN + '}.d2-n s{text-decoration:none;color:#c9bfae}' +
       '.d2-rem{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:4px 0;min-height:32px}.d2-rem span{padding:2px 10px;border-radius:999px;background:#f3ece0;font-weight:800;font-size:17px}.d2-rem span.rep{background:#ffe0a6}' +
       '.d2-q{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;font-weight:800;margin:12px 0;flex-wrap:wrap}' +
@@ -1153,7 +1153,7 @@ const Voice = (function () {
   // 활동 1: × 10 단추로 몫이 그대로인지 보기
   const SCALES = [[D(18, 1), D(6, 1)], [D(42, 2), D(6, 2)], [D(36, 1), D(4, 1)], [D(56, 2), D(8, 2)]];
   function playScale(el, update) {
-    let pi = 0, A, B, hist, single = false;
+    let pi = 0, A, B, hist, single = false, both = false;
     el.innerHTML = segHTML('ps', SCALES.map(([a, b]) => `${F(a)} ÷ ${F(b)}`)) +
       `<div class="d2-act"><button class="ghost" id="ta">나누어지는 수만 × 10</button><button class="ghost" id="tb">나누는 수만 × 10</button><button class="big" id="tt">둘 다 × 10</button><button class="ghost" id="rs" aria-label="처음으로">↺</button></div><div class="d2-hist" id="h"></div><div class="d2-rd" id="rd"></div>`;
     const q0 = () => { const r = ratio(...SCALES[pi]); return exact(r.n, r.d); };
@@ -1162,10 +1162,11 @@ const Voice = (function () {
       segOn(el, 'ps', pi);
       const r = ratio(A, B), q = exact(r.n, r.d), Q = q0(), same = eq(q, Q), nat = A.s === 0 && B.s === 0;
       const rows = [`${F(SCALES[pi][0])} ÷ ${F(SCALES[pi][1])} = <b>${F(Q)}</b>`, ...hist];
-      $('#h', el).innerHTML = rows.map((t, i) => `<div class="${i ? (t.indexOf('그대로') > 0 ? 'same' : 'diff') : ''}${added && i === rows.length - 1 ? ' nw' : ''}">${t}</div>`).join('');
+      $('#h', el).innerHTML = rows.map((t, i) => `<div class="${i ? (/그대로|돌아옴/.test(t) ? 'same' : 'diff') : ''}${added && i === rows.length - 1 ? ' nw' : ''}">${t}</div>`).join('');
       $('#rd', el).innerHTML = !hist.length ? '<small>단추를 눌러 두 수에 10을 곱해 보고, 몫이 어떻게 되는지 봐요.</small>'
         : nat && same ? `자연수의 나눗셈이 되었어요! <span class="num">${F(A)} ÷ ${F(B)} = ${F(q)}</span><small>두 수를 <b>똑같이</b> 곱했더니 몫이 처음과 같아요.</small>`
         : same ? `몫은 그대로 <span class="num">${F(q)}</span><small>${nat ? '' : '나누는 수가 자연수가 될 때까지 해 봐요.'}</small>`
+        : both ? `몫은 바로 앞과 같은 <span class="num">${F(q)}</span><small>두 수에 똑같이 곱하면 몫은 그대로예요. 그런데 앞에서 한 수에만 곱해서 처음 몫 ${F(Q)}${P(F(Q), '과', '와')}는 달라요. ↺ 를 눌러 다시 해 봐요.</small>`
         : `<span style="color:${RED}">몫이 ${F(q)}${P(F(q), '으로', '로')} 바뀌었어요</span><small>한 수에만 곱하면 몫이 달라져요. ↺ 를 눌러 다시 해 봐요.</small>`;
       if (acted) update({ pi, nat, same, single });
     }
@@ -1175,7 +1176,8 @@ const Voice = (function () {
       A = nA; B = nB;
       const r = ratio(A, B), q = exact(r.n, r.d), same = eq(q, q0());
       if (a !== b) single = true;
-      hist.push(`${F(A)} ÷ ${F(B)} = <b>${F(q)}</b><small>${a && b ? '둘 다 × 10' : a ? '나누어지는 수만 × 10' : '나누는 수만 × 10'}${same ? ' · 그대로' : ' · 몫이 달라짐'}</small>`);
+      both = a === b;
+      hist.push(`${F(A)} ÷ ${F(B)} = <b>${F(q)}</b><small>${a && b ? '둘 다 × 10' : a ? '나누어지는 수만 × 10' : '나누는 수만 × 10'}${a && b ? ' · 몫은 그대로' : same ? ' · 처음 몫으로 돌아옴' : ' · 몫이 달라짐'}</small>`);
       if (hist.length > 4) hist.shift();
       show(true, true);
     };
@@ -1198,7 +1200,8 @@ const Voice = (function () {
       segOn(el, 'ps', mi);
       $('#v-a', el).textContent = ka; $('#v-b', el).textContent = kb;
       const r0 = ratio(A, B), Q = exact(r0.n, r0.d), r1 = ratio(norm(mA.d), norm(mB.d)), q1 = exact(r1.n, r1.d);
-      $('#pic', el).innerHTML = ldiv(mB.html, mA.html, nat && same ? F(Q) : '');
+      const ok = nat && same, z = ok ? Q.s - mA.d.s : 0;   // 몫의 소수 자리가 더 많으면 나누어지는 수에도 0을 붙여 자리를 맞춘다
+      $('#pic', el).innerHTML = ldiv(mB.html, mA.html + (z > 0 ? `<span class="d2-n">${mA.d.s ? '' : '<i>.</i>'}<u>${'0'.repeat(z)}</u></span>` : ''), ok ? F(Q) : '');
       $('#rd', el).innerHTML = !nat ? `<small>나누는 수 ${F(B)}${P(F(B), '을', '를')} 자연수로 만들어요. 소수점을 오른쪽으로 옮겨 봐요.</small>`
         : !same ? `<span style="color:${RED}">두 수의 소수점을 다르게 옮겼어요</span><small>이대로 계산하면 ${F(norm(mA.d))} ÷ ${F(norm(mB.d))} = ${q1 ? F(q1) : '…'}, 처음 몫 ${F(Q)}${P(F(Q), '과', '와')} 달라요.</small>`
         : `${F(A)} ÷ ${F(B)} = ${F(norm(mA.d))} ÷ ${F(norm(mB.d))} = <span class="num">${F(Q)}</span><small>${mA.html.indexOf('<u>') >= 0 ? '빈자리에 0을 붙였어요. ' : ''}똑같이 ${kb}칸씩 옮겨서 몫이 그대로예요. 몫의 소수점은 옮긴 소수점 바로 위!</small>`;

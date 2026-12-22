@@ -945,6 +945,17 @@ const Voice = (function () {
       if (o.eq && o.eq[i]) s += `<line x1="${M[0] - nn[0] * 8}" y1="${M[1] - nn[1] * 8}" x2="${M[0] + nn[0] * 8}" y2="${M[1] + nn[1] * 8}" stroke="#2e9e5b" stroke-width="4"/>`;
       if (o.sides && o.sides[i]) s += text([M[0] + nn[0] * 20, M[1] + nn[1] * 20], o.sides[i], 16, '#333');
     }
+    // 각의 크기를 쓰는 자리. 뾰족해서 서로 겹치면 겹치는 글자를 꼭짓점 바깥에 쓴다
+    const spot = i => {
+      const u = unit(sub(Q[(i + 1) % n], Q[i])), v = unit(sub(Q[(i + n - 1) % n], Q[i]));
+      const b = unit([u[0] + v[0], u[1] + v[1]]), d = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
+      return { b, dist: Math.min(70, Math.max(30, 17 / Math.sin(d / 2))) };
+    };
+    const sp = Q.map((_, i) => o.angs && o.angs[i] ? spot(i) : null), put = i => [Q[i][0] + sp[i].b[0] * sp[i].dist, Q[i][1] + sp[i].b[1] * sp[i].dist];
+    if (!o.sides && !o.handles) {
+      const inn = sp.map((x, i) => x && put(i));
+      sp.forEach((x, i) => { if (x && inn.some((c, j) => j !== i && c && Math.abs(c[0] - inn[i][0]) < 38 && Math.abs(c[1] - inn[i][1]) < 17)) x.dist = -24; });
+    }
     for (let i = 0; i < n; i++) {
       if (!o.angs || !o.angs[i]) continue;
       const u = unit(sub(Q[(i + 1) % n], Q[i])), v = unit(sub(Q[(i + n - 1) % n], Q[i]));
@@ -952,9 +963,7 @@ const Voice = (function () {
         const k = 14;
         s += `<path d="M${Q[i][0] + u[0] * k} ${Q[i][1] + u[1] * k}L${Q[i][0] + (u[0] + v[0]) * k} ${Q[i][1] + (u[1] + v[1]) * k}L${Q[i][0] + v[0] * k} ${Q[i][1] + v[1] * k}" fill="none" stroke="#333" stroke-width="2"/>`;
       }
-      const b = unit([u[0] + v[0], u[1] + v[1]]), d = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
-      const dist = Math.min(70, Math.max(30, 17 / Math.sin(d / 2)));
-      s += text([Q[i][0] + b[0] * dist, Q[i][1] + b[1] * dist], o.angs[i], 15, o.angs[i] === '?' ? '#e2574c' : 'var(--accent)');
+      s += text(put(i), o.angs[i], 15, o.angs[i] === '?' ? '#e2574c' : 'var(--accent)');
     }
     if (o.handles) Q.forEach(q => { s += `<circle cx="${q[0]}" cy="${q[1]}" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`; });
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${s}</svg>`;
@@ -999,12 +1008,15 @@ const Voice = (function () {
     const r = e.map(Math.round);
     r[e.indexOf(Math.max(...e))] += 180 - r[0] - r[1] - r[2];
     for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (Math.abs(e[i] - e[j]) < 0.5 && r[i] !== r[j]) { r[j] = r[i]; r[3 - i - j] = 180 - r[i] - r[j]; }
-    const same = (a, b) => Math.abs(a - b) < 1.5;
+    const same = (a, b) => Math.abs(a - b) < 1.5 || Math.round(a / CM * 10) === Math.round(b / CM * 10);      // 보이는 cm 가 같으면 같은 길이다
     const eq = [0, 1, 2].map(i => same(L[i], L[(i + 1) % 3]) || same(L[i], L[(i + 2) % 3]));
     const equi = same(L[0], L[1]) && same(L[1], L[2]), iso = eq.some(Boolean);
     const cm = L.map(x => (Math.round(x / CM * 10) / 10));
     if (equi) cm[1] = cm[2] = cm[0];
     else for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (same(L[i], L[j])) cm[j] = cm[i]; }
+    // 같은 두 변과 마주 보는 두 각은 같은 수로 보인다
+    if (equi) r.fill(60);
+    else if (iso) { const i = [0, 1, 2].find(i => same(L[i], L[(i + 1) % 3])), a = Math.round((e[i] + e[(i + 2) % 3]) / 2); r[i] = r[(i + 2) % 3] = a; r[(i + 1) % 3] = 180 - 2 * a; }
     return { L, r, eq, equi, iso, cm, kind: kindByAngle(r), ok: Math.min(...e) > 4 };
   }
 
@@ -1069,7 +1081,7 @@ const Voice = (function () {
     let t = `<path d="M${c[0].toFixed(1)} ${c[1].toFixed(1)}L${pt(s)}A${r} ${r} 0 ${w > 180 ? 1 : 0} 0 ${pt(s + w)}Z" fill="${color}" ` +
       (dash ? `stroke="#b9a98f" stroke-width="1.5" stroke-dasharray="4 4"/>` : `fill-opacity=".88" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/>`);
     if (label) {
-      const m = s + w / 2, k = w < 35 ? 0.78 : 0.6;
+      const m = s + w / 2, k = w < 45 ? 0.78 : 0.6;
       t += `<text x="${(c[0] + r * k * Math.cos(rad(m))).toFixed(1)}" y="${(c[1] - r * k * Math.sin(rad(m))).toFixed(1)}" text-anchor="middle" dominant-baseline="central" ` +
         `font-size="13" font-weight="800" fill="#fff">${label}</text>`;
     }
@@ -1155,7 +1167,7 @@ const Voice = (function () {
     return `<svg width="${W * 0.85}" height="${H * 0.85}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
   }
 
-  const SUMQ = [[80, 170], [340, 170], [170, 30]], SUMO = { W: 420, H: 320, Q: SUMQ, C: [210, 285], r: 46 };
+  const SUMQ = [[80, 170], [340, 170], [170, 30]], SUMO = { W: 420, H: 320, Q: SUMQ, C: [210, 285], r: 52 };
   const QD = [[70, 215], [300, 225], [335, 75], [120, 40]];
   const qdSvg = step => {
     const pts = a => a.map(i => QD[i]).join(' '), t = (x, y, v, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="24" font-weight="800" fill="${c}">${v}</text>`;
@@ -1342,7 +1354,7 @@ const Voice = (function () {
   function playFold(el, update) {
     el.innerHTML =
       `<div class="readout" id="fn" style="min-height:76px;font-size:21px"></div><div id="fb2" class="drag"></div>` +
-      `<div class="ctrl"><label>펴기 <input type="range" id="fs" min="0" max="100" value="0" style="width:260px"> 접기</label></div>` +
+      `<div class="ctrl"><label>펴기 <input type="range" id="fs" min="0" max="100" value="0" style="width:240px"> 접기</label></div>` +
       `<p class="tip">초록색 꼭짓점을 끌어 모양을 바꾸고, 아래 손잡이를 밀어 반으로 접어 봐요.</p>`;
     const board = $('#fb2', el), sl = $('#fs', el), F = {};
     let C = [200, 110], drag = false;

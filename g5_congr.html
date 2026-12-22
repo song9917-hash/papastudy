@@ -830,16 +830,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   const svgXY = (sv, e) => { const b = sv.getBoundingClientRect(), vb = sv.viewBox.baseVal; return [(e.clientX - b.left) * vb.width / b.width, (e.clientY - b.top) * vb.height / b.height]; };

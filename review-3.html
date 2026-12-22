@@ -4092,7 +4092,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       svg.innerHTML = s;
       const done = allPut(), over = K3.some(k => cnt[k] >= 10);
       $('#rd', el).innerHTML = (msg ? `<div style="font-size:19px">${msg}</div>` : '') +
-        (done ? `<div class="sgn">${A} + ${B} = ${A + B}</div>` + (over ? '<div style="font-size:19px">앗, <b>10개가 넘는 칸</b>이 생겼어요! 어떻게 할지 다음에 배워요 🤔</div>'
+        (done ? `<div class="sgn">${A} + ${B} = ${A + B}</div>` + (over ? '<div style="font-size:19px">앗, <b>10개 이상 모인 칸</b>이 생겼어요! 어떻게 할지 다음에 배워요 🤔</div>'
           : `<div style="font-size:19px">백 판 ${cnt.h}개, 십 막대 ${cnt.t}개, 낱개 ${cnt.o}개 → <b>${A + B}</b></div>`)
           : msg ? '' : '묶음을 하나씩 끌어서 아래 칸에 모아요.');
       update({ A, B, done, made, overO: done && cnt.o >= 10 });
@@ -4277,7 +4277,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       const est = op === '+' ? ra + rb : ra - rb, ex = op === '+' ? a + b : a - b, o = op === '+' ? '+' : '−';
       const bad = [0, 1].find(i => sv[i] != null && !ok[i]);
       $('#rd', el).innerHTML = both ? `어림: 약 ${ra} ${o} 약 ${rb} = <b>약 ${est}</b><br>실제: ${a} ${o} ${b} = <b>${ex}</b> <span style="font-size:17px;color:#887">(차이 ${Math.abs(ex - est)})</span>` +
-          `<div style="font-size:18px">${ex === est ? '딱 맞았어요!' : ex < est ? '실제 답이 어림보다 조금 작아요.' : '실제 답이 어림보다 조금 커요.'} 어림과 가까우니 믿을 만해요 👍</div>`
+          `<div style="font-size:18px">${Math.abs(ex - est) > 60 ? `실제 답이 어림보다 ${ex < est ? '작아요' : '커요'}. 두 수를 모두 바꿔 셈해서 이만큼 차이 날 때도 있어요.` : (ex === est ? '딱 맞았어요!' : ex < est ? '실제 답이 어림보다 조금 작아요.' : '실제 답이 어림보다 조금 커요.') + ' 어림과 가까우니 믿을 만해요 👍'}</div>`
         : bad != null ? `${J([a, b][bad], '은', '는')} 더 가까운 백이 있어요. 양쪽 몇 백까지 얼마나 떨어졌는지 견주어 봐요.`
           : `${J(sv[0] == null ? a : b, '은', '는')} 몇 백에 가장 가까울까요? 깃발을 끌어 꽂아요.`;
       update({ op, ok: both, est, ex });
@@ -4307,7 +4307,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     { title: '두 수의 수 모형을 같은 자리 칸에 끌어 모아요', play: actJoin, missions: [
       { text: '245 + 132를 같은 자리끼리 모두 모으기', test: s => s.done && s.A === 245 && s.B === 132 },
       { text: '새 덧셈 하나를 더 모으기', test: s => s.made >= 2 },
-      { text: '낱개가 10개를 넘는 덧셈을 모아 보기', test: s => s.overO }
+      { text: '낱개가 10개 이상 모이는 덧셈을 모아 보기', test: s => s.overO }
     ] },
     { title: '10개 묶음을 끌어서 왼쪽 자리로 올려요', play: actCarry, missions: [
       { text: '낱개 10개를 묶어 십의 자리로 올리기', test: s => s.mt >= 1 },
@@ -4522,7 +4522,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           custom(el, submit) { return formAdd(el, submit, a, b, false); } };
       }
       case 'regroup': {
-        // 칸마다 10개가 넘게 쌓인 수 모형을 묶어서 정리하기
+        // 10개 이상 쌓인 칸이 있는 수 모형을 묶어서 정리하기
         let cnt;
         if (LV === 1) cnt = { th: 0, h: R.int(1, 7), t: R.int(1, 8), o: R.int(11, 18) };
         else if (LV === 2) cnt = { th: 0, h: R.int(1, 7), t: R.int(10, 17), o: R.int(11, 18) };
@@ -4535,7 +4535,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const diag = E => {
           for (const k of ['o', 't', 'h', 'th']) {
             if (E[k] === d[k]) continue;
-            if (k === 'th') return d.th ? '백 판도 10개가 넘으면 묶어서 <b>천 모형 1개</b>가 돼요. 맨 앞 칸을 봐요.' : '백 판이 10개가 안 되면 천 모형은 생기지 않아요. 맨 앞 칸은 비워 두어요.';
+            if (k === 'th') return d.th ? '백 판도 10개가 모이면 묶어서 <b>천 모형 1개</b>가 돼요. 맨 앞 칸을 봐요.' : '백 판이 10개가 안 되면 천 모형은 생기지 않아요. 맨 앞 칸은 비워 두어요.';
             const s = start[k] + cin[k];
             if (cin[k] && E[k] === start[k] % 10) return `<b>${PN[k]}의 자리</b>: 오른쪽 칸에서 묶어 올린 ${BN[k]}도 함께 세었나요?`;
             if (s >= 10 && E[k] === Math.floor(s / 10)) return `<b>${PN[k]}의 자리</b>: 그 숫자는 왼쪽으로 올라갈 묶음의 수예요. 이 칸에는 묶고 <b>남은 개수</b>를 써요.`;
@@ -4544,7 +4544,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           return '';
         };
         return { type,
-          prompt: `칸마다 수 모형이 <b>10개가 넘게</b> 쌓였어요. 10개씩 묶어 왼쪽으로 올려 정리하면 어떤 수가 될까요?` +
+          prompt: `수 모형이 <b>10개 이상</b> 쌓인 칸이 있어요. 10개씩 묶어 왼쪽으로 올려 정리하면 어떤 수가 될까요?` +
             (LV === 3 ? '<br><small>이번에는 머릿속으로 묶어 봐요.</small>' : '<br><small>점선 묶음을 왼쪽 칸으로 끌어 올려 봐도 돼요.</small>'),
           solution: `${UP.map(k => `<b>${PN[k]}의 자리</b>: ${start[k]}${cin[k] ? ' + 올라온 1' : ''} = ${start[k] + cin[k]}` + (start[k] + cin[k] >= 10 ? ` → 10개를 묶어 올리고 <b>${d[k]}</b>` : '')).join('<br>')}<br>그래서 <b>${v}</b>`,
           custom(el, submit) {
@@ -4715,6 +4715,8 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           est = op === '+' ? r100(a) + r100(b) : r100(a) - r100(b);
           tr = op === '+' ? f100(a) + f100(b) : f100(a) - f100(b);
           third = op === '+' ? est / 10 : r100(a) + r100(b);
+          const ex = op === '+' ? a + b : a - b;
+          if (Math.abs(tr - ex) <= Math.abs(est - ex)) continue;      // 뒤를 버린 값이 더 가까우면 어림의 답이 둘로 보인다
           if (est <= 0 || tr <= 0 || tr === est || third === est || third === tr) continue;
           break;
         }
@@ -5190,7 +5192,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     const top = $('#fs', el), un = $('#us', el);
     const w = () => W / Math.pow(2, f);
     function drawTop() {
-      const ww = w(), layers = Math.min(Math.pow(2, f) - 1, 3);
+      const ww = w(), layers = Math.pow(2, f) - 1;
       let h = '';
       for (let j = layers; j >= 1; j--) h += `<rect x="${X0 + j * 3}" y="${Y + j * 3}" width="${ww - s / 2}" height="${H}" fill="#e9c98f" stroke="${LINE}" stroke-width="1.5"/>`;
       h += `<rect x="${X0}" y="${Y}" width="${ww - s / 2}" height="${H}" fill="#ffe3a8" stroke="${LINE}" stroke-width="2.5"/>`;
@@ -5381,9 +5383,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       `<div class="paint"><svg id="fu" width="${VW}" height="72" viewBox="0 0 ${VW} 72" style="max-width:100%;height:auto"></svg></div></div>`;
     const top = $('#ft', host), un = $('#fu', host);
     function draw() {
-      const cells = Math.pow(2, f), ww = W / cells, cw = W / cells, layers = Math.min(cells - 1, 3);
+      const cells = Math.pow(2, f), ww = W / cells, cw = W / cells, layers = cells - 1;
       let h = '';
-      for (let j = layers; j >= 1; j--) h += `<rect x="${X0 + j * 4}" y="${12 + j * 4}" width="${ww.toFixed(1)}" height="56" fill="#e9c98f" stroke="${LINE}" stroke-width="1.5"/>`;
+      for (let j = layers; j >= 1; j--) h += `<rect x="${X0 + j * 3}" y="${12 + j * 3}" width="${ww.toFixed(1)}" height="56" fill="#e9c98f" stroke="${LINE}" stroke-width="1.5"/>`;
       h += `<rect x="${X0}" y="12" width="${ww.toFixed(1)}" height="56" fill="#ffe3a8" stroke="${LINE}" stroke-width="2.5"/>` +
         `<text x="${(X0 + ww / 2).toFixed(1)}" y="47" text-anchor="middle" font-size="18" font-weight="800" fill="#8a6a45">${f ? cells + '겹' : '한 장'}</text>`;
       top.innerHTML = h;
@@ -5424,7 +5426,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     $('#ok', el).onclick = () => {
       const r = grade(b.val());
       if (r.tip) { tp.innerHTML = r.tip; return; }
-      tp.innerHTML = '&nbsp;';
+      tp.innerHTML = r.note || '&nbsp;';      // note: 맞았을 때 한 줄 알려 주는 말
       submit(r.ok, r.key, r.msg);
     };
     return { lock() { b.lock(); $('#ok', el).disabled = true; } };
@@ -5640,7 +5642,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const m = LV === 1 ? 2 : 3, items = [], seen = new Set();
         while (items.length < m) {
           const [n, d] = nd(LV === 3 ? 8 : 6);
-          if (seen.has(n + '/' + d)) continue;
+          if (seen.has(n + '/' + d) || items.some(x => x.n * d === n * x.d)) continue;      // 1/3 과 2/6 처럼 값이 같은 카드는 함께 내지 않는다
           seen.add(n + '/' + d);
           items.push({ n, d, shape: R.pick(['pie', 'bar']), col: pickIdx(d, n) });
         }
@@ -5651,7 +5653,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         kinds.forEach(kd => {
           for (const k2 of [kd, 'uncol', 'swap', 'rest']) for (const it of R.shuffle(items)) {
             const [a, b] = trick(k2, it);
-            if (b < 2 || cards.some(c => c.id === lab(a, b))) continue;
+            if (b < 2 || cards.some(c => { const [x, y] = c.id.split('/').map(Number); return x * b === a * y; })) continue;
             cards.push({ id: lab(a, b), html: frac(a, b) });
             return;
           }
@@ -5752,7 +5754,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const grade = ({ f, k }) => {
           if (f === 0) return { tip: '먼저 "반으로 접기"를 눌러 종이를 접어 봐요.' };
           if (k === 0) return { tip: '펼친 띠의 칸을 눌러서 색칠해 봐요.' };
-          const cells = Math.pow(2, f);
+          const cells = Math.pow(2, f), t = cells / d;
+          // 1/4 을 2/8 로 칠한 것처럼 더 잘게 접어도 양이 같으면 맞다
+          if (t > 1 && k === n * t) return { ok: true, key: 'ok', note: `${d}칸을 더 접어 <b>${cells}칸</b>이 됐고, 색칠한 칸도 ${n}칸에서 <b>${k}칸</b>이 됐어요. 그래도 색칠한 양은 ${frac(n, d)} ${[2, 4, 5, 9].includes(n) ? '와' : '과'} <b>똑같아요</b>.` };
           if (cells !== d) return { ok: false, key: 'fold',
             msg: `지금은 똑같이 <b>${cells}칸</b>이에요. 아래 숫자(분모) ${J(d, '은', '는')} 똑같이 나눈 <b>전체 칸 수</b>예요. ` +
               (cells < d ? '칸이 더 있어야 해요. 한 번 접을 때마다 칸이 몇 배가 되는지 봐요.' : '칸이 너무 많아요. "한 번 펴기"로 돌아가 봐요.') };
@@ -6123,7 +6127,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     const seen = {};
     el.innerHTML = CSS + `<div class="center" style="font-weight:800">몇 조각으로 나눌까요? <span class="num" id="dn" style="font-size:34px;color:var(--accent)"></span></div>` +
       `<div class="center"><input class="rng" id="rg" type="range" min="1" max="12" value="1"></div>` +
-      `<div style="display:flex;justify-content:center;margin:12px 0" id="bz"></div><div style="display:flex;align-items:center;gap:14px;max-width:566px;margin:0 auto" id="oz"></div>` +
+      `<div style="display:flex;justify-content:center;margin:12px 0" id="bz"></div><div class="center" style="max-width:566px;margin:0 auto" id="oz"></div>` +
       `<div class="readout" id="rd"></div><p class="tip">동그란 손잡이를 좌우로 끌어 봐요. 한 조각의 크기가 어떻게 변하나요?</p>`;
     const rg = $('#rg', el);
     const showAll = () => {
@@ -6131,7 +6135,8 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       seen[d] = 1;
       $('#dn', el).textContent = d + '조각';
       $('#bz', el).innerHTML = bar(d, 1, 566, 64);
-      $('#oz', el).innerHTML = `<span style="font-weight:800;font-size:18px">한 조각만 꺼내면 ➜</span>` + bar(1, 1, Math.round(560 / d) + 6, 64);
+      // 위 막대와 같은 너비의 그림 안에 한 조각을 그린다. 화면이 좁아 줄어들 때도 함께 줄어 크기가 늘 같다
+      $('#oz', el).innerHTML = `<div style="font-weight:800;font-size:18px;text-align:left">⬇ 한 조각만 꺼내면</div><svg width="566" height="64" viewBox="0 0 566 64">${bar(1, 1, 560 / d + 6, 64)}</svg>`;
       $('#rd', el).innerHTML = d === 1 ? '아직 나누지 않았어요. 전체 <b>1</b>이에요.'
         : `한 조각은 <span class="sgn">${frac(1, d)}</span> <span style="font-size:19px">${d >= 8 ? '아주 작아졌어요!' : d <= 3 ? '큼직해요!' : ''}</span>`;
       update({ d, seen });
@@ -6362,7 +6367,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
             b: `${frac(b + 1, d)} ${P(b + 1, '은', '는')} ${frac(b, d)} 보다 <b>커요</b>. 분자가 ${a}보다 크고 ${b}보다 작은 것을 찾아요.`,
             a: `${frac(a, d)} ${P(a, '은', '는')} 자기 자신이라 "더 큰" 분수가 아니에요. 분자가 ${a}보다 커야 해요.`
           },
-          solution: `분모가 모두 ${d}이니 분자만 봐요. ${a}보다 크고 ${b}보다 작은 수 → <b>${m}</b>` };
+          solution: `분모가 모두 ${d}이니 분자만 봐요. ${a}보다 크고 ${b}보다 작은 수 → ` + (b - a > 2 ? `${Array.from({ length: b - a - 1 }, (_, i) => a + 1 + i).join(', ')}. 답이 될 수 있는 수가 여럿이에요. 보기에 있는 것은 <b>${m}</b>` : `<b>${m}</b>`) };
       }
       case 'story': {
         // 생활 속 이야기: 분모가 같은 것(개수 견주기) 또는 한 조각씩(조각 크기 견주기)
@@ -6709,6 +6714,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       let r;
       if (drag) r = '&nbsp;';
       else if (equal) r = `🎉 똑같이 나눴어요! 접시 하나는 <b>${p}묶음 중 1묶음</b> → 전체의 ${frac(1, p)}<br><span class="num">${N}의 ${frac(1, p)} = ${per}개</span>`;
+      else if (pile === 0 && N % p) r = `접시마다 개수가 <b>달라요</b>.<small>구슬 ${N}개는 접시 ${p}개에 똑같이 나눌 수 없어요. 구슬 수나 접시 수를 바꿔 봐요.</small>`;
       else if (pile === 0) r = '접시마다 개수가 <b>달라요</b>.<small>똑같이 나누지 않으면 분수로 말할 수 없어요. 많은 접시에서 적은 접시로 옮겨 봐요.</small>';
       else if (same && pile < p && cnt[0] > 0) r = `남은 ${pile}개는 ${p}접시에 <b>똑같이 나눌 수 없어요</b>.<small>구슬 수나 접시 수를 바꿔 봐요.</small>`;
       else r = `남은 구슬 <b>${pile}개</b>. 접시에 모두 나눠 담아요.`;
@@ -6941,6 +6947,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   // unit: 개/장/명/cm, thing: 구슬/색종이/학생/길이, g: 묶음/부분
   function diagCount(v, G, unit = '개', thing = '구슬') {
     const { N, d, per, n, ans } = G, g = unit === 'cm' ? '부분' : '묶음', Nu = N + unit, NuJ = Nu + ({ 개: '를', cm: '를', 장: '을', 명: '을' }[unit] || '을');
+    if (v === per && n > 1 && (per === n || per === d)) return `한 ${g}은 ${per}${unit}예요. 그런데 ${frac(n, d)} ${P(n, '은', '는')} 한 ${g}이 아니라 <b>${n}${g}</b>이에요. ${per}${unit}씩 ${n}${g}이면?`.replace(/(장|명)예요/, '$1이에요');      // 한 묶음의 수와 분자(분모)가 같을 때: 어느 쪽으로 틀렸든 맞는 말
     if (v === n && n !== ans) return `${frac(n, d)} 의 ${J(n, '은', '는')} ${thing} 수가 아니라 <b>${g}의 수</b>예요. 한 ${g}이 몇 ${unit}인지 먼저 구해 봐요.`;
     if (v === d && d !== ans) return `분모 ${J(d, '을', '를')} 그대로 답했나요? 분모 ${J(d, '은', '는')} <b>${d}${g}으로 나눈다</b>는 뜻이에요. ${NuJ} ${d}${g}으로 나누면 한 ${g}은 몇 ${unit}일까요?`;
     if (v === N - d && N - d !== ans) return `${N}에서 ${J(d, '을', '를')} 뺐어요. 분수는 빼기가 아니라 <b>똑같이 나누기</b>예요. ${NuJ} ${d}${g}으로 나눠 봐요.`;
@@ -7198,7 +7205,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
             $('#ok', el).onclick = () => {
               if (!pos || pos === L) { $('#pt', el).textContent = '가위를 리본 위로 끌어다 놓아요.'; return; }
               let msg = diagCount(pos, G, 'cm', '길이');
-              if (pos === n && n !== ans) msg = `${frac(n, p)} 의 ${J(n, '은', '는')} cm가 아니라 <b>${n}부분</b>이에요. 접은 선을 따라 한 부분이 몇 cm인지 봐요.`;
+              if (pos === n && n !== ans && n !== part) msg = `${frac(n, p)} 의 ${J(n, '은', '는')} cm가 아니라 <b>${n}부분</b>이에요. 접은 선을 따라 한 부분이 몇 cm인지 봐요.`;
               submit(pos === ans, 'cut', `지금 ${pos}cm에서 잘랐어요. ` + msg);
             };
             draw();
@@ -7321,15 +7328,15 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     const n = Math.max(o.n || 0, Math.max(1, Math.ceil(total / d)));
     return Array.from({ length: n }, (_, i) => pie(d, Math.max(0, Math.min(d, total - i * d)), size, o)).join('');
   }
-  // 떨어진 조각 하나
-  function piece(d, size = 60) {
-    const r = size, a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
+  // 떨어진 조각 하나. r: 옆에 그리는 판의 반지름(pie 의 size / 2 - 4)과 같게 준다. 조각과 판의 크기가 달라 보이지 않게
+  function piece(d, r) {
+    const a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
     for (let t = 0; t <= 20; t++) { const a = a0 + (a1 - a0) * t / 20; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minx = Math.min(...xs) - 3, miny = Math.min(...ys) - 3;
-    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3, sc = 52 / Math.max(w, h);
-    return `<svg width="${f1(w * sc)}" height="${f1(h * sc)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, FILL)}</svg>`;
+    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3;
+    return `<svg width="${f1(w)}" height="${f1(h)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, FILL)}</svg>`;
   }
-  const pieceRow = (k, d) => Array.from({ length: k }, () => piece(d)).join('');
+  const pieceRow = (k, d, r) => Array.from({ length: k }, () => piece(d, r)).join('');
 
   // 수직선 0 ~ max, 1/d 눈금
   function numline(d, max, k, o = {}) {
@@ -7413,7 +7420,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       say: `${frac(5, 4)} 는 피자 <b>한 판</b>과 ${frac(1, 4)} 조각이에요.<br>이것을 ${mx(1, 1, 4)} 로 쓰고 <b>"1과 4분의 1"</b>이라고 읽어요.`,
       init(el) {
         const S = stage(el);
-        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(5, 4)}</div>`); S.line(`${frac(1, 4)} 조각이 5개 → ${frac(5, 4)}`);
+        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(5, 4, 66)}</div>`); S.line(`${frac(1, 4)} 조각이 5개 → ${frac(5, 4)}`);
         seq(el, [
           [1800, () => { S.pic(pies(5, 4, 140, { uncut: true })); S.line('4조각을 모으면 한 판, 1조각이 남아요'); }],
           [1700, () => S.line(`${frac(5, 4)} = ${mx(1, 1, 4)}`, 'big')]
@@ -7449,10 +7456,10 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       say: `<b>가분수 → 대분수</b>: ${frac(1, 3)} 조각 7개에서 <b>3조각을 모을 때마다 한 판!</b><br>2판과 1조각이 되니까 판의 수는 앞에, 남은 조각은 분자에 써요.`,
       init(el) {
         const S = stage(el);
-        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(7, 3)}</div>`); S.line(`${frac(1, 3)} 조각 7개`);
+        S.pic(`<div class="f4-loose" style="border:0">${pieceRow(7, 3, 56)}</div>`); S.line(`${frac(1, 3)} 조각 7개`);
         seq(el, [
-          [1600, () => { S.pic(pie(3, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(4, 3)}</div>`); S.line('3조각 모아서 1판'); }],
-          [1600, () => { S.pic(pies(6, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(1, 3)}</div>`); S.line('또 3조각 모아서 2판, 1조각 남음'); }],
+          [1600, () => { S.pic(pie(3, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(4, 3, 56)}</div>`); S.line('3조각 모아서 1판'); }],
+          [1600, () => { S.pic(pies(6, 3, 120, { uncut: true }) + `<div class="f4-loose" style="border:0">${pieceRow(1, 3, 56)}</div>`); S.line('또 3조각 모아서 2판, 1조각 남음'); }],
           [1600, () => S.line(`${frac(7, 3)} = ${mx(2, 1, 3)} &nbsp;(판 2개 → 자연수 2, 남은 1조각 → 분자 1)`, 'big')]
         ]);
       },
@@ -7552,7 +7559,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       $('#dv', el).textContent = d;
       $('#wh', el).innerHTML = W ? Array.from({ length: W }, () => `<button class="f4-pz" data-w>${pie(d, d, 110, { uncut: true })}✂ 쪼개기</button>`).join('')
         : '<p class="tip">온전한 판이 없어요</p>';
-      $('#ls', el).innerHTML = P ? pieceRow(P, d) : '<span class="tip">조각이 없어요</span>';
+      $('#ls', el).innerHTML = P ? pieceRow(P, d, 51) : '<span class="tip">조각이 없어요</span>';
       const g = $('#ga', el);
       g.textContent = `🧲 ${d}조각 모아 한 판 만들기`;
       g.disabled = P < d;
@@ -7667,7 +7674,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   }
 
   const activities = [
-    { title: `${frac(1, 4)} 조각을 끌어서 피자 판을 채워 봐요`, play: playFill,
+    { title: '피자 조각을 하나씩 끌어서 판을 채워 봐요', play: playFill,
       missions: [
         { text: `${frac(3, 4)} 만들기`, test: s => s.d === 4 && s.k === 3 },
         { text: `${frac(4, 4)} 만들기 (꽉 찬 한 판)`, test: s => s.d === 4 && s.k === 4 },
@@ -7718,10 +7725,11 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
 
   function m2iDiag(v, G) {
     const { a, b, d } = G;
+    if (v === a + b && v === a * d) return `자연수 ${J(a, '은', '는')} 피자 <b>${a}판</b>이고, 한 판은 ${d}조각이에요. 그럼 ${a}판에 <b>남은 ${b}조각</b>까지 모두 몇 조각일까요?`;      // 1과 2/3 에 3: 더한 것인지, 남은 조각을 뺀 것인지 알 수 없다
     if (v === a + b) return `자연수 ${J(a, '과', '와')} 분자 ${J(b, '을', '를')} 더했어요. 자연수 ${J(a, '은', '는')} 조각 ${a}개가 아니라 피자 <b>${a}판</b>이에요. 한 판이 ${d}조각이면 ${a}판은 몇 조각일까요?`;
     if (v === +`${a}${b}`) return `${J(a, '과', '와')} ${J(b, '을', '를')} 이어 붙여 썼어요. 대분수는 숫자를 붙여 쓴 게 아니라 <b>${a}판과 ${b}조각</b>이에요. 모두 몇 조각인지 세어 봐요.`;
     if (v === a * d) return `${a}판은 ${a * d}조각이 맞아요. 그런데 <b>남은 ${b}조각</b>도 더해야 해요.`;
-    if (v === a * b + d || v === a * b) return `자연수 ${a}에는 <b>분모 ${d}</b>를 곱해요. 한 판이 ${d}조각이니까요.`;
+    if (v === a * b + d || v === a * b) return `자연수 ${a}에는 <b>분모 ${J(d, '을', '를')}</b> 곱해요. 한 판이 ${d}조각이니까요.`;
     return `자연수 ${J(a, '은', '는')} 피자 ${a}판이에요. 한 판은 ${d}조각. 판을 모두 조각으로 쪼개서 남은 ${b}조각과 함께 세어 봐요.`;
   }
 
@@ -7854,7 +7862,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         $('#ok', el).onclick = () => {
           const k = total();
           if (!k) { $('#pt', el).textContent = '먼저 조각을 눌러서 색칠해 봐요.'; return; }
-          submit(k === n, type, diag(k));
+          submit(k === n, type, diag(k, on.filter(x => x.size === d).length));
         };
         draw();
         return { lock() { locked = true; $('#ok', el).disabled = true; } };
@@ -7871,7 +7879,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const k = LV === 1 ? R.int(d - 1, d + 1) : LV === 3 ? R.int(d + 2, 3 * d - 1) : R.int(2, 2 * d);
         return paintPies(type, `피자 조각을 눌러서 <b>${frac(k, d)}</b> 만큼 색칠해 보세요.`,
           `분모 ${d} → 한 판을 <b>${d}조각</b>으로 나눴어요. 분자 ${k} → <b>${k}조각</b>을 색칠해요.${k >= d ? ' 한 판을 다 채우면 다음 판으로 넘어가요.' : ''}${piesPic(k, d)}`,
-          d, k, x => x === d && k !== d ? `꽉 찬 <b>한 판</b>만 색칠했어요. 분자 ${J(k, '은', '는')} 색칠할 조각의 수예요.`
+          d, k, (x, full) => full && x === d && k !== d ? `꽉 찬 <b>한 판</b>만 색칠했어요. 분자 ${J(k, '은', '는')} 색칠할 조각의 수예요.`
             : x < k ? `지금 ${x}조각이에요. 분자만큼 색칠해요. ${k > d ? '한 판을 넘어도 괜찮아요. 다음 판에 이어서 칠해요.' : ''}`
               : `지금 ${x}조각이에요. 너무 많이 칠했어요. 분자가 몇인지 다시 봐요.`);
       }
@@ -7905,7 +7913,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const H = { a: A, b, d, n: A * d + b };
         return paintPies(type, `${mx(A, b, d)} 만큼 피자 조각을 색칠해 보세요. <small>(조각을 눌러요)</small>`,
           `${mx(A, b, d)} ${P(b, '은', '는')} 피자 <b>${A}판</b>과 ${frac(b, d)}.<br>${A}판 = ${A * d}조각, 여기에 ${b}조각 더 → 모두 <b>${H.n}조각</b>${piesPic(H.n, d)}`,
-          d, H.n, k => k === A + b ? `${A + b}조각을 칠했어요. 자연수 ${J(A, '은', '는')} 조각 ${A}개가 아니라 피자 <b>${A}판</b>이에요. 한 판에는 조각이 ${d}개!`
+          d, H.n, (k, full) => k === A + b && full < A ? `${A + b}조각을 칠했어요. 자연수 ${J(A, '은', '는')} 조각 ${A}개가 아니라 피자 <b>${A}판</b>이에요. 한 판에는 조각이 ${d}개!`
             : k === b ? `${frac(b, d)} 만 칠했어요. 앞의 자연수 <b>${J(A, '은', '는')}</b> 피자 ${A}판이에요. 그것도 칠해야 해요.`
               : k === A * d ? `피자 ${A}판은 잘 칠했어요. 그런데 ${frac(b, d)}, 곧 <b>${b}조각</b>이 더 있어야 해요.`
                 : `지금 ${k}조각이에요. 자연수 ${J(A, '은', '는')} 피자 ${A}판, 분수 ${frac(b, d)} ${P(b, '은', '는')} ${b}조각이에요.`);
@@ -8316,7 +8324,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   // 활동 2: 자를 끌어 물건에 대고, 돋보기로 mm 까지 읽어 소수로 쓰기
   function actRuler(el, update) {
     const k = 5, X0 = 40, VW = 660;
-    let mm, thing, rx, drag = null, aligned = false, solved = 0, ok1 = false, msg = '';
+    let mm, thing, rx, drag = null, aligned = false, solved = 0, ok1 = false, fin = false, msg = '';      // fin: 이 물건은 다 쟀다
     el.innerHTML = CSS + `<div class="drag"><svg id="rs" width="${VW}" height="150" viewBox="0 0 ${VW} 150"></svg></div>` +
       `<div id="zm" style="min-height:150px;display:flex;justify-content:center"></div>` +
       `<div class="drow" id="ins" style="font-size:22px;font-weight:800"><input class="din s" id="ic" inputmode="numeric">cm <input class="din s" id="im" inputmode="numeric">mm = <input class="din" id="id" inputmode="decimal">cm <button class="big" id="ok">확인</button></div>` +
@@ -8325,7 +8333,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     function fresh() {
       thing = R.pick(THINGS);
       do { mm = R.int(21, 96); } while (mm % 10 === 0);
-      rx = X0 + R.int(8, 20) * 5; aligned = false; msg = '';
+      rx = X0 + R.int(8, 20) * 5; aligned = false; fin = false; msg = '';
       ['#ic', '#im', '#id'].forEach(s => { $(s, el).value = ''; });
       draw();
     }
@@ -8335,7 +8343,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         `<g id="rg" style="cursor:grab">${rulerG(rx, 60, 100, k, { h: 60 })}</g>`;
       $('#zm', el).innerHTML = aligned ? measurePic(mm, thing, 1)
         : `<p class="tip" style="align-self:center">👆 자를 끌어서 <b>0 눈금</b>을 ${thing.n}의 왼쪽 끝(점선)에 맞춰요.</p>`;
-      el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = !aligned; });
+      el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = !aligned || fin; });
       $('#rd', el).innerHTML = msg;
       update({ aligned, solved, ok1 });
     }
@@ -8357,18 +8365,18 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       const was = aligned;
       aligned = rx === X0;
       if (!aligned) msg = '<span style="color:#a8720a">자의 0 눈금이 물건 끝과 맞지 않아요. 조금 더 옮겨 봐요.</span>';
-      else if (!was) msg = '딱 맞았어요! 아래 돋보기로 끝부분을 크게 봐요.';
+      else if (!was) msg = fin ? '이 물건은 다 쟀어요. <b>다른 물건 재기</b>를 눌러 봐요.' : '딱 맞았어요! 아래 돋보기로 끝부분을 크게 봐요.';
       draw();
     };
     $('#ok', el).onclick = () => {
-      const c = Math.floor(mm / 10), m = mm % 10, a = $('#ic', el).value.trim(), b = $('#im', el).value.trim(), d = $('#id', el).value.trim();
+      const c = Math.floor(mm / 10), m = mm % 10, a = $('#ic', el).value.trim(), b = $('#im', el).value.trim(), d = clean($('#id', el).value);
       if (!a || !b || !d) { msg = '세 칸을 모두 채워요.'; draw(); return; }
       if (+a !== c) msg = `cm부터 다시 봐요. ${thing.n} 끝이 <b>${Jn(c, '과', '와')} ${c + 1} 사이</b>에 있어요. 지나온 큰 눈금은 ${Jn(c, '이에요', '예요')}.`;
       else if (+b !== m) msg = `mm를 다시 세어 봐요. 돋보기에서 ${c}cm 눈금부터 <b>작은 칸</b>을 하나씩 세어요.`;
       else if (d === `${c}.0${m}`) msg = `${m}mm는 0.0${m}cm가 아니에요. 1cm 안에 칸이 <b>10개</b>니까 ${m}mm는 <b>0.${m}cm</b>예요.`;
       else if (d === `${c}${m}`) msg = `${c}${m}cm는 아주 길어요! ${thing.t} ${c + 1}cm도 안 돼요. ${m}mm는 1cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`;
-      else if (d !== `${c}.${m}`) msg = `${c}cm와 ${m}mm = 0.${m}cm를 합해요. 소수점 왼쪽에 cm, 오른쪽에 mm 수를 써요.`;
-      else { msg = `<b style="color:${GREEN}">⭕ ${c}cm ${m}mm = ${c}.${m}cm 맞아요!</b>`; solved++; ok1 = true; el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = true; }); $('#rd', el).innerHTML = msg; update({ aligned, solved, ok1 }); return; }
+      else if (tenths(d) !== mm) msg = `${c}cm와 ${m}mm = 0.${m}cm를 합해요. 소수점 왼쪽에 cm, 오른쪽에 mm 수를 써요.`;
+      else { msg = `<b style="color:${GREEN}">⭕ ${c}cm ${m}mm = ${c}.${m}cm 맞아요!</b>`; solved++; ok1 = true; fin = true; el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = true; }); $('#rd', el).innerHTML = msg; update({ aligned, solved, ok1 }); return; }
       draw();
     };
     $('#nw', el).onclick = fresh;
@@ -8454,8 +8462,8 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   const pickT = (lo, hi) => { let t; do { t = R.int(lo, hi); } while (t % 10 === 0); return t; };
   const clean = s => s.trim().replace(/\s+/g, '').replace(/,/g, '.').replace(/cm$/, '');
   const okNum = s => /^\d+(\.\d+)?$/.test(s);
-  // 소수 한 자리까지 쓴 답을 0.1의 개수로 ("1.0" 과 "1" 은 같은 값). 두 자리 이상이면 null
-  const tenths = s => { const m = /^(\d+)(?:\.(\d))?$/.exec(s); return m ? +m[1] * 10 + (m[2] ? +m[2] : 0) : null; };
+  // 소수 한 자리까지 쓴 답을 0.1의 개수로 ("1.0", "1.00" 과 "1" 은 같은 값). 0 이 아닌 숫자가 둘째 자리에 있으면 null
+  const tenths = s => { const m = /^(\d+)(?:\.(\d)0*)?$/.exec(s); return m ? +m[1] * 10 + (m[2] ? +m[2] : 0) : null; };
 
   // 소수 답을 입력하는 문제. diag(s) 가 맞으면 '' 를 아니면 설명을 돌려준다
   function decQ(type, prompt, visual, solution, t, diag, unit) {
@@ -8481,7 +8489,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   function common(t, s) {
     const w = W(t), d = D(t);
     if (t >= 10 && s === `0.${t}`) return `0.1이 ${t}개를 0.${t}${bat(t) ? '이' : ''}라고 썼어요. 0.1이 <b>10개면 1</b>이 돼요. 그래서 0.1이 ${t}개면 ${d ? `1이 ${w}개, 0.1이 ${d}개예요` : `1이 ${w}개예요`}.`;
-    if (s === String(t)) return `소수점을 빠뜨렸어요. ${Jn(t, '은', '는')} 1이 ${t}개인 아주 큰 수예요. 0.1이 ${t}개라는 걸 떠올려요.`;
+    if (s === String(t)) return `${d ? '소수점을 빠뜨렸어요. ' : ''}${Jn(t, '은', '는')} 1이 ${t}개인 아주 큰 수예요. 0.1이 ${t}개라는 걸 떠올려요.`;
     if (d && s === `${d}.${w}`) return '소수점 왼쪽과 오른쪽이 바뀌었어요. <b>왼쪽은 꽉 찬 것(1)의 개수</b>, 오른쪽은 10조각 중 몇 조각이에요.';
     if (s === `${w}.0${d}` || s === `0.0${t}`) return '0.1은 소수점 바로 다음 자리에 써요. 사이에 0을 넣으면 <b>훨씬 작은 수</b>가 돼요.';
     if (t === 10 && s === '0.10') return '0.1이 10개를 0.10이라고 썼어요. 10칸이 꽉 차면 한 줄, 곧 <b>1</b>이에요.';
@@ -8558,8 +8566,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const r = Math.random(), t = LV === 1 ? (r < 0.25 ? 10 : pickT(1, 9)) : LV === 3 ? pickT(11, 39) : r < 0.2 ? 10 : r < 0.55 ? pickT(1, 9) : pickT(11, 29);
         return decQ(type, '색칠한 초콜릿을 소수로 써 보세요. <small>(한 줄이 1이에요)</small>', chocOf(t),
           `꽉 찬 줄 ${W(t)}개 → 소수점 왼쪽 <b>${W(t)}</b>, 남은 칸 ${D(t)}개 → 오른쪽 <b>${D(t)}</b>.<br>그래서 <b>${fmt(t)}</b>${t === 10 ? ' (0.1이 10개면 1)' : ''}<div class="vis">${chocOf(t, 1)}</div>`,
-          t, s => common(t, s) || (W(t) && s === `0.${D(t)}` ? `꽉 찬 줄을 빠뜨렸어요. 꽉 찬 줄이 ${W(t)}개 있어요. 소수점 왼쪽에 그 수를 써요.`
-            : s === String(D(t)) ? `칠한 칸이 ${D(t)}개라서 ${Jn(D(t), '이라고', '라고')} 썼나요? 한 칸은 1이 아니라 <b>0.1</b>이에요.`
+          t, s => common(t, s) || (W(t) && s === `0.${D(t)}` ? '꽉 찬 줄을 빠뜨렸어요. 꽉 찬 줄이 몇 개인지 세어 소수점 왼쪽에 써요.'
+            : W(t) && D(t) && s === String(D(t)) ? '남은 칸 수만 썼어요. 꽉 찬 줄은 1, 남은 칸 하나는 <b>0.1</b>이에요. 꽉 찬 줄 수는 소수점 왼쪽, 남은 칸 수는 오른쪽에 써요.'
+            : D(t) && s === String(D(t)) ? `칠한 칸이 ${D(t)}개라서 ${Jn(D(t), '이라고', '라고')} 썼나요? 한 칸은 1이 아니라 <b>0.1</b>이에요.`
               : '한 줄이 1, 한 칸이 0.1이에요. 꽉 찬 줄과 남은 칸을 따로 세어 봐요.'));
       }
       case 'frac2dec': {
@@ -9072,12 +9081,12 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     const showAll = () => {
       const r = Math.round(v.a / 100) * 100, est = r * v.b, ex = v.a * v.b, mx = Math.max(est, ex) * 1.1;
       $('#va', el).textContent = v.a; $('#vb', el).textContent = v.b;
-      const barH = (lab, val, col) => `<div style="display:flex;align-items:center;gap:10px;margin:8px 0"><b style="min-width:90px;text-align:right">${lab}</b>` +
-        `<div style="height:34px;width:${Math.round(val / mx * 440)}px;background:${col};border-radius:8px"></div><b>${val}</b></div>`;
+      const barH = (lab, val, col) => `<div style="margin:8px 0"><b>${lab} = ${val}</b>` +
+        `<div style="height:34px;width:${val / mx * 100}%;background:${col};border-radius:8px"></div></div>`;
       $('#bz', el).innerHTML = barH(`약 ${r} × ${v.b}`, est, COL.h) + barH(`${v.a} × ${v.b}`, ex, COL.o);
       const diff = Math.abs(ex - est);
       $('#rd', el).innerHTML = `${v.a}${P(v.a, '은', '는')} <b>${r}</b>에 가장 가까워요. 어림: 약 <b>${est}</b>` +
-        `<div style="font-size:19px">${diff === 0 ? '🎯 딱 맞았어요!' : diff <= 100 ? `🎯 실제 답과 ${diff}밖에 차이 안 나요. 거의 비슷해요!` : `실제 답과 ${diff} 차이가 나요. 그래도 자릿수는 같아요.`}</div>`;
+        `<div style="font-size:19px">${diff === 0 ? '🎯 딱 맞았어요!' : diff <= 100 ? `🎯 실제 답과 ${diff}밖에 차이 안 나요. 거의 비슷해요!` : `실제 답과 ${diff} 차이가 나요. ${String(ex).length === String(est).length ? '그래도 자릿수는 같아요.' : `한 묶음에 ${Math.abs(v.a - r)}씩 다른 것이 ${v.b}번 모였어요.`}`}</div>`;
       update({ a: v.a, b: v.b, r, est, ex });
     };
     el.querySelectorAll('[data-d]').forEach(btn => {
@@ -9217,6 +9226,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
               if (it.value.trim() === '' || iu.value.trim() === '') { $('#tp', el).textContent = '두 칸을 모두 채워요.'; return; }
               const x = +it.value, y = +iu.value;
               const msg = x === U && y === T ? '십 막대와 낱개가 <b>바뀌었어요</b>. 10개가 꽉 찬 줄이 십 막대예요. 꽉 찬 줄부터 세어요.'
+                : x === T && !U ? '십 막대 수는 맞았어요! 꽉 찬 줄을 빼고 <b>남은 낱개</b>가 있는지 다시 봐요.'
                 : x === T ? '십 막대 수는 맞았어요! 이제 꽉 차지 않은 <b>마지막 줄</b>의 낱개만 세어 봐요.'
                   : y === U ? '남은 낱개 수는 맞았어요! 이제 10개가 <b>꽉 찬 줄</b>이 몇 줄인지 세어 봐요.'
                     : '그림에서 한 줄은 10개예요. <b>꽉 찬 줄</b>이 몇 줄인지 세고, 남은 낱개를 세어요.';
@@ -9262,14 +9272,14 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           const r = R.int(2, 8) * 100, b = R.int(3, 9);
           let off; do { off = R.int(-40, 40); } while (Math.abs(off) < 10);
           const a = r + off;
-          return { type, layout: 'row', noShuffle: true,
+          return { type, layout: 'row',
             prompt: `어림해 봐요. ${a} × ${J(b, '은', '는')} 약 얼마일까요?`,
             choices: [r - 100, r, r + 100].map(x => ({ html: '약 ' + x * b, ok: x === r, why: 'n' })),
             feedback: { n: `${a}에 <b>가장 가까운</b> 백은 몇 백일까요? 수직선에서 ${r - 100}, ${r}, ${r + 100} 중 어디에 가장 가까운지 생각해 봐요.` },
             solution: `${a}${P(a, '은', '는')} ${r}에 가장 가까워요. ${r} × ${b} = <b>${r * b}</b>쯤이에요. (정확한 답은 ${a * b})` };
         }
         const r = R.int(2, 8) * 100, a = r + R.pick(LV === 1 ? [-1, 1] : [-3, -2, -1, 1, 2, 3]), b = LV === 1 ? R.int(2, 3) : R.int(2, 6);
-        return { type, layout: 'row', noShuffle: true,
+        return { type, layout: 'row',
           prompt: `어림해 봐요. ${a} × ${J(b, '은', '는')} 약 얼마일까요?`,
           choices: [r * b / 10, r * b, r * b * 10].map(v => ({ html: '약 ' + v, ok: v === r * b, why: 'e' })),
           feedback: { e: `${J(a, '은', '는')} <b>${r}</b>에 아주 가까워요. ${r} × ${J(b, '을', '를')} 먼저 계산해 봐요.` },
@@ -9284,7 +9294,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           const others = ['drop', 'concat', 'skip'].filter(x => x !== k && (x !== 'skip' || calc(a, b).t === 0));
           if (others.some(x => m[x] === wrong)) continue;
           return { type,
-            prompt: `🦊 여우가 <b>${a} × ${b} = ${wrong}</b> 이라고 했어요. 바른 답은 ${ans}예요. 여우는 무엇을 잘못했을까요?`,
+            prompt: `🦊 여우가 <b>${a} × ${b} = ${wrong}</b>${P(wrong, '이라고', '라고')} 했어요. 바른 답은 ${ans}${P(ans, '이에요', '예요')}. 여우는 무엇을 잘못했을까요?`,
             choices: Object.keys(BUG).map(x => ({ html: BUG[x], ok: x === k, why: x })),
             feedback: {
               drop: `여우의 답에 올림한 수가 빠졌을까요? 세로셈으로 직접 계산해서 여우의 답과 자리마다 견주어 봐요.${vert(a, b)}`,
@@ -10351,14 +10361,16 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       });
       base.innerHTML = s;
       const pile = loc.filter(j => j === -1).length - (drag && loc[drag.i] === -1 ? 1 : 0), per = cnt[0], equal = cnt.every(c => c === per);
+      const need = cnt.reduce((t, c) => t + Math.max(...cnt) - c, 0), given = v.N - pile;      // 남은 사탕으로 적게 받은 친구를 채울 수 있나
       const done = !drag && equal && per > 0 && pile < v.p;
       let r;
       if (drag) r = '&nbsp;';
       else if (msg) r = msg;
       else if (done) r = pile ? `남은 <b>${pile}개</b>는 ${v.p}명에게 똑같이 줄 수 없어요. 이것이 <b>나머지</b>!<br><span class="num">${v.N} ÷ ${v.p} = ${per} … ${pile}</span>`
         : `똑같이 나눴어요! 한 명에 <b>${per}개</b>.<br><span class="num">${v.N} ÷ ${v.p} = ${per}</span>`;
-      else if (!equal && pile) r = `남은 사탕 <b>${pile}개</b>. 계속 나눠 줘요.<small>적게 받은 친구에게 먼저 줘요.</small>`;
-      else if (!equal) r = '친구마다 받은 개수가 <b>달라요</b>.<small>많이 받은 친구 것을 적게 받은 친구에게 옮겨 봐요.</small>';
+      else if (!equal && need <= pile) r = `남은 사탕 <b>${pile}개</b>. 계속 나눠 줘요.<small>적게 받은 친구에게 먼저 줘요.</small>`;
+      else if (!equal) r = '친구마다 받은 개수가 <b>달라요</b>.' + (given % v.p ? '<small>남은 사탕으로는 똑같이 맞출 수 없어요. 많이 받은 친구 것을 <b>위로 다시</b> 올려 봐요.</small>'
+        : '<small>많이 받은 친구 것을 적게 받은 친구에게 옮겨 봐요.</small>');
       else if (per === 0) r = `사탕 <b>${v.N}개</b>를 친구 <b>${v.p}명</b>에게 똑같이 나눠 줘요.<small>한 명에 하나씩, 돌아가며 줘요.</small>`;
       else r = `지금까지 ${v.p}명 × ${per}개 = <b>${v.p * per}개</b> 나눠 줬어요. 남은 사탕 <b>${pile}개</b>.` +
         `<small>${pile >= v.p ? `친구가 ${v.p}명이니까 한 번 더 줄 수 있어요!` : ''}</small>`;
@@ -10468,7 +10480,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
 
   // 활동 3: 점 배열을 자르고 돌려서 곱셈식·나눗셈식 찾기
   function actArray(el, update) {
-    const v = { r: 3, c: 4 }, lim = { r: [2, 6], c: [2, 9] };
+    const v = { r: 3, c: 4 }, lim = { r: [2, 9], c: [2, 9] };
     let cut = null, found = new Set(), rotated = false, touched = false, busy = false;
     el.innerHTML = `<div class="ctrl">${stepper('r', '줄')}${stepper('c', '한 줄에')}</div>` +
       `<div class="ctrl"><button class="ghost small" id="cr">✂ 가로로 자르기</button><button class="ghost small" id="cc">✂ 세로로 자르기</button>` +
@@ -10536,10 +10548,13 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       for (let i = 0; i < pb; i++) L.push({ t: 'bar', src: -1, x: 22 + i * 22, y: 14, w: 12, h: 90 });
       for (let k = 0; k < po; k++) L.push({ t: 'one', src: -1, x: 236 + (k % oc) * 18, y: 16 + Math.floor(k / oc) * 18, w: 14, h: 14 });
       for (let j = 0; j < v.p; j++) {
-        const x0 = pcx(j) - rx() + 20, bsp = Math.min(16, (rx() - 10) / Math.max(1, B[j]));
+        const x0 = pcx(j) - rx() + Math.max(20, rx() * .25), bsp = Math.min(16, (rx() - 10) / Math.max(1, B[j]));
         for (let m = 0; m < B[j]; m++) L.push({ t: 'bar', src: j, x: x0 + m * bsp, y: PY - 46, w: 12, h: 90 });
-        const ux = x0 + Math.max(1, B[j]) * Math.min(16, bsp) + 8, ucols = v.p >= 5 ? 3 : 4;
-        for (let m = 0; m < U[j]; m++) L.push({ t: 'one', src: j, x: ux + (m % ucols) * 17, y: PY - 40 + Math.floor(m / ucols) * 17, w: 14, h: 14 });
+        const ux = x0 + (B[j] ? B[j] * Math.min(16, bsp) + 8 : U[j] > 12 ? 4 : 24), room = pcx(j) + rx() - 6 - ux;
+        // 낱개가 많으면 접시 안에 들어가게 줄을 늘리고 조금 작게 그린다
+        let ucols = v.p >= 5 ? 3 : 4, sp = 17;
+        while (Math.ceil(U[j] / ucols) * sp > 92) { ucols++; sp = Math.min(17, room / ucols); }
+        for (let m = 0; m < U[j]; m++) L.push({ t: 'one', src: j, x: ux + (m % ucols) * sp, y: PY - 40 + Math.floor(m / ucols) * sp, w: Math.min(14, sp - 2), h: Math.min(14, sp - 2) });
       }
       return L;
     }
@@ -10551,16 +10566,18 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         `<text x="${f1(pcx(j))}" y="${PY - RY - 10}" text-anchor="middle" font-size="16" font-weight="800" fill="#998">${PETS[j]} ${B[j] * 10 + U[j]}</text>`;
       items().forEach((it, n) => {
         if (drag && drag.n === n && drag.moved) return;
-        s += it.t === 'bar' ? barSVG(f1(it.x), it.y) : unitSVG(f1(it.x), it.y, '', 14);
+        s += it.t === 'bar' ? barSVG(f1(it.x), it.y) : unitSVG(f1(it.x), f1(it.y), '', f1(it.w));
       });
       base.innerHTML = s;
       const eq = B.every(x => x === B[0]) && U.every(x => x === U[0]), per = B[0] * 10 + U[0];
       const done = eq && pb === 0 && po < v.p && per > 0;
+      const mu = Math.max(...U), need = U.reduce((t, x) => t + mu - x, 0);      // 이번 바퀴를 채우는 데 드는 낱개
+      const mb = Math.max(...B), needB = B.reduce((t, x) => t + mb - x, 0);     // 이번 바퀴를 채우는 데 드는 막대
       let r;
       if (drag && drag.moved) r = '&nbsp;';
       else if (msg) r = msg;
       else if (done) r = `한 명에 막대 <b>${B[0]}개</b>, 낱개 <b>${U[0]}개</b> = <b>${per}</b>${po ? `, 남은 낱개 <b>${po}개</b>는 나머지` : ''}<br><span class="num">${N} ÷ ${v.p} = ${rs(per, po)}</span>`;
-      else if (!eq && (pb || po >= v.p)) r = `계속 나눠 줘요. 남은 막대 <b>${pb}개</b>, 낱개 <b>${po}개</b><small>적게 받은 친구에게 먼저 줘요.</small>`;
+      else if (!eq && needB <= pb && need <= po) r = `계속 나눠 줘요. 남은 막대 <b>${pb}개</b>, 낱개 <b>${po}개</b><small>적게 받은 친구에게 먼저 줘요.</small>`;
       else if (!eq) r = '친구마다 받은 것이 <b>달라요</b>. 똑같이 맞춰 봐요.';
       else if (pb >= v.p) r = `<b>십 막대부터</b> 나눠요. 막대를 친구 접시로 끌어요.<small>남은 막대 ${pb}개, 낱개 ${po}개</small>`;
       else if (pb > 0) r = `막대가 <b>${pb}개</b> 남았는데 친구는 <b>${v.p}명</b>. 똑같이 줄 수 없어요!<small>버리면 안 돼요. 남은 막대를 <b>톡 눌러서</b> 낱개 10개로 풀어요.</small>`;
@@ -10727,14 +10744,15 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         : `딱 맞아요. 그래서 ${N} ÷ ${d} = <b>${Q}</b>`);
   }
   // 몫과 나머지를 넣었을 때, 어떤 착각인지 짚어 주는 말
-  function divDiag(N, d, q, r) {
+  // u: 이야기에서 나누는 것 ('g' 몇 개씩 담기 · '곳' · 없으면 사람)
+  function divDiag(N, d, q, r, u) {
     const Q = Math.floor(N / d), R = N % d, T = Math.floor(N / 10), O = N % 10;
     const drop = Math.floor(T / d) * 10 + Math.floor(O / d);
-    if (q === R && r === Q && Q !== R) return `몫과 나머지를 <b>바꿔 썼어요</b>. 몫은 한 명이 받는 수(묶음 수)이고, 나머지는 마지막에 <b>남은</b> 수예요. "몫 … 나머지" 순서로 써요.`;
-    if (q * d + r === N && r >= d) return `나머지 ${J(r, '이', '가')} 나누는 수 ${r === d ? J(d, '과', '와') + ' 같아요' : d + '보다 커요'}. 그러면 ${d}명에게 <b>한 번 더</b> 나눠 줄 수 있어요! 나머지는 언제나 ${d}보다 작아야 해요.`;
+    if (q === R && r === Q && Q !== R) return `몫과 나머지를 <b>바꿔 썼어요</b>. 몫은 ${u === 'g' ? '담은 묶음의 수' : u ? `한 ${u}에 가는 수` : '한 명이 받는 수(묶음 수)'}이고, 나머지는 마지막에 <b>남은</b> 수예요. "몫 … 나머지" 순서로 써요.`;
+    if (q * d + r === N && r >= d) return `나머지 ${J(r, '이', '가')} 나누는 수 ${r === d ? J(d, '과', '와') + ' 같아요' : d + '보다 커요'}. 그러면 ${u === 'g' ? `${d}개를 <b>한 번 더</b> 담을 수 있어요` : `${d}${u || '명'}에${u ? '' : '게'} <b>한 번 더</b> 나눠 줄 수 있어요`}! 나머지는 언제나 ${d}보다 작아야 해요.`;
     if (N >= 20 && T >= d && T % d && q === drop && drop !== Q) return `남은 <b>십 막대를 버렸어요!</b> 십 막대 ${T}개를 나누면 ${T % d}개가 남아요. 그 막대를 낱개 ${T % d * 10}개로 풀어서 낱개 ${O}개와 함께 나눠야 해요.`;
     if (q === Q) return `몫 ${J(Q, '은', '는')} 맞았어요. 남은 수를 다시 구해 봐요: ${d} × ${Q} = ${d * Q}, ${N} − ${d * Q} = ?`;
-    if (q * d > N) return `${d} × ${q} = ${J(d * q, '은', '는')} ${N}보다 커요. 그만큼 나눠 줄 사탕이 없어요. 몫을 줄여 봐요.`;
+    if (q * d > N) return `${d} × ${q} = ${J(d * q, '은', '는')} ${N}보다 커요. 그만큼 나눌 수 없어요. 몫을 줄여 봐요.`;
     return `${d}단에서 ${J(N, '을', '를')} 넘지 않으면서 가장 가까운 수를 찾아요. 그 곱셈의 □가 몫이에요. 검산도 해 봐요: ${d} × 몫 + 나머지 = ${N}?`;
   }
   const remQ = (type, N, d, prompt, visual, extraSol = '') => {
@@ -10777,7 +10795,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         return { type, prompt: `사탕 <b>${N}개</b>를 친구 <b>${p}명</b>에게 똑같이 나눠 주면, 한 명에 몇 개일까요?`,
           solution: `한 명에 하나씩 돌아가며 주면, 한 바퀴에 ${p}개씩 줄어요. <b>${q}바퀴</b>면 다 나눠져요.<div class="vis">${shareMini(q, p, 0, Math.min(500, 110 * p))}</div>${N} ÷ ${p} = <b>${q}</b> (검산: ${p} × ${q} = ${N})`,
           custom(el, submit) {
-            const W = Math.min(600, 130 * p + 40), G = geo(N, p, W);
+            const W = Math.max(Math.min(600, 130 * p + 40), 32 * Math.min(N, 12) + 30), G = geo(N, p, W);      // 위에 놓인 사탕이 다 보이는 너비
             let cnt = Array(p).fill(0), pile = N, locked = false;
             el.innerHTML = `<div class="dv-board" id="sb" style="cursor:pointer"></div><div class="center"><button class="ghost small" id="sr">다시</button></div><p class="tip">접시를 누르면 사탕이 하나씩 담겨요. (안 해도 돼요)</p>`;
             const sb = $('#sb', el);
@@ -10847,9 +10865,10 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         let a, b;
         do { a = LR([2, 5], [2, 9], [6, 9]); b = LR([2, 5], [2, 9], [3, 9]); } while (a === b);
         const N = a * b;
-        return inQ(type, `<b>${a} × ${b} = ${N}</b> 이에요. 곱셈을 보고 나눗셈의 답을 써요.`, dots(Math.min(a, b), Math.max(a, b), { sp: 26 }),
+        return inQ(type, `<b>${a} × ${b} = ${N}</b>${P(N, '이에요', '예요')}. 곱셈을 보고 나눗셈의 답을 써요.`, dots(Math.min(a, b), Math.max(a, b), { sp: 26 }),
           `${N} ÷ ${a} = ${fld('x')} &nbsp; ${N} ÷ ${b} = ${fld('y')}`,
           v => [v.x === b && v.y === a, v.x === a && v.y === b ? `나누는 수를 그대로 썼어요. ${N} ÷ ${J(a, '은', '는')} "${a} × □ = ${N}"의 □예요. 곱셈식에서 <b>${a}의 짝</b>을 찾아요.`
+            : v.x === b ? `${N} ÷ ${J(a, '은', '는')} 맞았어요! 이제 곱셈식에서 <b>${b}의 짝</b>을 찾아 ${N} ÷ ${b}의 답을 써요.`
             : `곱셈 ${a} × ${b} = ${N}에서 세 수 ${a}, ${b}, ${J(N, '은', '는')} 한 가족이에요. ${N} ÷ ${a}의 답은 ${a}의 짝이에요.`],
           `${a} × ${b} = ${N}이니까<br>${N} ÷ ${a} = <b>${b}</b>, &nbsp; ${N} ÷ ${b} = <b>${a}</b>`);
       }
@@ -10867,11 +10886,11 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           solution: `나머지는 나누는 수 ${d}보다 작아야 해요. ${d}보다 작은 수 중 가장 큰 수는 <b>${d - 1}</b>!<br>예: ${d * 2 + d - 1} ÷ ${d} = 2 … ${d - 1}` };
       }
       case 'wrongrem': {
-        const d = LR([3, 4], [3, 7], [5, 9]), Q = LR([3, 5], [3, 8], [5, 9]), r = R.int(0, d - 1), N = d * Q + r;
-        return { type, prompt: `친구가 <b>${N} ÷ ${d} = ${Q - 1} … ${r + d}</b> 라고 했어요. 무엇이 잘못일까요?`,
+        const d = LR([3, 4], [3, 7], [5, 9]), Q = LR([3, 5], [3, 8], [5, 9]), r = R.int(1, d - 1), N = d * Q + r;      // r 이 0 이면 적은 나머지가 d 와 같아서 '보다 커요'가 틀린다
+        return { type, prompt: `친구가 <b>${N} ÷ ${d} = ${Q - 1} … ${r + d}</b>${P(r + d, '이라고', '라고')} 했어요. 무엇이 잘못일까요?`,
           choices: [{ html: `나머지 ${J(r + d, '이', '가')} ${d}보다 커서, 한 번 더 나눌 수 있어요`, ok: 1 },
             { html: '나머지가 있으면 안 돼요', msg: '나머지는 있어도 괜찮아요. 다만 남은 수가 나누는 수보다 크면 <b>더 나눌 수 있는지</b> 봐요.' },
-            { html: '몫이 너무 커요', msg: `몫이 크다면 ${d} × ${J(Q - 1, '이', '가')} ${N}보다 커야 해요. ${d} × ${Q - 1} = ${d * (Q - 1)}이에요. 남은 수를 봐요.` }],
+            { html: '몫이 너무 커요', msg: `몫이 크다면 ${d} × ${J(Q - 1, '이', '가')} ${N}보다 커야 해요. ${d} × ${Q - 1} = ${d * (Q - 1)}${P(d * (Q - 1), '이에요', '예요')}. 남은 수를 봐요.` }],
           solution: `남은 ${r + d}개를 ${d}명에게 한 번 더 주면 한 명에 1개씩 더! 몫은 ${Q - 1} + 1 = ${Q}, 남는 건 ${r + d} − ${d} = ${r}.<br>그래서 ${N} ÷ ${d} = <b>${rs(Q, r)}</b>` };
       }
       case 'verify': {
@@ -10926,13 +10945,13 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       case 'word': {
         const d = LR([3, 5], [3, 9], [6, 9]), q = LR([2, 5], [2, 9], [5, 9]), r = R.int(1, d - 1), N = d * q + r;
         const s = R.pick([
-          [`구슬 <b>${N}개</b>를 한 상자에 <b>${d}개씩</b> 담아요. 몇 상자가 되고, 몇 개가 남을까요?`, '상자', '남는 구슬'],
+          [`구슬 <b>${N}개</b>를 한 상자에 <b>${d}개씩</b> 담아요. 몇 상자가 되고, 몇 개가 남을까요?`, '상자', '남는 구슬', 'g'],
           [`색종이 <b>${N}장</b>을 <b>${d}명</b>에게 똑같이 나눠 줘요. 한 명에 몇 장이고, 몇 장이 남을까요?`, '한 명에 (장)', '남는 색종이'],
-          [`사과 <b>${N}개</b>를 한 바구니에 <b>${d}개씩</b> 담아요. 몇 바구니가 되고, 몇 개가 남을까요?`, '바구니', '남는 사과'],
-          [`🐿️ 다람쥐가 도토리 <b>${N}개</b>를 굴 <b>${d}곳</b>에 똑같이 숨겨요. 한 곳에 몇 개씩이고, 몇 개가 남을까요?`, '한 곳에 (개)', '남는 도토리']]);
+          [`사과 <b>${N}개</b>를 한 바구니에 <b>${d}개씩</b> 담아요. 몇 바구니가 되고, 몇 개가 남을까요?`, '바구니', '남는 사과', 'g'],
+          [`🐿️ 다람쥐가 도토리 <b>${N}개</b>를 굴 <b>${d}곳</b>에 똑같이 숨겨요. 한 곳에 몇 개씩이고, 몇 개가 남을까요?`, '한 곳에 (개)', '남는 도토리', '곳']]);
         const Q = q, Rr = r;
         return inQ(type, s[0], '', `${s[1]} ${fld('q')} &nbsp; ${s[2]} ${fld('r')}`,
-          v => [v.q === Q && v.r === Rr, divDiag(N, d, v.q, v.r)], `식: <b>${N} ÷ ${d}</b><br>` + tableSol(N, d));
+          v => [v.q === Q && v.r === Rr, divDiag(N, d, v.q, v.r, s[3])], `식: <b>${N} ÷ ${d}</b><br>` + tableSol(N, d));
       }
     }
   }
@@ -11174,16 +11193,20 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     return h + '</table>';
   }
   // 자리마다 무엇을 했는지 (줄 i = 자리 i, 마지막 줄 = 답)
-  function stepsTxt(N, d) {
+  // u: 이야기에서 나누는 것 ('g' 몇 개씩 담기 · '모둠' · '곳' · 없으면 사람)
+  const TO = (d, u) => u ? `${d}${u}에` : `${d}명에게`;
+  function stepsTxt(N, d, u) {
     const D = String(N).split('').map(Number), n = D.length, k0 = 3 - n, out = [], Q = Math.floor(N / d), Rm = N % d;
     let carry = 0, started = false;
     for (let i = 0; i < n; i++) {
       const k = k0 + i, x = carry + D[i], q = Math.floor(x / d), r = x % d;
       let t = CIRC[i] + ' ';
       if (carry) t += `남은 ${NM[k - 1]}${NE[k - 1]} 풀면 ${NM[k]} ${carry}개. 원래 ${D[i]}개와 합쳐 <b>${x}개</b>. `;
-      if (q) t += `${NM[k]} ${x}개를 ${d}명에게 → 한 명에 <b>${q}개</b>${r ? `, <b>${r}개</b> 남아요.` : ', 남는 것이 없어요.'}`;
+      if (u === 'g' && x) t += q ? `${NM[k]} ${x}개를 ${J(d, '으로', '로')} 나누면 → <b>${q}개</b>씩${r ? `, <b>${r}개</b> 남아요.` : ', 남는 것이 없어요.'}`
+        : `${NM[k]} ${x}개는 ${d}개보다 적어요 → ${started ? `몫의 ${PL[k]}의 자리에 <b>0</b>.` : `몫의 ${PL[k]}의 자리는 <b>비워요</b>.`}`;
+      else if (q) t += `${NM[k]} ${x}개를 ${TO(d, u)} → 한 ${u || '명'}에 <b>${q}개</b>${r ? `, <b>${r}개</b> 남아요.` : ', 남는 것이 없어요.'}`;
       else if (!x) t += `${NM[k]}${NI[k]} 없어요 → 몫의 ${PL[k]}의 자리에 <b>0</b>.`;
-      else t += `${NM[k]} ${x}개로는 ${d}명에게 하나씩 못 줘요 → ${started ? `몫의 ${PL[k]}의 자리에 <b>0</b>.` : `몫의 ${PL[k]}의 자리는 <b>비워요</b>.`}`;
+      else t += `${NM[k]} ${x}개로는 ${TO(d, u)} 하나씩 못 줘요 → ${started ? `몫의 ${PL[k]}의 자리에 <b>0</b>.` : `몫의 ${PL[k]}의 자리는 <b>비워요</b>.`}`;
       if (q) started = true;
       out.push(t);
       carry = r * 10;
@@ -11191,9 +11214,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     out.push(`그래서 ${N} ÷ ${d} = <b>${rs(Q, Rm)}</b>`);
     return out;
   }
-  const solHTML = (N, d) => {
+  const solHTML = (N, d, u) => {
     const Q = Math.floor(N / d), Rm = N % d;
-    return stepsTxt(N, d).join('<br>') + `<div class="vis">${ldHTML(N, d)}</div>검산: ${d} × ${Q}${Rm ? ` + ${Rm}` : ''} = ${N} ⭕`;
+    return stepsTxt(N, d, u).join('<br>') + `<div class="vis">${ldHTML(N, d)}</div>검산: ${d} × ${Q}${Rm ? ` + ${Rm}` : ''} = ${N} ⭕`;
   };
   function parts(N, d) {
     const H = Math.floor(N / 100), T = Math.floor(N / 10) % 10, O = N % 10, q1 = Math.floor(H / d), r1 = H % d, x2 = r1 * 10 + T, q2 = Math.floor(x2 / d), r2 = x2 % d,
@@ -11402,6 +11425,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       const vals = st.tr.map(trayVal), per = vals[0], eq = vals.every(x => x === per), p = v.p;
       const done = eq && per > 0 && st.pile[0] === 0 && st.pile[1] === 0 && st.pile[2] < p;
       const kk = [0, 1, 2].find(k => st.pile[k] > 0);
+      // 남은 조각으로 이번 바퀴를 채울 수 있으면 잘 나누는 중이다
+      const top = k => Math.max(...st.tr.map(t => t[k])), need = k => st.tr.reduce((t, x) => t + top(k) - x[k], 0);
+      const going = kk !== undefined && need(kk) <= st.pile[kk] && [0, 1, 2].every(k => k === kk || need(k) === 0);
       let r;
       if (drag && drag.moved) r = '&nbsp;';
       else if (msg) r = msg;
@@ -11412,7 +11438,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
             : hund && per < 100 ? '<small>판을 받은 친구가 없어서 몫은 두 자리 수예요.</small>'
               : s.length >= 2 && s.endsWith('0') ? '<small>낱개를 받은 친구가 없어서 몫의 일의 자리는 0이에요.</small>' : '');
       } else if (kk === undefined) r = '친구마다 받은 것이 <b>달라요</b>. 똑같이 맞춰 봐요.';
-      else if (!eq && st.pile[kk] >= p) r = `계속 나눠 줘요. 적게 받은 친구에게 먼저 줘요.${left()}`;
+      else if (!eq && going) r = `계속 나눠 줘요. 적게 받은 친구에게 먼저 줘요.${left()}`;
       else if (!eq) r = `친구마다 받은 것이 <b>달라요</b>. 많이 받은 친구 것을 옮겨 똑같이 맞춰요.${left()}`;
       else if (st.pile[kk] >= p) r = `<b>${NM[kk]}부터</b> 나눠요. ${NM[kk]}${NE[kk]} 친구 접시로 끌어요.${left()}`;
       else if (kk < 2) r = `${NM[kk]}${NI[kk]} <b>${st.pile[kk]}개</b> 남았는데 친구는 <b>${p}명</b>. 똑같이 줄 수 없어요!<small>버리면 안 돼요. 남은 ${NM[kk]}${NE[kk]} <b>톡 눌러서</b> 10개로 풀어요.</small>`;
@@ -11626,12 +11652,12 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     return v === Q ? `${e}${P(r || q, '은', '는')} ${N}보다 한참 작아요.` : `${e} = ${v}. ${J(N, '과', '와')} 너무 달라요.`;
   };
   // 몫과 나머지를 넣었을 때, 어떤 착각인지 짚어 주는 말 → [설명, 착각 키]
-  function diag(N, d, q, r) {
+  function diag(N, d, q, r, u) {
     const Q = Math.floor(N / d), Rm = N % d, H = Math.floor(N / 100), dz = dropZ(Q), nv = naiveQ(N, d);
     if (q === Rm && r === Q && Q !== Rm) return [`몫과 나머지를 <b>바꿔 썼어요</b>. 몫은 나눗셈의 답, 나머지는 끝까지 나누고 <b>남은</b> 수예요.`, 'swap'];
-    if (q * d + r === N && r >= d) return [`나머지 ${J(r, '이', '가')} 나누는 수 ${d}보다 ${r === d ? '작지 않아요' : '커요'}. 그러면 ${d}명에게 <b>한 번 더</b> 나눠 줄 수 있어요!`, 'bigrem'];
-    if (dz !== Q && q === dz) return [`검산해 봐요: ${cmpTxt(N, d, q, 0, Q)} <b>아무도 못 받은 자리</b>가 있었나요? 그 자리도 그냥 넘어가면 안 돼요.`, 'dropzero'];
-    if (N >= 100 && H < d && q === Q * 10) return [`몫이 너무 커요. 백 판 ${H}개를 ${d}명에게 하나씩 줄 수 있나요? 몫의 첫 숫자를 어느 자리 위에 쓰는지 다시 봐요.`, 'place'];
+    if (q * d + r === N && r >= d) return [`나머지 ${J(r, '이', '가')} 나누는 수 ${d}보다 ${r === d ? '작지 않아요' : '커요'}. 그러면 ${u === 'g' ? `${d}개를 <b>한 번 더</b> 담을 수 있어요` : `${TO(d, u)} <b>한 번 더</b> 나눠 줄 수 있어요`}!`, 'bigrem'];
+    if (dz !== Q && q === dz) return [`검산해 봐요: ${cmpTxt(N, d, q, 0, Q)} <b>${u ? '하나도 못 나눈 자리' : '아무도 못 받은 자리'}</b>가 있었나요? 그 자리도 그냥 넘어가면 안 돼요.`, 'dropzero'];
+    if (N >= 100 && H < d && q === Q * 10) return [`몫이 너무 커요. 백 판 ${H}개를 ${u === 'g' ? `${J(d, '으로', '로')} 나눌` : `${TO(d, u)} 하나씩 줄`} 수 있나요? 몫의 첫 숫자를 어느 자리 위에 쓰는지 다시 봐요.`, 'place'];
     if (nv !== Q && q === nv) return [`남은 ${N >= 100 ? '판이나 막대' : '막대'}를 <b>버렸어요!</b> 다 못 나눠 준 것은 풀어서 아랫자리와 합친 뒤 다시 나눠요.`, 'drop'];
     if (q === Q) return [`몫 ${J(Q, '은', '는')} 맞았어요. 남은 수를 다시 구해 봐요: ${d} × ${Q} = ${d * Q}, ${N} − ${d * Q} = ?`, 'rem'];
     if (q * d > N) return [`${d} × ${q} = ${J(d * q, '은', '는')} ${N}보다 커요. 그만큼 나눠 줄 수 없어요. 몫을 줄여 봐요.`, 'big'];
@@ -11683,10 +11709,10 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     return o.zero === 'mid' ? [618, 6] : o.zero === 'end' ? [452, 3] : [537, 4];
   }
   const STORIES = [
-    (N, d) => [`구슬 <b>${N}개</b>를 한 상자에 <b>${d}개씩</b> 담아요. 몇 상자가 되고, 몇 개가 남을까요?`, '상자', '남는 구슬'],
-    (N, d) => [`색종이 <b>${N}장</b>을 <b>${d}모둠</b>에 똑같이 나눠 줘요. 한 모둠에 몇 장이고, 몇 장이 남을까요?`, '한 모둠에 (장)', '남는 색종이'],
-    (N, d) => [`🐿️ 다람쥐가 도토리 <b>${N}개</b>를 굴 <b>${d}곳</b>에 똑같이 숨겨요. 한 곳에 몇 개씩이고, 몇 개가 남을까요?`, '한 곳에 (개)', '남는 도토리'],
-    (N, d) => [`🍓 딸기 <b>${N}개</b>를 한 바구니에 <b>${d}개씩</b> 담아요. 몇 바구니가 되고, 몇 개가 남을까요?`, '바구니', '남는 딸기']
+    (N, d) => [`구슬 <b>${N}개</b>를 한 상자에 <b>${d}개씩</b> 담아요. 몇 상자가 되고, 몇 개가 남을까요?`, '상자', '남는 구슬', 'g'],
+    (N, d) => [`색종이 <b>${N}장</b>을 <b>${d}모둠</b>에 똑같이 나눠 줘요. 한 모둠에 몇 장이고, 몇 장이 남을까요?`, '한 모둠에 (장)', '남는 색종이', '모둠'],
+    (N, d) => [`🐿️ 다람쥐가 도토리 <b>${N}개</b>를 굴 <b>${d}곳</b>에 똑같이 숨겨요. 한 곳에 몇 개씩이고, 몇 개가 남을까요?`, '한 곳에 (개)', '남는 도토리', '곳'],
+    (N, d) => [`🍓 딸기 <b>${N}개</b>를 한 바구니에 <b>${d}개씩</b> 담아요. 몇 바구니가 되고, 몇 개가 남을까요?`, '바구니', '남는 딸기', 'g']
   ];
 
   function make(type, level) {
@@ -11811,10 +11837,10 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const Q = Math.floor(N / d), Rm = N % d;
         const [q, r] = kind === 'ok' ? [Q, Rm] : kind === 'drop' ? [dropZ(Q), Rm] : kind === 'off' ? [Q, Rm + 1 < d ? Rm + 1 : Rm - 1] : [Q - 1, Rm + d];
         const good = kind === 'ok', m = d * q, sum = m + r;
-        return { type, prompt: `친구가 <b>${N} ÷ ${d} = ${rs(q, r)}</b> 라고 했어요. 검산해서 맞는지 알아봐요.`,
+        return { type, prompt: `친구가 <b>${N} ÷ ${d} = ${rs(q, r)}</b>${P(r || q, '이라고', '라고')} 했어요. 검산해서 맞는지 알아봐요.`,
           solution: `① ${d} × ${q} = ${m}<br>② ${m} + ${r} = <b>${sum}</b><br>` +
             (good ? `처음 수 ${J(N, '과', '와')} 같고, 나머지 ${r}도 ${d}보다 작아요 → <b>⭕ 맞아요</b>`
-              : kind === 'big' ? `처음 수와 같지만 나머지 ${J(r, '이', '가')} ${d}보다 커요 → <b>❌ 틀렸어요</b> (바른 답: ${rs(Q, Rm)})`
+              : kind === 'big' ? `처음 수와 같지만 나머지 ${J(r, '이', '가')} ${r === d ? `나누는 수 ${J(d, '과', '와')} 같아요. ${d}보다 작아야 해요` : `${d}보다 커요`} → <b>❌ 틀렸어요</b> (바른 답: ${rs(Q, Rm)})`
                 : `처음 수 ${J(N, '과', '와')} 달라요 → <b>❌ 틀렸어요</b> (바른 답: ${rs(Q, Rm)})`),
           custom(el, submit) {
             let vd = null;
@@ -11864,11 +11890,11 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
             } };
         }
         const s = R.pick(STORIES)(N, d);
-        return { type, prompt: s[0] + (LV === 1 ? ' <small>(남는 것이 없으면 0을 써요)</small>' : ''), solution: `식: <b>${N} ÷ ${d}</b><br>` + solHTML(N, d),
+        return { type, prompt: s[0] + (LV === 1 ? ' <small>(남는 것이 없으면 0을 써요)</small>' : ''), solution: `식: <b>${N} ÷ ${d}</b><br>` + solHTML(N, d, s[3]),
           custom(el, submit) {
             return { lock: answerBox(el, `<div class="d2-row">${s[1]} ${fld('q')} &nbsp; ${s[2]} ${fld('r', 1)}</div>`, v => {
               if (v.q === Q && v.r === Rm) return [true];
-              const [m, k] = diag(N, d, v.q, v.r);
+              const [m, k] = diag(N, d, v.q, v.r, s[3]);
               return [false, `식은 <b>${N} ÷ ${d}</b>${P(d, '이에요', '예요')}. ` + m, k];
             }, submit) };
           } };
@@ -12170,7 +12196,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     Object.assign(film(k => {
       const V = [40, 150], L = 70 + 190 * seg(k, .1, .6) - 190 * seg(k, .7, .95) * .6;
       let s = wedge(V, 0, 35, 52, { fo: .35 }) + ln(V, polar(V, 0, L), { w: 5 }) + ln(V, polar(V, 35, L), { w: 5 }) + dot(V);
-      s += T(250, 190, '변의 길이: ' + (L > 200 ? '길어요' : L > 120 ? '늘어나요' : '짧아요'), { size: 20, fill: BLUE });
+      s += T(250, 190, '변의 길이: ' + (k <= .1 ? '짧아요' : k < .6 ? '늘어나요' : k <= .7 ? '길어요' : k < .95 ? '줄어들어요' : '다시 짧아졌어요'), { size: 20, fill: BLUE });
       s += T(250, 224, '벌어진 정도: 그대로!', { size: 22, fill: ACC });
       return SVG(500, 240, s);
     }, 4200), {
@@ -12512,7 +12538,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         });
         show(lb.state());
         const Z = [1, .5, .25];
-        $('#zo', el).onclick = () => { const i = Z.indexOf(lb.z); if (i < Z.length - 1) lb.setZoom(Z[i + 1]); };
+        $('#zo', el).onclick = () => { const i = Z.indexOf(lb.z); if (i >= 0 && i < Z.length - 1) lb.setZoom(Z[i + 1]); };
         $('#zi', el).onclick = () => { const i = Z.indexOf(lb.z); if (i > 0) lb.setZoom(Z[i - 1]); };
       },
       missions: [
@@ -12567,7 +12593,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           box.innerHTML = `<div id="fv" style="display:flex;justify-content:center"></div><div class="ctrl"><button class="big" id="f1">① 반으로 접기</button>` +
             `<button class="big" id="f2" disabled>② 또 반으로 접기</button><button class="ghost small" id="f0">펼치기</button></div><p class="tip" id="ft">종이를 반듯하게 반으로 접어 봐요.</p>`;
           const fv = $('#fv', box), draw = hl => { fv.innerHTML = foldSvg(s1, s2, hl); };
-          const busy = b => { $('#f1', box).disabled = b || s1 < 0; $('#f2', box).disabled = b || s1 > 0 || s2 < 0; };
+          const busy = b => { $('#f1', box).disabled = b || s1 < 0; $('#f2', box).disabled = b || s1 > 0 || s2 < 0; $('#f0', box).disabled = b; };
           draw(false); busy(false);
           $('#f1', box).onclick = () => { busy(true); tween(fv, 1100, k => { s1 = 1 - 2 * ease(k); draw(false); }).then(() => { busy(false); $('#ft', box).textContent = '접힌 선끼리 딱 맞추어 한 번 더 접어요.'; }); };
           $('#f2', box).onclick = () => {
@@ -12655,7 +12681,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const lamps = el.querySelectorAll('#lp span'), ro = $('#ro', el), flags = {};
         const show = a => {
           [a.rt, a.rect, a.sq].forEach((on, i) => lamps[i].classList.toggle('on', on));
-          ro.innerHTML = !a.valid ? '모양이 꼬였어요. 꼭짓점을 옮겨 봐요.' : `직각이 <b>${a.nRight}개</b>예요.` + (a.sq ? ' 정사각형은 직사각형이기도 해요!' : '');
+          ro.innerHTML = !a.valid ? '모양이 꼬이거나 움푹 들어갔어요. 꼭짓점을 옮겨 봐요.' : `직각이 <b>${a.nRight}개</b>예요.` + (a.sq ? ' 정사각형은 직사각형이기도 해요!' : '');
         };
         const T3 = [[1, 5], [5, 1], [8, 6]], T4 = [[1, 1], [6, 2], [8, 5], [2, 6]];
         const b = polyBoard($('#pb', el), {
@@ -12756,8 +12782,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
     LV = level === 1 || level === 3 ? level : 2;
     switch (type) {
       case 'line': {
-        const [a, b] = R.pick(NAMESETS), kind = R.pick(LV === 1 ? ['seg', 'ray', 'line'] : LV === 3 ? ['seg', 'ray', 'ray', 'ray', 'line'] : ['seg', 'seg', 'ray', 'ray', 'line']), th = rad(LV === 1 ? 0 : R.int(-20, 20));
-        const long = kind === 'seg' && Math.random() < (LV === 3 ? .9 : .7), half = long ? R.int(190, 210) : kind === 'line' ? R.int(50, 70) : R.int(70, 110);
+        const [a, b] = R.pick(NAMESETS), kind = R.pick(LV === 1 ? ['seg', 'ray', 'line'] : LV === 3 ? ['seg', 'ray', 'ray', 'ray', 'line'] : ['seg', 'seg', 'ray', 'ray', 'line']);
+        const long = kind === 'seg' && Math.random() < (LV === 3 ? .9 : .7), tm = long ? 12 : 20, th = rad(LV === 1 ? 0 : R.int(-tm, tm)),   // 긴 선분은 덜 기울여 점 이름이 틀 안에 있게
+           half = long ? R.int(190, 210) : kind === 'line' ? R.int(50, 70) : R.int(70, 110);
         const c = [240 + R.int(-20, 20), 90], P = [c[0] - half * Math.cos(th), c[1] + half * Math.sin(th)], Q = [c[0] + half * Math.cos(th), c[1] - half * Math.sin(th)];
         const startP = LV === 1 ? true : Math.random() < .5, ext = kind === 'seg' ? [0, 0] : kind === 'line' ? [1, 1] : startP ? [0, 1] : [1, 0];
         const ans = kind === 'seg' ? `선분 ${a}${b}` : kind === 'line' ? `직선 ${a}${b}` : startP ? `반직선 ${a}${b}` : `반직선 ${b}${a}`;
@@ -12924,10 +12951,10 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
         const a1 = R.pick([30, 35, 40, 45]), diff = LV === 1 ? R.pick([45, 50]) : LV === 3 ? R.pick([12, 15]) : R.pick([25, 30, 35]);
         const small = a1, big = kind === 'same' ? a1 : a1 + diff;
         const longLeft = Math.random() < .5, th1 = R.int(0, 15), th2 = R.int(0, 15);
-        const L = { a: kind === 'shortBig' ? small : big, len: 170, th: th1 }, S = { a: kind === 'shortBig' ? big : small, len: 60, th: th2 };
+        const L = { a: kind === 'shortBig' ? small : big, len: 130, th: th1 }, S = { a: kind === 'shortBig' ? big : small, len: 60, th: th2 };
         const left = longLeft ? L : S, right = longLeft ? S : L;
-        const fig = SVG(480, 200, angPic([30, 170], left.th, left.a, left.len, left.len) + T(20, 30, '㉠', { size: 26, anchor: 'start' }) +
-          angPic([290, 170], right.th, right.a, right.len, right.len) + T(270, 30, '㉡', { size: 26, anchor: 'start' }) + ln([255, 20], [255, 190], { col: '#e5ddd0', w: 2 }));
+        const fig = SVG(480, 214, angPic([70, 164], left.th, left.a, left.len, left.len) + T(127, 194, '㉠', { size: 26 }) +
+          angPic([320, 164], right.th, right.a, right.len, right.len) + T(367, 194, '㉡', { size: 26 }) + ln([247, 20], [247, 200], { col: '#e5ddd0', w: 2 }));
         const same = kind === 'same', leftBig = !same && left.a > right.a;
         // 고른 각의 변이 길면 '길면 크다', 짧으면 '짧으면 크다' 착각
         const whyOf = side => same ? (side.len > 100 ? 'len' : 'short') : side.len > 100 ? 'len' : 'short';
@@ -13414,8 +13441,9 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       const k = 24, C = [170, 160], A = [C[0] - r * k, C[1]], B = [C[0] + r * k, C[1]];
       $('#rv', el).textContent = r + ' cm';
       $('#dz', el).innerHTML = SVG(340, 320, circ(C, r * k, { w: 4 }) + ln(A, C, { col: ACC, w: 7 }) + ln(C, B, { col: BLUE, w: 7 }) +
-        T((A[0] + C[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: ACC }) + T((C[0] + B[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: BLUE }) +
-        T(C[0], C[1] + 34, `지름 ${2 * r} cm`, { size: 20, fill: INK }) + center(C, '', { r: 7 }), ` style="${BOXCSS}"`);
+        (r === 1 ? T(C[0] - 6, C[1] - 42, r + ' cm', { size: 18, fill: ACC, anchor: 'end' }) + T(C[0] + 6, C[1] - 42, r + ' cm', { size: 18, fill: BLUE, anchor: 'start' })   // 좁아서 원 위에 쓴다
+          : T((A[0] + C[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: ACC }) + T((C[0] + B[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: BLUE })) +
+        T(C[0], C[1] + (r === 1 ? 44 : 34), `지름 ${2 * r} cm`, { size: 20, fill: INK }) + center(C, '', { r: 7 }), ` style="${BOXCSS}"`);
       $('#ro', el).innerHTML = `반지름 <b>${r} cm</b> 두 개를 이으면 → 지름 <b class="num">${r} + ${r} = ${2 * r} cm</b>` + (ch >= 3 ? '<br>🎉 몇 번을 바꿔도 지름은 늘 반지름의 <b>2배</b>!' : '');
       update({ r, d: 2 * r, ch });
     };
@@ -13495,7 +13523,14 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
           const p = svgPt(svg, e), d = dist(p, C);
           if (d < 8) return;
           if (Math.abs(d - R) <= 16) {
-            temp = null; radii.push(angOf(C, p)); flags.n = radii.length;
+            const a0 = angOf(C, p), P0 = polar(C, a0, R), k0 = radii.findIndex(a => dist(polar(C, a, R), P0) < 10);
+            temp = null;
+            if (k0 >= 0) {      // 같은 곳을 또 누르면 새로 세지 않고, 그 반지름을 보여 준다
+              radii.push(radii.splice(k0, 1)[0]);
+              ro.innerHTML = `이 반지름은 <b>벌써 그었어요</b>. 원 위의 다른 곳을 눌러 봐요.<br><small>지금까지 반지름 ${radii.length}개</small>`;
+              draw(); return;
+            }
+            radii.push(a0); flags.n = radii.length;
             ro.innerHTML = `<span class="num" style="font-size:34px">반지름 ${radii.length}개</span> · 모두 <b>4 cm</b>예요` + (radii.length >= 12 ? '<br><small>더 그을 수 있을까요? 원 위의 점마다 하나씩, 끝이 없어요!</small>' : '');
           } else {
             const inside = d < R;
@@ -13857,12 +13892,12 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       }
       case 'draw': {
         const t = { c: [R_int(7, 13), R_int(5, 7)], r: R_int(2, 4) }, byD = LV === 1 ? false : LV === 3 ? true : Math.random() < .5;
-        const N0 = [R_pick([2, 3]), R_pick([2, 3, 10])], r0 = R_pick([1, 5]);
+        const N0 = [R_pick([2, 3]), R_pick([2, 3, 10])], r0 = N0[1] === 2 ? 1 : R_pick([1, 5]);   // 연필은 침의 오른쪽 위에서 시작한다. 판 위로 나가지 않게
         return {
           type,
           prompt: `점 ㅇ을 중심으로 ${byD ? `<b>지름이 ${t.r * 2} cm</b>` : `<b>반지름이 ${t.r} cm</b>`}인 원을 컴퍼스로 그려 보세요.`,
           solution: `침을 <b>점 ㅇ</b>에 꽂고, 컴퍼스를 <b>${t.r} cm</b> 벌려요${byD ? ` (지름 ${t.r * 2} cm의 반)` : ''}. 그리고 빙 돌려요.` +
-            `<div class="vis">${SVG(300, 240, (() => { let s = ''; for (let i = 1; i < 10; i++) s += ln([i * CM, 0], [i * CM, 240], { col: '#efe6d6', w: 1 }); for (let j = 1; j < 8; j++) s += ln([0, j * CM], [300, j * CM], { col: '#efe6d6', w: 1 }); const c = [150, 120]; return s + circ(c, t.r * CM, { col: ACC, w: 4 }) + ln(c, [c[0] + t.r * CM, c[1]], { col: BLUE, w: 4 }) + T(c[0] + t.r * CM / 2, c[1] - 14, t.r + ' cm', { size: 15, fill: BLUE }) + center(c, 'ㅇ', { dy: 20 }); })())}</div>`,
+            `<div class="vis">${SVG(300, 300, (() => { let s = ''; for (let i = 1; i < 10; i++) s += ln([i * CM, 0], [i * CM, 300], { col: '#efe6d6', w: 1 }); for (let j = 1; j < 10; j++) s += ln([0, j * CM], [300, j * CM], { col: '#efe6d6', w: 1 }); const c = [150, 150]; return s + circ(c, t.r * CM, { col: ACC, w: 4 }) + ln(c, [c[0] + t.r * CM, c[1]], { col: BLUE, w: 4 }) + T(c[0] + t.r * CM / 2, c[1] - 14, t.r + ' cm', { size: 15, fill: BLUE }) + center(c, 'ㅇ', { dy: 20 }); })())}</div>`,
           custom(el, submit) {
             el.innerHTML = CSS + `<div id="bd"></div><div class="ctrl"><span id="op" style="font-size:20px;font-weight:800"></span><button class="big" id="sp">빙 돌려 그리기 ✏️</button></div>` +
               `<div class="redtip" id="rt"></div><div class="center"><button class="big" id="ok">확인</button></div><p class="tip">모눈 한 칸은 1 cm예요. 회색 침과 주황 연필을 끌어 옮겨요.</p>`;
@@ -14449,7 +14484,7 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
       `<div class="drag"><svg id="bs" width="${VW}" height="130" viewBox="0 0 ${VW} 130"></svg></div><div class="readout" id="rd" style="font-size:20px"></div>` +
       `<div class="center"><button class="big" id="ms">📏 자로 재어 보기</button></div><p class="tip">물건을 따라 왼쪽에서 오른쪽으로 끌면 ✋이나 👣이 하나씩 놓여요. 물건 끝까지 놓아 봐요.</p>`;
     const svg = $('#bs', el);
-    const sc = () => 560 / (OBJ[obj].len * 1.15);   // 1cm 가 몇 px
+    const sc = () => { const L = OBJ[obj].len, u = TOOLS[tool].u; return Math.min(560 / (L * 1.15), 580 / (Math.ceil(L / u) * u)); };   // 1cm 가 몇 px (끝까지 놓은 몸 자가 틀 안에 들게)
     function draw() {
       const O = OBJ[obj], T = TOOLS[tool], k = sc(), w = T.u * k;
       let s = `<text x="${X0}" y="22" font-size="17" font-weight="800">${O.e} ${O.n}</text><rect x="${X0}" y="34" width="${O.len * k}" height="46" rx="8" fill="#c9a26b"/>` +
@@ -14469,7 +14504,7 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
       if (Math.abs(OBJ[obj].len - n * TOOLS[tool].u) <= TOOLS[tool].u / 2) fit[obj + ':' + tool] = n;
       update({ fit, measured, n });
     }
-    const at = e => clamp(Math.round((svgXY(svg, e, VW)[0] - X0) / (TOOLS[tool].u * sc())), 0, Math.ceil(OBJ[obj].len / TOOLS[tool].u) + 2);
+    const at = e => clamp(Math.round((svgXY(svg, e, VW)[0] - X0) / (TOOLS[tool].u * sc())), 0, Math.floor(580 / (TOOLS[tool].u * sc()) + 1e-6));
     svg.onpointerdown = e => { drag = true; try { svg.setPointerCapture(e.pointerId); } catch (x) {} const v = at(e); if (v !== n) { n = v; draw(); changed(); } };
     svg.onpointermove = e => { if (!drag) return; const v = at(e); if (v !== n) { n = v; draw(); changed(); } };
     svg.onpointerup = svg.onpointercancel = () => { drag = false; };
@@ -14520,8 +14555,9 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
       draw();
     };
     $('#bd', el).onclick = e => {
-      const U = JU[JT[ti % JT.length].u];
+      const t = JT[ti % JT.length], U = JU[t.u];
       if (e.target.closest('[data-pack]')) { h++; s -= 10; added = Math.min(added, s); bundled++; msg = ''; draw(); return; }
+      if (e.target.closest('[data-big]') && t.op < 0 && !applied && h <= t.b[0]) { msg = `남은 1${U.big} 막대는 ${t.b[0]}${U.big}를 잘라 낼 때 써요. 이제 ✂️ 단추를 눌러 봐요.`; draw(); return; }
       if (e.target.closest('[data-big]') && h > 0) { h--; s += 10; added = 0; unpacked++; msg = `1${U.big} 막대가 ${10 * U.blk}${U.small}로 풀렸어요.`; draw(); }
     };
     $('#nx', el).onclick = () => { ti++; start(); };
@@ -14816,10 +14852,10 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
         }
         if (LV === 2) {
           let x, y; do { x = R.int(1, 2) * 1000 + R.int(2, 8) * 100; y = R.int(3, 9) * 100; } while (x % 1000 + y <= 1000);
-          const t = x + y, ans = [Math.floor(t / 1000), t % 1000];
+          const t = x + y, ans = [Math.floor(t / 1000), t % 1000], sx = Math.round(40 + 520 * x / t);      // 학교 자리는 두 길이의 비대로
           return boxQ(type, `🏠 집에서 🏫 학교까지 <b>${kmm(x)}</b>, 🏫 학교에서 📚 도서관까지 <b>${y}m</b>예요.<br>집에서 학교를 지나 도서관까지 가면 모두 몇 km 몇 m일까요?`,
-            `<svg width="600" height="90" viewBox="0 0 600 90"><line x1="40" y1="50" x2="560" y2="50" stroke="#9a9a9a" stroke-width="14" stroke-linecap="round"/><text x="40" y="40" text-anchor="middle" font-size="28">🏠</text><text x="360" y="40" text-anchor="middle" font-size="28">🏫</text><text x="560" y="40" text-anchor="middle" font-size="28">📚</text>` +
-              `<text x="200" y="82" text-anchor="middle" font-size="17" font-weight="800">${kmm(x)}</text><text x="460" y="82" text-anchor="middle" font-size="17" font-weight="800">${y}m</text></svg>`,
+            `<svg width="600" height="90" viewBox="0 0 600 90"><line x1="40" y1="50" x2="560" y2="50" stroke="#9a9a9a" stroke-width="14" stroke-linecap="round"/><text x="40" y="40" text-anchor="middle" font-size="28">🏠</text><text x="${sx}" y="40" text-anchor="middle" font-size="28">🏫</text><text x="560" y="40" text-anchor="middle" font-size="28">📚</text>` +
+              `<text x="${(40 + sx) / 2}" y="82" text-anchor="middle" font-size="17" font-weight="800">${kmm(x)}</text><text x="${(sx + 560) / 2}" y="82" text-anchor="middle" font-size="17" font-weight="800">${y}m</text></svg>`,
             `${kmm(x)} + ${y}m<br>m끼리: ${x % 1000} + ${y} = ${x % 1000 + y}m → 1000m를 1km로 올리고 ${x % 1000 + y - 1000}m.<br>km끼리: ${Math.floor(x / 1000)} + 1 = ${ans[0]}km. 그래서 <b>${ans[0]}km ${ans[1]}m</b>`,
             ['km', 'm'], ans, v => eq(v, [Math.floor(x / 1000), x % 1000 + y]) ? `${x % 1000 + y}m에는 1000m가 들어 있어요. 1000m는 1km로 올려요.`
               : eq(v, [Math.floor(x / 1000) + 1, x % 1000 + y - 100]) ? '100m를 1km로 올렸어요. 1km는 1000m예요.'
@@ -14829,10 +14865,12 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
         let red, x, y;
         do { red = R.int(1, 2) * 1000 + R.int(1, 9) * 100; x = R.int(8, 15) * 100; y = R.int(5, 9) * 100; } while (x + y <= red || x + y - red > 900 || x % 1000 + y <= 1000 && x >= 1000 || x + y - red + 1000 === red);   // 마지막: 1km 를 덜 뺀 답과 빨간 길이 같아지면 착각을 가릴 수 없다
         const blue = x + y, diff = blue - red;
+        // 세 길을 적힌 길이의 비대로 그린다 (빨간 길을 밑변으로 하는 삼각형)
+        const ax = (x * x + red * red - y * y) / (2 * red), ay = Math.sqrt(x * x - ax * ax), k = Math.min(500 / red, 170 / ay), P0 = [300 - red * k / 2, 60], P1 = [300 + red * k / 2, 60], M = [P0[0] + ax * k, 60 + ay * k], HH = Math.round(M[1] + 34);
         return boxQ(type, `<span style="color:${RED}">빨간 길</span>로 공원에 가면 <b>${kmm(red)}</b>예요.<br><span style="color:${BLUE}">파란 길</span>은 시장을 지나요: <b>${kmm(x)}</b>와 <b>${y}m</b>예요.<br>파란 길은 빨간 길보다 몇 m 더 길까요?`,
-          `<svg width="600" height="150" viewBox="0 0 600 150"><path d="M50 110 Q300 10 550 110" fill="none" stroke="${RED}" stroke-width="8"/><path d="M50 110 L300 140 L550 110" fill="none" stroke="${BLUE}" stroke-width="8"/>` +
-            `<text x="50" y="100" text-anchor="middle" font-size="28">🏠</text><text x="550" y="100" text-anchor="middle" font-size="28">🌳</text><text x="300" y="132" text-anchor="middle" font-size="24">🏪</text>` +
-            `<text x="300" y="50" text-anchor="middle" font-size="17" font-weight="800" fill="${RED}">${kmm(red)}</text><text x="160" y="148" text-anchor="middle" font-size="16" font-weight="800" fill="${BLUE}">${kmm(x)}</text><text x="440" y="148" text-anchor="middle" font-size="16" font-weight="800" fill="${BLUE}">${y}m</text></svg>`,
+          `<svg width="600" height="${HH}" viewBox="0 0 600 ${HH}"><path d="M${P0} L${P1}" fill="none" stroke="${RED}" stroke-width="8" stroke-linecap="round"/><path d="M${P0} L${M} L${P1}" fill="none" stroke="${BLUE}" stroke-width="8" stroke-linejoin="round"/>` +
+            `<text x="${P0[0]}" y="48" text-anchor="middle" font-size="28">🏠</text><text x="${P1[0]}" y="48" text-anchor="middle" font-size="28">🌳</text><text x="${M[0]}" y="${M[1] + 28}" text-anchor="middle" font-size="24">🏪</text>` +
+            `<text x="300" y="44" text-anchor="middle" font-size="17" font-weight="800" fill="${RED}">${kmm(red)}</text><text x="${(P0[0] + M[0]) / 2 - 12}" y="${(P0[1] + M[1]) / 2 + 16}" text-anchor="end" font-size="16" font-weight="800" fill="${BLUE}">${kmm(x)}</text><text x="${(P1[0] + M[0]) / 2 + 12}" y="${(P1[1] + M[1]) / 2 + 16}" text-anchor="start" font-size="16" font-weight="800" fill="${BLUE}">${y}m</text></svg>`,
           `① 파란 길: ${kmm(x)} + ${y}m = ${kmm(blue)} = ${blue}m<br>② 빨간 길: ${kmm(red)} = ${red}m<br>③ ${blue}m − ${red}m = <b>${diff}m</b>`,
           ['m'], [diff], ([v]) => v === blue ? '파란 길의 길이만 구했어요. 두 길의 <b>차이</b>를 물었어요.'
             : v === red ? '빨간 길의 길이를 m로 바꾸었어요. 파란 길과 얼마나 차이가 나는지 구해요.'
@@ -15140,7 +15178,7 @@ table.tt tr.r td{border-top:4px solid #333}
       $('#gq', el).innerHTML = run ? `😌 눈을 감고 마음속으로 세어 봐요… <b>${ds(goal)}</b>${jx(ds(goal), '이', '가').slice(-1)} 지났다 싶으면 멈춤!` : `<b>${ds(goal)}</b>${jx(ds(goal), '은', '는').slice(-1)} 얼마나 길까요? 시작을 누르고 눈을 감아요.`;
       $('#go', el).textContent = run ? '■ 멈춤' : '시작 ▶';
     }
-    btns.forEach(b => { b.onclick = () => { if (run) return; goal = +b.dataset.g; head(); }; });
+    btns.forEach(b => { b.onclick = () => { if (run) return; goal = +b.dataset.g; $('#rd', el).innerHTML = ''; head(); }; });
     $('#go', el).onclick = () => {
       if (!run) { run = true; t0 = performance.now(); $('#rd', el).innerHTML = ''; head(); return; }
       run = false;
@@ -15179,14 +15217,15 @@ table.tt tr.r td{border-top:4px solid #333}
       for (let i = 0; i < h; i++) s += hourBead(40 + i * 70, 44, i);
       const bx = Math.max(1, h) * 70 + 20, b = beads(m, { x0: bx + 14, y0: 18, k: m - added });
       s += b.s;
-      if (m >= 60) s += `<g class="hb" data-pack="1"><rect x="${bx}" y="4" width="226" height="136" rx="10" fill="rgba(46,158,91,.08)" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
+      const pack = m >= 60 && (plus || applied);   // 빼려고 푼 60분은 빼기 전에는 다시 묶으라고 하지 않는다
+      if (pack) s += `<g class="hb" data-pack="1"><rect x="${bx}" y="4" width="226" height="136" rx="10" fill="rgba(46,158,91,.08)" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
         `<text x="${bx + 113}" y="${Math.max(b.h, 140) + 22}" text-anchor="middle" font-size="16" font-weight="800" fill="${GREEN}">👆 60분! 눌러서 1시간으로 묶기</text></g>`;
       if (!h) s += `<text x="40" y="50" text-anchor="middle" font-size="14" fill="#aaa">1시간 구슬</text>`;
       const H = Math.max(b.h, 140) + 32;
       $('#bd', el).innerHTML = `<svg width="${bx + 250}" height="${H}" viewBox="0 0 ${bx + 250} ${H}">${s}</svg>`;
       done = applied && m < 60;
       if (done && !counted) { counted = true; solved++; }
-      $('#rd', el).innerHTML = `<div>지금: <b>${h}시간 ${m}분</b>${m >= 60 ? ' ← 분이 60을 넘었어요!' : ''}</div>` +
+      $('#rd', el).innerHTML = `<div>지금: <b>${h}시간 ${m}분</b>${pack ? ' ← 분이 60을 넘었어요!' : ''}</div>` +
         (done ? `<div style="color:${GREEN};font-weight:800">✅ ${$('#tq', el).textContent.replace('?', '')}${dm(h * 60 + m)}</div>` : `<div style="font-size:18px;color:#776">${msg || (applied ? '60분을 1시간으로 묶어요.' : '위의 단추를 눌러요.')}</div>`);
       $('#nx', el).style.visibility = done ? 'visible' : 'hidden';
       update({ bundled, unpacked, solved, h, m });
@@ -15201,7 +15240,7 @@ table.tt tr.r td{border-top:4px solid #333}
     $('#bd', el).onclick = e => {
       if (e.target.closest('[data-pack]')) { h++; m -= 60; added = Math.min(added, m); bundled++; msg = ''; draw(); return; }
       const hb = e.target.closest('[data-hb]');
-      if (hb && h > 0) { h--; m += 60; added = 0; unpacked++; msg = '1시간 구슬이 분 구슬 <b>60개</b>로 풀렸어요.'; draw(); }
+      if (hb && h > 0) { h--; m += 60; added = 0; unpacked++; const op = TASKS[ti % TASKS.length][2]; msg = `1시간 구슬이 분 구슬 <b>60개</b>로 풀렸어요.${op < 0 && !applied ? ` 이제 <b>${-op}분</b>을 빼요.` : ''}`; draw(); }
     };
     $('#nx', el).onclick = () => { ti++; start(); };
     start();
@@ -15221,7 +15260,7 @@ table.tt tr.r td{border-top:4px solid #333}
       $('#cw', el).innerHTML = clock({ h: t[0], m: t[1], grab: 'm', id: 't3-ck', sweep: [t[1] * 6, t[1] * 6] });
       $('#ih', el).value = ''; $('#im', el).value = '';
       const svg = $('#t3-ck', el);
-      dragHand(svg, d => { if (!d || ok) return; el2 = Math.max(0, Math.min(120, el2 + d)); touched = true; if (st % 60 + el2 >= 60) crossed = true; draw(); });
+      dragHand(svg, d => { if (!d || ok) return; el2 = Math.max(0, Math.min(120, el2 + d)); touched = true; msg = ''; if (st % 60 + el2 >= 60) crossed = true; draw(); });
       draw();
     }
     function draw() {
@@ -15252,6 +15291,8 @@ table.tt tr.r td{border-top:4px solid #333}
       else msg = '긴바늘이 가리키는 곳을 5분씩 세어 보고, 짧은바늘로 몇 시인지 읽어요.';
       draw();
     };
+    // 답을 고쳐 쓰기 시작하면 앞 답의 설명을 지운다
+    ['#ih', '#im'].forEach(q => { $(q, el).oninput = () => { if (!ok) { msg = ''; $('#fb', el).innerHTML = ''; } }; });
     $('#nx', el).onclick = () => { k++; start(); };
     start();
   }
@@ -15268,8 +15309,8 @@ table.tt tr.r td{border-top:4px solid #333}
       const lo = Math.min(v.a, v.b), hi = Math.max(v.a, v.b);
       let s = `<line x1="${X0}" y1="80" x2="${X1}" y2="80" stroke="#bbb" stroke-width="6" stroke-linecap="round"/>`;
       for (let m = 0; m <= M; m += 5) { const h = m % 60 === 0; s += `<line x1="${px(m)}" y1="${h ? 66 : 73}" x2="${px(m)}" y2="${h ? 94 : 87}" stroke="#777" stroke-width="${h ? 3 : 1.5}"/>`; if (h) s += `<text x="${px(m)}" y="118" text-anchor="middle" font-size="18" font-weight="800">${1 + m / 60}시</text>`; }
-      s += `<line x1="${px(lo)}" y1="80" x2="${px(hi)}" y2="80" stroke="${ORANGE}" stroke-width="10" stroke-linecap="round"/>`;
-      if (hi > lo) s += `<text x="${(px(lo) + px(hi)) / 2}" y="54" text-anchor="middle" font-size="18" font-weight="800" fill="${ORANGE}">시간: ${dm(hi - lo)}</text>`;
+      if (v.b >= v.a) s += `<line x1="${px(lo)}" y1="80" x2="${px(hi)}" y2="80" stroke="${ORANGE}" stroke-width="10" stroke-linecap="round"/>`;
+      if (v.b > v.a) s += `<text x="${(px(lo) + px(hi)) / 2}" y="54" text-anchor="middle" font-size="18" font-weight="800" fill="${ORANGE}">시간: ${dm(hi - lo)}</text>`;
       s += `<circle cx="${px(v.a)}" cy="80" r="14" fill="${GREEN}" stroke="#fff" stroke-width="3" style="cursor:grab"/><circle cx="${px(v.b)}" cy="80" r="14" fill="${RED}" stroke="#fff" stroke-width="3" style="cursor:grab"/>`;
       s += `<text x="${px(v.a)}" y="142" text-anchor="middle" font-size="14" font-weight="800" fill="${GREEN}">출발</text><text x="${px(v.b)}" y="142" text-anchor="middle" font-size="14" font-weight="800" fill="${RED}">도착</text>`;
       svg.innerHTML = s;
@@ -15332,6 +15373,13 @@ table.tt tr.r td{border-top:4px solid #333}
         const go = () => {
           if (ins.some(x => x.value === '')) { $('#tp', el).textContent = '칸을 모두 채워요.'; return; }
           const v = ins.map(x => +x.value), right = v.every((x, i) => x === ans[i]);
+          $('#tp', el).innerHTML = '&nbsp;';
+          // 두 칸(분·초, 시·분, 시간·분)에서 값은 같은데 아랫단위가 60을 넘으면 틀림으로 세지 않고 고쳐 쓰게 한다
+          if (!right && fields.length === 2 && v[0] * 60 + v[1] === ans[0] * 60 + ans[1]) {
+            const [big, small] = fields, up = big === '분' ? '1분' : '1시간';
+            $('#tp', el).innerHTML = `값은 맞아요! 👍 그런데 ${small} 칸에는 60보다 작은 수를 써요. 60${jx(small, '을', '를')} ${jx(up, '으로', '로')} 올려 고쳐 써 봐요.`;
+            return;
+          }
           submit(right, 'b', right ? '' : diag(v));
         };
         $('#ok', el).onclick = go;
@@ -15357,10 +15405,10 @@ table.tt tr.r td{border-top:4px solid #333}
         return boxQ(type, '시계가 가리키는 시각을 읽어 보세요.', clock({ h, m, s, sec: 1 }) + legend,
           `<b style="color:${HOUR}">짧은바늘</b>: ${jn(h, '과', '와')} ${h % 12 + 1} 사이 → <b>${h}시</b><br><b style="color:${BLUE}">긴바늘</b>: 숫자 ${Math.floor(m / 5)}${m % 5 ? `에서 작은 눈금 ${m % 5}칸 더` : ''} → <b>${m}분</b><br><b style="color:${SEC}">초바늘</b>: 숫자 ${Math.floor(s / 5)}${s % 5 ? `에서 작은 눈금 ${s % 5}칸 더` : ''} → <b>${s}초</b>` +
             `<div class="vis">${clock({ h, m, s, sec: 1, outer: 1, size: 240 })}</div>`,
-          ['시', '분', '초'], [h, m, s], v => v[1] === s && v[2] === m ? `분과 초가 바뀌었어요. <b style="color:${BLUE}">파란 긴바늘이 분</b>, <b style="color:${SEC}">초록 가는 바늘이 초</b>예요.`
+          ['시', '분', '초'], [h, m, s], v => m !== s && v[1] === s && v[2] === m ? `분과 초가 바뀌었어요. <b style="color:${BLUE}">파란 긴바늘이 분</b>, <b style="color:${SEC}">초록 가는 바늘이 초</b>예요.`
             : v[1] === Math.floor(m / 5) || v[2] === Math.floor(s / 5) ? '바늘이 가리키는 숫자를 그대로 썼어요. 긴바늘과 초바늘은 <b>숫자 한 칸이 5</b>예요. 5, 10, 15… 하고 세어요.'
               : v[0] === h % 12 + 1 ? '짧은바늘은 아직 다음 숫자에 닿지 않았어요. <b>막 지나온 숫자</b>가 "시"예요.'
-                : v[0] === Math.floor(m / 5) ? '시를 긴바늘로 읽었어요. 시는 <b>짧은바늘</b>로 읽어요.'
+                : v[0] !== h && v[0] === Math.floor(m / 5) ? '시를 긴바늘로 읽었어요. 시는 <b>짧은바늘</b>로 읽어요.'
                   : '바늘 세 개를 하나씩 읽어요. 짧은바늘은 시, 긴바늘은 분, 초록 초바늘은 초.');
       }
       case 'set': {
@@ -15397,7 +15445,8 @@ table.tt tr.r td{border-top:4px solid #333}
         const a = LV === 1 ? R.int(1, 2) : LV === 3 ? R.int(2, type === 'conv' ? 4 : 3) : R.int(1, type === 'conv' ? 4 : 3), b = LV === 1 ? R.int(2, 11) * 5 : Math.random() < 0.4 ? R.int(1, 9) : R.int(10, 59), n = a * 60 + b;
         return boxQ(type, `<span style="font-size:30px">${a}${big} ${b}${small} = □${small}</span>`, '',
           `1${big} = <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.<br>${a}${big} = ${Array(a).fill(60).join(' + ')} = ${a * 60}${small}<br>${a * 60} + ${b} = <b>${n}${small}</b>`,
-          [small], [n], ([v]) => v === a * 100 + b ? `1${jx(big, '을', '를')} 100${jx(small, '으로', '로')} 생각했어요. 1${jx(big, '은', '는')} <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.`
+          [small], [n], ([v]) => v === a * 60 && v === a * 10 + b ? `1${jx(big, '은', '는')} <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}. 거기에 남은 <b>${b}${small}</b>까지 더하면 몇 ${small}일까요?`
+            : v === a * 100 + b ? `1${jx(big, '을', '를')} 100${jx(small, '으로', '로')} 생각했어요. 1${jx(big, '은', '는')} <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.`
             : v === +`${a}${b}` ? `숫자 ${jn(a, '과', '와')} ${jn(b, '을', '를')} 그냥 붙여 썼어요. ${a}${jx(big, '은', '는')} 60${jx(small, '이', '가')} ${a}번이에요.`
               : v === a + b ? `${jn(a, '과', '와')} ${jn(b, '을', '를')} 더했어요. ${big}과 ${jx(small, '은', '는')} 단위가 달라요. 먼저 ${a}${jx(big, '을', '를')} ${jx(small, '으로', '로')} 바꿔요.`
                 : v === a * 10 + b ? `1${jx(big, '은', '는')} 10${jx(small, '이', '가')} 아니라 <b>60${small}</b>${jx(small, '이에요', '예요').slice(small.length)}.`
@@ -15410,7 +15459,7 @@ table.tt tr.r td{border-top:4px solid #333}
         const a = Math.floor(n / 60), b = n % 60;
         return boxQ(type, `<span style="font-size:30px">${n}초 = □분 □초</span>`, '',
           `60초가 1분이에요. ${n}초에서 60초를 묶어 보면 ${a}묶음, 남은 것 ${b}초.<br>그래서 <b>${a}분 ${b}초</b> (${a * 60} + ${b} = ${n})`,
-          ['분', '초'], [a, b], v => eq(v, [Math.floor(n / 100), n % 100]) ? `100초를 1분으로 묶었어요. 1분은 <b>60초</b>예요. 60초씩 묶어요.`
+          ['분', '초'], [a, b], v => n >= 100 && eq(v, [Math.floor(n / 100), n % 100]) ? `100초를 1분으로 묶었어요. 1분은 <b>60초</b>예요. 60초씩 묶어요.`
             : v[0] === a ? `분은 맞았어요! ${n}초에서 ${a * 60}초를 빼면 몇 초가 남을까요?`
               : v[0] * 60 + v[1] === n ? `${v[1]}초 안에 60초가 또 들어 있어요. 60초를 한 번 더 <b>1분</b>으로 묶어요.`
                 : `60초씩 묶어 봐요: 60, 120, 180… 몇 번 묶을 수 있나요?`);
@@ -15773,7 +15822,8 @@ table.tt tr.r td{border-top:4px solid #333}
       `<text x="${x}" y="${by - h * 0.28}" text-anchor="middle" font-size="${Math.max(9, 12 * s)}" font-weight="800" fill="${g === 10 ? '#333' : '#fff'}">${t}</text></g>`;
   }
   // 접시 위에 추를 줄지어 쌓기
-  function pileOn(cx, list, s) {
+  // 접시에 쌓은 추의 줄(무거운 것이 아래). pileH: 쌓은 높이
+  function pileRows(list, s) {
     const rows = [[]], W = 228;
     let used = 0;
     [...list].sort((a, b) => b - a).forEach(g => {
@@ -15781,12 +15831,17 @@ table.tt tr.r td{border-top:4px solid #333}
       if (used + w > W) { rows.push([]); used = 0; }
       rows[rows.length - 1].push(g); used += w;
     });
+    return rows;
+  }
+  const rowH = (row, s) => Math.max(...row.map(g => WT[g][1] * s + 7 * s)) + 1;
+  const pileH = (list, s) => pileRows(list, s).reduce((t, row) => t + rowH(row, s), 0);
+  function pileOn(cx, list, s) {
     let out = '', by = 86;
-    rows.forEach(row => {
+    pileRows(list, s).filter(row => row.length).forEach(row => {
       const tw = row.reduce((t, g) => t + WT[g][0] * s + 3, 0);
       let x = cx - tw / 2;
       row.forEach(g => { const w = WT[g][0] * s; out += weight(x + w / 2, by, g, s); x += w + 3; });
-      by -= Math.max(...row.map(g => WT[g][1] * s + 7 * s)) + 1;
+      by -= rowH(row, s);
     });
     return out;
   }
@@ -15983,7 +16038,7 @@ table.tt tr.r td{border-top:4px solid #333}
     const VW = 640, VH = 330, BY = 240;
     const V = [{ name: '가 물병', cx: 270, w: 62, h: 184, cap: 4 }, { name: '나 그릇', cx: 490, w: 170, h: 100, cap: 6 }];
     const CUP = { 1: '작은 컵', 2: '큰 컵' };
-    let cup = 1, amt = [0, 0], pours = [0, 0], shown = [0, 0], res = { 1: [null, null], 2: [null, null] }, msg = '', ghost = null, touched = false;
+    let cup = 1, amt = [0, 0], pours = [0, 0], shown = [0, 0], res = { 1: [null, null], 2: [null, null] }, msg = '', ghost = null, touched = false, run = 0;   // run: 비운 뒤에 앞의 물 움직임이 이어지지 않게
     el.innerHTML = CSS + `<div class="ctrl"><button class="ghost pk" data-c="1">작은 컵</button><button class="ghost pk" data-c="2">큰 컵</button><button class="ghost small" id="em">모두 비우기</button></div>` +
       `<div class="drag"><svg id="sv" width="${VW}" height="${VH}" viewBox="0 0 ${VW} ${VH}"></svg></div><div class="readout" id="rd" style="font-size:20px"></div><div id="tb"></div>` +
       `<p class="tip">왼쪽 컵을 끌어 그릇에 놓으면 물이 부어져요. 그릇을 눌러도 한 컵씩 부어져요.</p>`;
@@ -16011,22 +16066,22 @@ table.tt tr.r td{border-top:4px solid #333}
     }
     function pour(i) {
       const v = V[i];
-      if (amt[i] >= v.cap) { msg = `${v.name}${jx(v.name, '은', '는')} 벌써 가득 찼어요. 더 부으면 넘쳐요!`; draw(); return; }
-      const from = amt[i];
+      if (amt[i] >= v.cap) { msg = `${jx(v.name, '은', '는')} 벌써 가득 찼어요. 더 부으면 넘쳐요!`; draw(); return; }
+      const from = amt[i], my = run;
       amt[i] += cup; pours[i]++; touched = true;
       msg = amt[i] === v.cap ? `${v.name}에 ${CUP[cup]}으로 <b>${pours[i]}번</b> 부었더니 가득 찼어요!` : `${CUP[cup]}으로 ${pours[i]}번 부었어요.`;
       if (amt[i] === v.cap) res[cup][i] = pours[i];
       draw();
       const g = svg.querySelector(`[data-v="${i}"]`);
-      tween(el, from, amt[i], 450, f => { shown[i] = f; if (g.isConnected) setWater(g, f / v.cap, BY, v.h); });
+      tween(el, from, amt[i], 450, f => { if (my !== run) return; shown[i] = f; if (g.isConnected) setWater(g, f / v.cap, BY, v.h); });
     }
     dnd(svg, VW, {
       tap: k => { if (k === 'cup') { msg = '컵을 끌어 그릇 위에 놓아요. 그릇을 눌러도 돼요.'; draw(); } else pour(+k); },
       move: (d, x, y) => { ghost = d ? [x, y] : null; draw(); },
       drop: (d, x, y) => { const i = V.findIndex(v => Math.abs(x - v.cx) < v.w / 2 + 30 && y < BY + 30); if (i >= 0) pour(i); }
     });
-    el.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { if (+b.dataset.c === cup) return; cup = +b.dataset.c; amt = [0, 0]; pours = [0, 0]; shown = [0, 0]; msg = `${CUP[cup]}${jx(CUP[cup], '으로', '로')} 바꿨어요. 그릇을 비웠으니 다시 부어 봐요.`; draw(); }; });
-    $('#em', el).onclick = () => { amt = [0, 0]; pours = [0, 0]; shown = [0, 0]; msg = '그릇을 비웠어요.'; draw(); };
+    el.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { if (+b.dataset.c === cup) return; run++; cup = +b.dataset.c; amt = [0, 0]; pours = [0, 0]; shown = [0, 0]; msg = `${jx(CUP[cup], '으로', '로')} 바꿨어요. 그릇을 비웠으니 다시 부어 봐요.`; draw(); }; });
+    $('#em', el).onclick = () => { run++; amt = [0, 0]; pours = [0, 0]; shown = [0, 0]; msg = '그릇을 비웠어요.'; draw(); };
     draw();
   }
 
@@ -16052,7 +16107,7 @@ table.tt tr.r td{border-top:4px solid #333}
         const a = +b.dataset.a, from = tot;
         msg = '';
         if (a === 0) tot = 0;
-        else if (tot + a > MAX) msg = '병 세 개가 모두 찼어요. 덜어 내 봐요.';
+        else if (tot + a > MAX) msg = tot === MAX ? '병 세 개가 모두 찼어요. 덜어 내 봐요.' : `${a}mL를 더 부으면 넘쳐요. 남은 자리는 ${MAX - tot}mL예요.`;
         else if (tot + a < 0) msg = '덜어 낼 물이 모자라요.';
         else tot += a;
         touched = true;
@@ -16089,7 +16144,7 @@ table.tt tr.r td{border-top:4px solid #333}
       const a = wl(), b = wr(), ln = L ? NAME[L] : '', rn = Rt ? NAME[Rt] : mb ? `구슬 ${mb}개` : '';
       let t;
       if (!ln && !rn) t = msg || '물건을 끌어 접시에 올려 봐요.';
-      else if (!ln || !rn) t = `${ln || rn}${jx(ln || rn, '을', '를')} 올렸어요. 반대쪽에도 올려 봐요.`;
+      else if (!ln || !rn) t = `${jx(ln || rn, '을', '를')} 올렸어요. 반대쪽에도 올려 봐요.`;
       else if (a === b) t = `<b style="color:${GREEN}">수평!</b> ${ln}의 무게 = <b>구슬 ${mb}개</b>만큼`;
       else { const h = a > b ? ln : rn; t = `<b>${h}</b> 쪽이 아래로 내려갔어요 → ${jx(h, '이', '가')} 더 무거워요.${(a > b ? BIG[Rt] : BIG[L]) ? ' (크다고 무거운 건 아니에요!)' : ''}`; }
       $('#rd', el).innerHTML = t;
@@ -16152,6 +16207,7 @@ table.tt tr.r td{border-top:4px solid #333}
     }
     function add(g) {
       if (total() + g > MAX) { msg = '이 저울은 3kg까지만 잴 수 있어요.'; draw(); return; }
+      if (pileH([...placed, g], 0.8) > 88) { msg = '접시가 꽉 찼어요. 작은 추 여러 개를 내리고 <b>큰 추</b>로 바꿔 봐요.'; draw(); return; }
       placed.push(g); touched = true; msg = ''; move(total());
     }
     dnd(svg, VW, {
@@ -16182,19 +16238,21 @@ table.tt tr.r td{border-top:4px solid #333}
       for (let i = 0; i < Lc; i++) s += bottle(40 + (i % 4) * 66, 250, 1, { w: 50, h: 110, ticks: false, attr: 'data-hb="1" style="cursor:pointer"' });
       if (!Lc) s += `<text x="140" y="200" text-anchor="middle" font-size="15" fill="#aaa">(아직 없어요)</text>`;
       s += `<text x="${JX + JW / 2}" y="24" text-anchor="middle" font-size="16" font-weight="800" fill="#345">계량컵</text>` + jugG(JX, JY, JW, JH, CFG, m, { line1L: true });
-      if (m >= 1000) s += `<g data-pack="1" style="cursor:pointer"><rect x="490" y="80" width="126" height="92" rx="14" fill="#e6f6ec" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
+      const pack = m >= 1000 && (op > 0 || applied);   // 따라 내려고 부은 1000mL는 따라 내기 전에는 다시 옮겨 담으라고 하지 않는다
+      if (pack) s += `<g data-pack="1" style="cursor:pointer"><rect x="490" y="80" width="126" height="92" rx="14" fill="#e6f6ec" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
         `<text x="553" y="110" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">👆 1000mL를</text><text x="553" y="132" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">1L 병에</text><text x="553" y="154" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">옮겨 담기</text></g>`;
       svg.innerHTML = s;
       done = applied && m < 1000;
       if (done && !counted) { counted = true; solved++; }
-      $('#rd', el).innerHTML = `<div>지금: <b>${qty(Lc, 'L', m, 'mL') || '0mL'}</b>${m >= 1000 ? ' ← mL가 1000을 넘었어요!' : ''}</div>` +
+      $('#rd', el).innerHTML = `<div>지금: <b>${qty(Lc, 'L', m, 'mL') || '0mL'}</b>${!pack ? '' : m === 1000 ? ' ← mL가 딱 1000이 되었어요!' : ' ← mL가 1000을 넘었어요!'}</div>` +
         (done ? `<div style="color:${GREEN};font-weight:800">✅ ${$('#tq', el).textContent.replace('?', '')}${qty(Lc, 'L', m, 'mL')}</div>` : `<div style="font-size:18px;color:#776">${msg || (applied ? '1000mL를 1L 병에 옮겨 담아요.' : '위의 단추를 눌러요.')}</div>`);
       $('#nx', el).style.visibility = done ? 'visible' : 'hidden';
       update({ bundled, unpacked, solved });
     }
     $('#ap', el).onclick = () => {
       const op = TASKS[ti % TASKS.length][2];
-      if (op > 0) { m += op; applied = true; msg = ''; }
+      if (op > 0 && m + op > CFG.max) msg = '계량컵이 넘쳐요! 먼저 1000mL를 <b>1L 병에 옮겨 담아요</b>.';
+      else if (op > 0) { m += op; applied = true; msg = ''; }
       else if (m >= -op) { m += op; applied = true; msg = ''; }
       else msg = `계량컵에 ${m}mL뿐이라 ${-op}mL를 따라 낼 수 없어요. <b>1L 병을 눌러</b> 계량컵에 부어 봐요.`;
       draw();
@@ -16203,7 +16261,7 @@ table.tt tr.r td{border-top:4px solid #333}
       if (e.target.closest('[data-pack]')) { Lc++; m -= 1000; bundled++; msg = ''; draw(); return; }
       if (e.target.closest('[data-hb]') && Lc > 0) {
         if (m + 1000 > 2000) { msg = '계량컵이 넘쳐요!'; draw(); return; }
-        Lc--; m += 1000; unpacked++; msg = '1L 병을 부었더니 계량컵에 <b>1000mL</b>가 늘었어요.'; draw();
+        Lc--; m += 1000; unpacked++; const op = TASKS[ti % TASKS.length][2]; msg = `1L 병을 부었더니 계량컵에 <b>1000mL</b>가 늘었어요.${op < 0 && !applied ? ` 이제 <b>${-op}mL</b>를 따라 내요.` : ''}`; draw();
       }
     };
     $('#nx', el).onclick = () => { ti++; start(); };
@@ -16253,6 +16311,13 @@ table.tt tr.r td{border-top:4px solid #333}
         const go = () => {
           if (ins.some(x => x.value === '')) { $('#tp', el).textContent = '칸을 모두 채워요.'; return; }
           const v = ins.map(x => +x.value), right = v.every((x, i) => x === ans[i]);
+          $('#tp', el).innerHTML = '&nbsp;';
+          // 두 칸(L·mL, kg·g, t·kg)에서 값은 같은데 아랫단위가 1000을 넘으면 틀림으로 세지 않고 고쳐 쓰게 한다
+          if (!right && fields.length === 2 && v[0] * 1000 + v[1] === ans[0] * 1000 + ans[1]) {
+            const [big, small] = fields;
+            $('#tp', el).innerHTML = `값은 맞아요! 👍 그런데 ${small} 칸에는 1000보다 작은 수를 써요. ${ju(`1000${small}`, small, '을', '를')} ${ju(`1${big}`, big, '으로', '로')} 올려 고쳐 써 봐요.`;
+            return;
+          }
           submit(right, type, right ? '' : diag(v));
         };
         ins.forEach((x, i) => {
@@ -16507,10 +16572,10 @@ table.tt tr.r td{border-top:4px solid #333}
         const opts = kind === 'v' ? ['mL', 'L', 'kg'] : ['g', 'kg', 't'];
         const word = (x, more) => kind === 'v' ? (more ? '많아요' : '적어요') : (more ? '무거워요' : '가벼워요');
         return { type, layout: 'row', noShuffle: true,
-          prompt: `□ 안에 알맞은 단위를 골라 보세요.<br><span class="tz">${name}${jx(name, '은', '는')} 약 ${n} □</span>`,
+          prompt: `□ 안에 알맞은 단위를 골라 보세요.<br><span class="tz">${jx(name, '은', '는')} 약 ${n} □</span>`,
           choices: opts.map(x => x === u ? { html: x, ok: 1 } : kind === 'v' && x === 'kg' ? { html: x, msg: 'kg은 무게의 단위예요. 들이는 mL나 L로 나타내요.' }
             : { html: x, msg: `${ju(`${n}${x}`, x, '이라면', '라면')} 실제보다 훨씬 ${word(x, ORDER[x] > ORDER[u])}. ${REF[x]}` }),
-          solution: `${name}${jx(name, '은', '는')} 약 <b>${ju(`${n}${u}`, u, '이에요', '예요')}</b>. ${REF[u]}` };
+          solution: `${jx(name, '은', '는')} 약 <b>${ju(`${n}${u}`, u, '이에요', '예요')}</b>. ${REF[u]}` };
       }
       case 'cmp': {
         const [big, small] = LV === 3 && Math.random() < 0.4 ? ['t', 'kg'] : R.pick([['L', 'mL'], ['kg', 'g']]);
@@ -16750,8 +16815,9 @@ table.tt tr.r td{border-top:4px solid #333}
     const take = (i, k) => { if (k === 'B') rows[i].big--; else rows[i].small--; };
     const put = (i, k) => {
       const r = rows[i];
-      if (k === 'B' ? r.big >= o.cap[0] : r.small >= o.cap[1]) { if (o.onMsg) o.onMsg('full'); return; }
+      if (k === 'B' ? r.big >= o.cap[0] : r.small >= o.cap[1]) return false;      // 더 놓을 자리가 없다
       if (k === 'B') r.big++; else r.small++;
+      return true;
     };
     host.classList.add('drag');
     host.onpointerdown = e => {
@@ -16781,16 +16847,18 @@ table.tt tr.r td{border-top:4px solid #333}
     host.onpointerup = () => {
       if (!drag) return;
       const d = drag;
+      let ok = true;
       drag = null;
       if (!d.moved) {
         if (d.from >= 0) take(d.from, d.k);       // 놓인 그림을 누르면 빠져요
-        else if (cur >= 0) put(cur, d.k);         // 도장을 누르면 고른 줄에 하나 놓여요
+        else if (cur >= 0) ok = put(cur, d.k);         // 도장을 누르면 고른 줄에 하나 놓여요
       } else {
         const i = rowAt(d.x, d.y);
-        if (i >= 0 && !rows[i].fixed) { cur = i; put(i, d.k); }
+        if (i >= 0 && !rows[i].fixed) { cur = i; ok = put(i, d.k); }
       }
       show();
       if (o.onChange) o.onChange(rows);
+      if (!ok && o.onMsg) o.onMsg('full');       // onChange 의 글에 덮이지 않게 나중에 알린다
     };
     host.onpointercancel = () => { if (drag && drag.moved && drag.from >= 0) put(drag.from, drag.k); drag = null; show(); };
     show();
@@ -17236,6 +17304,7 @@ table.tt tr.r td{border-top:4px solid #333}
     const judge = v => {
       if (v === ans) return [true];
       if (v === r.big + r.small) return [false, 'icons', `그림의 <b>개수</b>를 센 것 같아요. 약속을 봐요. 큰 그림 1개는 ${ye(U[0] + word)}.`];
+      if (v === r.small * U[0] + r.big * U[1] && !(r.big && r.small)) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. <b>큰 그림</b> 1개와 <b>작은 그림</b> 1개는 각각 몇 ${word}일까요? 이 줄에 있는 것은 어느 그림인가요?`];
       if (v === r.small * U[0] + r.big * U[1]) return [false, 'swap', '큰 그림과 작은 그림을 바꿔 읽은 것 같아요. 큰 그림이 몇 개인지, 작은 그림이 몇 개인지 따로 세어 봐요.'];
       if (v === r.big * U[0] && r.small) return [false, 'nosmall', '큰 그림만 읽었어요. 작은 그림이 나타내는 수도 더해요.'];
       if (U[0] === 100 && v === r.big * 10 + r.small) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. 이 그래프에서는 큰 그림 1개가 ${ye(U[0] + word)}.`];
@@ -17245,7 +17314,7 @@ table.tt tr.r td{border-top:4px solid #333}
       type,
       prompt: `<b>${D.T.title}</b>${jp(D.T.title, '을', '를')} 나타낸 그림그래프예요.<br><b>${cat}</b>${jp(cat, '은', '는')} 몇 ${word}일까요?`,
       visual: CSS + graph({ rows: rowsOf(D), icon: D.icon, U, word, title: D.T.title, hi: [i] }),
-      solution: `${steps(r, U, word)}<div class="vis">${graph({ rows: D.rows.map((q, k) => Object.assign({}, q, k === i ? { tag: ans + word } : {})), icon: D.icon, U, word, hi: [i], zoom: 0.8 })}</div>`,
+      solution: `${steps(r, U, word)}<div class="vis">${graph({ rows: D.rows.map((q, k) => Object.assign({}, q, k === i ? { tag: ans + word } : {})), icon: D.icon, U, word, hi: [i], tagW: 70, zoom: 0.8 })}</div>`,
       custom: (el, submit) => numAsk(el, submit, judge, word)
     };
   }
@@ -17320,7 +17389,7 @@ table.tt tr.r td{border-top:4px solid #333}
       case 'missing': {
         const D = dataSet(lv, lv === 1 ? 3 : 4, lv === 3), U = D.U, word = D.word, m = R.int(0, D.rows.length - 1), total = sum(D.vals);
         const isMiss = type === 'missing', others = total - D.vals[m];
-        const full = graph({ rows: D.rows.map((r, k) => Object.assign({}, r, isMiss && k === m ? { tag: D.vals[m] + word } : {})), icon: D.icon, U, word, title: D.T.title, hi: isMiss ? [m] : [], zoom: 0.8 });
+        const full = graph({ rows: D.rows.map((r, k) => Object.assign({}, r, isMiss && k === m ? { tag: D.vals[m] + word } : {})), icon: D.icon, U, word, title: D.T.title, hi: isMiss ? [m] : [], tagW: isMiss ? 70 : 0, zoom: 0.8 });
         return {
           type,
           prompt: isMiss
@@ -17427,7 +17496,7 @@ table.tt tr.r td{border-top:4px solid #333}
           if (v === va + vb) return [false, 'sum', '두 수를 더했어요. "몇 더 많은지"는 큰 수에서 작은 수를 <b>빼서</b> 구해요.'];
           if (v === Math.abs(icons(D.rows[a]) - icons(D.rows[b]))) return [false, 'icons', '그림 <b>개수</b>의 차이를 구한 것 같아요. 먼저 두 줄을 약속대로 수로 바꿔요.'];
           if (v === va || v === vb) return [false, 'one', '한 줄의 수만 썼어요. 두 줄의 수를 모두 읽은 뒤, 큰 수에서 작은 수를 빼요.'];
-          return [false, 'calc', `${A}${jp(A, '와', '과')} ${Bn}${jp(Bn, '이', '가')} 각각 몇 ${word}인지 다시 읽어 봐요. 큰 그림 1개는 ${ye(D.U[0] + word)}. 그다음 큰 수에서 작은 수를 빼요.`];
+          return [false, 'calc', `${A}${jp(A, '과', '와')} ${Bn}${jp(Bn, '이', '가')} 각각 몇 ${word}인지 다시 읽어 봐요. 큰 그림 1개는 ${ye(D.U[0] + word)}. 그다음 큰 수에서 작은 수를 빼요.`];
         };
         return {
           type,

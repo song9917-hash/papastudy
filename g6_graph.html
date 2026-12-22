@@ -1059,8 +1059,9 @@ const Voice = (function () {
       if (o.hi && o.hi.includes(i)) s += `<rect x="5" y="${y + 3}" width="${W - 10}" height="${RH - 6}" rx="8" fill="#fff3a8" stroke="var(--accent)" stroke-width="3"/>`;
       s += txt(LW / 2, y + RH / 2 + 6, r.n, { fs: 17 });
       let x = LW + 10;
-      for (let k = 0; k < r.b; k++) { s += `<text x="${x + 20}" y="${y + RH / 2 + 12}" text-anchor="middle" font-size="34" ${EMO}>${o.icon}</text>`; x += 42; }
-      for (let k = 0; k < r.s; k++) { s += `<text x="${x + 11}" y="${y + RH / 2 + 7}" text-anchor="middle" font-size="19" ${EMO}>${o.icon}</text>`; x += 24; }
+      const z = Math.min(1, (W - x - (o.tag ? 82 : 14)) / Math.max(1, r.b * 42 + r.s * 24));   // 그림이 많으면 한 줄에 다 들어가게 줄인다
+      for (let k = 0; k < r.b; k++) { s += `<text x="${(x + 20 * z).toFixed(1)}" y="${(y + RH / 2 + 12 * z).toFixed(1)}" text-anchor="middle" font-size="${(34 * z).toFixed(1)}" ${EMO}>${o.icon}</text>`; x += 42 * z; }
+      for (let k = 0; k < r.s; k++) { s += `<text x="${(x + 11 * z).toFixed(1)}" y="${(y + RH / 2 + 7 * z).toFixed(1)}" text-anchor="middle" font-size="${(19 * z).toFixed(1)}" ${EMO}>${o.icon}</text>`; x += 24 * z; }
       if (o.tag && o.tag(i)) s += txt(W - 12, y + RH / 2 + 7, o.tag(i), { a: 'end', fs: 18, fill: ACC, halo: 1 });
     });
     s += `<line x1="${LW}" y1="${top}" x2="${LW}" y2="${top + rows.length * RH}" stroke="#b9a98f" stroke-width="2"/>`;
@@ -1100,16 +1101,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   function stage(el) {
@@ -1423,7 +1429,12 @@ const Voice = (function () {
       try { bd.setPointerCapture(e.pointerId); } catch (x) {}
       draw();
     };
-    bd.onpointermove = e => { if (drag && !locked) setTo(sel, valAt(svgPoint(bd, e))); };
+    bd.onpointermove = e => {
+      if (!drag || locked) return;
+      let v = valAt(svgPoint(bd, e));
+      if (o.pie) v += 100 * Math.round((cum[sel] - v) / 100);   // 12시를 넘어가면 반대쪽 끝으로 튀지 않고 거기서 멈춘다
+      setTo(sel, v);
+    };
     bd.onpointerup = bd.onpointercancel = () => { drag = false; };
     host.querySelector('.gr6-seg').onclick = e => { const b = e.target.closest('[data-mv]'); if (!b || locked) return; setTo(sel, cum[sel] + +b.dataset.mv); };
     draw();
@@ -1625,7 +1636,7 @@ const Voice = (function () {
           custom(el, submit) { return frame(el, submit, grade, numBoard(`${r.n}:`, unit)); } };
       }
       case 'pct': {
-        const D = gen(LV, LV === 1 ? 3 : 4, { minP: 5 }), i = R.int(0, D.items.length - 1), it = D.items[i], hideTot = LV === 3 && Math.random() < 0.5;
+        const D = gen(LV, LV === 1 ? 3 : 4, { minP: 5, tot: LV === 1 ? [[50, 10], [20, 10], [200, 10]] : 0 }), i = R.int(0, D.items.length - 1), it = D.items[i], hideTot = LV === 3 && Math.random() < 0.5;
         const grade = numGrade(it.p, withEtc([
           [it.v, 'cnt', `${it.v}${HK(it.v, '은', '는')} ${it.n}${D.u === 'kg' ? '의 양' : HK(it.n, '을', '를') + ' 고른 학생 수'}예요. 백분율은 <b>전체를 100으로 보았을 때</b> 얼마인지예요.`],
           [it.v / D.total, 'x100', '전체를 <b>1</b>로 본 비율이에요. 백분율은 전체를 <b>100</b>으로 보니까 100을 곱해요.'],
@@ -1704,7 +1715,7 @@ const Voice = (function () {
           custom(el, submit) { return frame(el, submit, grade, numBoard(`${a.n}${HK(a.n, '은', '는')} ${b.n}의`, '배')); } };
       }
       case 'pieamt': {
-        const D = gen(LV === 1 ? 1 : 2, 4 - (LV === 1 ? 1 : 0), { minP: 10, tot: LV === 1 ? [[200, 10], [300, 10], [500, 10]] : LV === 2 ? [[100, 5], [200, 5], [400, 5], [300, 5], [500, 5]] : [[200, 5], [400, 5], [100, 5], [300, 5], [500, 5]] });
+        const D = gen(LV === 1 ? 1 : 2, 4 - (LV === 1 ? 1 : 0), { minP: 10, tot: LV === 1 ? [[200, 10], [300, 10], [500, 10]] : LV === 2 ? [[600, 5], [200, 5], [400, 5], [300, 5], [500, 5]] : [[200, 5], [400, 5], [300, 5], [500, 5]] });
         const i = R.int(0, D.items.length - 1), it = D.items[i], u = D.u, rev = LV === 3, one = D.total / 100;
         if (rev) {
           const grade = numGrade(D.total, withEtc([

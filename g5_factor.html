@@ -965,7 +965,7 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
   }
   // 수직선과 개구리 뛰기: marks = [{k, color, upTo, y}] 각 개구리가 뛴 곳
   function lineSVG(max, frogs, o = {}) {
-    const W = 640, x0 = 24, sc = (W - 48) / max, H = 70 + frogs.length * 34;
+    const W = 640, x0 = 24, sc = (W - 48) / max, H = 70 + frogs.length * 34 + (o.stars && o.stars.length ? 22 : 0);
     const X = v => x0 + v * sc, base = 40 + frogs.length * 34;
     let s = `<svg class="fx-svg" viewBox="0 0 ${W} ${H}" width="${W}">`;
     s += `<line x1="${x0}" y1="${base}" x2="${X(max)}" y2="${base}" stroke="#555" stroke-width="3"/>`;
@@ -1145,12 +1145,12 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
   // 약수 짝 무지개: N 의 약수를 줄 세우고, 찾은 짝을 반원으로 잇는다
   function pairSVG(N, pairs, o = {}) {
     const ds = divisors(N), W = Math.max(360, ds.length * 54), H = 40 + (Math.ceil(ds.length / 2) * 22) + 40;
-    const X = i => 30 + i * (W - 60) / Math.max(1, ds.length - 1), base = H - 26;
+    const X = i => 30 + i * (W - 60) / Math.max(1, ds.length - 1), base = H - 26, ar = Math.min(1, (base - 20) / ((W - 60) / 2.4));   // 가장 바깥 호까지 그림 안에 들어오게
     let s = `<svg class="fx-svg" viewBox="0 0 ${W} ${H}" width="${W}">`;
     pairs.forEach(([a, b], k) => {
       const i = ds.indexOf(a), j = ds.indexOf(b), c = PAIRC[k % PAIRC.length];
       if (i === j) s += `<circle cx="${X(i)}" cy="${base - 26}" r="12" fill="none" stroke="${c}" stroke-width="4"/>`;
-      else s += `<path d="M${X(i)} ${base - 14} A${(X(j) - X(i)) / 2} ${(X(j) - X(i)) / 2.4} 0 0 1 ${X(j)} ${base - 14}" fill="none" stroke="${c}" stroke-width="4"/>`;
+      else s += `<path d="M${X(i)} ${base - 14} A${(X(j) - X(i)) / 2} ${(X(j) - X(i)) / 2.4 * ar} 0 0 1 ${X(j)} ${base - 14}" fill="none" stroke="${c}" stroke-width="4"/>`;
     });
     ds.forEach((d, i) => {
       const k = pairs.findIndex(p => p.includes(d));
@@ -1246,7 +1246,7 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
       el.querySelectorAll('#ks button').forEach(b => b.classList.toggle('on', +b.dataset.k === k));
       $('#ln', el).innerHTML = lineSVG(MAX, [{ k, color: TEAL, upTo: at, at }], { flag: 24 });
       const ms = []; for (let v = k; v <= at; v += k) ms.push(v);
-      $('#ro', el).innerHTML = ms.length ? `${k}의 배수: <b>${list(ms)}</b>${at + k <= MAX ? ' …' : ''}` : `${k}칸씩 뛰어 봐요`;
+      $('#ro', el).innerHTML = ms.length ? `${k}의 배수: <b>${list(ms)}</b> …` : `${k}칸씩 뛰어 봐요`;
       if (!user) return;
       if (at === 24) { reach24.add(k); st.reach = reach24.size; msg(`🚩 ${k}칸씩 ${24 / k}번 뛰어 24에 닿았어요! 24는 ${k}의 배수예요.`); }
       else if (at > 24 && at - k < 24) msg(`앗, 24를 건너뛰었어요. 24는 ${k}의 배수가 아니에요.`);

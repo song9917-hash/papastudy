@@ -782,19 +782,24 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
   const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
     const raf = window.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
     const now = () => (window.performance ? performance.now() : Date.now());
-    const t0 = now();
+    const t0 = now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f() {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const t = Math.min(1, (now() - t0) / ms);
-      fn(t);
-      if (t < 1) raf(f); else if (done) done();
+      if (t < 1) { fn(t); raf(f); } else w.fin();
     })();
   }
   function stage(el) {
@@ -1268,10 +1273,10 @@ const Voice = (function () {
       lb.innerHTML = t > 0.98 ? txt(nx + w / 2, ny + G.hd / 2 + 6, `가로 ${fmt(2 * r * 3.14)} cm`, { c: BLUE, s: 15 }) + txt(nx - 6, ny + G.hd / 2 + 5, `${h} cm`, { a: 'end', c: RED, s: 14 }) : '';
     }
     function roll(then) {
-      busy = true; const G = geo();
+      busy = true; lb.innerHTML = ''; const G = geo();
       tween(el, 2400, t => { g.innerHTML = rollSvg(G.R, G.hd, G.x0, G.yF, t); }, () => {
         busy = false; mode = 'rolled'; rs.add(r); st.rolls++;
-        lb.innerHTML = dimH(G.x0, G.x0 + TAU * G.R, G.yF + 22, `가로 = 밑면의 둘레 (${fmt(2 * r * 3.14)} cm)`, BLUE);
+        lb.innerHTML = dimH(G.x0, G.x0 + TAU * G.R, G.yF + 22, '', BLUE) + txt(Math.max(112, G.x0 + TAU * G.R / 2), G.yF + 42, `가로 = 밑면의 둘레 (${fmt(2 * r * 3.14)} cm)`, { c: BLUE, s: 15 });
         show(); update({ rolls: st.rolls, rs: rs.size, net: st.net });
         if (then) then();
       });
@@ -1297,7 +1302,7 @@ const Voice = (function () {
     const bins = new Set(), kinds = new Set([0]), st = { moved: 0, hAfter: false };
     el.innerHTML = segHTML('ks', ['원뿔 1', '원뿔 2', '원뿔 3']) +
       `<div class="so-act"><button class="big ghost" id="hb">📏 높이 보기</button></div>` +
-      `<div class="so-pad">${svg(400, 280, `<g id="c"></g><g id="old"></g><g id="m"></g><g id="hh"></g><circle id="hd" r="14" fill="${RED}" stroke="#fff" stroke-width="3"/><circle id="hit" r="26" fill="transparent" style="cursor:grab"/>`)}</div>` +
+      `<div class="so-pad">${svg(400, 292, `<g id="c"></g><g id="old"></g><g id="m"></g><g id="hh"></g><circle id="hd" r="14" fill="${RED}" stroke="#fff" stroke-width="3"/><circle id="hit" r="26" fill="transparent" style="cursor:grab"/>`)}</div>` +
       `<div class="so-rd" id="rd"></div>`;
     const sv = el.querySelector('.so-pad svg'), cx = 200, yB = 230;
     const dims = () => { const T = TRI[k], hp = 190, R = Math.min(170, T.r * hp / T.h); return { T, hp, R, ry: R * KY, ay: yB - hp }; };
@@ -1306,9 +1311,10 @@ const Voice = (function () {
       const { T, hp, R, ry, ay } = dims();
       $('#c', el).innerHTML = coneS(cx, yB, R, hp);
       const x = cx + R * Math.cos(a), y = yB + ry * Math.sin(a), back = Math.sin(a) < -coneTan(R, hp).k + 0.02;
+      const sd = Math.cos(a) > 0 ? -1 : 1;   // 모선 글은 원뿔 밖에, 높이와 반지름 글은 빨간 점의 반대쪽에
       $('#old', el).innerHTML = olds.map(o => ln(cx, ay, cx + R * Math.cos(o), yB + ry * Math.sin(o), RED, 2.2, ' stroke-opacity=".5"')).join('');
-      $('#m', el).innerHTML = ln(cx, ay, x, y, RED, 4, back ? dash : '') + txt((cx + x) / 2 + (Math.cos(a) > 0 ? 14 : -14), (ay + y) / 2, `모선 ${T.l} cm`, { a: Math.cos(a) > 0 ? 'start' : 'end', c: RED, s: 15 });
-      $('#hh', el).innerHTML = hOn ? ln(cx, ay, cx, yB, BLUE, 3.5, dash) + rAngle(cx, yB) + txt(cx + 8, yB - hp / 3, `높이 ${T.h} cm`, { a: 'start', c: BLUE, s: 15 }) + ln(cx, yB, cx + R, yB, '#7a5600', 2.5) + txt(cx + R / 2, yB + 20, `${T.r} cm`, { c: '#7a5600', s: 13 }) : '';
+      $('#m', el).innerHTML = ln(cx, ay, x, y, RED, 4, back ? dash : '') + txt(cx - sd * (R * 0.45 + 12), ay + hp * 0.45, `모선 ${T.l} cm`, { a: sd < 0 ? 'start' : 'end', c: RED, s: 15 });
+      $('#hh', el).innerHTML = hOn ? ln(cx, ay, cx, yB, BLUE, 3.5, dash) + `<g transform="translate(${sd > 0 ? 0 : 2 * cx} 0) scale(${sd} 1)">${rAngle(cx, yB)}</g>` + txt(cx + sd * 8, yB - hp / 3, `높이 ${T.h} cm`, { a: sd > 0 ? 'start' : 'end', c: BLUE, s: 15 }) + ln(cx, yB, cx + sd * R, yB, '#7a5600', 2.5) + txt(cx + sd * R / 2, yB + 20, `${T.r} cm`, { c: '#7a5600', s: 13 }) : '';
       ['hd', 'hit'].forEach(id => { const c = $('#' + id, el); c.setAttribute('cx', f1(x)); c.setAttribute('cy', f1(y)); });
       $('#rd', el).innerHTML = `모선은 <b class="num">${T.l} cm</b>${hOn ? `, 높이는 <b>${T.h} cm</b>` : ''}<small>${olds.length >= 3 ? '어디로 옮겨도 모선의 길이는 같아요.' : '빨간 점을 끌어 밑면 둘레를 따라 옮겨 봐요.'}${hOn ? ' 모선이 높이보다 길어요.' : ''}</small>`;
     }
@@ -1586,7 +1592,7 @@ const Voice = (function () {
         let pi, ask, r, W, h, S, ans, pre;
         if (lv === 1) { pi = 3; r = R.int(1, 6); ask = 'd'; W = 2 * r * pi; ans = 2 * r; }
         else if (lv === 2) { pi = R.pick([3.1, 3.14]); r = R.int(2, 9); ask = 'r'; W = 2 * r * pi; ans = r; }
-        else { pi = 3.14; r = R.int(2, 6); h = R.int(3, 9); ask = 'r'; W = 2 * r * pi; S = W * h; ans = r; }
+        else { pi = 3.14; do { r = R.int(2, 6); h = R.int(3, 9); } while (h < r || h > 3 * r); ask = 'r'; W = 2 * r * pi; S = W * h; ans = r; }
         const nmA = ask === 'd' ? '지름' : '반지름';
         const grade = v => {
           const t = blankTip(v); if (t) return { tip: t };
@@ -1598,7 +1604,7 @@ const Voice = (function () {
           if (otherPi(v, pi, p => ask === 'd' ? W / p : W / p / 2)) return { ok: false, key: 'pi', msg: PI_MSG };
           return { ok: false, key: 'etc', msg: '옆면의 가로는 밑면의 둘레예요. 둘레에서 지름을 구하는 방법을 떠올려 봐요.' };
         };
-        const visual = S ? netSvg(220, 70, 220 / TAU, { labW: '가로 ?', labH: `${h} cm` }) : netSvg(220, 60, 220 / TAU, { labW: `옆면의 가로 ${fmt(W)} cm` });
+        const visual = S ? netSvg(220, 220 / TAU * h / r, 220 / TAU, { labW: '가로 ?', labH: `${h} cm` }) : netSvg(220, 60, 220 / TAU, { labW: `옆면의 가로 ${fmt(W)} cm` });
         return {
           type, data: { ans }, grade,
           prompt: S ? `원기둥의 전개도에서 옆면의 넓이가 <b>${fmt(S)} cm²</b>이고, 높이가 <b>${h} cm</b>예요. 밑면의 <b>반지름</b>은 몇 cm일까요? ${piTag(pi)}`
@@ -1707,8 +1713,9 @@ const Voice = (function () {
           const kind = R.pick(['rect', 'tri']);
           const a = R.pick([40, 46]), b = R.pick([78, 86]), wide = R.pick([true, false]);
           const w = wide ? b : a, H = wide ? a : b;
-          const sol = (ww, hh, k) => k === 'rect' ? cylS(55, 58 - hh / 2 * 0.9, ww * 0.55, hh * 0.9, {}) : coneS(55, 58 + hh / 2 * 0.9, ww * 0.55, hh * 0.9);
-          const pic = (ww, hh, k) => svg(110, 120, sol(ww, hh, k));
+          const kk = 63 / b;   // 돌리는 모양과 같은 비율로: 반지름 = 가로, 높이 = 세로
+          const sol = (ww, hh, k) => k === 'rect' ? cylS(70, 60 - hh / 2 * kk, ww * kk, hh * kk, {}) : coneS(70, 60 + hh / 2 * kk, ww * kk, hh * kk);
+          const pic = (ww, hh, k) => svg(140, 120, sol(ww, hh, k));
           const other = kind === 'rect' ? 'tri' : 'rect';
           const opts = [[pic(w, H, kind), 1], [pic(H, w, kind), 'axis'], [pic(w, H, other), 'kind']];
           return {
@@ -1851,7 +1858,7 @@ const Voice = (function () {
           hint: '높이를 내렸을 때 밑면의 어디에 닿았나요? 그 점에서 둘레까지는 어디나 같은 거리였지요?', say: '꼭짓점이 밑면 중심 바로 위에 있어서, 둘레의 어느 점까지 이어도 모선의 길이가 같아요.' },
         promise: { what: '원뿔의 꼭짓점과 밑면 둘레의 한 점을 이은 선분을 <b>모선</b>이라고 불러요.',
           tip: '모선의 "모"는 <b>어머니 모(母)</b>예요. 이 선을 밑면 둘레를 따라 한 바퀴 빙 돌리면 옆면이 생겨나요. 옆면을 낳는 <b>엄마 선</b> → 모선!',
-          vis: `<div style="text-align:center">${svg(150, 130, coneS(75, 104, 56, 92) + ln(75, 12, 30, 108, RED, 4) + txt(36, 60, '모선', { c: RED, s: 16 }))}</div>`,
+          vis: `<div style="text-align:center">${svg(150, 130, coneS(75, 104, 56, 92) + ln(75, 12, 30, 114, RED, 4) + txt(36, 60, '모선', { c: RED, s: 16 }))}</div>`,
           q: '원뿔의 꼭짓점과 밑면 둘레의 한 점을 이은 선분을 무엇이라고 할까요?', a: ['모선', '높이', '모서리'], hint: '옆면을 낳는 "엄마 선"이었어요.' } },
       { title: '돌려서 만드는 구', scenes: [7, 8, 9], activity: 3, types: ['spin', 'sphr'], quiz: 2,
         sum: '반원의 지름을 기준으로 한 바퀴 돌리면 <b>구</b>. 가장 안쪽의 점이 <b>구의 중심</b>, 중심에서 겉면까지가 <b>구의 반지름</b>이에요. 직사각형은 원기둥, 직각삼각형은 원뿔이 돼요.',

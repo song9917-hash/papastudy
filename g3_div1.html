@@ -1210,14 +1210,16 @@ const Voice = (function () {
       });
       base.innerHTML = s;
       const pile = loc.filter(j => j === -1).length - (drag && loc[drag.i] === -1 ? 1 : 0), per = cnt[0], equal = cnt.every(c => c === per);
+      const need = cnt.reduce((t, c) => t + Math.max(...cnt) - c, 0), given = v.N - pile;      // 남은 사탕으로 적게 받은 친구를 채울 수 있나
       const done = !drag && equal && per > 0 && pile < v.p;
       let r;
       if (drag) r = '&nbsp;';
       else if (msg) r = msg;
       else if (done) r = pile ? `남은 <b>${pile}개</b>는 ${v.p}명에게 똑같이 줄 수 없어요. 이것이 <b>나머지</b>!<br><span class="num">${v.N} ÷ ${v.p} = ${per} … ${pile}</span>`
         : `똑같이 나눴어요! 한 명에 <b>${per}개</b>.<br><span class="num">${v.N} ÷ ${v.p} = ${per}</span>`;
-      else if (!equal && pile) r = `남은 사탕 <b>${pile}개</b>. 계속 나눠 줘요.<small>적게 받은 친구에게 먼저 줘요.</small>`;
-      else if (!equal) r = '친구마다 받은 개수가 <b>달라요</b>.<small>많이 받은 친구 것을 적게 받은 친구에게 옮겨 봐요.</small>';
+      else if (!equal && need <= pile) r = `남은 사탕 <b>${pile}개</b>. 계속 나눠 줘요.<small>적게 받은 친구에게 먼저 줘요.</small>`;
+      else if (!equal) r = '친구마다 받은 개수가 <b>달라요</b>.' + (given % v.p ? '<small>남은 사탕으로는 똑같이 맞출 수 없어요. 많이 받은 친구 것을 <b>위로 다시</b> 올려 봐요.</small>'
+        : '<small>많이 받은 친구 것을 적게 받은 친구에게 옮겨 봐요.</small>');
       else if (per === 0) r = `사탕 <b>${v.N}개</b>를 친구 <b>${v.p}명</b>에게 똑같이 나눠 줘요.<small>한 명에 하나씩, 돌아가며 줘요.</small>`;
       else r = `지금까지 ${v.p}명 × ${per}개 = <b>${v.p * per}개</b> 나눠 줬어요. 남은 사탕 <b>${pile}개</b>.` +
         `<small>${pile >= v.p ? `친구가 ${v.p}명이니까 한 번 더 줄 수 있어요!` : ''}</small>`;
@@ -1327,7 +1329,7 @@ const Voice = (function () {
 
   // 활동 3: 점 배열을 자르고 돌려서 곱셈식·나눗셈식 찾기
   function actArray(el, update) {
-    const v = { r: 3, c: 4 }, lim = { r: [2, 6], c: [2, 9] };
+    const v = { r: 3, c: 4 }, lim = { r: [2, 9], c: [2, 9] };
     let cut = null, found = new Set(), rotated = false, touched = false, busy = false;
     el.innerHTML = `<div class="ctrl">${stepper('r', '줄')}${stepper('c', '한 줄에')}</div>` +
       `<div class="ctrl"><button class="ghost small" id="cr">✂ 가로로 자르기</button><button class="ghost small" id="cc">✂ 세로로 자르기</button>` +
@@ -1395,10 +1397,13 @@ const Voice = (function () {
       for (let i = 0; i < pb; i++) L.push({ t: 'bar', src: -1, x: 22 + i * 22, y: 14, w: 12, h: 90 });
       for (let k = 0; k < po; k++) L.push({ t: 'one', src: -1, x: 236 + (k % oc) * 18, y: 16 + Math.floor(k / oc) * 18, w: 14, h: 14 });
       for (let j = 0; j < v.p; j++) {
-        const x0 = pcx(j) - rx() + 20, bsp = Math.min(16, (rx() - 10) / Math.max(1, B[j]));
+        const x0 = pcx(j) - rx() + Math.max(20, rx() * .25), bsp = Math.min(16, (rx() - 10) / Math.max(1, B[j]));
         for (let m = 0; m < B[j]; m++) L.push({ t: 'bar', src: j, x: x0 + m * bsp, y: PY - 46, w: 12, h: 90 });
-        const ux = x0 + Math.max(1, B[j]) * Math.min(16, bsp) + 8, ucols = v.p >= 5 ? 3 : 4;
-        for (let m = 0; m < U[j]; m++) L.push({ t: 'one', src: j, x: ux + (m % ucols) * 17, y: PY - 40 + Math.floor(m / ucols) * 17, w: 14, h: 14 });
+        const ux = x0 + (B[j] ? B[j] * Math.min(16, bsp) + 8 : U[j] > 12 ? 4 : 24), room = pcx(j) + rx() - 6 - ux;
+        // 낱개가 많으면 접시 안에 들어가게 줄을 늘리고 조금 작게 그린다
+        let ucols = v.p >= 5 ? 3 : 4, sp = 17;
+        while (Math.ceil(U[j] / ucols) * sp > 92) { ucols++; sp = Math.min(17, room / ucols); }
+        for (let m = 0; m < U[j]; m++) L.push({ t: 'one', src: j, x: ux + (m % ucols) * sp, y: PY - 40 + Math.floor(m / ucols) * sp, w: Math.min(14, sp - 2), h: Math.min(14, sp - 2) });
       }
       return L;
     }
@@ -1410,16 +1415,18 @@ const Voice = (function () {
         `<text x="${f1(pcx(j))}" y="${PY - RY - 10}" text-anchor="middle" font-size="16" font-weight="800" fill="#998">${PETS[j]} ${B[j] * 10 + U[j]}</text>`;
       items().forEach((it, n) => {
         if (drag && drag.n === n && drag.moved) return;
-        s += it.t === 'bar' ? barSVG(f1(it.x), it.y) : unitSVG(f1(it.x), it.y, '', 14);
+        s += it.t === 'bar' ? barSVG(f1(it.x), it.y) : unitSVG(f1(it.x), f1(it.y), '', f1(it.w));
       });
       base.innerHTML = s;
       const eq = B.every(x => x === B[0]) && U.every(x => x === U[0]), per = B[0] * 10 + U[0];
       const done = eq && pb === 0 && po < v.p && per > 0;
+      const mu = Math.max(...U), need = U.reduce((t, x) => t + mu - x, 0);      // 이번 바퀴를 채우는 데 드는 낱개
+      const mb = Math.max(...B), needB = B.reduce((t, x) => t + mb - x, 0);     // 이번 바퀴를 채우는 데 드는 막대
       let r;
       if (drag && drag.moved) r = '&nbsp;';
       else if (msg) r = msg;
       else if (done) r = `한 명에 막대 <b>${B[0]}개</b>, 낱개 <b>${U[0]}개</b> = <b>${per}</b>${po ? `, 남은 낱개 <b>${po}개</b>는 나머지` : ''}<br><span class="num">${N} ÷ ${v.p} = ${rs(per, po)}</span>`;
-      else if (!eq && (pb || po >= v.p)) r = `계속 나눠 줘요. 남은 막대 <b>${pb}개</b>, 낱개 <b>${po}개</b><small>적게 받은 친구에게 먼저 줘요.</small>`;
+      else if (!eq && needB <= pb && need <= po) r = `계속 나눠 줘요. 남은 막대 <b>${pb}개</b>, 낱개 <b>${po}개</b><small>적게 받은 친구에게 먼저 줘요.</small>`;
       else if (!eq) r = '친구마다 받은 것이 <b>달라요</b>. 똑같이 맞춰 봐요.';
       else if (pb >= v.p) r = `<b>십 막대부터</b> 나눠요. 막대를 친구 접시로 끌어요.<small>남은 막대 ${pb}개, 낱개 ${po}개</small>`;
       else if (pb > 0) r = `막대가 <b>${pb}개</b> 남았는데 친구는 <b>${v.p}명</b>. 똑같이 줄 수 없어요!<small>버리면 안 돼요. 남은 막대를 <b>톡 눌러서</b> 낱개 10개로 풀어요.</small>`;
@@ -1586,14 +1593,15 @@ const Voice = (function () {
         : `딱 맞아요. 그래서 ${N} ÷ ${d} = <b>${Q}</b>`);
   }
   // 몫과 나머지를 넣었을 때, 어떤 착각인지 짚어 주는 말
-  function divDiag(N, d, q, r) {
+  // u: 이야기에서 나누는 것 ('g' 몇 개씩 담기 · '곳' · 없으면 사람)
+  function divDiag(N, d, q, r, u) {
     const Q = Math.floor(N / d), R = N % d, T = Math.floor(N / 10), O = N % 10;
     const drop = Math.floor(T / d) * 10 + Math.floor(O / d);
-    if (q === R && r === Q && Q !== R) return `몫과 나머지를 <b>바꿔 썼어요</b>. 몫은 한 명이 받는 수(묶음 수)이고, 나머지는 마지막에 <b>남은</b> 수예요. "몫 … 나머지" 순서로 써요.`;
-    if (q * d + r === N && r >= d) return `나머지 ${J(r, '이', '가')} 나누는 수 ${r === d ? J(d, '과', '와') + ' 같아요' : d + '보다 커요'}. 그러면 ${d}명에게 <b>한 번 더</b> 나눠 줄 수 있어요! 나머지는 언제나 ${d}보다 작아야 해요.`;
+    if (q === R && r === Q && Q !== R) return `몫과 나머지를 <b>바꿔 썼어요</b>. 몫은 ${u === 'g' ? '담은 묶음의 수' : u ? `한 ${u}에 가는 수` : '한 명이 받는 수(묶음 수)'}이고, 나머지는 마지막에 <b>남은</b> 수예요. "몫 … 나머지" 순서로 써요.`;
+    if (q * d + r === N && r >= d) return `나머지 ${J(r, '이', '가')} 나누는 수 ${r === d ? J(d, '과', '와') + ' 같아요' : d + '보다 커요'}. 그러면 ${u === 'g' ? `${d}개를 <b>한 번 더</b> 담을 수 있어요` : `${d}${u || '명'}에${u ? '' : '게'} <b>한 번 더</b> 나눠 줄 수 있어요`}! 나머지는 언제나 ${d}보다 작아야 해요.`;
     if (N >= 20 && T >= d && T % d && q === drop && drop !== Q) return `남은 <b>십 막대를 버렸어요!</b> 십 막대 ${T}개를 나누면 ${T % d}개가 남아요. 그 막대를 낱개 ${T % d * 10}개로 풀어서 낱개 ${O}개와 함께 나눠야 해요.`;
     if (q === Q) return `몫 ${J(Q, '은', '는')} 맞았어요. 남은 수를 다시 구해 봐요: ${d} × ${Q} = ${d * Q}, ${N} − ${d * Q} = ?`;
-    if (q * d > N) return `${d} × ${q} = ${J(d * q, '은', '는')} ${N}보다 커요. 그만큼 나눠 줄 사탕이 없어요. 몫을 줄여 봐요.`;
+    if (q * d > N) return `${d} × ${q} = ${J(d * q, '은', '는')} ${N}보다 커요. 그만큼 나눌 수 없어요. 몫을 줄여 봐요.`;
     return `${d}단에서 ${J(N, '을', '를')} 넘지 않으면서 가장 가까운 수를 찾아요. 그 곱셈의 □가 몫이에요. 검산도 해 봐요: ${d} × 몫 + 나머지 = ${N}?`;
   }
   const remQ = (type, N, d, prompt, visual, extraSol = '') => {
@@ -1636,7 +1644,7 @@ const Voice = (function () {
         return { type, prompt: `사탕 <b>${N}개</b>를 친구 <b>${p}명</b>에게 똑같이 나눠 주면, 한 명에 몇 개일까요?`,
           solution: `한 명에 하나씩 돌아가며 주면, 한 바퀴에 ${p}개씩 줄어요. <b>${q}바퀴</b>면 다 나눠져요.<div class="vis">${shareMini(q, p, 0, Math.min(500, 110 * p))}</div>${N} ÷ ${p} = <b>${q}</b> (검산: ${p} × ${q} = ${N})`,
           custom(el, submit) {
-            const W = Math.min(600, 130 * p + 40), G = geo(N, p, W);
+            const W = Math.max(Math.min(600, 130 * p + 40), 32 * Math.min(N, 12) + 30), G = geo(N, p, W);      // 위에 놓인 사탕이 다 보이는 너비
             let cnt = Array(p).fill(0), pile = N, locked = false;
             el.innerHTML = `<div class="dv-board" id="sb" style="cursor:pointer"></div><div class="center"><button class="ghost small" id="sr">다시</button></div><p class="tip">접시를 누르면 사탕이 하나씩 담겨요. (안 해도 돼요)</p>`;
             const sb = $('#sb', el);
@@ -1706,9 +1714,10 @@ const Voice = (function () {
         let a, b;
         do { a = LR([2, 5], [2, 9], [6, 9]); b = LR([2, 5], [2, 9], [3, 9]); } while (a === b);
         const N = a * b;
-        return inQ(type, `<b>${a} × ${b} = ${N}</b> 이에요. 곱셈을 보고 나눗셈의 답을 써요.`, dots(Math.min(a, b), Math.max(a, b), { sp: 26 }),
+        return inQ(type, `<b>${a} × ${b} = ${N}</b>${P(N, '이에요', '예요')}. 곱셈을 보고 나눗셈의 답을 써요.`, dots(Math.min(a, b), Math.max(a, b), { sp: 26 }),
           `${N} ÷ ${a} = ${fld('x')} &nbsp; ${N} ÷ ${b} = ${fld('y')}`,
           v => [v.x === b && v.y === a, v.x === a && v.y === b ? `나누는 수를 그대로 썼어요. ${N} ÷ ${J(a, '은', '는')} "${a} × □ = ${N}"의 □예요. 곱셈식에서 <b>${a}의 짝</b>을 찾아요.`
+            : v.x === b ? `${N} ÷ ${J(a, '은', '는')} 맞았어요! 이제 곱셈식에서 <b>${b}의 짝</b>을 찾아 ${N} ÷ ${b}의 답을 써요.`
             : `곱셈 ${a} × ${b} = ${N}에서 세 수 ${a}, ${b}, ${J(N, '은', '는')} 한 가족이에요. ${N} ÷ ${a}의 답은 ${a}의 짝이에요.`],
           `${a} × ${b} = ${N}이니까<br>${N} ÷ ${a} = <b>${b}</b>, &nbsp; ${N} ÷ ${b} = <b>${a}</b>`);
       }
@@ -1726,11 +1735,11 @@ const Voice = (function () {
           solution: `나머지는 나누는 수 ${d}보다 작아야 해요. ${d}보다 작은 수 중 가장 큰 수는 <b>${d - 1}</b>!<br>예: ${d * 2 + d - 1} ÷ ${d} = 2 … ${d - 1}` };
       }
       case 'wrongrem': {
-        const d = LR([3, 4], [3, 7], [5, 9]), Q = LR([3, 5], [3, 8], [5, 9]), r = R.int(0, d - 1), N = d * Q + r;
-        return { type, prompt: `친구가 <b>${N} ÷ ${d} = ${Q - 1} … ${r + d}</b> 라고 했어요. 무엇이 잘못일까요?`,
+        const d = LR([3, 4], [3, 7], [5, 9]), Q = LR([3, 5], [3, 8], [5, 9]), r = R.int(1, d - 1), N = d * Q + r;      // r 이 0 이면 적은 나머지가 d 와 같아서 '보다 커요'가 틀린다
+        return { type, prompt: `친구가 <b>${N} ÷ ${d} = ${Q - 1} … ${r + d}</b>${P(r + d, '이라고', '라고')} 했어요. 무엇이 잘못일까요?`,
           choices: [{ html: `나머지 ${J(r + d, '이', '가')} ${d}보다 커서, 한 번 더 나눌 수 있어요`, ok: 1 },
             { html: '나머지가 있으면 안 돼요', msg: '나머지는 있어도 괜찮아요. 다만 남은 수가 나누는 수보다 크면 <b>더 나눌 수 있는지</b> 봐요.' },
-            { html: '몫이 너무 커요', msg: `몫이 크다면 ${d} × ${J(Q - 1, '이', '가')} ${N}보다 커야 해요. ${d} × ${Q - 1} = ${d * (Q - 1)}이에요. 남은 수를 봐요.` }],
+            { html: '몫이 너무 커요', msg: `몫이 크다면 ${d} × ${J(Q - 1, '이', '가')} ${N}보다 커야 해요. ${d} × ${Q - 1} = ${d * (Q - 1)}${P(d * (Q - 1), '이에요', '예요')}. 남은 수를 봐요.` }],
           solution: `남은 ${r + d}개를 ${d}명에게 한 번 더 주면 한 명에 1개씩 더! 몫은 ${Q - 1} + 1 = ${Q}, 남는 건 ${r + d} − ${d} = ${r}.<br>그래서 ${N} ÷ ${d} = <b>${rs(Q, r)}</b>` };
       }
       case 'verify': {
@@ -1785,13 +1794,13 @@ const Voice = (function () {
       case 'word': {
         const d = LR([3, 5], [3, 9], [6, 9]), q = LR([2, 5], [2, 9], [5, 9]), r = R.int(1, d - 1), N = d * q + r;
         const s = R.pick([
-          [`구슬 <b>${N}개</b>를 한 상자에 <b>${d}개씩</b> 담아요. 몇 상자가 되고, 몇 개가 남을까요?`, '상자', '남는 구슬'],
+          [`구슬 <b>${N}개</b>를 한 상자에 <b>${d}개씩</b> 담아요. 몇 상자가 되고, 몇 개가 남을까요?`, '상자', '남는 구슬', 'g'],
           [`색종이 <b>${N}장</b>을 <b>${d}명</b>에게 똑같이 나눠 줘요. 한 명에 몇 장이고, 몇 장이 남을까요?`, '한 명에 (장)', '남는 색종이'],
-          [`사과 <b>${N}개</b>를 한 바구니에 <b>${d}개씩</b> 담아요. 몇 바구니가 되고, 몇 개가 남을까요?`, '바구니', '남는 사과'],
-          [`🐿️ 다람쥐가 도토리 <b>${N}개</b>를 굴 <b>${d}곳</b>에 똑같이 숨겨요. 한 곳에 몇 개씩이고, 몇 개가 남을까요?`, '한 곳에 (개)', '남는 도토리']]);
+          [`사과 <b>${N}개</b>를 한 바구니에 <b>${d}개씩</b> 담아요. 몇 바구니가 되고, 몇 개가 남을까요?`, '바구니', '남는 사과', 'g'],
+          [`🐿️ 다람쥐가 도토리 <b>${N}개</b>를 굴 <b>${d}곳</b>에 똑같이 숨겨요. 한 곳에 몇 개씩이고, 몇 개가 남을까요?`, '한 곳에 (개)', '남는 도토리', '곳']]);
         const Q = q, Rr = r;
         return inQ(type, s[0], '', `${s[1]} ${fld('q')} &nbsp; ${s[2]} ${fld('r')}`,
-          v => [v.q === Q && v.r === Rr, divDiag(N, d, v.q, v.r)], `식: <b>${N} ÷ ${d}</b><br>` + tableSol(N, d));
+          v => [v.q === Q && v.r === Rr, divDiag(N, d, v.q, v.r, s[3])], `식: <b>${N} ÷ ${d}</b><br>` + tableSol(N, d));
       }
     }
   }

@@ -991,12 +991,15 @@ const Voice = (function () {
         $('#bu', el).disabled = !pool.u;
         if (deep) $('#bt', el).disabled = !pool.t;
         const Q = quot(A, n).q, small = b01 || A.s === 2 || Q.s === 2 ? 2 : 1, cA = A.v * Math.pow(10, small - A.s), cQ = Q.v * Math.pow(10, small - Q.s);
-        const stuck = left && ['u', 't', 'h'].every(k => pool[k] < n);
+        // 더 놓을 수 있는가: 아직 덜 받은 접시가 있거나(종류마다 가장 많은 접시에 맞춘다), 남은 블록이 사람 수만큼 있거나
+        // 접시마다 값이 이미 같으면(쪼갠 블록을 섞어 놓았어도) 남은 블록이 사람 수만큼 있는지만 본다
+        const need = k => { const c = plates.map(p => p[k]), m = Math.max(...c); return c.reduce((x, y) => x + m - y, 0); };
+        const stuck = left && ['u', 't', 'h'].every(k => !pool[k] || ((same || need(k) === 0) && pool[k] < n));
         $('#rd', el).innerHTML = !left
           ? same ? `한 명 몫: <span class="num">${F(Q)}</span><small>${F(A)} ÷ ${n} = ${F(Q)}. ${UNIT(small)}이 ${cA}개 → ${cA} ÷ ${n} = ${cQ} → ${UNIT(small)}이 ${cQ}개예요.</small>`
             : `<span style="color:${RED}">똑같이 나눠지지 않았어요.</span><small>↺ 처음부터 다시 해 봐요.</small>`
           : stuck ? (pool.u || (deep && pool.t) ? `<small>남은 블록은 ${n}명이 똑같이 나눌 수 없어요. <b>🔨 쪼개</b> 봐요!</small>` : `<small>남은 블록을 똑같이 나눌 수 없어요. ↺ 처음부터 다시 해 봐요.</small>`)
-          : `<small>아직 블록이 ${left}개 남았어요.</small>`;
+          : `<small>아직 블록이 ${left}개 남았어요.${same ? '' : ' 접시마다 똑같이 놓아 봐요.'}</small>`;
         if (acted) update({ pi, done: !left, eq: !left && same, b1, b01 });
       }
       dragDeal($('#dz', el), (k, z) => {

@@ -1229,12 +1229,12 @@ const Voice = (function () {
     const showAll = () => {
       const r = Math.round(v.a / 100) * 100, est = r * v.b, ex = v.a * v.b, mx = Math.max(est, ex) * 1.1;
       $('#va', el).textContent = v.a; $('#vb', el).textContent = v.b;
-      const barH = (lab, val, col) => `<div style="display:flex;align-items:center;gap:10px;margin:8px 0"><b style="min-width:90px;text-align:right">${lab}</b>` +
-        `<div style="height:34px;width:${Math.round(val / mx * 440)}px;background:${col};border-radius:8px"></div><b>${val}</b></div>`;
+      const barH = (lab, val, col) => `<div style="margin:8px 0"><b>${lab} = ${val}</b>` +
+        `<div style="height:34px;width:${val / mx * 100}%;background:${col};border-radius:8px"></div></div>`;
       $('#bz', el).innerHTML = barH(`약 ${r} × ${v.b}`, est, COL.h) + barH(`${v.a} × ${v.b}`, ex, COL.o);
       const diff = Math.abs(ex - est);
       $('#rd', el).innerHTML = `${v.a}${P(v.a, '은', '는')} <b>${r}</b>에 가장 가까워요. 어림: 약 <b>${est}</b>` +
-        `<div style="font-size:19px">${diff === 0 ? '🎯 딱 맞았어요!' : diff <= 100 ? `🎯 실제 답과 ${diff}밖에 차이 안 나요. 거의 비슷해요!` : `실제 답과 ${diff} 차이가 나요. 그래도 자릿수는 같아요.`}</div>`;
+        `<div style="font-size:19px">${diff === 0 ? '🎯 딱 맞았어요!' : diff <= 100 ? `🎯 실제 답과 ${diff}밖에 차이 안 나요. 거의 비슷해요!` : `실제 답과 ${diff} 차이가 나요. ${String(ex).length === String(est).length ? '그래도 자릿수는 같아요.' : `한 묶음에 ${Math.abs(v.a - r)}씩 다른 것이 ${v.b}번 모였어요.`}`}</div>`;
       update({ a: v.a, b: v.b, r, est, ex });
     };
     el.querySelectorAll('[data-d]').forEach(btn => {
@@ -1374,6 +1374,7 @@ const Voice = (function () {
               if (it.value.trim() === '' || iu.value.trim() === '') { $('#tp', el).textContent = '두 칸을 모두 채워요.'; return; }
               const x = +it.value, y = +iu.value;
               const msg = x === U && y === T ? '십 막대와 낱개가 <b>바뀌었어요</b>. 10개가 꽉 찬 줄이 십 막대예요. 꽉 찬 줄부터 세어요.'
+                : x === T && !U ? '십 막대 수는 맞았어요! 꽉 찬 줄을 빼고 <b>남은 낱개</b>가 있는지 다시 봐요.'
                 : x === T ? '십 막대 수는 맞았어요! 이제 꽉 차지 않은 <b>마지막 줄</b>의 낱개만 세어 봐요.'
                   : y === U ? '남은 낱개 수는 맞았어요! 이제 10개가 <b>꽉 찬 줄</b>이 몇 줄인지 세어 봐요.'
                     : '그림에서 한 줄은 10개예요. <b>꽉 찬 줄</b>이 몇 줄인지 세고, 남은 낱개를 세어요.';
@@ -1419,14 +1420,14 @@ const Voice = (function () {
           const r = R.int(2, 8) * 100, b = R.int(3, 9);
           let off; do { off = R.int(-40, 40); } while (Math.abs(off) < 10);
           const a = r + off;
-          return { type, layout: 'row', noShuffle: true,
+          return { type, layout: 'row',
             prompt: `어림해 봐요. ${a} × ${J(b, '은', '는')} 약 얼마일까요?`,
             choices: [r - 100, r, r + 100].map(x => ({ html: '약 ' + x * b, ok: x === r, why: 'n' })),
             feedback: { n: `${a}에 <b>가장 가까운</b> 백은 몇 백일까요? 수직선에서 ${r - 100}, ${r}, ${r + 100} 중 어디에 가장 가까운지 생각해 봐요.` },
             solution: `${a}${P(a, '은', '는')} ${r}에 가장 가까워요. ${r} × ${b} = <b>${r * b}</b>쯤이에요. (정확한 답은 ${a * b})` };
         }
         const r = R.int(2, 8) * 100, a = r + R.pick(LV === 1 ? [-1, 1] : [-3, -2, -1, 1, 2, 3]), b = LV === 1 ? R.int(2, 3) : R.int(2, 6);
-        return { type, layout: 'row', noShuffle: true,
+        return { type, layout: 'row',
           prompt: `어림해 봐요. ${a} × ${J(b, '은', '는')} 약 얼마일까요?`,
           choices: [r * b / 10, r * b, r * b * 10].map(v => ({ html: '약 ' + v, ok: v === r * b, why: 'e' })),
           feedback: { e: `${J(a, '은', '는')} <b>${r}</b>에 아주 가까워요. ${r} × ${J(b, '을', '를')} 먼저 계산해 봐요.` },
@@ -1441,7 +1442,7 @@ const Voice = (function () {
           const others = ['drop', 'concat', 'skip'].filter(x => x !== k && (x !== 'skip' || calc(a, b).t === 0));
           if (others.some(x => m[x] === wrong)) continue;
           return { type,
-            prompt: `🦊 여우가 <b>${a} × ${b} = ${wrong}</b> 이라고 했어요. 바른 답은 ${ans}예요. 여우는 무엇을 잘못했을까요?`,
+            prompt: `🦊 여우가 <b>${a} × ${b} = ${wrong}</b>${P(wrong, '이라고', '라고')} 했어요. 바른 답은 ${ans}${P(ans, '이에요', '예요')}. 여우는 무엇을 잘못했을까요?`,
             choices: Object.keys(BUG).map(x => ({ html: BUG[x], ok: x === k, why: x })),
             feedback: {
               drop: `여우의 답에 올림한 수가 빠졌을까요? 세로셈으로 직접 계산해서 여우의 답과 자리마다 견주어 봐요.${vert(a, b)}`,

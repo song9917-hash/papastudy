@@ -786,12 +786,13 @@ const Voice = (function () {
     return Array.from({ length: m }, (_, j) => pieC(d, cols.slice(j * d, j * d + d), size)).join('');
   }
   // 떨어진 조각 하나
-  function piece(d, col = CA, sz = 46) {
-    const r = 60, a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
+  // r: 옆에 그리는 판의 반지름(size / 2 - 4)과 같게. 조각과 판의 크기가 달라 보이지 않게
+  function piece(d, r, col = CA) {
+    const a0 = -Math.PI / 2 - Math.PI / d, a1 = -Math.PI / 2 + Math.PI / d, pts = [[0, 0]];
     for (let t = 0; t <= 20; t++) { const a = a0 + (a1 - a0) * t / 20; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), minx = Math.min(...xs) - 3, miny = Math.min(...ys) - 3;
-    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3, sc = sz / Math.max(w, h);
-    return `<svg width="${f1(w * sc)}" height="${f1(h * sc)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, col)}</svg>`;
+    const w = Math.max(...xs) - minx + 3, h = Math.max(...ys) - miny + 3;
+    return `<svg width="${f1(w)}" height="${f1(h)}" viewBox="${f1(minx)} ${f1(miny)} ${f1(w)} ${f1(h)}">${wedge(0, 0, r, a0, a1, col)}</svg>`;
   }
   const op = s => `<span class="fa-op">${s}</span>`;
   const row = h => `<div class="vis" style="min-height:0;gap:10px">${h}</div>`;
@@ -973,6 +974,7 @@ const Voice = (function () {
 
   // 활동: 두 접시의 조각을 한 접시로 끌어 모으기. over 가 거짓이면 합이 한 판(1)을 넘지 않게 막는다
   function playGather(el, update, over) {
+    const top = () => (over ? d : d - 1);   // 한 접시에 담을 수 있는 가장 많은 조각
     let d = 5, a = over ? 4 : 2, b = over ? 3 : 1, ord = [], drag = null, flash = '', acted = false;
     const W = 680, H = 290, AX = 78, BX = 232, PY = 118, R = 58, RX = [436, 598], RY = 128, RR = 68;
     el.innerHTML = `<div class="ctrl">${stepper('d', '분모')}${stepper('a', '왼쪽 조각')}${stepper('b', '오른쪽 조각')}</div>` +
@@ -1009,7 +1011,7 @@ const Voice = (function () {
       let r = `${frac(a, d)} + ${frac(b, d)} = `;
       if (done && acted) {
         r += `<span class="num">${frac(s, d)}${s === d ? ' = 1' : s > d ? ' = ' + asMix(s, d) : ''}</span>` +
-          `<small>분모 ${J(d, '은', '는')} 그대로, 분자만 ${a} + ${b} = ${s} ${s > d ? `· ${d}조각이 모여 한 판, ${s - d}조각이 남았어요` : s === d ? '· 딱 한 판이에요!' : ''}</small>`;
+          `<small>분모 ${J(d, '은', '는')} 그대로, 분자만 ${a} + ${b} = ${s} ${s === 2 * d ? `· ${d}조각씩 모여 딱 2판이에요!` : s > d ? `· ${d}조각이 모여 한 판, ${s - d}조각이 남았어요` : s === d ? '· 딱 한 판이에요!' : ''}</small>`;
       } else r += `<span style="color:#bbb">?</span><small>큰 접시: ${n ? `${frac(1, d)} 조각 ${n}개 = ${frac(n, d)}` : '아직 비어 있어요'}</small>`;
       $('#rd', el).innerHTML = r + (flash ? `<small style="color:${ACC}">${flash}</small>` : '');
       flash = '';
@@ -1036,9 +1038,9 @@ const Voice = (function () {
     $('#rs', el).onclick = () => { ord = []; show(); };
     el.querySelectorAll('[data-m],[data-p]').forEach(btn => btn.onclick = () => {
       const k = btn.dataset.m || btn.dataset.p, dv = btn.dataset.m ? -1 : 1;
-      if (k === 'd') { d = Math.max(3, Math.min(9, d + dv)); a = Math.min(a, d - 1); b = Math.min(b, d - 1); }
-      if (k === 'a') a = Math.max(1, Math.min(d - 1, a + dv));
-      if (k === 'b') b = Math.max(1, Math.min(d - 1, b + dv));
+      if (k === 'd') { d = Math.max(3, Math.min(9, d + dv)); a = Math.min(a, top()); b = Math.min(b, top()); }
+      if (k === 'a') a = Math.max(1, Math.min(top(), a + dv));
+      if (k === 'b') b = Math.max(1, Math.min(top(), b + dv));
       if (!over && a + b > d) { if (k === 'a') b = d - a; else a = d - b; flash = '이번에는 한 판이 넘치지 않게 모아요. 넘치는 건 조금 뒤에 해 봐요!'; }
       ord = []; show();
     });
@@ -1069,7 +1071,7 @@ const Voice = (function () {
       $('#eq', el).innerHTML = `${amt(C.w, C.p, d)} − ${amt(C.tw, C.tp, d)} = ${took === T ? `<span style="color:${ACC}">${asMix(start - T, d)}</span>` : '?'}`;
       $('#wh', el).innerHTML = W ? Array.from({ length: W }, (_, i) => `<div class="fa-pz">${whole(d, 100)}<div><button class="ghost small" data-cut>✂ 쪼개기</button> <button class="ghost small" data-eat>🍽 덜기</button></div></div>`).join('')
         : '<p class="tip">온전한 판이 없어요</p>';
-      $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc title="한 조각 덜기">${piece(d)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
+      $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc title="한 조각 덜기">${piece(d, 46)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
       $('#ate', el).innerHTML = took ? platesOf(fill(took, '#e8c7a0'), d, 64) + `<b style="font-size:24px">${asMix(took, d)}</b>` : '<span class="tip">아직 없어요</span>';
       $('#un', el).disabled = !hist.length;
       let r = `남은 것: 판 ${W}개, 조각 ${Pc}개 → <span class="num">${asMix(W * d + Pc, d)}</span>`;
@@ -1489,7 +1491,8 @@ const Voice = (function () {
           custom: (el, submit) => ansBox(el, lhs, true, (w, n, dd) => {
             const fix = formFix(w, n, dd, W * d + N, d); if (fix) return fix;
             let msg = same(w, n, dd, W * d + N, d) ? UNTIDY : denMsg(dd, d, '-');
-            if (!msg && n === 10 - b) msg = `1을 <b>10조각</b>으로 바꿨어요. 분모가 ${J(d, '이니까', '니까')} 한 판은 <b>${d}조각</b>, 곧 1 = ${frac(d, d)}${P(d, '이에요', '예요')}.`;
+            if (!msg && n === 5 && b === 5) msg = `한 판은 <b>${d}조각</b>이에요. ${d}조각에서 5조각을 덜어 내면 몇 조각이 남을까요?`;      // 10 − 5 인지 덜어 낸 5 인지 알 수 없다
+            else if (!msg && n === 10 - b) msg = `1을 <b>10조각</b>으로 바꿨어요. 분모가 ${J(d, '이니까', '니까')} 한 판은 <b>${d}조각</b>, 곧 1 = ${frac(d, d)}${P(d, '이에요', '예요')}.`;
             else if (!msg && w === w0 && n === N) msg = w0 === 1 ? `1을 조각 ${d}개로 바꿔서 썼으니, 자연수 1은 이제 <b>없어요</b>. 남은 조각만 써요.`
               : `조각은 맞아요! 그런데 한 판을 쪼개 썼으니 판은 ${w0}개가 아니라 <b>${w0 - 1}개</b>예요.`;
             else if (!msg && n === b) msg = `덜어 낸 양을 썼어요. 묻는 것은 <b>남은</b> 양이에요. ${d}조각에서 ${b}조각을 먹으면 몇 조각이 남을까요?`;
@@ -1517,7 +1520,7 @@ const Voice = (function () {
               `<p class="tip" id="pt">&nbsp;</p><div class="center"><button class="big" id="ok">다 덜었어요</button></div>`;
             const draw = () => {
               $('#wh', el).innerHTML = W ? Array.from({ length: W }, () => `<div class="fa-pz">${whole(d, 90)}<div><button class="ghost small" data-cut>✂ 쪼개기</button> <button class="ghost small" data-eat>🍽 덜기</button></div></div>`).join('') : '<p class="tip">온전한 판이 없어요</p>';
-              $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc>${piece(d)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
+              $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc>${piece(d, 41)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
               $('#ate', el).innerHTML = took ? platesOf(fill(took, '#e8c7a0'), d, 56) + `<b style="font-size:22px">${asMix(took, d)}</b>` : '<span class="tip">아직 없어요</span>';
               $('#un', el).disabled = !hist.length || locked;
             };

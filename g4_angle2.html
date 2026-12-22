@@ -1049,7 +1049,8 @@ const Voice = (function () {
 
   // 이어 붙은 각. parts 를 base 방향부터 차례로 붙이고, outer 가 있으면 바깥 큰 호에 그 글을 쓴다
   function adjSvg(parts, base, outer) {
-    const W = 340, H = 200, V = [170, 184], R = 118;
+    // 합이 180°를 넘으면 아래로 내려온 조각까지 보이게 그림을 늘린다
+    const W = 340, V = [170, 184], R = 118, over = base + sum(parts) - 180, H = over > 0 ? Math.ceil(200 + (R + 10) * Math.sin(Math.min(90, over) * Math.PI / 180)) : 200;
     let s = '', acc = base;
     parts.forEach((w, i) => {
       s += sector(V, acc, w, R, `fill="${COL[i]}" fill-opacity=".2" stroke="none"`) + arc(V, acc, w, 36, `stroke="${COL[i]}" stroke-width="3.5"`);
@@ -1550,7 +1551,7 @@ const Voice = (function () {
       `<p class="tip">빨간 동그라미를 잡고 시계 반대 방향(↺)으로 빙 돌려 봐요.</p>`;
     const board = $('#rb', el), F = { half: false, three: false, rest60: false, full: false };
     const LAND = { 90: '직각 하나 📐', 180: '반 바퀴 = 일직선 📏', 270: '직각 세 개', 360: '한 바퀴! 제자리로 돌아왔어요 🎉' };
-    let t = 45, last = null;
+    let t = 45, raw = 45, last = null;      // raw: 손가락이 실제로 돌린 각. 자석은 보이는 각 t 에만 걸어 천천히 돌려도 빠져나온다
     const draw = () => {
       const q = Math.round(t / 5) * 5;
       let s = dial(C, R) + sector(C, 0, q, R - 26, 'fill="var(--soft)" stroke="var(--accent)" stroke-width="2.5"');
@@ -1561,13 +1562,13 @@ const Voice = (function () {
         `<div style="font-size:19px">색칠한 쪽 <b style="color:var(--accent)">${q}°</b> + 색칠 안 된 쪽 <b style="color:#887">${360 - q}°</b> = <b>360°</b></div>`;
       return q;
     };
-    board.onpointerdown = e => { last = angAt(C, at(board, e, W, H)); capture(board, e); };
+    board.onpointerdown = e => { raw = t; last = angAt(C, at(board, e, W, H)); capture(board, e); };
     board.onpointermove = e => {
       if (last == null) return;
       const a = angAt(C, at(board, e, W, H));
-      t = clamp(t + n180(a - last), 0, 360);
+      t = raw = clamp(raw + n180(a - last), 0, 360);
       last = a;
-      for (const k of [90, 180, 270, 360]) if (Math.abs(t - k) < 4) t = k;
+      for (const k of [90, 180, 270, 360]) if (Math.abs(raw - k) < 4) t = k;
       const q = draw();
       if (q === 180) F.half = true;
       if (q === 270) F.three = true;

@@ -1079,6 +1079,8 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
         if (nx >= 0) ins(nx)[W - 1].focus();
         return;
       }
+      const want = String(T[r]).padStart(W);
+      if (ins(r).every((i, x) => !i.value || i.value === want[x])) return;   // 오른쪽부터 바르게 쓰는 중이면 아직 판단하지 않는다
       if (!j.gap && j.count >= String(T[r]).length - allow(r) && o.onRow) o.onRow(r, false, j.msg, done, j.why);
     }
     host.onkeydown = e => {
@@ -1426,7 +1428,7 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
         onFocus: (r, done) => { paint(r, done); msg.innerHTML = info(r); },
         onRow: (r, ok, m, done, why) => {
           if (!ok) {
-            msg.innerHTML = '🤔 ' + m + (why === 'shift' && r > 0 ? ' <button class="ghost small" id="sh">◀ 한 칸 밀어 보기</button>' : '');
+            msg.innerHTML = '🤔 ' + m + (why === 'shift' && r === 1 ? ' <button class="ghost small" id="sh">◀ 한 칸 밀어 보기</button>' : '');
             if ($('#sh', msg)) $('#sh', msg).onclick = () => pad.shiftLeft(r);
             return;
           }
@@ -1461,7 +1463,7 @@ table.vp tr.done input{border-color:transparent;background:transparent;opacity:1
         `<circle cx="${X}" cy="${Y}" r="15" fill="#1f9d8f" stroke="#fff" stroke-width="3"/>`;
       const diff = est - act;
       ro.innerHTML = `<span style="color:#1f9d8f">실제 ${a} × ${b} = <span class="num">${act}</span></span> &nbsp; <span style="color:#e2762a">어림 ${ra} × ${rb} = ${est}</span><br><span class="mini">` +
-        (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : `차이는 ${Math.abs(diff)}. 어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 크기는 비슷하죠?`) + `</span>`;
+        (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : Math.abs(diff) > act * 0.25 ? `차이는 ${Math.abs(diff)}. 이번에는 어림이 실제보다 꽤 ${diff > 0 ? '커요' : '작아요'}. 어림은 가까운 수로 바꿔 셈하니까 이만큼 차이 날 때도 있어요.` : `차이는 ${Math.abs(diff)}. 어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 크기는 비슷하죠?`) + `</span>`;
       if (moved) update({ a, b, act, est });
     }
     const pt = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * VW / r.width, (e.clientY - r.top) * VH / r.height]; };

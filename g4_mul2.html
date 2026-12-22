@@ -900,6 +900,8 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
         if (nx >= 0) ins(nx)[W - 1].focus();
         return;
       }
+      const want = String(T[r]).padStart(W);
+      if (ins(r).every((i, x) => !i.value || i.value === want[x])) return;   // 오른쪽부터 바르게 쓰는 중이면 아직 판단하지 않는다
       if (!j.gap && j.count >= String(T[r]).length - allow(r) && o.onRow) o.onRow(r, false, j.msg, done, j.why);
     }
     host.onkeydown = e => {
@@ -1213,11 +1215,11 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       `<p class="tip">막대를 밀어 두 수를 바꿔 봐요. <b style="color:#e2762a">주황</b>은 어림한 곱, <b style="color:#1f9d8f">초록</b>은 실제 곱이에요.</p>`;
     const ra = $('#ra', el), rb = $('#rb', el);
     function draw() {
-      const ea = rnd(a), eb = rnd(b), est = ea * eb, act = a * b, M = 100000, w = v => Math.max(2, v / M * 100);
-      const bar = (v, c, t) => `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="height:26px;border-radius:8px;background:${c};width:${w(v)}%"></div><b style="white-space:nowrap">${t}</b></div>`;
+      const ea = rnd(a), eb = rnd(b), est = ea * eb, act = a * b, M = 100000;
+      const bar = (v, c, t) => `<div style="margin:8px 0"><b>${t}</b><div style="height:26px;border-radius:4px;background:${c};width:${v / M * 100}%"></div></div>`;
       $('#bars', el).innerHTML = bar(est, '#f4b37a', `어림 ${ea} × ${eb} = ${est}`) + bar(act, '#7fd0c4', `실제 ${a} × ${b} = ${act}`);
       const diff = est - act;
-      $('#ro', el).innerHTML = `<span class="mini">` + (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : `어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 <b>막대 길이</b>는 비슷하죠?`) + `</span>`;
+      $('#ro', el).innerHTML = `<span class="mini">` + (diff === 0 ? '🎯 어림과 실제가 똑같아요!' : Math.abs(diff) > act * 0.25 ? `이번에는 어림이 실제보다 꽤 ${diff > 0 ? '커요' : '작아요'}. 어림은 가까운 수로 바꿔 셈하니까 이만큼 차이 날 때도 있어요.` : `어림이 실제보다 조금 ${diff > 0 ? '커요' : '작아요'}. 그래도 <b>막대 길이</b>는 비슷하죠?`) + `</span>`;
       update({ a, b, est, act });
     }
     ra.oninput = () => { a = +ra.value; draw(); };

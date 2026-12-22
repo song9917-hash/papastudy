@@ -1013,7 +1013,7 @@ const Voice = (function () {
       } else if (t.dataset.g != null) merge(+t.dataset.g);
       else if (t.id === 'go') merge(g);
       else if (t.id === 'rs') { const k = id; load(hist[0], k); }
-      else if (t.dataset.m === 'g' || t.dataset.p === 'g') { g = Math.max(2, Math.min(12, g + (t.dataset.m ? -1 : 1))); }
+      else if (t.dataset.m === 'g' || t.dataset.p === 'g') { g = Math.max(2, Math.min(12, g + (t.dataset.m ? -1 : 1))); bad = null; }
       else return;
       show();
     };
@@ -1323,6 +1323,7 @@ const Voice = (function () {
           solution: `${d}조각을 ${T}조각으로 만들려면 <b>${d / T}개씩</b> 합쳐요. 칠한 조각도 ${n} ÷ ${d / T} = ${n * T / d}개가 돼요.<br>${frac(n, d)} = <b>${frac(n * T / d, T)}</b>${solBar(d, n, { big: T })}`,
           grade(dd, moves) {
             if (dd === T) return [true];
+            if (dd > T && dd % T) return [false, 'dead', `지금은 ${dd}조각이에요. ${dd}조각을 합쳐서는 ${T}조각이 될 수 없어요. ↩ 로 처음부터 다시 해 봐요. ${d}조각을 몇 개씩 묶으면 ${T}조각이 될까요?`];
             if (dd > T) return [false, 'more', `지금은 ${dd}조각이에요. 분모가 ${T}${P(T, '이', '가')} 될 때까지 더 합쳐 봐요.`];
             return [false, 'less', `너무 많이 합쳐서 ${dd}조각이 되었어요. ↩ 로 처음부터 다시 해 봐요. 분모가 ${T}${P(T, '이', '가')} 되려면 ${d}조각을 몇 개씩 묶어야 할까요?`];
           },
@@ -1568,8 +1569,9 @@ const Voice = (function () {
           for (;;) { [a, b] = coprime(2, 7); m = lv === 1 ? R.pick([2, 3, 4]) : R.pick([4, 6, 8, 9]); if (b * m <= 60) break; }
           const n = a * m, d = b * m, ks = ['right', 'den', 'sub']; if (lv === 2) ks.push('half');
           kind = R.pick(ks);
+          if (kind === 'den' && gcd(n, b) > 1) kind = 'sub';   // 틀린 답이 약분까지 덜 된 꼴이면 "아직 끝판이 아니에요"도 맞는 말이 된다
           const h = [2, 3].find(p => m % p === 0 && p < m) || 2;
-          const sub = R.int(1, n - 1);
+          const sub = R.pick(Array.from({ length: n - 1 }, (_, i) => i + 1).filter(x => gcd(n - x, d - x) === 1));
           const ans = { right: [a, b], den: [n, b], sub: [n - sub, d - sub], half: [n / h, d / h] }[kind];
           if (kind === 'sub' && gcd(ans[0], ans[1]) === 1 && ans[0] * b === ans[1] * a) kind = 'right';
           task = `${frac(n, d)}${P(n, '을', '를')} 기약분수로 나타내기`; shown = `${frac(n, d)} = ${frac(...ans)}`;

@@ -4492,7 +4492,7 @@ const Voice = (function () {
           visual: pizza(1, 1, { size: 64 }).repeat(w) + pizza(d, n, { size: 64 }),
           choices: [
             { html: `자연수 ${w}${P(w, '을', '를')} 나누지 않았어요`, ok: 1 },
-            { html: `분모에 ${k}${P(k, '을', '를')} 곱하면 안 돼요`, msg: `친구는 분수 부분 ${frac(n, d)}${P(n, '을', '를')} ${k}${P(k, '으로', '로')} 나누어 ${frac(n, d * k)}${P(n, '을', '를')} 얻었어요. 그건 맞아요. 그런데 <b>통 피자 ${w}판</b>은 어떻게 되었나요?` },
+            { html: `분모에 ${k}${P(k, '을', '를')} 곱하면 안 돼요`, msg: `친구는 분수 부분 ${frac(n, d)}${P(n, '을', '를')} ${k}${P(k, '으로', '로')} 나누어 ${frac(n, d * k)}${gcd(n, d * k) > 1 ? ` = ${tidy(n, d * k)}` : ''}${P(n / gcd(n, d * k), '을', '를')} 얻었어요. 그건 맞아요. 그런데 <b>통 피자 ${w}판</b>은 어떻게 되었나요?` },
             { html: '잘못된 곳이 없어요', msg: `답이 ${w}보다 커요. ${mx(w, n, d)}판을 ${k}명이 나누면 한 명 몫이 그렇게 클 수 있을까요?` }],
           solution: sol
         };
@@ -4514,7 +4514,7 @@ const Voice = (function () {
           N = a; D = b * n; unit = kind === 'ribbon' ? 'm' : 'm²';
           text = kind === 'ribbon' ? `🎀 리본 ${frac(a, b)} m를 <b>${n}명</b>이 똑같이 나누어 가져요. 한 명이 갖는 리본은 몇 m일까요?`
             : `🎨 벽 ${frac(a, b)} m²를 <b>${n}명</b>이 똑같이 나누어 칠해요. 한 명이 칠할 넓이는 몇 m²일까요?`;
-          sol = `${frac(a, b)} ÷ ${n} = ${a % n === 0 ? frac(`${a} ÷ ${n}`, b) : `${frac(a, b)} × ${frac(1, n)}`} = ${showV(N, D)} → <b>${tidy(N, D)} ${unit}</b>`;
+          sol = `${frac(a, b)} ÷ ${n} = ${a % n === 0 ? frac(`${a} ÷ ${n}`, b) : `${frac(a, b)} × ${frac(1, n)}`} = ${a % n === 0 ? showV(a / n, b) : showV(N, D)} → <b>${tidy(N, D)} ${unit}</b>`;
           mis = [{ N: a * n, D: b, key: 'mul', msg: `${n}${P(n, '을', '를')} 곱했어요. 나누어 가지면 한 명 몫은 처음보다 <b>작아져요</b>.` }];
         } else {
           let w, n, d, k;
@@ -4876,12 +4876,15 @@ const Voice = (function () {
         $('#bu', el).disabled = !pool.u;
         if (deep) $('#bt', el).disabled = !pool.t;
         const Q = quot(A, n).q, small = b01 || A.s === 2 || Q.s === 2 ? 2 : 1, cA = A.v * Math.pow(10, small - A.s), cQ = Q.v * Math.pow(10, small - Q.s);
-        const stuck = left && ['u', 't', 'h'].every(k => pool[k] < n);
+        // 더 놓을 수 있는가: 아직 덜 받은 접시가 있거나(종류마다 가장 많은 접시에 맞춘다), 남은 블록이 사람 수만큼 있거나
+        // 접시마다 값이 이미 같으면(쪼갠 블록을 섞어 놓았어도) 남은 블록이 사람 수만큼 있는지만 본다
+        const need = k => { const c = plates.map(p => p[k]), m = Math.max(...c); return c.reduce((x, y) => x + m - y, 0); };
+        const stuck = left && ['u', 't', 'h'].every(k => !pool[k] || ((same || need(k) === 0) && pool[k] < n));
         $('#rd', el).innerHTML = !left
           ? same ? `한 명 몫: <span class="num">${F(Q)}</span><small>${F(A)} ÷ ${n} = ${F(Q)}. ${UNIT(small)}이 ${cA}개 → ${cA} ÷ ${n} = ${cQ} → ${UNIT(small)}이 ${cQ}개예요.</small>`
             : `<span style="color:${RED}">똑같이 나눠지지 않았어요.</span><small>↺ 처음부터 다시 해 봐요.</small>`
           : stuck ? (pool.u || (deep && pool.t) ? `<small>남은 블록은 ${n}명이 똑같이 나눌 수 없어요. <b>🔨 쪼개</b> 봐요!</small>` : `<small>남은 블록을 똑같이 나눌 수 없어요. ↺ 처음부터 다시 해 봐요.</small>`)
-          : `<small>아직 블록이 ${left}개 남았어요.</small>`;
+          : `<small>아직 블록이 ${left}개 남았어요.${same ? '' : ' 접시마다 똑같이 놓아 봐요.'}</small>`;
         if (acted) update({ pi, done: !left, eq: !left && same, b1, b01 });
       }
       dragDeal($('#dz', el), (k, z) => {
@@ -5270,6 +5273,7 @@ const Voice = (function () {
       '.rt-grp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border:3px solid #cdbfa9;border-radius:14px;background:#fff;font-size:22px;line-height:1.15;animation:pop .35s}' +
       'table.rt-tb{border-collapse:collapse;margin:8px auto;font-weight:800;font-size:18px;background:#fff}' +
       'table.rt-tb th,table.rt-tb td{border:2px solid #e5ddd0;padding:4px 8px;text-align:center;min-width:44px}table.rt-tb th{background:#f6f1e8;color:#554;font-size:16px}' +
+      '@media (max-width:420px){table.rt-tb th,table.rt-tb td{padding:4px 5px;min-width:34px}}' +   // 휴대폰: 모둠 5개 표가 풀이 칸 밖으로 나가지 않게
       'table.rt-tb td.sub{color:' + RED + '}table.rt-tb td.div{color:' + ACC + '}' +
       'table.rt-tb input{width:54px;height:40px;font-size:20px;font-weight:800;text-align:center;border-radius:8px;border:2.5px solid #cdbfa9;font-family:inherit;padding:0}' +
       '.rt-big{font-size:40px;font-weight:800;text-align:center;margin:6px 0}.rt-big .base{color:' + ACC + '}' +
@@ -5339,7 +5343,7 @@ const Voice = (function () {
   }
   // 주스 컵: 원액 a, 물 w. 진하기(원액이 차지하는 몫)에 따라 색이 짙어진다
   function cup(a, w, S = 1) {
-    const t = a / (a + w), mix = (c0, c1) => Math.round(c0 + (c1 - c0) * Math.min(1, t * 1.6));
+    const t = a / (a + w), mix = (c0, c1) => Math.round(c0 + (c1 - c0) * Math.min(1, Math.pow(t / .86, .75)));   // 활동에서 가장 진한 6 : 1 까지 서로 다른 색
     const col = `rgb(${mix(243, 106)},${mix(233, 27)},${mix(247, 122)})`, H = 150 * S, W = 100 * S, lv = Math.min(1, (a + w) / 16);
     const top = 10 * S, bot = H - 6 * S, y = bot - (bot - top - 6 * S) * lv;
     const xAt = yy => 8 * S + (yy - top) / (bot - top) * 10 * S;
@@ -5623,7 +5627,7 @@ const Voice = (function () {
           type, data: { a, b, K }, grade,
           prompt: `모둠마다 ${A} <b>${a}명</b>, ${B} <b>${b}개</b>가 있어요. 모둠이 <b>${K}개</b>일 때 빈칸을 채워 보세요.`,
           visual: groups(1, a, b, ea, eb),
-          solution: `모둠 ${K}개: ${A} ${a} × ${K} = ${a * K}, ${B} ${b} × ${K} = ${b * K}<br>${lv > 1 ? `${A} − ${B} = ${(a - b) * K} (모둠 수에 따라 변해요)<br>` : ''}${A} ÷ ${B} = ${a * K} ÷ ${b * K} = <b>${a / b}</b> (늘 같아요)` + growTable(Math.min(K, 4), a, b, A, B),
+          solution: `모둠 ${K}개: ${A} ${a} × ${K} = ${a * K}, ${B} ${b} × ${K} = ${b * K}<br>${lv > 1 ? `${A} − ${B} = ${(a - b) * K} (모둠 수에 따라 변해요)<br>` : ''}${A} ÷ ${B} = ${a * K} ÷ ${b * K} = <b>${a / b}</b> (늘 같아요)` + growTable(K, a, b, A, B),
           custom(el, submit) {
             return okFrame(el, submit, grade, host => {
               host.innerHTML = `<table class="rt-tb"><tr><th>모둠 수</th><th>1</th><th>${K}</th></tr>` + cells.map(([k, , name]) => `<tr><th>${name}</th><td>${k === 'a' ? a : k === 'b' ? b : k === 's' ? a - b : a / b}</td><td><input inputmode="numeric" data-k="${k}" aria-label="${name}"></td></tr>`).join('') + '</table>';
@@ -6072,6 +6076,8 @@ const Voice = (function () {
     return svg(W, H, s + hit);
   }
   const faceMid = (M, j) => cen(M.F[j].map(i => M.V[i]));
+  // 화면에서 가장 넓게 보이는 옆면 (옆면 이름표를 놓을 면)
+  const frontSide = (M, yaw, pitch) => { const vis = visOf(M, yaw, pitch), w = j => { const xs = M.F[j].map(i => view(M.V[i], yaw, pitch)[0]); return Math.max(...xs) - Math.min(...xs); }; return M.F.map((_, j) => j).filter(j => j >= M.nb && vis[j]).sort((a, b) => w(b) - w(a))[0]; };
   // 직각 표시 (발 F 에서 u, v 방향으로 작은 네모)
   const rightMark = (proj, F, u, v, k = 0.18, col = RED, sw = 2) => { const a = proj([F[0] + u[0] * k, F[1] + u[1] * k, F[2] + u[2] * k]), b = proj([F[0] + (u[0] + v[0]) * k, F[1] + (u[1] + v[1]) * k, F[2] + (u[2] + v[2]) * k]), c = proj([F[0] + v[0] * k, F[1] + v[1] * k, F[2] + v[2] * k]); return `<polyline points="${a} ${b} ${c}" fill="none" stroke="${col}" stroke-width="${sw}"/>`; };
   const seg = (proj, A, B, col, w, dash) => { const a = proj(A), b = proj(B); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`; };
@@ -6154,7 +6160,8 @@ const Voice = (function () {
     const K = Math.min((W - 30) / bw, (H - 30) / bh) * (1 + 0.55 * t * t), F = netFaces(sp, t), c = cen([].concat(...F.map(f => f.pts)));
     const yaw = 34 * t, pitch = (o.pitch == null ? 26 : o.pitch) * t;
     const P = F.map(f => { const Q = f.pts.map(p => view(sub(p, c), yaw, pitch)); return { f, Q, z: Q.reduce((a, q) => a + q[2], 0) / Q.length }; });
-    return svg(W, H, P.sort((a, b) => a.z - b.z).map(x => `<polygon points="${x.Q.map(q => f1(W / 2 + q[0] * K) + ',' + f1(H / 2 - q[1] * K)).join(' ')}" fill="${x.f.kind === 'base' ? '#ffd98a' : ['#cdd8f7', '#e3e9fb'][x.f.i % 2]}" fill-opacity=".94" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`).join(''));
+    const ext = k => Math.max(...P.map(x => Math.max(...x.Q.map(q => Math.abs(q[k]))))), K1 = Math.min(K, (W / 2 - 4) / ext(0), (H / 2 - 4) / ext(1));   // 접으며 키워도 그림 밖으로 나가지 않게
+    return svg(W, H, P.sort((a, b) => a.z - b.z).map(x => `<polygon points="${x.Q.map(q => f1(W / 2 + q[0] * K1) + ',' + f1(H / 2 - q[1] * K1)).join(' ')}" fill="${x.f.kind === 'base' ? '#ffd98a' : ['#cdd8f7', '#e3e9fb'][x.f.i % 2]}" fill-opacity=".94" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>`).join(''));
   }
 
   // ── 움직이는 그림 도구 ──
@@ -6163,16 +6170,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   function stage(el) {
@@ -6218,7 +6230,7 @@ const Voice = (function () {
         const S = stage(el), K = fitK(prismM(5, 2.4), SZ.w, SZ.h, 26);
         const show = (t, lab) => {
           const h = Math.max(0.04, 2.4 * t), M = prismM(5, h);
-          S.pic(solidSvg(M, -28, 24, Object.assign({ K, base: 1, hid: false, labels: lab ? [{ p: faceMid(M, 1), t: '밑면' }, { p: [0, -h / 2 - 0.25, 1.4], t: '밑면' }, { p: faceMid(M, 3), t: '옆면', col: BLUE }] : [] }, SZ)));
+          S.pic(solidSvg(M, -28, 24, Object.assign({ K, base: 1, hid: false, labels: lab ? [{ p: faceMid(M, 1), t: '밑면' }, { p: [0, -h / 2 - 0.25, 1.4], t: '밑면' }, { p: faceMid(M, frontSide(M, -28, 24)), t: '옆면', col: BLUE }] : [] }, SZ)));
         };
         show(0);
         film(el, [[900, () => tween(el, 2200, t => show(t))], [2400, () => { show(1, 1); S.line('위·아래 쌍둥이 면 → 밑면 (2개)'); }], [1200, () => S.line('빙 둘러싼 직사각형 → 옆면 (5개)', 'big')]]);
@@ -6257,7 +6269,7 @@ const Voice = (function () {
       say: '이번에는 사각형의 가운데에서 <b>점 하나를 위로 끌어올렸어요.</b> 밑면의 변마다 <b>삼각형</b> 옆면이 생겨요.<br>밑면이 다각형 하나이고 옆면이 모두 삼각형인 뿔 모양 입체도형을 <b>각뿔</b>이라고 해요.',
       init(el) {
         const S = stage(el), K = fitK(pyrM(4, 2.6), SZ.w, SZ.h, 26);
-        const show = (t, lab) => { const M = pyrM(4, Math.max(0.04, 2.6 * t)); S.pic(solidSvg(M, -30, 22, Object.assign({ K, base: 1, see: 1, labels: lab ? [{ p: faceMid(M, 2), t: '옆면', col: BLUE }, { p: [0, -1.3 - 0.3, 1.3], t: '밑면' }] : [] }, SZ))); };
+        const show = (t, lab) => { const M = pyrM(4, Math.max(0.04, 2.6 * t)); S.pic(solidSvg(M, -30, 22, Object.assign({ K, base: 1, see: 1, labels: lab ? [{ p: faceMid(M, frontSide(M, -30, 22)), t: '옆면', col: BLUE, dy: 6 }, { p: [0, -1.3 - 0.3, 1.3], t: '밑면' }] : [] }, SZ))); };
         show(0);
         film(el, [[900, () => tween(el, 2200, show)], [2400, () => { show(1, 1); S.line('밑면은 1개, 옆면은 삼각형'); }], [1200, () => S.line('뿔 모양 → 각뿔', 'big')]]);
       } },
@@ -6819,18 +6831,20 @@ const Voice = (function () {
       }
       case 'netlen': {
         const shape = LV === 1 ? R.pick(['reg3', 'reg5', 'reg6']) : R.pick(['reg3', 'rect', 'tri', 'reg5', 'reg6']);
-        const k = R.int(1, 3), H = R.int(4, 12);
-        let sp, n;
+        const k = R.int(1, 3);
+        let H, sp, n;
         const mode = LV === 1 ? R.pick(['w', 'h']) : LV === 2 ? 'strip' : R.pick(['per', 'edges']);
         n = shape === 'rect' ? 4 : shape === 'tri' ? 3 : +shape.slice(3);
         // 아래 밑면이 붙는 자리 (가로 표시가 밑면과 겹치지 않게 'strip' 에서는 가운데 쪽), 위 밑면은 세모 기둥에서 다른 자리에
         const bj = mode === 'strip' ? R.int(1, Math.max(1, n - 2)) : R.int(0, n - 1), tj0 = shape === 'tri' ? R.pick([0, 1, 2].filter(x => x !== bj)) : R.int(0, n - 1);
-        if (shape === 'rect') { const A = R.int(3, 9); let B = R.int(2, 8); if (B === A) B = A + 1; sp = rectSpec(A, B, H, tj0, bj); }
-        else if (shape === 'tri') sp = triSpec(k, H, tj0, bj);
-        else sp = regSpec(n, R.int(3, 9), H, tj0, bj);
+        do {   // 전개도를 실제 비율로 그리니, 높이가 밑면의 변보다 너무 길거나 짧지 않은 것만
+          H = R.int(4, 12);
+          if (shape === 'rect') { const A = R.int(3, 9); let B = R.int(2, 8); if (B === A) B = A + 1; sp = rectSpec(A, B, H, tj0, bj); }
+          else if (shape === 'tri') sp = triSpec(k, H, tj0, bj);
+          else sp = regSpec(n, R.int(3, 9), H, tj0, bj);
+        } while (H < 0.5 * Math.max(...sp.L) || H > 1.6 * Math.max(...sp.L));
         const m = sp.m, scale = 1 / Math.max(...sp.L);
-        // 그림은 길이를 줄여서 그리되, 위아래가 너무 납작하지 않게 높이를 맞춘다
-        const draw = { L: sp.L.map(v => v * scale), X: sp.X, h: Math.max(0.9, Math.min(2.2, H * scale * 0.6)), top: sp.top, bot: sp.bot, m };
+        const draw = { L: sp.L.map(v => v * scale), X: sp.X, h: H * scale, top: sp.top, bot: sp.bot, m };
         const faces = flat(netFaces(draw, 0)), sides = faces.filter(f => f.kind === 'side'), bases = faces.filter(f => f.kind === 'base'), top = bases[0], bot = bases[1];
         const sum = sp.L.reduce((x, y) => x + y, 0), labs = [];
         const lab = (f, i, t, col) => labs.push({ a: f.pts[i], b: f.pts[(i + 1) % f.pts.length], t, col, c: fcen(f) });
@@ -7097,8 +7111,9 @@ const Voice = (function () {
       if (o.hi && o.hi.includes(i)) s += `<rect x="5" y="${y + 3}" width="${W - 10}" height="${RH - 6}" rx="8" fill="#fff3a8" stroke="var(--accent)" stroke-width="3"/>`;
       s += txt(LW / 2, y + RH / 2 + 6, r.n, { fs: 17 });
       let x = LW + 10;
-      for (let k = 0; k < r.b; k++) { s += `<text x="${x + 20}" y="${y + RH / 2 + 12}" text-anchor="middle" font-size="34" ${EMO}>${o.icon}</text>`; x += 42; }
-      for (let k = 0; k < r.s; k++) { s += `<text x="${x + 11}" y="${y + RH / 2 + 7}" text-anchor="middle" font-size="19" ${EMO}>${o.icon}</text>`; x += 24; }
+      const z = Math.min(1, (W - x - (o.tag ? 82 : 14)) / Math.max(1, r.b * 42 + r.s * 24));   // 그림이 많으면 한 줄에 다 들어가게 줄인다
+      for (let k = 0; k < r.b; k++) { s += `<text x="${(x + 20 * z).toFixed(1)}" y="${(y + RH / 2 + 12 * z).toFixed(1)}" text-anchor="middle" font-size="${(34 * z).toFixed(1)}" ${EMO}>${o.icon}</text>`; x += 42 * z; }
+      for (let k = 0; k < r.s; k++) { s += `<text x="${(x + 11 * z).toFixed(1)}" y="${(y + RH / 2 + 7 * z).toFixed(1)}" text-anchor="middle" font-size="${(19 * z).toFixed(1)}" ${EMO}>${o.icon}</text>`; x += 24 * z; }
       if (o.tag && o.tag(i)) s += txt(W - 12, y + RH / 2 + 7, o.tag(i), { a: 'end', fs: 18, fill: ACC, halo: 1 });
     });
     s += `<line x1="${LW}" y1="${top}" x2="${LW}" y2="${top + rows.length * RH}" stroke="#b9a98f" stroke-width="2"/>`;
@@ -7138,16 +7153,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   function stage(el) {
@@ -7461,7 +7481,12 @@ const Voice = (function () {
       try { bd.setPointerCapture(e.pointerId); } catch (x) {}
       draw();
     };
-    bd.onpointermove = e => { if (drag && !locked) setTo(sel, valAt(svgPoint(bd, e))); };
+    bd.onpointermove = e => {
+      if (!drag || locked) return;
+      let v = valAt(svgPoint(bd, e));
+      if (o.pie) v += 100 * Math.round((cum[sel] - v) / 100);   // 12시를 넘어가면 반대쪽 끝으로 튀지 않고 거기서 멈춘다
+      setTo(sel, v);
+    };
     bd.onpointerup = bd.onpointercancel = () => { drag = false; };
     host.querySelector('.gr6-seg').onclick = e => { const b = e.target.closest('[data-mv]'); if (!b || locked) return; setTo(sel, cum[sel] + +b.dataset.mv); };
     draw();
@@ -7663,7 +7688,7 @@ const Voice = (function () {
           custom(el, submit) { return frame(el, submit, grade, numBoard(`${r.n}:`, unit)); } };
       }
       case 'pct': {
-        const D = gen(LV, LV === 1 ? 3 : 4, { minP: 5 }), i = R.int(0, D.items.length - 1), it = D.items[i], hideTot = LV === 3 && Math.random() < 0.5;
+        const D = gen(LV, LV === 1 ? 3 : 4, { minP: 5, tot: LV === 1 ? [[50, 10], [20, 10], [200, 10]] : 0 }), i = R.int(0, D.items.length - 1), it = D.items[i], hideTot = LV === 3 && Math.random() < 0.5;
         const grade = numGrade(it.p, withEtc([
           [it.v, 'cnt', `${it.v}${HK(it.v, '은', '는')} ${it.n}${D.u === 'kg' ? '의 양' : HK(it.n, '을', '를') + ' 고른 학생 수'}예요. 백분율은 <b>전체를 100으로 보았을 때</b> 얼마인지예요.`],
           [it.v / D.total, 'x100', '전체를 <b>1</b>로 본 비율이에요. 백분율은 전체를 <b>100</b>으로 보니까 100을 곱해요.'],
@@ -7742,7 +7767,7 @@ const Voice = (function () {
           custom(el, submit) { return frame(el, submit, grade, numBoard(`${a.n}${HK(a.n, '은', '는')} ${b.n}의`, '배')); } };
       }
       case 'pieamt': {
-        const D = gen(LV === 1 ? 1 : 2, 4 - (LV === 1 ? 1 : 0), { minP: 10, tot: LV === 1 ? [[200, 10], [300, 10], [500, 10]] : LV === 2 ? [[100, 5], [200, 5], [400, 5], [300, 5], [500, 5]] : [[200, 5], [400, 5], [100, 5], [300, 5], [500, 5]] });
+        const D = gen(LV === 1 ? 1 : 2, 4 - (LV === 1 ? 1 : 0), { minP: 10, tot: LV === 1 ? [[200, 10], [300, 10], [500, 10]] : LV === 2 ? [[600, 5], [200, 5], [400, 5], [300, 5], [500, 5]] : [[200, 5], [400, 5], [300, 5], [500, 5]] });
         const i = R.int(0, D.items.length - 1), it = D.items[i], u = D.u, rev = LV === 3, one = D.total / 100;
         if (rev) {
           const grade = numGrade(D.total, withEtc([
@@ -8017,16 +8042,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   function stage(el) {
@@ -8043,7 +8073,7 @@ const Voice = (function () {
     { vis: '<div></div>',
       say: '두 상자 가와 나가 있어요. 가는 더 <b>높고</b>, 나는 더 <b>넓어요.</b><br>어느 상자에 물건이 더 많이 들어갈까요? 맞대어 보아도 알 수 없어요. 🤔',
       init(el) {
-        const S = stage(el), mx = 5, pic = (k) => two(cap(boxSvg(2, 2, 5, { mx, u: 26, w: 170, h: 230, floor: 1, fill: k ? '#ffe0b3' : null }), '가'), cap(boxSvg(4, 3, 2, { mx, u: 26, w: 250, h: 230, floor: 1, fill: k ? '#cde3fb' : null }), '나'));
+        const S = stage(el), mx = 5, pic = (k) => two(cap(boxSvg(2, 2, 5, { mx, u: 26, w: 250, h: 230, floor: 1, fill: k ? '#ffe0b3' : null }), '가'), cap(boxSvg(4, 3, 2, { mx, u: 26, w: 250, h: 230, floor: 1, fill: k ? '#cde3fb' : null }), '나'));
         S.pic(pic(0));
         film(el, [[900, () => { S.pic(pic(1)); S.line('높이는 가가 더 높고, 가로는 나가 더 길어요.'); }], [1600, () => S.line('어느 쪽이 더 큰지 한눈에 알 수 없어요!', 'big')]]);
       } },
@@ -8051,7 +8081,7 @@ const Voice = (function () {
       say: '두 상자를 <b>크기가 같은 쌓기나무</b>로 빈틈없이 채워 봐요.<br>쌓기나무가 더 많이 들어간 상자가 더 커요. 입체가 차지하는 공간의 크기를 <b>부피</b>라고 해요.',
       init(el) {
         const S = stage(el), mk = (ka, kb) => two(
-          cap(blocksSvg(2, 2, 5, (x, y, z) => z < ka, { u: U0 + 10, w: 150, h: 250, floor: 1, col: (x, y, z) => LAYER[z] }), `가: ${ka * 4}개`),
+          cap(blocksSvg(2, 2, 5, (x, y, z) => z < ka, { u: U0 + 10, w: 250, h: 250, floor: 1, col: (x, y, z) => LAYER[z] }), `가: ${ka * 4}개`),
           cap(blocksSvg(4, 3, 2, (x, y, z) => z < kb, { u: U0 + 10, w: 250, h: 250, floor: 1, col: (x, y, z) => LAYER[z] }), `나: ${kb * 12}개`));
         S.pic(mk(0, 0));
         const st = [];
@@ -8182,7 +8212,7 @@ const Voice = (function () {
     el.innerHTML = `<div class="vl-two"><figure><div id="rf"></div><figcaption>분홍 상자 (18개)</figcaption></figure><figure><div id="bd"></div><figcaption>내 상자</figcaption></figure></div>` +
       `<div class="vl-seg">${stepper('a', '가로')}${stepper('b', '세로')}${stepper('c', '높이')}</div><div class="vl-rd" id="rd"></div>` +
       `<p class="tip">－, ＋ 를 눌러 내 상자의 가로, 세로, 높이(쌓기나무 수)를 바꿔요.</p>`;
-    $('#rf', el).innerHTML = blocksSvg(REF[0], REF[1], REF[2], () => true, { u: 24, w: 170, h: 245, floor: 1, col: () => '#f7c6d9' });
+    $('#rf', el).innerHTML = blocksSvg(REF[0], REF[1], REF[2], () => true, { u: 24, w: 270, h: 245, floor: 1, col: () => '#f7c6d9' });
     function show(act) {
       ['a', 'b', 'c'].forEach(k => { $('#v' + k, el).textContent = d[k]; });
       $('#bd', el).innerHTML = blocksSvg(d.a, d.b, d.c, () => true, { u: 24, w: 270, h: 245, floor: 1 });
@@ -8423,8 +8453,9 @@ const Voice = (function () {
             if (Math.max(...small) > Math.max(...big) || Math.max(small[0], small[2]) > Math.max(big[0], big[2])) { A = P; B = Q; break; }
           }
         }
-        const va = A[0] * A[1] * A[2], vb = B[0] * B[1] * B[2], mx = Math.max(...A, ...B);
-        const pic = (D, nm) => cap(blocks ? blocksSvg(D[0], D[1], D[2], () => true, { u: 30, w: 210, h: 210, floor: 1 }) : boxSvg(D[0], D[1], D[2], { mx, w: 270, h: 225, pad: 46, lab: L3s(...D) }), nm);
+        const va = A[0] * A[1] * A[2], vb = B[0] * B[1] * B[2];
+        const uc = Math.min(...[A, B].map(D => Math.min((270 - 92) / (D[0] + D[1] * DX), (225 - 78) / (D[2] + D[1] * DY))));   // 두 상자를 같은 배율로, 실제 길이대로
+        const pic = (D, nm) => cap(blocks ? blocksSvg(D[0], D[1], D[2], () => true, { u: 30, w: 210, h: 210, floor: 1 }) : boxSvg(D[0], D[1], D[2], { disp: D, u: uc, w: 270, h: 225, pad: 42, floor: 1, lab: L3s(...D) }), nm);
         const win = eq ? 2 : va > vb ? 0 : 1;
         const how = blocks ? '쌓기나무가 몇 개씩인지 한 층씩 세어서 견줘 봐요.' : '두 상자의 부피를 가로 × 세로 × 높이로 각각 구해서 견줘 봐요.';
         const wrongBox = `겉모습이 더 커 보이는 쪽을 골랐나요? 길이 하나만 보면 헷갈려요. ${how}`;
@@ -8454,7 +8485,7 @@ const Voice = (function () {
         return numQ(type, { ans, diag, unit: CM3, label: '부피 =',
           etc: step ? '앞쪽 낮은 부분과 뒤쪽 높은 부분을 나누어, 한 층씩 세어 더해 봐요.' : '한 층에 쌓기나무가 몇 개인지 먼저 세고, 그것이 몇 층인지 세어 봐요.',
           prompt: `1 cm³ 쌓기나무로 빈틈없이 쌓았어요. 부피는 몇 cm³일까요?${vis < ans ? ' <small>(보이지 않는 쌓기나무도 있어요)</small>' : ''}`,
-          visual: blocksSvg(a, b, c, has, { u: Math.min(56, 270 / (a + b * DX)), w: 320, h: 240, col: (x, y, z) => LAYER[z] }),
+          visual: blocksSvg(a, b, c, has, { u: Math.min(56, 270 / (a + b * DX), 216 / (c + b * DY)), w: 320, h: 240, col: (x, y, z) => LAYER[z] }),
           solution: (step ? `뒤쪽: 한 층 ${a} × ${b - yb} = ${a * (b - yb)}개씩 ${c}층 → ${a * (b - yb) * c}개<br>앞쪽: 한 층 ${a} × ${yb} = ${a * yb}개씩 ${c2}층 → ${a * yb * c2}개<br>모두 ${a * (b - yb) * c} + ${a * yb * c2} = <b>${ans}개 → ${ans} cm³</b>`
             : `한 층에 ${a} × ${b} = ${a * b}개, ${c}층이니까 ${a * b} × ${c} = <b>${ans}개 → ${ans} cm³</b>`) +
             `<div class="vis">${blocksSvg(a, b, c, has, { u: 34, col: (x, y, z) => LAYER[z] })}</div>` });
@@ -9020,7 +9051,7 @@ const Voice = (function () {
         : over ? `<span style="color:${RED}">넘쳤어요!</span><small>마지막 자는 리본 밖으로 나가요. ↩ 하나 빼기를 눌러요.</small>`
         : exact ? `딱 맞아요! 자가 <span class="num">${k}번</span> → ${frac(a, d)} ÷ ${frac(b, d)} = <span class="num">${k}</span>` +
           `<small>${frac(1, d)} 조각 ${a}개 안에 ${b}개짜리가 ${k}번: ${a} ÷ ${b} = ${k}</small>`
-        : `자 ${k}번 · 남은 리본 ${frac(a - k * b, d)} m<small>남은 리본이 자보다 길면 한 번 더 대어 봐요.</small>`;
+        : `자 ${k}번 · 남은 리본 ${frac(a - k * b, d)} m<small>남은 리본이 자보다 짧지 않으면 한 번 더 대어 봐요.</small>`;
       if (acted) update({ fi, k, exact, over });
     }
     const add = () => { const [a, , b] = FITS[fi]; if (k * b > a) return; k++; show(true); };
@@ -9561,7 +9592,7 @@ const Voice = (function () {
   // 끝의 0을 떼어 간단히 (2.50 → 2.5)
   const norm = d => { let { v, s } = d; while (s > 0 && v % 10 === 0) { v /= 10; s--; } return D(v, s); };
   // 정수 n/den 을 소수로 (나누어떨어지면), 아니면 null
-  const exact = (n, den) => { for (let z = 0; z < 7; z++) { if ((n * P10(z)) % den === 0) return norm(D(n * P10(z) / den, z)); } return null; };
+  const exact = (n, den) => { for (let z = 0; z < 9; z++) { if ((n * P10(z)) % den === 0) return norm(D(n * P10(z) / den, z)); } return null; };
   // A ÷ B 를 정수 분수 { n, d } 로
   const ratio = (A, B) => { const n = A.v * P10(B.s), d = B.v * P10(A.s), g = gcd(n, d); return { n: n / g, d: d / g }; };
   const roundQ = (n, d, p) => D(Math.floor((2 * n * P10(p) + d) / (2 * d)), p);
@@ -9596,7 +9627,7 @@ const Voice = (function () {
       '.d2-hist small{font-size:16px;margin-left:8px;color:#665}' +
       '.d2-div{display:inline-flex;align-items:flex-end;gap:4px;font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}' +
       '.d2-div .bk{border-top:3px solid #333;border-left:3px solid #333;border-top-left-radius:14px;padding:2px 10px 0 12px}' +
-      '.d2-div .qt{display:block;text-align:right;font-size:30px;color:var(--accent);min-height:40px;padding-right:10px}' +
+      '.d2-div .qt{display:block;text-align:right;color:var(--accent);min-height:48px;padding-right:10px}' +
       '.d2-n i{font-style:normal;color:' + RED + '}.d2-n u{text-decoration:none;color:' + GREEN + '}.d2-n s{text-decoration:none;color:#c9bfae}' +
       '.d2-rem{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:4px 0;min-height:32px}.d2-rem span{padding:2px 10px;border-radius:999px;background:#f3ece0;font-weight:800;font-size:17px}.d2-rem span.rep{background:#ffe0a6}' +
       '.d2-q{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;font-weight:800;margin:12px 0;flex-wrap:wrap}' +
@@ -9811,7 +9842,7 @@ const Voice = (function () {
   // 활동 1: × 10 단추로 몫이 그대로인지 보기
   const SCALES = [[D(18, 1), D(6, 1)], [D(42, 2), D(6, 2)], [D(36, 1), D(4, 1)], [D(56, 2), D(8, 2)]];
   function playScale(el, update) {
-    let pi = 0, A, B, hist, single = false;
+    let pi = 0, A, B, hist, single = false, both = false;
     el.innerHTML = segHTML('ps', SCALES.map(([a, b]) => `${F(a)} ÷ ${F(b)}`)) +
       `<div class="d2-act"><button class="ghost" id="ta">나누어지는 수만 × 10</button><button class="ghost" id="tb">나누는 수만 × 10</button><button class="big" id="tt">둘 다 × 10</button><button class="ghost" id="rs" aria-label="처음으로">↺</button></div><div class="d2-hist" id="h"></div><div class="d2-rd" id="rd"></div>`;
     const q0 = () => { const r = ratio(...SCALES[pi]); return exact(r.n, r.d); };
@@ -9820,10 +9851,11 @@ const Voice = (function () {
       segOn(el, 'ps', pi);
       const r = ratio(A, B), q = exact(r.n, r.d), Q = q0(), same = eq(q, Q), nat = A.s === 0 && B.s === 0;
       const rows = [`${F(SCALES[pi][0])} ÷ ${F(SCALES[pi][1])} = <b>${F(Q)}</b>`, ...hist];
-      $('#h', el).innerHTML = rows.map((t, i) => `<div class="${i ? (t.indexOf('그대로') > 0 ? 'same' : 'diff') : ''}${added && i === rows.length - 1 ? ' nw' : ''}">${t}</div>`).join('');
+      $('#h', el).innerHTML = rows.map((t, i) => `<div class="${i ? (/그대로|돌아옴/.test(t) ? 'same' : 'diff') : ''}${added && i === rows.length - 1 ? ' nw' : ''}">${t}</div>`).join('');
       $('#rd', el).innerHTML = !hist.length ? '<small>단추를 눌러 두 수에 10을 곱해 보고, 몫이 어떻게 되는지 봐요.</small>'
         : nat && same ? `자연수의 나눗셈이 되었어요! <span class="num">${F(A)} ÷ ${F(B)} = ${F(q)}</span><small>두 수를 <b>똑같이</b> 곱했더니 몫이 처음과 같아요.</small>`
         : same ? `몫은 그대로 <span class="num">${F(q)}</span><small>${nat ? '' : '나누는 수가 자연수가 될 때까지 해 봐요.'}</small>`
+        : both ? `몫은 바로 앞과 같은 <span class="num">${F(q)}</span><small>두 수에 똑같이 곱하면 몫은 그대로예요. 그런데 앞에서 한 수에만 곱해서 처음 몫 ${F(Q)}${P(F(Q), '과', '와')}는 달라요. ↺ 를 눌러 다시 해 봐요.</small>`
         : `<span style="color:${RED}">몫이 ${F(q)}${P(F(q), '으로', '로')} 바뀌었어요</span><small>한 수에만 곱하면 몫이 달라져요. ↺ 를 눌러 다시 해 봐요.</small>`;
       if (acted) update({ pi, nat, same, single });
     }
@@ -9833,7 +9865,8 @@ const Voice = (function () {
       A = nA; B = nB;
       const r = ratio(A, B), q = exact(r.n, r.d), same = eq(q, q0());
       if (a !== b) single = true;
-      hist.push(`${F(A)} ÷ ${F(B)} = <b>${F(q)}</b><small>${a && b ? '둘 다 × 10' : a ? '나누어지는 수만 × 10' : '나누는 수만 × 10'}${same ? ' · 그대로' : ' · 몫이 달라짐'}</small>`);
+      both = a === b;
+      hist.push(`${F(A)} ÷ ${F(B)} = <b>${F(q)}</b><small>${a && b ? '둘 다 × 10' : a ? '나누어지는 수만 × 10' : '나누는 수만 × 10'}${a && b ? ' · 몫은 그대로' : same ? ' · 처음 몫으로 돌아옴' : ' · 몫이 달라짐'}</small>`);
       if (hist.length > 4) hist.shift();
       show(true, true);
     };
@@ -9856,7 +9889,8 @@ const Voice = (function () {
       segOn(el, 'ps', mi);
       $('#v-a', el).textContent = ka; $('#v-b', el).textContent = kb;
       const r0 = ratio(A, B), Q = exact(r0.n, r0.d), r1 = ratio(norm(mA.d), norm(mB.d)), q1 = exact(r1.n, r1.d);
-      $('#pic', el).innerHTML = ldiv(mB.html, mA.html, nat && same ? F(Q) : '');
+      const ok = nat && same, z = ok ? Q.s - mA.d.s : 0;   // 몫의 소수 자리가 더 많으면 나누어지는 수에도 0을 붙여 자리를 맞춘다
+      $('#pic', el).innerHTML = ldiv(mB.html, mA.html + (z > 0 ? `<span class="d2-n">${mA.d.s ? '' : '<i>.</i>'}<u>${'0'.repeat(z)}</u></span>` : ''), ok ? F(Q) : '');
       $('#rd', el).innerHTML = !nat ? `<small>나누는 수 ${F(B)}${P(F(B), '을', '를')} 자연수로 만들어요. 소수점을 오른쪽으로 옮겨 봐요.</small>`
         : !same ? `<span style="color:${RED}">두 수의 소수점을 다르게 옮겼어요</span><small>이대로 계산하면 ${F(norm(mA.d))} ÷ ${F(norm(mB.d))} = ${q1 ? F(q1) : '…'}, 처음 몫 ${F(Q)}${P(F(Q), '과', '와')} 달라요.</small>`
         : `${F(A)} ÷ ${F(B)} = ${F(norm(mA.d))} ÷ ${F(norm(mB.d))} = <span class="num">${F(Q)}</span><small>${mA.html.indexOf('<u>') >= 0 ? '빈자리에 0을 붙였어요. ' : ''}똑같이 ${kb}칸씩 옮겨서 몫이 그대로예요. 몫의 소수점은 옮긴 소수점 바로 위!</small>`;
@@ -10613,17 +10647,23 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
     let t0 = null;
+    const w = { end: performance.now() + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     const f = now => {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       if (t0 == null) t0 = now;
       const p = Math.min(1, (now - t0) / ms);
-      fn(p);
-      if (p < 1) requestAnimationFrame(f); else if (done) done();
+      if (p < 1) { fn(p); requestAnimationFrame(f); } else w.fin();
     };
     requestAnimationFrame(f);
   }
@@ -10887,14 +10927,16 @@ const Voice = (function () {
     const B = board(3, 3, { get: (r, c) => H[r][c], num: 1, onTap: (r, c) => change(r, c) });
     $('#bd', el).appendChild(B.el);
     let note = '';
+    // 바뀐 모양과 그대로인 모양을 말로
+    const said = ch => { const rest = ['위', '앞', '옆'].filter(x => !ch.includes(x)), j = a => a.join(a[0] === '위' ? '와 ' : '과 '); return ch.length === 3 ? '위, 앞, 옆에서 본 모양이 모두 바뀌었어요.' : `${j(rest)}에서 본 모양은 그대로, ${ch.length === 1 ? `${ch[0]}에서 본 모양만` : `${j(ch)}에서 본 모양이`} 바뀌었어요.`; };
     const draw = () => { $('#pc', el).innerHTML = pic(H, { u: 34, front: 1 }); $('#vw', el).innerHTML = threeViews(H, 24); };
     function change(r, c) {
       const before = { t: topM(H), f: front(H), s: side(H), n: total(H) };
       H = clone(H); H[r][c] = H[r][c] >= 3 ? 0 : H[r][c] + 1;
       const fS = same(before.f, front(H)), sS = same(before.s, side(H)), tS = same(before.t, topM(H));
-      note = fS && sS && tS ? '세 모양이 모두 그대로예요! 위, 앞, 옆 어디에서 보아도 드러나지 않는 쌓기나무예요.' : fS && sS ? '위에서 본 모양만 바뀌었어요.' : fS && !sS ? '앞에서 본 모양은 그대로, 옆에서 본 모양만 바뀌었어요.' : !fS && sS ? '옆에서 본 모양은 그대로, 앞에서 본 모양만 바뀌었어요.' : '앞에서 본 모양과 옆에서 본 모양이 모두 바뀌었어요.';
+      note = fS && sS && tS ? '세 모양이 모두 그대로예요! 위, 앞, 옆 어디에서 보아도 드러나지 않는 쌓기나무예요.' : said([!tS && '위', !fS && '앞', !sS && '옆'].filter(Boolean));
       if (front(H).includes(3)) st.f3 = true;
-      if (fS && !sS) st.onlySide = true;
+      if (fS && tS && !sS) st.onlySide = true;
       if (fS && sS && tS && total(H) > 0) st.allSame = true;
       draw(); read(true);
     }
@@ -11278,7 +11320,7 @@ const Voice = (function () {
           feedback: {
             max: '가장 <b>많이</b> 쌓을 때의 수예요. 앞과 옆에서 본 모양에 드러나지 않는 자리는 1개만 놓아도 모양이 그대로예요.',
             add: '앞과 옆에서 본 모양의 칸 수를 더했어요. 쌓기나무 하나가 앞과 옆 두 모양에 함께 보이기도 해요.',
-            top: '놓인 자리 수만 셌어요. 앞이나 옆에서 본 모양에 2층, 3층이 있어요.',
+            top: `놓인 자리 수만 셌어요. 앞이나 옆에서 본 모양에 ${Math.max(...F) > 2 ? '2층, 3층이' : '2층이'} 있어요.`,
             etc: '위에서 본 모양의 칸마다 몇 층이어야 하는지 정해 봐요. 앞과 옆이 모두 높은 칸부터 정하고, 나머지는 될 수 있는 대로 낮게 해요.'
           },
           solution: '① 위에서 본 모양의 칸에는 적어도 1개씩 있어야 해요(0이면 빈 칸으로 보여요).<br>② 앞에서 본 줄마다, 옆에서 본 줄마다 그 높이가 어느 한 칸에만 있으면 돼요. 앞과 옆이 모두 높은 칸에 쌓으면 두 줄의 높이를 한 번에 채워서 적게 들어요.<br>③ 높이를 채우는 데 쓰지 않는 칸은 1개면 충분해요.' + two(fig(topSvg(mm.mnH, { cs: 30, num: 1, front: 1 }), '가장 적게 쓴 모양')) + `${mm.mnH.flat().filter(Boolean).join(' + ')} = <b>${mm.mn}개</b>`
@@ -11429,8 +11471,8 @@ const Voice = (function () {
     const ra = Math.ceil(a / g), rb = Math.ceil(b / g), W = 30 + g * gap + 20, colW = W + 20, H = Math.max(ra, rb) * 30 + 30;
     let s = row(a, '#f08a8a', 20) + `<g transform="translate(${colW} 0)">${row(b, '#8fb5f3', 20)}</g>`;
     if (grouped) {
-      for (let i = 0; i < ra; i++) s += `<rect x="16" y="${7 + i * 30}" width="${g * gap - 4}" height="26" rx="13" fill="none" stroke="${RED}" stroke-width="2.5"/>`;
-      for (let i = 0; i < rb; i++) s += `<rect x="${colW + 16}" y="${7 + i * 30}" width="${g * gap - 4}" height="26" rx="13" fill="none" stroke="${OUT}" stroke-width="2.5"/>`;
+      for (let i = 0; i < ra; i++) s += `<rect x="16" y="${7 + i * 30}" width="${g * gap + 4}" height="26" rx="13" fill="none" stroke="${RED}" stroke-width="2.5"/>`;
+      for (let i = 0; i < rb; i++) s += `<rect x="${colW + 16}" y="${7 + i * 30}" width="${g * gap + 4}" height="26" rx="13" fill="none" stroke="${OUT}" stroke-width="2.5"/>`;
     }
     return svg(colW * 2, H, s);
   }
@@ -11563,8 +11605,8 @@ const Voice = (function () {
       `<div class="pr-pics" id="pic"></div><div class="pr-rd" id="rd"></div>`;
     function show(acted) {
       $('#v-w', el).textContent = w; $('#v-h', el).textContent = h;
-      const same = w * 3 === h * 2, cs = Math.min(22, Math.floor(240 / Math.max(w, h)));
-      $('#pic', el).innerHTML = `<div style="text-align:center;font-weight:800">처음 사진<br>${photo(2, 3, 18)}</div>` +
+      const same = w * 3 === h * 2, cs = 20;   // 두 사진의 한 칸 크기를 같게
+      $('#pic', el).innerHTML = `<div style="text-align:center;font-weight:800">처음 사진<br>${photo(2, 3, cs)}</div>` +
         `<div style="text-align:center;font-weight:800">새 사진<br>${photo(w, h, cs, { grid: 1, ghost: same ? 0 : h * 2 / 3 })}</div>`;
       $('#rd', el).innerHTML = `가로 : 세로 = <span class="num">${rt(w, h)}</span> &nbsp; 비율 ${fracR(w, h)}` +
         (same ? `<small>😀 처음 사진과 <b>모양이 같아요</b>! 2 : 3과 ${rt(w, h)}의 비율이 같아요.</small>`
@@ -11595,7 +11637,7 @@ const Voice = (function () {
     function show(acted, msg) {
       segOn(el, 'ps', si);
       $('#now', el).innerHTML = `${tShow(A)} : ${tShow(B)}`;
-      $('#log', el).innerHTML = log.length ? '두 수에 똑같이: ' + log.join(' → ') : '단추를 누르면 <b>두 수에 똑같이</b> 곱하거나 나눠요.';
+      $('#log', el).innerHTML = log.length ? '두 수에 똑같이: ' + (log.length > 6 ? '… → ' : '') + log.slice(-6).join(' → ') : '단추를 누르면 <b>두 수에 똑같이</b> 곱하거나 나눠요.';
       const nat = A.d === 1 && B.d === 1, g = nat ? gcd(A.n, B.n) : 0, r0 = SIMPS[si], vn = r0[0].n * r0[1].d, vd = r0[0].d * r0[1].n;
       $('#rd', el).innerHTML = msg ? `<span style="color:${RED}">${msg}</span><small>비율은 그대로 ${fracR(vn, vd)}</small>`
         : `비율 <span class="num">${fracR(vn, vd)}</span> 그대로` +
@@ -11614,7 +11656,7 @@ const Voice = (function () {
         if (A.n % m || B.n % m) { const bad = [A.n, B.n].filter(x => x % m), w = bad.length === 2 ? `${A.n}${P(A.n, '과', '와')} ${B.n}${P(B.n, '은', '는')} 둘 다` : `${bad[0]}${P(bad[0], '은', '는')}`; return show(true, `${w} ${m}${P(m, '으로', '로')} 나누어떨어지지 않아요.`); }
         A = Ti(A.n / m); B = Ti(B.n / m);
       }
-      log.push(t.dataset.o); if (log.length > 5) log.shift();
+      log.push(t.dataset.o);
       show(true);
     };
     $('#rs', el).onclick = () => { reset(); show(true); };
@@ -12190,19 +12232,24 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
   const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
     const raf = window.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
     const now = () => (window.performance ? performance.now() : Date.now());
-    const t0 = now();
+    const t0 = now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f() {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const t = Math.min(1, (now() - t0) / ms);
-      fn(t);
-      if (t < 1) raf(f); else if (done) done();
+      if (t < 1) { fn(t); raf(f); } else w.fin();
     })();
   }
   function stage(el) {
@@ -12404,14 +12451,14 @@ const Voice = (function () {
     { vis: '', say: '<b>반원</b>은 원을 반으로 자른 것이라 원의 넓이 ÷ 2, 원을 4조각 낸 한 조각은 원의 넓이 ÷ 4예요.',
       init(el) {
         const S = stage(el);
-        S.pic(svg(340, 150, '<g id="sh"></g>'));
+        S.pic(svg(340, 164, '<g id="sh"></g>'));
         const g = $('#sh', el);
         const draw = t => {
           const e = ease(t), r = 58;
           g.innerHTML = `<path d="M${30} ${80} A${r} ${r} 0 0 1 ${30 + 2 * r} 80 Z" fill="${SKY}" stroke="${INK}" stroke-width="2.5"/>` +
             `<path d="M30 ${f1(80 + 20 * e)} A${r} ${r} 0 0 0 ${30 + 2 * r} ${f1(80 + 20 * e)} Z" fill="#eee" stroke="#bbb" stroke-width="2" opacity="${f1(1 - 0.7 * e)}"/>` +
             `<path d="M${250} 80 L${250} ${80 - r} A${r} ${r} 0 0 1 ${250 + r} 80 Z" fill="#fbd0a2" stroke="${INK}" stroke-width="2.5"/>` +
-            `<path d="M250 80 L${250 + r} 80 A${r} ${r} 0 1 1 250 ${80 - r} Z" fill="#eee" stroke="#bbb" stroke-width="2" opacity="${f1(1 - 0.7 * e)}" transform="translate(${f1(12 * e)} ${f1(12 * e)})"/>`;
+            `<path d="M250 80 L${250 + r} 80 A${r} ${r} 0 1 1 250 ${80 - r} Z" fill="#eee" stroke="#bbb" stroke-width="2" opacity="${f1(1 - 0.7 * e)}" transform="translate(${f1(-12 * e)} ${f1(12 * e)})"/>`;
         };
         draw(0);
         film(el, [[800, () => tween(el, 1200, draw)],
@@ -12532,7 +12579,8 @@ const Voice = (function () {
       `<div class="ci-act"><button class="big" id="go">▶ 굴리기</button></div>` +
       `<div class="ci-board">${svg(440, 120, '<g id="tk"></g><g id="hp"></g>')}</div><div class="ci-rd" id="rd">지름과 바퀴 수를 정하고 굴려 봐요.</div>`;
     const tk = $('#tk', el), hp = $('#hp', el), rd = $('#rd', el), sc = 380 / 600, X = 36;   // 600 cm 까지
-    const show = () => { $('#v-d', el).textContent = d; $('#v-n', el).textContent = n; segOn(el, 'pi', PIS.indexOf(pi)); };
+    const HINT = rd.innerHTML;
+    const show = () => { $('#v-d', el).textContent = d; $('#v-n', el).textContent = n; segOn(el, 'pi', PIS.indexOf(pi)); rd.innerHTML = HINT; };   // 값을 바꾸면 앞에 굴린 결과 글을 지운다
     function draw(dist, done) {
       let s = ln(X - 26, 100, X + 396, 100, '#b9ad98', 2);
       for (let m = 0; m <= 600; m += 50) s += ln(X + m * sc, 96, X + m * sc, 104, '#b9ad98', 2) + (m % 100 === 0 ? txt(X + m * sc, 117, m, { s: 11, c: '#8a7f6c' }) : '');
@@ -12541,7 +12589,7 @@ const Voice = (function () {
       for (let k = 1; k <= n; k++) if (C * k <= dist + 1e-6) s += `<circle cx="${f1(X + C * k * sc)}" cy="100" r="5" fill="${ORG}" stroke="#fff" stroke-width="1.5"/>`;
       tk.innerHTML = s;
       const r = 10 + d / 3;
-      hp.innerHTML = wheel(X + dist * sc, 100 - r, r, dist / (d / 2), { fill: '#fff' });
+      hp.innerHTML = wheel(X + dist * sc, 100 - r, r, dist / C * TAU, { fill: '#fff' });
       if (done) tk.innerHTML += txt(X + dist * sc, 92 - 2 * r, `${fmt(dist)} cm`, { c: RED, s: 15 });
     }
     el.querySelectorAll('.ci-stp button').forEach(b => {
@@ -12636,7 +12684,7 @@ const Voice = (function () {
       // 펼친 모양의 아래 둥근 변을 누르는 자리
       if (t > 0.99) {
         const y = pos.y0 + R * Math.cos(Math.PI / n) + 10, xL = pos.x0 - sw, xR = pos.x0 + (n - 1) * sw;
-        lb.innerHTML = (hi ? ln(xL + sw, pos.y0 + R + 3, xR, pos.y0 + R + 3, BLUE, 5) : '') + `<rect class="ci-tap" id="bt" x="${f1(xL)}" y="${f1(y - 28)}" width="${f1(xR - xL)}" height="60" fill="transparent"/>` +
+        lb.innerHTML = (hi ? ln(xL, pos.y0 + R + 3, xR, pos.y0 + R + 3, BLUE, 5) : '') + `<rect class="ci-tap" id="bt" x="${f1(xL)}" y="${f1(y - 28)}" width="${f1(xR - xL)}" height="60" fill="transparent"/>` +
           txt((xL + xR) / 2, y + 22, hi ? '파란 둥근 변 = 원주의 절반!' : '👆 아래쪽 둥근 변을 눌러 봐요', { c: BLUE, s: 14 }) +
           ln(xR + 14, pos.y0, xR + 14, pos.y0 + R, RED, 3) + txt(xR + 20, pos.y0 + R / 2 + 5, '반지름', { a: 'start', c: RED, s: 13 });
         const bt = $('#bt', el); if (bt) bt.onclick = () => { hi = true; draw(1); read(); update({ seen: [...seen], hi }); };
@@ -12667,7 +12715,7 @@ const Voice = (function () {
     const did = new Set(); let ringChanged = false;
     el.innerHTML = segHTML('ks', KS) + `<div class="ci-act" id="st"></div>` +
       `<div class="ci-act"><button class="big" id="ct">✂ 오려 내기</button></div>` +
-      `<div class="ci-board">${svg(340, 170, '<g id="sh"></g>')}</div><div class="ci-rd" id="rd"></div>`;
+      `<div class="ci-board">${svg(352, 170, '<g id="sh"></g>')}</div><div class="ci-rd" id="rd"></div>`;
     const sh = $('#sh', el), rd = $('#rd', el), U = 15;
     const area = x => x * x * 3.14;
     function steppers() {
@@ -13196,19 +13244,24 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
   const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
     const raf = window.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
     const now = () => (window.performance ? performance.now() : Date.now());
-    const t0 = now();
+    const t0 = now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f() {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const t = Math.min(1, (now() - t0) / ms);
-      fn(t);
-      if (t < 1) raf(f); else if (done) done();
+      if (t < 1) { fn(t); raf(f); } else w.fin();
     })();
   }
   function stage(el) {
@@ -13682,10 +13735,10 @@ const Voice = (function () {
       lb.innerHTML = t > 0.98 ? txt(nx + w / 2, ny + G.hd / 2 + 6, `가로 ${fmt(2 * r * 3.14)} cm`, { c: BLUE, s: 15 }) + txt(nx - 6, ny + G.hd / 2 + 5, `${h} cm`, { a: 'end', c: RED, s: 14 }) : '';
     }
     function roll(then) {
-      busy = true; const G = geo();
+      busy = true; lb.innerHTML = ''; const G = geo();
       tween(el, 2400, t => { g.innerHTML = rollSvg(G.R, G.hd, G.x0, G.yF, t); }, () => {
         busy = false; mode = 'rolled'; rs.add(r); st.rolls++;
-        lb.innerHTML = dimH(G.x0, G.x0 + TAU * G.R, G.yF + 22, `가로 = 밑면의 둘레 (${fmt(2 * r * 3.14)} cm)`, BLUE);
+        lb.innerHTML = dimH(G.x0, G.x0 + TAU * G.R, G.yF + 22, '', BLUE) + txt(Math.max(112, G.x0 + TAU * G.R / 2), G.yF + 42, `가로 = 밑면의 둘레 (${fmt(2 * r * 3.14)} cm)`, { c: BLUE, s: 15 });
         show(); update({ rolls: st.rolls, rs: rs.size, net: st.net });
         if (then) then();
       });
@@ -13711,7 +13764,7 @@ const Voice = (function () {
     const bins = new Set(), kinds = new Set([0]), st = { moved: 0, hAfter: false };
     el.innerHTML = segHTML('ks', ['원뿔 1', '원뿔 2', '원뿔 3']) +
       `<div class="so-act"><button class="big ghost" id="hb">📏 높이 보기</button></div>` +
-      `<div class="so-pad">${svg(400, 280, `<g id="c"></g><g id="old"></g><g id="m"></g><g id="hh"></g><circle id="hd" r="14" fill="${RED}" stroke="#fff" stroke-width="3"/><circle id="hit" r="26" fill="transparent" style="cursor:grab"/>`)}</div>` +
+      `<div class="so-pad">${svg(400, 292, `<g id="c"></g><g id="old"></g><g id="m"></g><g id="hh"></g><circle id="hd" r="14" fill="${RED}" stroke="#fff" stroke-width="3"/><circle id="hit" r="26" fill="transparent" style="cursor:grab"/>`)}</div>` +
       `<div class="so-rd" id="rd"></div>`;
     const sv = el.querySelector('.so-pad svg'), cx = 200, yB = 230;
     const dims = () => { const T = TRI[k], hp = 190, R = Math.min(170, T.r * hp / T.h); return { T, hp, R, ry: R * KY, ay: yB - hp }; };
@@ -13720,9 +13773,10 @@ const Voice = (function () {
       const { T, hp, R, ry, ay } = dims();
       $('#c', el).innerHTML = coneS(cx, yB, R, hp);
       const x = cx + R * Math.cos(a), y = yB + ry * Math.sin(a), back = Math.sin(a) < -coneTan(R, hp).k + 0.02;
+      const sd = Math.cos(a) > 0 ? -1 : 1;   // 모선 글은 원뿔 밖에, 높이와 반지름 글은 빨간 점의 반대쪽에
       $('#old', el).innerHTML = olds.map(o => ln(cx, ay, cx + R * Math.cos(o), yB + ry * Math.sin(o), RED, 2.2, ' stroke-opacity=".5"')).join('');
-      $('#m', el).innerHTML = ln(cx, ay, x, y, RED, 4, back ? dash : '') + txt((cx + x) / 2 + (Math.cos(a) > 0 ? 14 : -14), (ay + y) / 2, `모선 ${T.l} cm`, { a: Math.cos(a) > 0 ? 'start' : 'end', c: RED, s: 15 });
-      $('#hh', el).innerHTML = hOn ? ln(cx, ay, cx, yB, BLUE, 3.5, dash) + rAngle(cx, yB) + txt(cx + 8, yB - hp / 3, `높이 ${T.h} cm`, { a: 'start', c: BLUE, s: 15 }) + ln(cx, yB, cx + R, yB, '#7a5600', 2.5) + txt(cx + R / 2, yB + 20, `${T.r} cm`, { c: '#7a5600', s: 13 }) : '';
+      $('#m', el).innerHTML = ln(cx, ay, x, y, RED, 4, back ? dash : '') + txt(cx - sd * (R * 0.45 + 12), ay + hp * 0.45, `모선 ${T.l} cm`, { a: sd < 0 ? 'start' : 'end', c: RED, s: 15 });
+      $('#hh', el).innerHTML = hOn ? ln(cx, ay, cx, yB, BLUE, 3.5, dash) + `<g transform="translate(${sd > 0 ? 0 : 2 * cx} 0) scale(${sd} 1)">${rAngle(cx, yB)}</g>` + txt(cx + sd * 8, yB - hp / 3, `높이 ${T.h} cm`, { a: sd > 0 ? 'start' : 'end', c: BLUE, s: 15 }) + ln(cx, yB, cx + sd * R, yB, '#7a5600', 2.5) + txt(cx + sd * R / 2, yB + 20, `${T.r} cm`, { c: '#7a5600', s: 13 }) : '';
       ['hd', 'hit'].forEach(id => { const c = $('#' + id, el); c.setAttribute('cx', f1(x)); c.setAttribute('cy', f1(y)); });
       $('#rd', el).innerHTML = `모선은 <b class="num">${T.l} cm</b>${hOn ? `, 높이는 <b>${T.h} cm</b>` : ''}<small>${olds.length >= 3 ? '어디로 옮겨도 모선의 길이는 같아요.' : '빨간 점을 끌어 밑면 둘레를 따라 옮겨 봐요.'}${hOn ? ' 모선이 높이보다 길어요.' : ''}</small>`;
     }
@@ -14000,7 +14054,7 @@ const Voice = (function () {
         let pi, ask, r, W, h, S, ans, pre;
         if (lv === 1) { pi = 3; r = R.int(1, 6); ask = 'd'; W = 2 * r * pi; ans = 2 * r; }
         else if (lv === 2) { pi = R.pick([3.1, 3.14]); r = R.int(2, 9); ask = 'r'; W = 2 * r * pi; ans = r; }
-        else { pi = 3.14; r = R.int(2, 6); h = R.int(3, 9); ask = 'r'; W = 2 * r * pi; S = W * h; ans = r; }
+        else { pi = 3.14; do { r = R.int(2, 6); h = R.int(3, 9); } while (h < r || h > 3 * r); ask = 'r'; W = 2 * r * pi; S = W * h; ans = r; }
         const nmA = ask === 'd' ? '지름' : '반지름';
         const grade = v => {
           const t = blankTip(v); if (t) return { tip: t };
@@ -14012,7 +14066,7 @@ const Voice = (function () {
           if (otherPi(v, pi, p => ask === 'd' ? W / p : W / p / 2)) return { ok: false, key: 'pi', msg: PI_MSG };
           return { ok: false, key: 'etc', msg: '옆면의 가로는 밑면의 둘레예요. 둘레에서 지름을 구하는 방법을 떠올려 봐요.' };
         };
-        const visual = S ? netSvg(220, 70, 220 / TAU, { labW: '가로 ?', labH: `${h} cm` }) : netSvg(220, 60, 220 / TAU, { labW: `옆면의 가로 ${fmt(W)} cm` });
+        const visual = S ? netSvg(220, 220 / TAU * h / r, 220 / TAU, { labW: '가로 ?', labH: `${h} cm` }) : netSvg(220, 60, 220 / TAU, { labW: `옆면의 가로 ${fmt(W)} cm` });
         return {
           type, data: { ans }, grade,
           prompt: S ? `원기둥의 전개도에서 옆면의 넓이가 <b>${fmt(S)} cm²</b>이고, 높이가 <b>${h} cm</b>예요. 밑면의 <b>반지름</b>은 몇 cm일까요? ${piTag(pi)}`
@@ -14121,8 +14175,9 @@ const Voice = (function () {
           const kind = R.pick(['rect', 'tri']);
           const a = R.pick([40, 46]), b = R.pick([78, 86]), wide = R.pick([true, false]);
           const w = wide ? b : a, H = wide ? a : b;
-          const sol = (ww, hh, k) => k === 'rect' ? cylS(55, 58 - hh / 2 * 0.9, ww * 0.55, hh * 0.9, {}) : coneS(55, 58 + hh / 2 * 0.9, ww * 0.55, hh * 0.9);
-          const pic = (ww, hh, k) => svg(110, 120, sol(ww, hh, k));
+          const kk = 63 / b;   // 돌리는 모양과 같은 비율로: 반지름 = 가로, 높이 = 세로
+          const sol = (ww, hh, k) => k === 'rect' ? cylS(70, 60 - hh / 2 * kk, ww * kk, hh * kk, {}) : coneS(70, 60 + hh / 2 * kk, ww * kk, hh * kk);
+          const pic = (ww, hh, k) => svg(140, 120, sol(ww, hh, k));
           const other = kind === 'rect' ? 'tri' : 'rect';
           const opts = [[pic(w, H, kind), 1], [pic(H, w, kind), 'axis'], [pic(w, H, other), 'kind']];
           return {
@@ -14265,7 +14320,7 @@ const Voice = (function () {
           hint: '높이를 내렸을 때 밑면의 어디에 닿았나요? 그 점에서 둘레까지는 어디나 같은 거리였지요?', say: '꼭짓점이 밑면 중심 바로 위에 있어서, 둘레의 어느 점까지 이어도 모선의 길이가 같아요.' },
         promise: { what: '원뿔의 꼭짓점과 밑면 둘레의 한 점을 이은 선분을 <b>모선</b>이라고 불러요.',
           tip: '모선의 "모"는 <b>어머니 모(母)</b>예요. 이 선을 밑면 둘레를 따라 한 바퀴 빙 돌리면 옆면이 생겨나요. 옆면을 낳는 <b>엄마 선</b> → 모선!',
-          vis: `<div style="text-align:center">${svg(150, 130, coneS(75, 104, 56, 92) + ln(75, 12, 30, 108, RED, 4) + txt(36, 60, '모선', { c: RED, s: 16 }))}</div>`,
+          vis: `<div style="text-align:center">${svg(150, 130, coneS(75, 104, 56, 92) + ln(75, 12, 30, 114, RED, 4) + txt(36, 60, '모선', { c: RED, s: 16 }))}</div>`,
           q: '원뿔의 꼭짓점과 밑면 둘레의 한 점을 이은 선분을 무엇이라고 할까요?', a: ['모선', '높이', '모서리'], hint: '옆면을 낳는 "엄마 선"이었어요.' } },
       { title: '돌려서 만드는 구', scenes: [7, 8, 9], activity: 3, types: ['spin', 'sphr'], quiz: 2,
         sum: '반원의 지름을 기준으로 한 바퀴 돌리면 <b>구</b>. 가장 안쪽의 점이 <b>구의 중심</b>, 중심에서 겉면까지가 <b>구의 반지름</b>이에요. 직사각형은 원기둥, 직각삼각형은 원뿔이 돼요.',

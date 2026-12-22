@@ -1300,6 +1300,7 @@ const Voice = (function () {
       const A = readCount(a), B = readCount(b);
       let why;
       if (a === b) why = `칠한 넓이가 같아요.${a % 10 === 0 && a && a < 100 ? ` ${fm(a * 10)} = ${fm(a * 10)}0 처럼 끝의 0은 있어도 같아요.` : ''}`;
+      else if (a === 100 || b === 100) why = `일의 자리부터 봐요: ${Math.floor(a / 100)}${P(Math.floor(a / 100), '과', '와')} ${Math.floor(b / 100)} → 여기서 결정!`;
       else if (Math.floor(a / 10) !== Math.floor(b / 10)) why = `소수 첫째 자리(0.1 이 몇 개)부터 봐요: ${Math.floor(a / 10)}개와 ${Math.floor(b / 10)}개 → 여기서 결정!`;
       else why = `소수 첫째 자리가 같아서 소수 둘째 자리(0.01 이 몇 개)를 봐요: ${a % 10}개와 ${b % 10}개`;
       $('#rd', el).innerHTML = `${A} <span class="num">${sg}</span> ${B}<small>${why}</small>`;
@@ -1612,9 +1613,9 @@ const Voice = (function () {
             ? `0.1 이 10개면 1이에요.${k >= 10 ? ` ${k}개는 10개 묶음 ${Math.floor(k / 10)}개(${Math.floor(k / 10)})와 ${k % 10}개(${fm(k % 10 * 100)})` : ''} → <b>${fm(ans)}</b>${k <= 10 ? grid(k * 10, { mode: 'ten', size: 140 }) : ''}`
             : `0.01 이 10개면 0.1, 100개면 1이에요. ${k}개 → 0.1 이 ${Math.floor(k / 10)}개, 0.01 이 ${k % 10}개 → <b>${fm(ans)}</b>${grid(k, { size: 140 })}`,
           custom: (el, submit) => decBox(el, '', (m, s) => {
-            let msg = unit === 1 ? '0.1 이 10개 모이면 1이에요. 10개씩 묶어 봐요.' : '0.01 이 10개 모이면 0.1 이에요. 10개씩 묶어 봐요.';
-            if (unit === 1 && k >= 10 && m === k * 10) msg = `0.${k}(이)라고 썼어요. 0.1 이 <b>10개면 1</b>이라서 1보다 커야 해요. 0.${k}은(는) 1보다 작아요!`;
-            else if (unit === 2 && k < 10 && m === k * 100) msg = `0.${k}은(는) 0.1 이 ${k}개예요. 0.01 은 소수 <b>둘째</b> 자리라서 0.0${k}처럼 써요.`;
+            let msg = unit === 1 ? k === 10 ? '0.1 씩 뛰어 세어 봐요. 0.1, 0.2, 0.3 … 0.9 까지가 9개예요. 하나 더 가면 어디일까요?' : '0.1 이 10개 모이면 1이에요. 10개씩 묶어 봐요.' : '0.01 이 10개 모이면 0.1 이에요. 10개씩 묶어 봐요.';
+            if (unit === 1 && k > 10 && m === k * 10) msg = `0.${k}(이)라고 썼어요. 0.1 이 <b>10개면 1</b>이라서 1보다 커야 해요. 0.${k}은(는) 1보다 작아요!`;
+            else if (unit === 2 && k < 10 && m === k * 100) msg = `0.${k}은(는) 0.1 이 ${k}개예요. 0.01 은 0.1 을 다시 10으로 나눈 것이에요. 소수점 아래 <b>몇째 자리</b>에 써야 할까요?`;
             else if (m === k * 1000) msg = `${J(k, '을', '를')} 그대로 썼어요. ${u} 하나는 1보다 아주 작아요.`;
             else if (unit === 2 && m === k * 100) msg = `0.1 이 ${k}개인 수를 썼어요. 0.01 은 0.1 보다 10배 작아요.`;
             submit(m === ans, 'count', msg.replace(/(\d)\(이\)라고/, (x, d) => d + P(d, '이라고', '라고')).replace(/(\d)은\(는\)/g, (x, d) => d + P(d, '은', '는')));
@@ -1721,7 +1722,7 @@ const Voice = (function () {
           custom: (el, submit) => decBox(el, `${sa} − ${sb}`, m => {
             let msg = '소수점을 세로로 맞추고 빈 자리에 0을 채운 뒤, 같은 자리끼리 빼 봐요.';
             if (decs(sa) !== decs(sb) && m === endAlign(sa, sb, -1)) msg = `<b>끝자리를 맞춰</b> 뺐어요. 소수점을 맞추고, ${sa}의 빈 자리에는 0을 채워 생각해요.`;
-            else if (m === placeSum(a, b, (x, y) => Math.abs(x - y))) msg = `작은 숫자에서 큰 숫자를 뺄 수 없을 때 <b>거꾸로</b> 뺐어요. ${sa}의 빈 자리는 0이에요. 0에서 뺄 수 없으면 윗자리에서 <b>받아내림</b>해요.`;
+            else if (m === placeSum(a, b, (x, y) => Math.abs(x - y))) msg = `작은 숫자에서 큰 숫자를 뺄 수 없을 때 <b>거꾸로</b> 뺐어요. ${decs(sa) < decs(sb) ? `${sa}의 빈 자리는 0이에요. 0에서` : '위 숫자에서'} 뺄 수 없으면 윗자리에서 <b>받아내림</b>해요.`;
             else if (m === placeSum(a, b, (x, y) => (x - y + 10) % 10)) msg = '받아내림을 했으면 <b>윗자리 숫자를 1 줄여야</b> 해요.';
             submit(m === ans, 'sub', msg.replace(/(\d)의 빈/, (x, d) => d + '의 빈'));
           }, '예: 0.75')
@@ -1749,7 +1750,7 @@ const Voice = (function () {
             if (kind[0] === 'x' && (typed === sb + '0' || typed === sb + '00')) msg = `뒤에 0을 붙였어요. 소수 끝에 0을 붙이면 <b>같은 수</b>예요(${sb} = ${typed}). 10배 하면 숫자들이 <b>왼쪽 자리로</b> 옮겨 가요.`;
             else if (m === Math.round(base / f) && m !== ans) msg = `반대로 옮겼어요. ${kind[0] === 'x' ? '10배 하면 수가 <b>커지니까</b> 숫자가 <b>왼쪽</b>' : `${frac(1, 10)} 하면 수가 <b>작아지니까</b> 숫자가 <b>오른쪽</b>`}으로 가요.`;
             else if (n === 2 && m === Math.round(base * (kind[0] === 'x' ? 10 : 0.1))) msg = `한 자리만 옮겼어요. ${kind[0] === 'x' ? '100배는 10배를 두 번' : `${frac(1, 100)} 은 ${frac(1, 10)} 을 두 번`} 한 것이라 <b>두 자리</b> 옮겨요.`;
-            else if (n === 1 && m === Math.round(base * (kind[0] === 'x' ? 100 : 0.01))) msg = `두 자리를 옮겼어요. ${kind[0] === 'x' ? '10배' : frac(1, 10)} 은 <b>한 자리</b>만 옮겨요.`;
+            else if (n === 1 && m === Math.round(base * (kind[0] === 'x' ? 100 : 0.01))) msg = `두 자리를 옮겼어요. ${kind[0] === 'x' ? '10배는' : frac(1, 10) + ' 은'} <b>한 자리</b>만 옮겨요.`;
             submit(m === ans, 'shift', msg);
           })
         };
@@ -1828,8 +1829,8 @@ const Voice = (function () {
         ]);
         return {
           type, prompt: txt + ' <small>(식을 세워 계산해요)</small>',
-          solution: `${add ? '두 양을 <b>모으니까</b> 더하기' : '<b>남은 양(차이)</b>을 구하니까 빼기'}예요. 소수점을 맞춰 세로로 써요.${SOLV(sa, sb, op, fm(ans))}`,
-          custom: (el, submit) => decBox(el, `${sa} ${op} ${sb}`, m => {
+          solution: `${add ? '두 양을 <b>모으니까</b> 더하기' : '<b>남은 양(차이)</b>을 구하니까 빼기'}예요. 식: <b>${sa} ${op} ${sb}</b><br>소수점을 맞춰 세로로 써요.${SOLV(sa, sb, op, fm(ans))}`,
+          custom: (el, submit) => decBox(el, '', m => {
             let msg = '소수점을 세로로 맞추고, 빈 자리는 0으로 생각해서 같은 자리끼리 계산해 봐요.';
             if (decs(sa) !== decs(sb) && m === endAlign(sa, sb, add ? 1 : -1)) msg = '<b>끝자리를 맞춰</b> 계산했어요. 두 수의 끝 숫자는 서로 다른 자리예요. <b>소수점</b>을 맞춰요.';
             else if (m === (add ? Math.abs(a - b) : a + b)) msg = add ? '뺐어요. 이야기에서 두 양을 <b>모두</b> 합친 양을 묻고 있어요.' : '더했어요. 이야기에서 <b>남은 양</b>이나 <b>차이</b>를 묻고 있어요.';
@@ -1848,15 +1849,15 @@ const Voice = (function () {
           } else { a = R.int(1, 5) * 1000 + R.int(1, 9) * 100; b = R.int(0, Math.floor(a / 1000) - 1) * 1000 + R.int(1, 9) * 100 + R.int(1, 9) * 10; }
           sa = fm(a); sb = fm(b); ans = sub ? a - b : a + b;
           V = { right: ans, end: endAlign(sa, sb, sub ? -1 : 1), slip: sub ? placeSum(a, b, (x, y) => Math.abs(x - y)) : placeSum(a, b, (x, y) => (x + y) % 10) };
-          if (new Set(Object.values(V)).size === 3 && V.end % 10 === 0 && V.end < 100000) break;
+          if (new Set(Object.values(V)).size === 3 && V.end % 10 === 0 && V.end < 100000 && (!sub || a / 100 >= b / 10)) break;      // 끝을 맞춰도 위의 수가 더 커야 '거꾸로 뺐어요'와 헷갈리지 않는다
         }
-        const kind = R.pick(['right', 'end', 'slip']), fr = V[kind], op = sub ? '−' : '+';
+        const kind = R.pick(['right', 'end', 'slip']), fr = V[kind], op = sub ? '−' : '+', ft = kind === 'end' ? (fr / 1000).toFixed(2) : fm(fr);      // ft: 끝을 맞춘 친구는 끝의 0도 쓴다
         const LB = { right: '맞게 계산했어요', end: '소수점이 아니라 끝을 맞춰 계산했어요', slip: sub ? '뺄 수 없는 자리에서 거꾸로 뺐어요' : '받아올림을 하지 않았어요' };
-        const work = kind === 'end' ? vcalc([{ s: sa }, { s: sb, op }], fm(fr), { align: 'end' }) : vcalc([{ s: sa }, { s: sb, op }], fm(fr), { zeros: true });
+        const work = kind === 'end' ? vcalc([{ s: sa }, { s: sb, op }], ft, { align: 'end' }) : vcalc([{ s: sa }, { s: sb, op }], ft, { zeros: true });
         return {
           type, layout: '',
           prompt: `${animal} 친구가 ${sa} ${op} ${sb}${P(sb, '을', '를')} 이렇게 계산했어요. 친구의 풀이는 어떤가요?`,
-          visual: `<div class="vis" style="min-height:0">${work}</div><div class="dc-q" style="font-size:30px">${sa} ${op} ${sb} = ${fm(fr)}</div>`,
+          visual: `<div class="vis" style="min-height:0">${work}</div><div class="dc-q" style="font-size:30px">${sa} ${op} ${sb} = ${ft}</div>`,
           choices: ['right', 'end', 'slip'].map(k => k === kind ? { html: LB[k], ok: 1 } : { html: LB[k], why: k }),
           feedback: {
             right: `직접 소수점을 맞춰 계산해서 친구 답과 견주어 봐요.`,

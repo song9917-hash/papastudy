@@ -954,7 +954,7 @@ const Voice = (function () {
     Object.assign(film(k => {
       const V = [40, 150], L = 70 + 190 * seg(k, .1, .6) - 190 * seg(k, .7, .95) * .6;
       let s = wedge(V, 0, 35, 52, { fo: .35 }) + ln(V, polar(V, 0, L), { w: 5 }) + ln(V, polar(V, 35, L), { w: 5 }) + dot(V);
-      s += T(250, 190, '변의 길이: ' + (L > 200 ? '길어요' : L > 120 ? '늘어나요' : '짧아요'), { size: 20, fill: BLUE });
+      s += T(250, 190, '변의 길이: ' + (k <= .1 ? '짧아요' : k < .6 ? '늘어나요' : k <= .7 ? '길어요' : k < .95 ? '줄어들어요' : '다시 짧아졌어요'), { size: 20, fill: BLUE });
       s += T(250, 224, '벌어진 정도: 그대로!', { size: 22, fill: ACC });
       return SVG(500, 240, s);
     }, 4200), {
@@ -1296,7 +1296,7 @@ const Voice = (function () {
         });
         show(lb.state());
         const Z = [1, .5, .25];
-        $('#zo', el).onclick = () => { const i = Z.indexOf(lb.z); if (i < Z.length - 1) lb.setZoom(Z[i + 1]); };
+        $('#zo', el).onclick = () => { const i = Z.indexOf(lb.z); if (i >= 0 && i < Z.length - 1) lb.setZoom(Z[i + 1]); };
         $('#zi', el).onclick = () => { const i = Z.indexOf(lb.z); if (i > 0) lb.setZoom(Z[i - 1]); };
       },
       missions: [
@@ -1351,7 +1351,7 @@ const Voice = (function () {
           box.innerHTML = `<div id="fv" style="display:flex;justify-content:center"></div><div class="ctrl"><button class="big" id="f1">① 반으로 접기</button>` +
             `<button class="big" id="f2" disabled>② 또 반으로 접기</button><button class="ghost small" id="f0">펼치기</button></div><p class="tip" id="ft">종이를 반듯하게 반으로 접어 봐요.</p>`;
           const fv = $('#fv', box), draw = hl => { fv.innerHTML = foldSvg(s1, s2, hl); };
-          const busy = b => { $('#f1', box).disabled = b || s1 < 0; $('#f2', box).disabled = b || s1 > 0 || s2 < 0; };
+          const busy = b => { $('#f1', box).disabled = b || s1 < 0; $('#f2', box).disabled = b || s1 > 0 || s2 < 0; $('#f0', box).disabled = b; };
           draw(false); busy(false);
           $('#f1', box).onclick = () => { busy(true); tween(fv, 1100, k => { s1 = 1 - 2 * ease(k); draw(false); }).then(() => { busy(false); $('#ft', box).textContent = '접힌 선끼리 딱 맞추어 한 번 더 접어요.'; }); };
           $('#f2', box).onclick = () => {
@@ -1439,7 +1439,7 @@ const Voice = (function () {
         const lamps = el.querySelectorAll('#lp span'), ro = $('#ro', el), flags = {};
         const show = a => {
           [a.rt, a.rect, a.sq].forEach((on, i) => lamps[i].classList.toggle('on', on));
-          ro.innerHTML = !a.valid ? '모양이 꼬였어요. 꼭짓점을 옮겨 봐요.' : `직각이 <b>${a.nRight}개</b>예요.` + (a.sq ? ' 정사각형은 직사각형이기도 해요!' : '');
+          ro.innerHTML = !a.valid ? '모양이 꼬이거나 움푹 들어갔어요. 꼭짓점을 옮겨 봐요.' : `직각이 <b>${a.nRight}개</b>예요.` + (a.sq ? ' 정사각형은 직사각형이기도 해요!' : '');
         };
         const T3 = [[1, 5], [5, 1], [8, 6]], T4 = [[1, 1], [6, 2], [8, 5], [2, 6]];
         const b = polyBoard($('#pb', el), {
@@ -1540,8 +1540,9 @@ const Voice = (function () {
     LV = level === 1 || level === 3 ? level : 2;
     switch (type) {
       case 'line': {
-        const [a, b] = R.pick(NAMESETS), kind = R.pick(LV === 1 ? ['seg', 'ray', 'line'] : LV === 3 ? ['seg', 'ray', 'ray', 'ray', 'line'] : ['seg', 'seg', 'ray', 'ray', 'line']), th = rad(LV === 1 ? 0 : R.int(-20, 20));
-        const long = kind === 'seg' && Math.random() < (LV === 3 ? .9 : .7), half = long ? R.int(190, 210) : kind === 'line' ? R.int(50, 70) : R.int(70, 110);
+        const [a, b] = R.pick(NAMESETS), kind = R.pick(LV === 1 ? ['seg', 'ray', 'line'] : LV === 3 ? ['seg', 'ray', 'ray', 'ray', 'line'] : ['seg', 'seg', 'ray', 'ray', 'line']);
+        const long = kind === 'seg' && Math.random() < (LV === 3 ? .9 : .7), tm = long ? 12 : 20, th = rad(LV === 1 ? 0 : R.int(-tm, tm)),   // 긴 선분은 덜 기울여 점 이름이 틀 안에 있게
+           half = long ? R.int(190, 210) : kind === 'line' ? R.int(50, 70) : R.int(70, 110);
         const c = [240 + R.int(-20, 20), 90], P = [c[0] - half * Math.cos(th), c[1] + half * Math.sin(th)], Q = [c[0] + half * Math.cos(th), c[1] - half * Math.sin(th)];
         const startP = LV === 1 ? true : Math.random() < .5, ext = kind === 'seg' ? [0, 0] : kind === 'line' ? [1, 1] : startP ? [0, 1] : [1, 0];
         const ans = kind === 'seg' ? `선분 ${a}${b}` : kind === 'line' ? `직선 ${a}${b}` : startP ? `반직선 ${a}${b}` : `반직선 ${b}${a}`;
@@ -1708,10 +1709,10 @@ const Voice = (function () {
         const a1 = R.pick([30, 35, 40, 45]), diff = LV === 1 ? R.pick([45, 50]) : LV === 3 ? R.pick([12, 15]) : R.pick([25, 30, 35]);
         const small = a1, big = kind === 'same' ? a1 : a1 + diff;
         const longLeft = Math.random() < .5, th1 = R.int(0, 15), th2 = R.int(0, 15);
-        const L = { a: kind === 'shortBig' ? small : big, len: 170, th: th1 }, S = { a: kind === 'shortBig' ? big : small, len: 60, th: th2 };
+        const L = { a: kind === 'shortBig' ? small : big, len: 130, th: th1 }, S = { a: kind === 'shortBig' ? big : small, len: 60, th: th2 };
         const left = longLeft ? L : S, right = longLeft ? S : L;
-        const fig = SVG(480, 200, angPic([30, 170], left.th, left.a, left.len, left.len) + T(20, 30, '㉠', { size: 26, anchor: 'start' }) +
-          angPic([290, 170], right.th, right.a, right.len, right.len) + T(270, 30, '㉡', { size: 26, anchor: 'start' }) + ln([255, 20], [255, 190], { col: '#e5ddd0', w: 2 }));
+        const fig = SVG(480, 214, angPic([70, 164], left.th, left.a, left.len, left.len) + T(127, 194, '㉠', { size: 26 }) +
+          angPic([320, 164], right.th, right.a, right.len, right.len) + T(367, 194, '㉡', { size: 26 }) + ln([247, 20], [247, 200], { col: '#e5ddd0', w: 2 }));
         const same = kind === 'same', leftBig = !same && left.a > right.a;
         // 고른 각의 변이 길면 '길면 크다', 짧으면 '짧으면 크다' 착각
         const whyOf = side => same ? (side.len > 100 ? 'len' : 'short') : side.len > 100 ? 'len' : 'short';

@@ -1201,7 +1201,7 @@ const Voice = (function () {
     const seen = {};
     el.innerHTML = CSS + `<div class="center" style="font-weight:800">몇 조각으로 나눌까요? <span class="num" id="dn" style="font-size:34px;color:var(--accent)"></span></div>` +
       `<div class="center"><input class="rng" id="rg" type="range" min="1" max="12" value="1"></div>` +
-      `<div style="display:flex;justify-content:center;margin:12px 0" id="bz"></div><div style="display:flex;align-items:center;gap:14px;max-width:566px;margin:0 auto" id="oz"></div>` +
+      `<div style="display:flex;justify-content:center;margin:12px 0" id="bz"></div><div class="center" style="max-width:566px;margin:0 auto" id="oz"></div>` +
       `<div class="readout" id="rd"></div><p class="tip">동그란 손잡이를 좌우로 끌어 봐요. 한 조각의 크기가 어떻게 변하나요?</p>`;
     const rg = $('#rg', el);
     const showAll = () => {
@@ -1209,7 +1209,8 @@ const Voice = (function () {
       seen[d] = 1;
       $('#dn', el).textContent = d + '조각';
       $('#bz', el).innerHTML = bar(d, 1, 566, 64);
-      $('#oz', el).innerHTML = `<span style="font-weight:800;font-size:18px">한 조각만 꺼내면 ➜</span>` + bar(1, 1, Math.round(560 / d) + 6, 64);
+      // 위 막대와 같은 너비의 그림 안에 한 조각을 그린다. 화면이 좁아 줄어들 때도 함께 줄어 크기가 늘 같다
+      $('#oz', el).innerHTML = `<div style="font-weight:800;font-size:18px;text-align:left">⬇ 한 조각만 꺼내면</div><svg width="566" height="64" viewBox="0 0 566 64">${bar(1, 1, 560 / d + 6, 64)}</svg>`;
       $('#rd', el).innerHTML = d === 1 ? '아직 나누지 않았어요. 전체 <b>1</b>이에요.'
         : `한 조각은 <span class="sgn">${frac(1, d)}</span> <span style="font-size:19px">${d >= 8 ? '아주 작아졌어요!' : d <= 3 ? '큼직해요!' : ''}</span>`;
       update({ d, seen });
@@ -1440,7 +1441,7 @@ const Voice = (function () {
             b: `${frac(b + 1, d)} ${P(b + 1, '은', '는')} ${frac(b, d)} 보다 <b>커요</b>. 분자가 ${a}보다 크고 ${b}보다 작은 것을 찾아요.`,
             a: `${frac(a, d)} ${P(a, '은', '는')} 자기 자신이라 "더 큰" 분수가 아니에요. 분자가 ${a}보다 커야 해요.`
           },
-          solution: `분모가 모두 ${d}이니 분자만 봐요. ${a}보다 크고 ${b}보다 작은 수 → <b>${m}</b>` };
+          solution: `분모가 모두 ${d}이니 분자만 봐요. ${a}보다 크고 ${b}보다 작은 수 → ` + (b - a > 2 ? `${Array.from({ length: b - a - 1 }, (_, i) => a + 1 + i).join(', ')}. 답이 될 수 있는 수가 여럿이에요. 보기에 있는 것은 <b>${m}</b>` : `<b>${m}</b>`) };
       }
       case 'story': {
         // 생활 속 이야기: 분모가 같은 것(개수 견주기) 또는 한 조각씩(조각 크기 견주기)

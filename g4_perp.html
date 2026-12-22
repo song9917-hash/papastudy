@@ -1030,7 +1030,7 @@ const Voice = (function () {
     return `<svg viewBox="0 0 ${W} ${H}" width="${n1(W * z)}" height="${n1(H * z)}" style="max-width:100%;height:auto">${s}</svg>`;
   }
   const sideVec = (p, i) => sub(p[(i + 1) % p.length], p[i]);
-  const relOf = (p, i, j) => { const a = sideVec(p, i), b = sideVec(p, j); return dot(a, b) === 0 ? 'perp' : cross(a, b) === 0 ? 'par' : 'none'; };
+  const relOf = (p, i, j) => { const a = sideVec(p, i), b = sideVec(p, j); return dot(a, b) === 0 ? 'perp' : cross(a, b) !== 0 ? 'none' : cross(a, sub(p[j], p[i])) === 0 ? 'same' : 'par'; };      // same: 한 직선 위에 있는 두 변 (평행이 아니다)
 
   const SHAPES = {
     rect: [[0, 0], [6, 0], [6, 4], [0, 4]],
@@ -1292,7 +1292,7 @@ const Voice = (function () {
     function st() {
       if (!drawn) return { drawn: false, on };
       const g = gap(drawn.a, o.L), dG = Math.abs(cross(u(drawn.a), sub(o.G, drawn.P)));
-      return { drawn: true, on: drawn.on, ang: Math.round(g), perp: Math.abs(g - 90) < 0.6, through: dG < 4, hyp: drawn.on === 'h' };
+      return { drawn: true, on, ang: Math.round(g), perp: Math.abs(g - 90) < 0.6, through: dG < 4, hyp: drawn.on === 'h' };
     }
     function draw() {
       let s = FULL(o.O, o.L, RED, 5) + lineTag(o.O, o.L, W, H, 20, '가', RED, true);
@@ -1437,13 +1437,15 @@ const Voice = (function () {
     const top0 = add(C, nv, o.D / 2), bot0 = add(C, nv, -o.D / 2), LIM = 200;
     let a = o.a, b = o.b, act = null, locked = false;
     const P = () => add(top0, w, a), Q = () => add(bot0, w, b);
-    const st = () => ({ a, b, off: b - a, perp: Math.abs(b - a) < 0.5, len: Math.hypot(o.D, b - a) / o.S, vert: Math.abs(P()[0] - Q()[0]) < 10 });
+    // txt: 비스듬한데 거리와 같은 길이로 보이면 소수 둘째 자리까지 쓴다
+    const lenTxt = v => Math.abs(b - a) >= 0.5 && cm(v) === cm(o.D / o.S) ? v.toFixed(2) + 'cm' : cm(v);
+    const st = () => ({ a, b, off: b - a, perp: Math.abs(b - a) < 0.5, len: Math.hypot(o.D, b - a) / o.S, txt: lenTxt(Math.hypot(o.D, b - a) / o.S), vert: Math.abs(P()[0] - Q()[0]) < 10 });
     function draw() {
       const A = P(), B = Q(), s0 = st(), g = s0.perp && o.showPerp;
       let s = FULL(top0, th, RED, 5) + FULL(bot0, th, RED, 5) + lineTag(top0, th, W, H, 18, '가', RED) + lineTag(bot0, th, W, H, -18, '나', RED);
       s += LN(A, B, g ? GREEN : ORANGE, 6);
       if (g) s += RM(B, th, th + 90, 15);
-      if (o.showLen) { const M = mid(A, B), side = b - a >= 0 ? 1 : -1; s += TX(add(M, w, side * 58), cm(s0.len), g ? GREEN : ORANGE, 21); }
+      if (o.showLen) { const M = mid(A, B), side = b - a >= 0 ? 1 : -1; s += TX(add(M, w, side * 58), s0.txt, g ? GREEN : ORANGE, 21); }
       s += (o.dragA ? HANDLE(A, ORANGE) : DOT(A, INK, 8)) + (locked ? DOT(B, INK, 8) : HANDLE(B, ORANGE));
       svg.innerHTML = s;
     }
@@ -1478,15 +1480,15 @@ const Voice = (function () {
       `<div class="center" id="dl" style="min-height:44px"></div>` +
       `<p class="tip">주황색 손잡이 두 개를 끌어 선분을 움직여 봐요. 손을 떼면 잰 길이가 아래에 남아요.</p>`;
     const out = $('#dr', el), chips = $('#dl', el);
-    const say = s => s.perp ? `선분이 평행선과 <b>수직</b>이에요. 길이 <b style="color:${GREEN}">${cm(s.len)}</b> → <b>가장 짧아요!</b>`
-      : `지금 길이: <b style="color:${ORANGE}">${cm(s.len)}</b><br><span style="color:#998">${tilt && s.vert ? '세로로 섰지만 평행선과 직각은 아니에요' : '비스듬하게 만나요'}</span>`;
+    const say = s => s.perp ? `선분이 평행선과 <b>수직</b>이에요. 길이 <b style="color:${GREEN}">${s.txt}</b> → <b>가장 짧아요!</b>`
+      : `지금 길이: <b style="color:${ORANGE}">${s.txt}</b><br><span style="color:#998">${tilt && s.vert ? '세로로 섰지만 평행선과 직각은 아니에요' : '비스듬하게 만나요'}</span>`;
     const build = () => {
       distBoard($('#db', el), { tilt, D: 160, S: 40, a: a0, b: b0, dragA: true, snap: true, showLen: true, showPerp: true,
         onMove: s => { a0 = s.a; b0 = s.b; out.innerHTML = say(s); },
         onUp: s => {
           list.push(s); if (list.length > 6) list.shift();
           chips.innerHTML = '잰 길이: ' + list.map(x => `<span style="display:inline-block;margin:3px;padding:3px 12px;border-radius:20px;font-weight:800;` +
-            `background:${x.perp ? GREEN : '#f3e7d6'};color:${x.perp ? '#fff' : '#7a5a2a'}">${cm(x.len)}</span>`).join('');
+            `background:${x.perp ? GREEN : '#f3e7d6'};color:${x.perp ? '#fff' : '#7a5a2a'}">${x.txt}</span>`).join('');
           if (!s.perp && Math.abs(s.off) > 40) F.slant = 1;
           if (s.perp) {
             F.perp = 1;
@@ -1495,7 +1497,7 @@ const Voice = (function () {
           }
           update(F);
         } });
-      out.innerHTML = say({ perp: Math.abs(b0 - a0) < 0.5, len: Math.hypot(160, b0 - a0) / 40, vert: false });
+      out.innerHTML = say({ perp: Math.abs(b0 - a0) < 0.5, txt: cm(Math.hypot(160, b0 - a0) / 40), vert: false });
     };
     $('#dt', el).onclick = () => { tilt = tilt ? 0 : 20; $('#dt', el).textContent = tilt ? '↘ 평행선 눕히기' : '↗ 평행선 기울이기'; build(); };
     build();
@@ -1512,7 +1514,7 @@ const Voice = (function () {
     const show = () => {
       const p = SHAPES[k], mark = {};
       let np = 0, nq = 0;
-      if (sel >= 0) p.forEach((_, j) => { if (j === sel) return; const r = relOf(p, sel, j); if (r !== 'none') { mark[j] = r; r === 'perp' ? np++ : nq++; } });
+      if (sel >= 0) p.forEach((_, j) => { if (j === sel) return; const r = relOf(p, sel, j); if (r === 'perp' || r === 'par') { mark[j] = r; r === 'perp' ? np++ : nq++; } });
       host.innerHTML = polySvg(p, { zoom: 1.25, sel: sel >= 0 ? sel : undefined, mark, hit: true, tags: true });
       el.querySelectorAll('[data-s]').forEach(b => { b.style.borderColor = b.dataset.s === k ? 'var(--accent)' : ''; });
       out.innerHTML = sel < 0 ? '<span style="color:#998">변 하나를 눌러 빨간 변으로 정해요.</span>'
@@ -1633,20 +1635,28 @@ const Voice = (function () {
     const W = 560, H = 340, C = [280, 170], ts = [-170, -57, 57, 170], NM = ['나', '다', '라', '마'];
     const nearD = lv === 1 ? 30 : lv === 2 ? R.pick([12, 15]) : R.pick([18, 20]);
     const show = lv < 3;
-    const items = roles.map((role, i) => {
+    const mk = () => roles.map((role, i) => {
       const rel = role === 'perp' ? 90 : role === 'near' ? 90 + R.pick([-1, 1]) * nearD : role === 'vert' ? m180(90 - b) : role === 'slant' ? R.pick([45, 135, 50, 130]) : 0;
       return { role, rel, X: at(C, ts[i], b), name: NM[i] };
     });
+    // 직선 이름을 쓰는 자리. 이웃한 이름끼리 겹치면 다시 뽑는다
+    const lab = it => {
+      if (it.role === 'par') return add(at(add(it.X, u(b + 90), 74), 42, b), [16, 0]);
+      const E1 = at(it.X, 88, b + it.rel), E2 = at(it.X, -88, b + it.rel), top = E1[1] < E2[1] ? E1 : E2;
+      return [clamp(top[0] + 16, 12, W - 12), clamp(top[1], 14, H - 14)];
+    };
+    let items, tries = 0;
+    do items = mk(); while (items.some((x, i) => items.some((y, j) => j > i && Math.abs(lab(x)[0] - lab(y)[0]) < 26 && Math.abs(lab(x)[1] - lab(y)[1]) < 24)) && ++tries < 200);
     const draw = sol => {
       let s = FULL(C, b, RED, 5) + TX(add(at(C, 262, b), [0, 20]), '가', RED, 20);
       items.forEach(it => {
         if (it.role === 'par') {
           const M = add(it.X, u(b + 90), 74);
-          s += LN(at(M, -42, b), at(M, 42, b), BLUE, 4) + TX(add(at(M, 42, b), [16, 0]), it.name, BLUE, 19);
+          s += LN(at(M, -42, b), at(M, 42, b), BLUE, 4) + TX(lab(it), it.name, BLUE, 19);
           return;
         }
-        const a = b + it.rel, E1 = at(it.X, 88, a), E2 = at(it.X, -88, a), top = E1[1] < E2[1] ? E1 : E2;
-        s += LN(E1, E2, BLUE, 4) + TX([clamp(top[0] + 16, 12, W - 12), clamp(top[1], 14, H - 14)], it.name, BLUE, 19);
+        const a = b + it.rel, E1 = at(it.X, 88, a), E2 = at(it.X, -88, a);
+        s += LN(E1, E2, BLUE, 4) + TX(lab(it), it.name, BLUE, 19);
         if (sol && it.role === 'perp') s += RM(it.X, b, a, 14);
         else if (show || sol) s += ARC(it.X, b, b + it.rel, 22, ORANGE) + TX(at(it.X, 40, b + it.rel / 2), it.rel + '°', ORANGE, 14);
       });
@@ -1736,8 +1746,10 @@ const Voice = (function () {
       const t = cross(sub(b.P, a.P), s) / den, v = cross(sub(b.P, a.P), r) / den;
       return t > -0.05 && t < 1.05 && v > -0.05 && v < 1.05;
     };
+    const labs = s => { const M = mid(s.P, s.Q); return [add(M, w, -22), add(M, w, 30)]; };      // 번호와 길이를 쓰는 자리
+    const apart = (a, b) => labs(a).every(A => labs(b).every(B => Math.abs(A[0] - B[0]) > 36 || Math.abs(A[1] - B[1]) > 22));
     const good = l => l.every(s => inside(s.P) && inside(s.Q)) &&
-      l.every((a, i) => l.every((b, j) => j <= i || (!meets(a, b) && dist(mid(a.P, a.Q), mid(b.P, b.Q)) > 56)));
+      l.every((a, i) => l.every((b, j) => j <= i || (!meets(a, b) && dist(mid(a.P, a.Q), mid(b.P, b.Q)) > 56 && apart(a, b))));
     let list, n = 0;
     do {
       list = R.shuffle(roles).map((r, i) => {
@@ -1745,7 +1757,7 @@ const Voice = (function () {
         const dx = r.role === 'perp' ? 0 : r.role === 'vert' ? -Math.sign(th) * base : R.pick([-1, 1]) * base;
         return Object.assign({}, r, { P: add(T0, w, slots[i]), Q: add(B0, w, slots[i] + dx), mk: '①②③④'[i] });
       });
-    } while (!good(list) && ++n < 400);
+    } while (!good(list) && ++n < 2000);
     const draw = (showLen, sol) => {
       let s = FULL(T0, th, RED, 5) + FULL(B0, th, RED, 5) + lineTag(T0, th, W, H, 18, '가', RED) + lineTag(B0, th, W, H, -18, '나', RED);
       list.forEach(sg => {
@@ -1758,7 +1770,7 @@ const Voice = (function () {
       });
       return SV(W, H, s);
     };
-    return { d, th, list, draw, ok: n < 400 };
+    return { d, th, list, draw, ok: n < 2000 };
   }
 
   // 모눈 위에 선분 하나를 끌어 긋는 판. o: { cols, rows, given:[A,B], G, start:[P,Q], onMove }
@@ -1766,14 +1778,21 @@ const Voice = (function () {
     const C = 34, P0 = 22, W = o.cols * C + 2 * P0, H = o.rows * C + 2 * P0, svg = board(el, W, H), X = v => P0 + v * C;
     let S = o.start.map(q => q.slice()), act = -1, locked = false;
     const scr = q => [X(q[0]), X(q[1])];
+    // 이름표 자리: 손잡이가 가리지 않는 첫 자리. 지금 자리가 괜찮으면 그대로 둔다
+    const at = {};
+    const place = (k, list) => {
+      const free = q => q[0] > 12 && q[0] < W - 12 && q[1] > 12 && q[1] < H - 12 && (locked || S.every(h => dist(q, scr(h)) > 34));
+      if (!at[k] || !free(at[k])) at[k] = list.find(free) || list[0];
+      return at[k];
+    };
     function draw() {
       let s = '';
       for (let i = 0; i <= o.cols; i++) for (let j = 0; j <= o.rows; j++) s += `<circle cx="${X(i)}" cy="${X(j)}" r="2" fill="#cdc3b3"/>`;
       const A = scr(o.given[0]), B = scr(o.given[1]), ga = dirOf(A, B);
-      s += FULL(A, ga, RED, 2, 'stroke-dasharray="6 7" stroke-opacity=".45"') + LN(A, B, RED, 5) + TX(add(mid(A, B), u(ga + 90), 18), '가', RED, 19);
+      s += FULL(A, ga, RED, 2, 'stroke-dasharray="6 7" stroke-opacity=".45"') + LN(A, B, RED, 5) + TX(place('ga', [.5, .25, .75, .05, .95].flatMap(t => [18, -18].map(e => add([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], u(ga + 90), e)))), '가', RED, 19);
       const P = scr(S[0]), Q = scr(S[1]), sa = dirOf(P, Q);
       s += FULL(P, sa, BLUE, 2, 'stroke-dasharray="6 7" stroke-opacity=".45"') + LN(P, Q, BLUE, 5);
-      if (o.G) s += DOT(scr(o.G), INK, 7) + TX(add(scr(o.G), [14, -14]), 'ㄱ', INK, 17);
+      if (o.G) s += DOT(scr(o.G), INK, 7) + TX(place('G', [14, 27].flatMap(e => [[e, -e], [-e, -e], [e, e], [-e, e]].map(v => add(scr(o.G), v)))), 'ㄱ', INK, 17);
       if (!locked) s += HANDLE(P, BLUE) + HANDLE(Q, BLUE);
       svg.innerHTML = s;
     }
@@ -1975,7 +1994,7 @@ const Voice = (function () {
             el.innerHTML = `<div class="readout" id="mr" style="min-height:${showLen ? 44 : 0}px;font-size:20px"></div><div id="mb"></div>` +
               `<div class="center" style="margin-top:8px"><button class="big" id="ok">확인</button></div>`;
             const out = $('#mr', el);
-            const say = s => { if (showLen) out.innerHTML = `선분의 길이: <b style="color:${ORANGE}">${cm(s.len)}</b>`; };
+            const say = s => { if (showLen) out.innerHTML = `선분의 길이: <b style="color:${ORANGE}">${s.txt}</b>`; };
             const B = distBoard($('#mb', el), { tilt, D: 160, S: 40, a, b, snap, showLen: false, showPerp: false, onMove: say });
             say(B.st());
             $('#ok', el).onclick = () => {
@@ -2077,7 +2096,7 @@ const Voice = (function () {
         do {
           key = R.pick(pool); p = SHAPES[key]; sel = R.int(0, p.length - 1); rel = lv === 1 ? R.pick(['perp', 'perp', 'par']) : R.pick(['perp', 'par']);
           want = p.map((_, j) => j !== sel && relOf(p, sel, j) === rel);
-        } while (!want.some(Boolean));
+        } while (!want.some(Boolean) || rel === 'par' && p.some((_, j) => j !== sel && relOf(p, sel, j) === 'same'));      // 빨간 변과 한 직선 위에 다른 변이 있으면 평행을 묻지 않는다
         const name = rel === 'perp' ? '수직인' : '평행한';
         const fig = (mark, sol) => polySvg(p, { zoom: 1.2, sel, mark, hit: !sol, tags: sol });
         const judge = on => {

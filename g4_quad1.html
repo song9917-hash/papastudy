@@ -988,7 +988,7 @@ const Voice = (function () {
     }
     if (o.angs && a.valid) angles(pts).forEach((v, i) => {
       const u = unit(Q[i], Q[(i + 1) % 4]), t = unit(Q[i], Q[(i + 3) % 4]), b = [u[0] + t[0], u[1] + t[1]], l = Math.hypot(b[0], b[1]) || 1;
-      const d = clamp(15 / Math.sin(rad(v / 2)), 24, 54);
+      const d = clamp(15 / Math.sin(rad(v / 2)), o.handles ? 38 : 24, 54);      // 손잡이가 있으면 가려지지 않게 더 안쪽에
       s += `<text x="${(Q[i][0] + b[0] / l * d).toFixed(1)}" y="${(Q[i][1] + b[1] / l * d).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="800" ` +
         `fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">${v}°</text>`;
     });
@@ -1265,6 +1265,8 @@ const Voice = (function () {
       `<div class="ctrl"><label>변 늘이기 <input type="range" id="xs" min="0" max="100" value="0" style="width:min(300px,52vw)"></label></div>` +
       `<p class="tip">아래 손잡이를 밀면 네 변이 길게 늘어나요. 초록색 꼭짓점을 끌어 모양도 바꿔 봐요.</p>`;
     const sl = $('#xs', el), note = $('#xn', el);
+    // 만나는 점이 지금 보이는 그림 안에 있나
+    const seen = m => { const z = 1 + 2.4 * sl.value / 100, d = (v, W) => Math.abs(PAD + v * CELL - W / 2) < W * z / 2 - 12 * z; return m.hit && d(m.pt[0], W0) && d(m.pt[1], H0); };
     const b = gridBoard($('#xb', el), {
       p: [[4, 2], [7, 1], [10, 6], [2, 5]], cols: COLS, rows: ROWS,
       opts: p => {
@@ -1284,7 +1286,7 @@ const Voice = (function () {
             for (let i = 0; i < 4; i++) s += `<line x1="${Q[i][0]}" y1="${Q[i][1]}" x2="${Q[(i + 1) % 4][0]}" y2="${Q[(i + 1) % 4][1]}" stroke="${i % 2 ? BLUE : RED}" stroke-width="${5 * z}" stroke-linecap="round"/>`;
             [0, 1].forEach(i => {
               const m = meet(p, i, ext);
-              if (m.par || !m.hit) return;
+              if (m.par || !seen(m)) return;
               s += `<circle cx="${X(m.pt[0])}" cy="${X(m.pt[1])}" r="${9 * z}" fill="#ffd400" stroke="#333" stroke-width="${2 * z}"/>` +
                 `<text x="${X(m.pt[0])}" y="${X(m.pt[1]) - 16 * z}" text-anchor="middle" font-size="${15 * z}" font-weight="800" fill="#333" stroke="#fff" stroke-width="${4 * z}" paint-order="stroke">만나요!</text>`;
             });
@@ -1298,9 +1300,10 @@ const Voice = (function () {
           const m = meet(p, i, ext);
           const txt = t === 0 ? '<span style="color:#998">늘여 봐야 알 수 있어요</span>'
             : m.par ? (t >= 0.95 ? '아무리 늘여도 간격이 똑같아요<br>→ <b>평행!</b>' : '아직 안 만나요. 간격이 그대로예요')
-              : m.hit ? '늘였더니 <b>만났어요</b><br>→ 평행이 아니에요'
+              : seen(m) ? '늘였더니 <b>만났어요</b><br>→ 평행이 아니에요'
+                : m.hit ? '점점 가까워져요. <b>그림 밖 먼 곳</b>에서 만나요<br>→ 평행이 아니에요'
                 : t >= 0.95 ? '아주 조금씩 가까워져요. 더 늘이면 만나요<br>→ 평행이 아니에요' : '점점 가까워지고 있어요…';
-          if (m.hit) F.met = 1;
+          if (seen(m)) F.met = 1;
           return `<p><b style="color:${col}">${name} 두 변</b><br>${txt}</p>`;
         };
         note.innerHTML = !a.valid ? `<p>앗, 모양이 꼬이거나 움푹 들어갔어요.<br>볼록한 사각형으로 만들어 봐요.</p>` : line(0, '빨간', RED) + line(1, '파란', BLUE) +

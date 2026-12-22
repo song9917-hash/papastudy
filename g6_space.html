@@ -981,17 +981,23 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
     let t0 = null;
+    const w = { end: performance.now() + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     const f = now => {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       if (t0 == null) t0 = now;
       const p = Math.min(1, (now - t0) / ms);
-      fn(p);
-      if (p < 1) requestAnimationFrame(f); else if (done) done();
+      if (p < 1) { fn(p); requestAnimationFrame(f); } else w.fin();
     };
     requestAnimationFrame(f);
   }
@@ -1255,14 +1261,16 @@ const Voice = (function () {
     const B = board(3, 3, { get: (r, c) => H[r][c], num: 1, onTap: (r, c) => change(r, c) });
     $('#bd', el).appendChild(B.el);
     let note = '';
+    // 바뀐 모양과 그대로인 모양을 말로
+    const said = ch => { const rest = ['위', '앞', '옆'].filter(x => !ch.includes(x)), j = a => a.join(a[0] === '위' ? '와 ' : '과 '); return ch.length === 3 ? '위, 앞, 옆에서 본 모양이 모두 바뀌었어요.' : `${j(rest)}에서 본 모양은 그대로, ${ch.length === 1 ? `${ch[0]}에서 본 모양만` : `${j(ch)}에서 본 모양이`} 바뀌었어요.`; };
     const draw = () => { $('#pc', el).innerHTML = pic(H, { u: 34, front: 1 }); $('#vw', el).innerHTML = threeViews(H, 24); };
     function change(r, c) {
       const before = { t: topM(H), f: front(H), s: side(H), n: total(H) };
       H = clone(H); H[r][c] = H[r][c] >= 3 ? 0 : H[r][c] + 1;
       const fS = same(before.f, front(H)), sS = same(before.s, side(H)), tS = same(before.t, topM(H));
-      note = fS && sS && tS ? '세 모양이 모두 그대로예요! 위, 앞, 옆 어디에서 보아도 드러나지 않는 쌓기나무예요.' : fS && sS ? '위에서 본 모양만 바뀌었어요.' : fS && !sS ? '앞에서 본 모양은 그대로, 옆에서 본 모양만 바뀌었어요.' : !fS && sS ? '옆에서 본 모양은 그대로, 앞에서 본 모양만 바뀌었어요.' : '앞에서 본 모양과 옆에서 본 모양이 모두 바뀌었어요.';
+      note = fS && sS && tS ? '세 모양이 모두 그대로예요! 위, 앞, 옆 어디에서 보아도 드러나지 않는 쌓기나무예요.' : said([!tS && '위', !fS && '앞', !sS && '옆'].filter(Boolean));
       if (front(H).includes(3)) st.f3 = true;
-      if (fS && !sS) st.onlySide = true;
+      if (fS && tS && !sS) st.onlySide = true;
       if (fS && sS && tS && total(H) > 0) st.allSame = true;
       draw(); read(true);
     }
@@ -1646,7 +1654,7 @@ const Voice = (function () {
           feedback: {
             max: '가장 <b>많이</b> 쌓을 때의 수예요. 앞과 옆에서 본 모양에 드러나지 않는 자리는 1개만 놓아도 모양이 그대로예요.',
             add: '앞과 옆에서 본 모양의 칸 수를 더했어요. 쌓기나무 하나가 앞과 옆 두 모양에 함께 보이기도 해요.',
-            top: '놓인 자리 수만 셌어요. 앞이나 옆에서 본 모양에 2층, 3층이 있어요.',
+            top: `놓인 자리 수만 셌어요. 앞이나 옆에서 본 모양에 ${Math.max(...F) > 2 ? '2층, 3층이' : '2층이'} 있어요.`,
             etc: '위에서 본 모양의 칸마다 몇 층이어야 하는지 정해 봐요. 앞과 옆이 모두 높은 칸부터 정하고, 나머지는 될 수 있는 대로 낮게 해요.'
           },
           solution: '① 위에서 본 모양의 칸에는 적어도 1개씩 있어야 해요(0이면 빈 칸으로 보여요).<br>② 앞에서 본 줄마다, 옆에서 본 줄마다 그 높이가 어느 한 칸에만 있으면 돼요. 앞과 옆이 모두 높은 칸에 쌓으면 두 줄의 높이를 한 번에 채워서 적게 들어요.<br>③ 높이를 채우는 데 쓰지 않는 칸은 1개면 충분해요.' + two(fig(topSvg(mm.mnH, { cs: 30, num: 1, front: 1 }), '가장 적게 쓴 모양')) + `${mm.mnH.flat().filter(Boolean).join(' + ')} = <b>${mm.mn}개</b>`

@@ -897,16 +897,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   function stage(el) {
@@ -923,7 +928,7 @@ const Voice = (function () {
     { vis: '<div></div>',
       say: '두 상자 가와 나가 있어요. 가는 더 <b>높고</b>, 나는 더 <b>넓어요.</b><br>어느 상자에 물건이 더 많이 들어갈까요? 맞대어 보아도 알 수 없어요. 🤔',
       init(el) {
-        const S = stage(el), mx = 5, pic = (k) => two(cap(boxSvg(2, 2, 5, { mx, u: 26, w: 170, h: 230, floor: 1, fill: k ? '#ffe0b3' : null }), '가'), cap(boxSvg(4, 3, 2, { mx, u: 26, w: 250, h: 230, floor: 1, fill: k ? '#cde3fb' : null }), '나'));
+        const S = stage(el), mx = 5, pic = (k) => two(cap(boxSvg(2, 2, 5, { mx, u: 26, w: 250, h: 230, floor: 1, fill: k ? '#ffe0b3' : null }), '가'), cap(boxSvg(4, 3, 2, { mx, u: 26, w: 250, h: 230, floor: 1, fill: k ? '#cde3fb' : null }), '나'));
         S.pic(pic(0));
         film(el, [[900, () => { S.pic(pic(1)); S.line('높이는 가가 더 높고, 가로는 나가 더 길어요.'); }], [1600, () => S.line('어느 쪽이 더 큰지 한눈에 알 수 없어요!', 'big')]]);
       } },
@@ -931,7 +936,7 @@ const Voice = (function () {
       say: '두 상자를 <b>크기가 같은 쌓기나무</b>로 빈틈없이 채워 봐요.<br>쌓기나무가 더 많이 들어간 상자가 더 커요. 입체가 차지하는 공간의 크기를 <b>부피</b>라고 해요.',
       init(el) {
         const S = stage(el), mk = (ka, kb) => two(
-          cap(blocksSvg(2, 2, 5, (x, y, z) => z < ka, { u: U0 + 10, w: 150, h: 250, floor: 1, col: (x, y, z) => LAYER[z] }), `가: ${ka * 4}개`),
+          cap(blocksSvg(2, 2, 5, (x, y, z) => z < ka, { u: U0 + 10, w: 250, h: 250, floor: 1, col: (x, y, z) => LAYER[z] }), `가: ${ka * 4}개`),
           cap(blocksSvg(4, 3, 2, (x, y, z) => z < kb, { u: U0 + 10, w: 250, h: 250, floor: 1, col: (x, y, z) => LAYER[z] }), `나: ${kb * 12}개`));
         S.pic(mk(0, 0));
         const st = [];
@@ -1062,7 +1067,7 @@ const Voice = (function () {
     el.innerHTML = `<div class="vl-two"><figure><div id="rf"></div><figcaption>분홍 상자 (18개)</figcaption></figure><figure><div id="bd"></div><figcaption>내 상자</figcaption></figure></div>` +
       `<div class="vl-seg">${stepper('a', '가로')}${stepper('b', '세로')}${stepper('c', '높이')}</div><div class="vl-rd" id="rd"></div>` +
       `<p class="tip">－, ＋ 를 눌러 내 상자의 가로, 세로, 높이(쌓기나무 수)를 바꿔요.</p>`;
-    $('#rf', el).innerHTML = blocksSvg(REF[0], REF[1], REF[2], () => true, { u: 24, w: 170, h: 245, floor: 1, col: () => '#f7c6d9' });
+    $('#rf', el).innerHTML = blocksSvg(REF[0], REF[1], REF[2], () => true, { u: 24, w: 270, h: 245, floor: 1, col: () => '#f7c6d9' });
     function show(act) {
       ['a', 'b', 'c'].forEach(k => { $('#v' + k, el).textContent = d[k]; });
       $('#bd', el).innerHTML = blocksSvg(d.a, d.b, d.c, () => true, { u: 24, w: 270, h: 245, floor: 1 });
@@ -1303,8 +1308,9 @@ const Voice = (function () {
             if (Math.max(...small) > Math.max(...big) || Math.max(small[0], small[2]) > Math.max(big[0], big[2])) { A = P; B = Q; break; }
           }
         }
-        const va = A[0] * A[1] * A[2], vb = B[0] * B[1] * B[2], mx = Math.max(...A, ...B);
-        const pic = (D, nm) => cap(blocks ? blocksSvg(D[0], D[1], D[2], () => true, { u: 30, w: 210, h: 210, floor: 1 }) : boxSvg(D[0], D[1], D[2], { mx, w: 270, h: 225, pad: 46, lab: L3s(...D) }), nm);
+        const va = A[0] * A[1] * A[2], vb = B[0] * B[1] * B[2];
+        const uc = Math.min(...[A, B].map(D => Math.min((270 - 92) / (D[0] + D[1] * DX), (225 - 78) / (D[2] + D[1] * DY))));   // 두 상자를 같은 배율로, 실제 길이대로
+        const pic = (D, nm) => cap(blocks ? blocksSvg(D[0], D[1], D[2], () => true, { u: 30, w: 210, h: 210, floor: 1 }) : boxSvg(D[0], D[1], D[2], { disp: D, u: uc, w: 270, h: 225, pad: 42, floor: 1, lab: L3s(...D) }), nm);
         const win = eq ? 2 : va > vb ? 0 : 1;
         const how = blocks ? '쌓기나무가 몇 개씩인지 한 층씩 세어서 견줘 봐요.' : '두 상자의 부피를 가로 × 세로 × 높이로 각각 구해서 견줘 봐요.';
         const wrongBox = `겉모습이 더 커 보이는 쪽을 골랐나요? 길이 하나만 보면 헷갈려요. ${how}`;
@@ -1334,7 +1340,7 @@ const Voice = (function () {
         return numQ(type, { ans, diag, unit: CM3, label: '부피 =',
           etc: step ? '앞쪽 낮은 부분과 뒤쪽 높은 부분을 나누어, 한 층씩 세어 더해 봐요.' : '한 층에 쌓기나무가 몇 개인지 먼저 세고, 그것이 몇 층인지 세어 봐요.',
           prompt: `1 cm³ 쌓기나무로 빈틈없이 쌓았어요. 부피는 몇 cm³일까요?${vis < ans ? ' <small>(보이지 않는 쌓기나무도 있어요)</small>' : ''}`,
-          visual: blocksSvg(a, b, c, has, { u: Math.min(56, 270 / (a + b * DX)), w: 320, h: 240, col: (x, y, z) => LAYER[z] }),
+          visual: blocksSvg(a, b, c, has, { u: Math.min(56, 270 / (a + b * DX), 216 / (c + b * DY)), w: 320, h: 240, col: (x, y, z) => LAYER[z] }),
           solution: (step ? `뒤쪽: 한 층 ${a} × ${b - yb} = ${a * (b - yb)}개씩 ${c}층 → ${a * (b - yb) * c}개<br>앞쪽: 한 층 ${a} × ${yb} = ${a * yb}개씩 ${c2}층 → ${a * yb * c2}개<br>모두 ${a * (b - yb) * c} + ${a * yb * c2} = <b>${ans}개 → ${ans} cm³</b>`
             : `한 층에 ${a} × ${b} = ${a * b}개, ${c}층이니까 ${a * b} × ${c} = <b>${ans}개 → ${ans} cm³</b>`) +
             `<div class="vis">${blocksSvg(a, b, c, has, { u: 34, col: (x, y, z) => LAYER[z] })}</div>` });

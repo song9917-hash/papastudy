@@ -1018,8 +1018,9 @@ const Voice = (function () {
     const take = (i, k) => { if (k === 'B') rows[i].big--; else rows[i].small--; };
     const put = (i, k) => {
       const r = rows[i];
-      if (k === 'B' ? r.big >= o.cap[0] : r.small >= o.cap[1]) { if (o.onMsg) o.onMsg('full'); return; }
+      if (k === 'B' ? r.big >= o.cap[0] : r.small >= o.cap[1]) return false;      // 더 놓을 자리가 없다
       if (k === 'B') r.big++; else r.small++;
+      return true;
     };
     host.classList.add('drag');
     host.onpointerdown = e => {
@@ -1049,16 +1050,18 @@ const Voice = (function () {
     host.onpointerup = () => {
       if (!drag) return;
       const d = drag;
+      let ok = true;
       drag = null;
       if (!d.moved) {
         if (d.from >= 0) take(d.from, d.k);       // 놓인 그림을 누르면 빠져요
-        else if (cur >= 0) put(cur, d.k);         // 도장을 누르면 고른 줄에 하나 놓여요
+        else if (cur >= 0) ok = put(cur, d.k);         // 도장을 누르면 고른 줄에 하나 놓여요
       } else {
         const i = rowAt(d.x, d.y);
-        if (i >= 0 && !rows[i].fixed) { cur = i; put(i, d.k); }
+        if (i >= 0 && !rows[i].fixed) { cur = i; ok = put(i, d.k); }
       }
       show();
       if (o.onChange) o.onChange(rows);
+      if (!ok && o.onMsg) o.onMsg('full');       // onChange 의 글에 덮이지 않게 나중에 알린다
     };
     host.onpointercancel = () => { if (drag && drag.moved && drag.from >= 0) put(drag.from, drag.k); drag = null; show(); };
     show();
@@ -1504,6 +1507,7 @@ const Voice = (function () {
     const judge = v => {
       if (v === ans) return [true];
       if (v === r.big + r.small) return [false, 'icons', `그림의 <b>개수</b>를 센 것 같아요. 약속을 봐요. 큰 그림 1개는 ${ye(U[0] + word)}.`];
+      if (v === r.small * U[0] + r.big * U[1] && !(r.big && r.small)) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. <b>큰 그림</b> 1개와 <b>작은 그림</b> 1개는 각각 몇 ${word}일까요? 이 줄에 있는 것은 어느 그림인가요?`];
       if (v === r.small * U[0] + r.big * U[1]) return [false, 'swap', '큰 그림과 작은 그림을 바꿔 읽은 것 같아요. 큰 그림이 몇 개인지, 작은 그림이 몇 개인지 따로 세어 봐요.'];
       if (v === r.big * U[0] && r.small) return [false, 'nosmall', '큰 그림만 읽었어요. 작은 그림이 나타내는 수도 더해요.'];
       if (U[0] === 100 && v === r.big * 10 + r.small) return [false, 'legend', `그래프 아래의 약속을 다시 봐요. 이 그래프에서는 큰 그림 1개가 ${ye(U[0] + word)}.`];
@@ -1513,7 +1517,7 @@ const Voice = (function () {
       type,
       prompt: `<b>${D.T.title}</b>${jp(D.T.title, '을', '를')} 나타낸 그림그래프예요.<br><b>${cat}</b>${jp(cat, '은', '는')} 몇 ${word}일까요?`,
       visual: CSS + graph({ rows: rowsOf(D), icon: D.icon, U, word, title: D.T.title, hi: [i] }),
-      solution: `${steps(r, U, word)}<div class="vis">${graph({ rows: D.rows.map((q, k) => Object.assign({}, q, k === i ? { tag: ans + word } : {})), icon: D.icon, U, word, hi: [i], zoom: 0.8 })}</div>`,
+      solution: `${steps(r, U, word)}<div class="vis">${graph({ rows: D.rows.map((q, k) => Object.assign({}, q, k === i ? { tag: ans + word } : {})), icon: D.icon, U, word, hi: [i], tagW: 70, zoom: 0.8 })}</div>`,
       custom: (el, submit) => numAsk(el, submit, judge, word)
     };
   }
@@ -1588,7 +1592,7 @@ const Voice = (function () {
       case 'missing': {
         const D = dataSet(lv, lv === 1 ? 3 : 4, lv === 3), U = D.U, word = D.word, m = R.int(0, D.rows.length - 1), total = sum(D.vals);
         const isMiss = type === 'missing', others = total - D.vals[m];
-        const full = graph({ rows: D.rows.map((r, k) => Object.assign({}, r, isMiss && k === m ? { tag: D.vals[m] + word } : {})), icon: D.icon, U, word, title: D.T.title, hi: isMiss ? [m] : [], zoom: 0.8 });
+        const full = graph({ rows: D.rows.map((r, k) => Object.assign({}, r, isMiss && k === m ? { tag: D.vals[m] + word } : {})), icon: D.icon, U, word, title: D.T.title, hi: isMiss ? [m] : [], tagW: isMiss ? 70 : 0, zoom: 0.8 });
         return {
           type,
           prompt: isMiss
@@ -1695,7 +1699,7 @@ const Voice = (function () {
           if (v === va + vb) return [false, 'sum', '두 수를 더했어요. "몇 더 많은지"는 큰 수에서 작은 수를 <b>빼서</b> 구해요.'];
           if (v === Math.abs(icons(D.rows[a]) - icons(D.rows[b]))) return [false, 'icons', '그림 <b>개수</b>의 차이를 구한 것 같아요. 먼저 두 줄을 약속대로 수로 바꿔요.'];
           if (v === va || v === vb) return [false, 'one', '한 줄의 수만 썼어요. 두 줄의 수를 모두 읽은 뒤, 큰 수에서 작은 수를 빼요.'];
-          return [false, 'calc', `${A}${jp(A, '와', '과')} ${Bn}${jp(Bn, '이', '가')} 각각 몇 ${word}인지 다시 읽어 봐요. 큰 그림 1개는 ${ye(D.U[0] + word)}. 그다음 큰 수에서 작은 수를 빼요.`];
+          return [false, 'calc', `${A}${jp(A, '과', '와')} ${Bn}${jp(Bn, '이', '가')} 각각 몇 ${word}인지 다시 읽어 봐요. 큰 그림 1개는 ${ye(D.U[0] + word)}. 그다음 큰 수에서 작은 수를 빼요.`];
         };
         return {
           type,

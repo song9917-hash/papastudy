@@ -813,7 +813,7 @@ const Voice = (function () {
       let bis = [a[0] / la + b[0] / lb, a[1] / la + b[1] / lb];
       const lbi = Math.hypot(...bis) || 1; bis = [bis[0] / lbi, bis[1] / lbi];
       if (dot(bis, sub(c, q)) < 0) bis = [-bis[0], -bis[1]];
-      const d = clamp(16 / Math.sin(rad(angAt(pts, i) / 2)), 24, 44);
+      const d = clamp(16 / Math.sin(rad(angAt(pts, i) / 2)), o.dmin || 24, 44);
       s += txt(q[0] + bis[0] * d, q[1] + bis[1] * d, o.angs[i], { size: 14, c: RED });
     });
     if (o.vn) pts.forEach((q, i) => {
@@ -983,7 +983,7 @@ const Voice = (function () {
     hex: { pts: () => regPts(6, 0, 0, 10, 0), sides: Array(6).fill('3cm'), angs: Array(6).fill('120°'), ok: true, name: '정육각형' },
     oct: { pts: () => regPts(8, 0, 0, 10, 22.5), sides: Array(8).fill('2cm'), angs: Array(8).fill('135°'), ok: true, name: '정팔각형' }
   };
-  const regSvg = (k, o = {}) => { const r = REG[k], w = o.w || 240, h = o.h || 210; return polySvg(fit(r.pts(), w, h, 42), Object.assign({ w, h, sides: r.sides, angs: r.angs }, o)); };
+  const regSvg = (k, o = {}) => { const r = REG[k], w = o.w || 240, h = o.h || 210; return polySvg(fit(r.pts(), w, h, 42), Object.assign({ w, h, sides: r.sides, angs: r.angs, dmin: 18 }, o)); };      // dmin: 짧은 변 옆의 두 각 글자가 겹치지 않게 꼭짓점 가까이 쓴다
 
   // 대각선 그림: n각형, 꼭짓점 i 에서
   function fromOne(n, i, size = 230) {
@@ -1291,6 +1291,9 @@ const Voice = (function () {
     table(); start(4);
   }
 
+  // 길이를 소수 한 자리로 쓴다. 서로 다른데 같은 수로 보이는 길이는 둘째 자리까지
+  const cms = v => { const t = v.map(x => x.toFixed(1)); return v.map((x, i) => (v.some((y, j) => t[j] === t[i] && Math.abs(y - x) > 1e-9) ? x.toFixed(2) : t[i]) + 'cm'); };
+
   // 사각형 끌기 판 (모눈). o: { p, cols, rows, onShow(a, p), moved() }
   function quadBoard(host, o) {
     const CELL = 34, PAD = 26, W = o.cols * CELL + 2 * PAD, H = o.rows * CELL + 2 * PAD;
@@ -1300,8 +1303,7 @@ const Voice = (function () {
       const a = analyze(p), Q = p.map(X);
       let g = '';
       for (let i = 0; i <= o.cols; i++) for (let j = 0; j <= o.rows; j++) g += `<circle cx="${PAD + i * CELL}" cy="${PAD + j * CELL}" r="1.8" fill="#cdc3b3"/>`;
-      const L = v => Math.hypot(...v).toFixed(1) + 'cm';
-      g += o.draw ? o.draw(Q, a, p) : quadDiagG(Q, a, { lens: a.valid ? [L(a.d1), L(a.d2)] : null });
+      g += o.draw ? o.draw(Q, a, p) : quadDiagG(Q, a, { lens: a.valid ? cms([Math.hypot(...a.d1), Math.hypot(...a.d2)]) : null });
       if (!locked) Q.forEach(q => { g += `<circle cx="${q[0]}" cy="${q[1]}" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`; });
       host.innerHTML = svgBox(W, H, g);
       if (o.onShow) o.onShow(a, p);
@@ -1326,13 +1328,13 @@ const Voice = (function () {
     return { get p() { return p; }, lock() { locked = true; show(); } };
   }
   const angDeg = a => a.perp ? 90 : Math.round(Math.acos(Math.abs(dot(a.d1, a.d2)) / Math.hypot(...a.d1) / Math.hypot(...a.d2)) * 180 / Math.PI);
-  const diagPlain = a => !a.valid ? '볼록한 사각형이 되게 해 주세요.' : `<span style="color:${BLUE}">파란 대각선 ${Math.hypot(...a.d1).toFixed(1)}cm</span> · <span style="color:${ORG}">주황 대각선 ${Math.hypot(...a.d2).toFixed(1)}cm</span> · 만나는 각 ${angDeg(a)}°`;
+  const diagPlain = a => !a.valid ? '볼록한 사각형이 되게 해 주세요.' : `<span style="color:${BLUE}">파란 대각선 ${cms([Math.hypot(...a.d1), Math.hypot(...a.d2)])[0]}</span> · <span style="color:${ORG}">주황 대각선 ${cms([Math.hypot(...a.d1), Math.hypot(...a.d2)])[1]}</span> · 만나는 각 ${angDeg(a)}°`;
   const diagFacts = a => !a.valid ? '<span class="bad">볼록한 사각형이 되게 해 주세요.</span> (꼬이거나 움푹 들어가면 대각선이 밖으로 나가요)'
     : `두 대각선의 길이: <b>${a.eqDiag ? '같아요 ✔' : '달라요'}</b> · 만나는 각: <b>${a.perp ? '90° 수직 ✔' : Math.round(Math.acos(Math.abs(dot(a.d1, a.d2)) / Math.hypot(...a.d1) / Math.hypot(...a.d2)) * 180 / Math.PI) + '°'}</b>`;
 
   // 사각형의 변 길이와 각 크기 그림 (모눈 좌표 p, 화면 좌표 Q)
   const sideAngG = (Q, a, p) => a.valid
-    ? polyG(Q, { fill: a.eq && a.allRight ? '#c9efc9' : 'var(--soft)', sides: p.map((q, i) => Math.hypot(...sub(p[(i + 1) % 4], q)).toFixed(1) + 'cm'), angs: p.map((q, i) => Math.round(angAt(p, i)) + '°') })
+    ? polyG(Q, { fill: a.eq && a.allRight ? '#c9efc9' : 'var(--soft)', sides: cms(p.map((q, i) => Math.hypot(...sub(p[(i + 1) % 4], q)))), angs: p.map((q, i) => Math.round(angAt(p, i)) + '°') })
     : `<polygon points="${P(Q)}" fill="none" stroke="${RED}" stroke-width="3" stroke-linejoin="round"/>`;
   const sideFacts = a => !a.valid ? '<span class="bad">볼록한 사각형이 되게 해 주세요.</span> (꼬이거나 움푹 들어가지 않게)'
     : `변의 길이: <b>${a.eq ? '모두 같아요 ✔' : '모두 같지는 않아요'}</b> · 각의 크기: <b>${a.allRight ? '모두 같아요 ✔' : '모두 같지는 않아요'}</b>` +
@@ -1522,7 +1524,7 @@ const Voice = (function () {
         const yes = R.shuffle(byLv(lv, ['sq', 'tri'], ['sq', 'tri', 'pent', 'hex'], ['pent', 'hex', 'oct', 'sq'])), no = R.shuffle(byLv(lv, ['rect', 'rhom'], ['rect', 'rhom', 'hexeq'], ['hexeq', 'rhom', 'rect']));
         const ny = byLv(lv, 2, R.int(2, 3), 3), total = byLv(lv, 4, 5, 6);
         const keys = R.shuffle(yes.slice(0, ny).concat(no.slice(0, Math.min(no.length, total - ny))));
-        const svgOf = k => regSvg(k, { w: 200, h: 180 });
+        const svgOf = k => regSvg(k, { w: 236, h: 216 });
         const judge = sel => {
           const wrong = keys.filter(k => sel.includes(k) && !REG[k].ok), miss = keys.filter(k => !sel.includes(k) && REG[k].ok);
           const m = wrong.some(k => REG[k].miss === 'ang') ? '고른 것 중에 변은 모두 같지만 <b>각의 크기</b>가 다른 도형이 있어요. 빨간 글씨를 봐요.'
@@ -1533,7 +1535,7 @@ const Voice = (function () {
         return {
           type, prompt: '<b>정다각형</b>을 모두 골라요. 변(파란 글씨)과 각(빨간 글씨)을 둘 다 봐요.', keys, judge,
           solution: '변의 길이와 각의 크기가 <b>둘 다</b> 모두 같아야 정다각형이에요.' +
-            row(keys.map(k => card(regSvg(k, { w: 150, h: 140 }), REG[k].ok ? '⭕' : '❌', REG[k].name, REG[k].ok ? '' : REG[k].miss === 'ang' ? '각이 달라요' : '변이 달라요')).join('')),
+            row(keys.map(k => card(svgOf(k), REG[k].ok ? '⭕' : '❌', REG[k].name, REG[k].ok ? '' : REG[k].miss === 'ang' ? '각이 달라요' : '변이 달라요')).join('')),
           custom: (el, submit) => pickAsk(el, submit, keys, svgOf, judge, 'regPick')
         };
       }
@@ -1602,7 +1604,9 @@ const Voice = (function () {
         };
       }
       case 'diagCount': {
-        const wrongFor = (n, ans) => v => v === n * (n - 3) ? '꼭짓점마다 센 수를 그대로 더했네요. 그러면 <b>같은 선을 두 번</b> 세게 돼요. ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 같은 선이에요.'
+        // 오각형의 10 은 두 번 센 것(5 × 2)일 수도, 변까지 센 것(5 + 5)일 수도 있다
+        const wrongFor = (n, ans) => v => n === 5 && v === 10 ? '두 가지를 살펴봐요. ① ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 <b>같은 선</b>이에요. 두 번 세지 않았나요? ② <b>변</b>은 대각선이 아니에요. 변까지 세지 않았나요?'
+          : v === n * (n - 3) ? '꼭짓점마다 센 수를 그대로 더했네요. 그러면 <b>같은 선을 두 번</b> 세게 돼요. ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 같은 선이에요.'
           : v === ans + n || v === n * (n - 1) / 2 ? '<b>변</b>까지 함께 셌어요. 이웃한 꼭짓점끼리 이은 선은 변이라서 대각선이 아니에요.'
             : v === n - 3 ? '그건 <b>한 꼭짓점</b>에서 그을 수 있는 수예요. 다른 꼭짓점에서도 대각선이 나가요.'
               : '그림에 직접 그어 본다고 생각해 봐요. 꼭짓점마다 몇 개씩 나가는지 세고, 같은 선을 두 번 세지 않게 조심해요.';

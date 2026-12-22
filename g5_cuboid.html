@@ -934,16 +934,21 @@ const Voice = (function () {
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
       const [ms, fn] = steps[i++];
-      setTimeout(() => { if (el.isConnected) { fn(); next(); } }, ms);
+      setTimeout(() => { if (el.isConnected) { finishLate(); fn(); next(); } }, ms);
     })();
   }
+  // 느린 기기에서는 tween 의 마지막 프레임이 다음 film 단계보다 늦게 와서 새 그림을 덮을 수 있다.
+  // 그래서 film 은 다음 단계 전에 "끝났어야 할 시각이 지난" tween 을 바로 끝낸다(아직 시간이 남은 것은 그대로 둔다).
+  const LIVE = new Set();
+  function finishLate() { const now = performance.now(); LIVE.forEach(w => { if (now >= w.end) w.fin(); }); }
   function tween(el, ms, fn, done) {
-    const t0 = performance.now();
+    const t0 = performance.now(), w = { end: t0 + ms, fin() { if (w.off) return; w.off = true; LIVE.delete(w); if (!el.isConnected) return; fn(1); if (done) done(); } };
+    LIVE.add(w);
     (function f(t) {
-      if (!el.isConnected) return;
+      if (w.off) return;
+      if (!el.isConnected) { w.off = true; LIVE.delete(w); return; }
       const k = Math.max(0, Math.min(1, (t - t0) / ms));
-      fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
-      if (k < 1) requestAnimationFrame(f); else if (done) done();
+      if (k < 1) { fn(k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); requestAnimationFrame(f); } else w.fin();
     })(t0);
   }
   function stage(el) {
@@ -1170,7 +1175,7 @@ const Voice = (function () {
     const done = {}, tried = {};
     el.innerHTML = `<div class="cb-seg" id="sg">${NETS.map((n, i) => `<button class="ghost small" data-n="${i}">${n[0]}</button>`).join('')}</div><div class="cb-tap" id="bd"></div>` +
       `<div class="cb-seg"><span style="font-weight:800">펴기</span><input class="cb-rg" id="rg" type="range" min="0" max="100" value="0"><span style="font-weight:800">접기</span></div>` +
-      `<div class="center"><button class="big" id="go">▶ 접어 보기</button></div><div class="cb-rd" id="rd"></div><p class="tip">막대를 끌거나 단추를 눌러 전개도를 접어 봐요. 같은 색 면은 접으면 마주 보는 면이에요.</p>`;
+      `<div class="center"><button class="big" id="go">▶ 접어 보기</button></div><div class="cb-rd" id="rd"></div><p class="tip">막대를 끌거나 단추를 눌러 전개도를 접어 봐요. 상자가 되는 전개도는 접으면 같은 색 면끼리 마주 봐요.</p>`;
     function draw(act) {
       const net = NETS[cur][1], ok = foldOK(net);
       $('#bd', el).innerHTML = foldSvg(net, t, { w: 440, h: 300 });
@@ -1421,6 +1426,8 @@ const Voice = (function () {
       case 'sketchpick': {
         const d = DIMS(), M = boxMesh(d[0], d[1], d[2]), pose = POSE(LV), hid = hiddenEdges(M, pose[0], pose[1]), vv = visOf(M, pose[0], pose[1]);
         const near = M.V.findIndex((_, i) => M.F.every((f, j) => !f.includes(i) || vv[j])), nearE = M.E.map((e, i) => (e.a === near || e.b === near ? i : -1)).filter(i => i >= 0);
+        // 앞쪽 모서리 3개를 모두 점선으로 하면 반대쪽에서 본 바른 겨냥도가 되어 버린다. 숨은 모서리 둘과 앞쪽 모서리 하나를 점선으로 해서 어디에서 봐도 틀리게 한다
+        const mixE = [...R.shuffle(hid).slice(1), R.pick(nearE)];
         const pic = fn => solidSvg(M, pose[0], pose[1], { w: 170, h: 140, pad: 16, op: 0.3, edge: fn });
         const S = { col: INK, w: 2.8 }, Dd = { col: INK, w: 2.4, dash: '6 5' };
         return { type, layout: 'row',
@@ -1428,10 +1435,10 @@ const Voice = (function () {
           choices: R.shuffle([
             { html: pic(i => (hid.includes(i) ? Dd : S)), ok: 1 },
             { html: pic(() => S), why: 'solid' },
-            { html: pic(i => (nearE.includes(i) ? Dd : S)), why: 'front' },
+            { html: pic(i => (mixE.includes(i) ? Dd : S)), why: 'mix' },
             { html: pic(i => (hid.includes(i) ? null : S)), why: 'none' }
           ].slice(0, LV === 1 ? 3 : 4)),
-          feedback: { solid: '모서리 12개를 모두 실선으로 그렸어요. 뒤에 숨어서 <b>보이지 않는 모서리</b>는 어떻게 그리기로 했나요?', front: '점선이 <b>앞쪽</b> 모서리에 그려져 있어요. 앞에 있는 모서리는 잘 보이는 모서리예요.', none: '모서리가 9개뿐이에요. 보이지 않는 모서리도 <b>지우지 않고</b> 그려야 상자의 모양을 다 알 수 있어요.' },
+          feedback: { solid: '모서리 12개를 모두 실선으로 그렸어요. 뒤에 숨어서 <b>보이지 않는 모서리</b>는 어떻게 그리기로 했나요?', mix: '점선 3개가 한 점에서 만나지 않아요. <b>숨은</b> 꼭짓점 하나에 모이는 모서리 3개만 보이지 않아요. 앞쪽 모서리 하나가 점선이 되고, 숨은 모서리 하나가 실선이 되었어요.', none: '모서리가 9개뿐이에요. 보이지 않는 모서리도 <b>지우지 않고</b> 그려야 상자의 모양을 다 알 수 있어요.' },
           solution: '보이는 모서리 9개는 <b>실선</b>, 뒤에 숨은 모서리 3개는 <b>점선</b>으로 그려요. 점선 3개는 보이지 않는 꼭짓점 하나에서 만나요.' +
             `<div class="vis">${solidSvg(M, pose[0], pose[1], { w: 260, h: 200, op: 0.35, edge: (i, v) => (v ? S : { col: RED, w: 3.5, dash: '7 5' }) })}</div>` };
       }

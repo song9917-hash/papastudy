@@ -905,11 +905,12 @@ const Voice = (function () {
   // 각도기 (안쪽 줄: 오른쪽 0에서 시작, 파란 숫자 / 바깥 줄: 왼쪽 0에서 시작, 검은 숫자). rot 만큼 돌려 그릴 수 있다
   // 휴대폰(420px 이하): 각도기가 0.55배쯤으로 줄어 숫자가 5px 남짓이 된다. 숫자를 키우고 20°마다 적는다(눈금은 그대로 5°·10°마다)
   const NARROW = () => typeof matchMedia === 'function' && matchMedia('(max-width:420px)').matches;
-  function proto(cx, cy, Rr, zero, rot = 0) {
+  // under: 눈금 숫자 밑에 깔 그림 (0 에서 따라간 길)
+  function proto(cx, cy, Rr, zero, rot = 0, under = '') {
     const nb = NARROW();
     const P = (t, r) => [(cx + r * Math.cos(rad(t + rot))).toFixed(1), (cy - r * Math.sin(rad(t + rot))).toFixed(1)];
     const a0 = P(180, Rr), b0 = P(0, Rr);
-    let s = `<path d="M${a0[0]} ${a0[1]}A${Rr} ${Rr} 0 0 1 ${b0[0]} ${b0[1]}Z" fill="#dcecff" fill-opacity=".6" stroke="#7aa7d9" stroke-width="2"/>`;
+    let s = `<path d="M${a0[0]} ${a0[1]}A${Rr} ${Rr} 0 0 1 ${b0[0]} ${b0[1]}Z" fill="#dcecff" fill-opacity=".6" stroke="#7aa7d9" stroke-width="2"/>` + under;
     for (let t = 0; t <= 180; t += 5) {
       const a = P(t, Rr), b = P(t, Rr - (t % 10 === 0 ? 12 : 7));
       s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#4f7fb5" stroke-width="${t % 10 === 0 ? 1.6 : 1}"/>`;
@@ -929,7 +930,7 @@ const Voice = (function () {
   // 0에서 출발해 d 만큼 따라간 길 (주황색 띠)
   function sweepArc(cx, cy, Rr, zero, rot, d) {
     if (!(d > 0)) return '';
-    const r = Rr - (zero === 'right' ? 43 : 23), t1 = zero === 'right' ? rot : rot + 180 - d, t2 = t1 + d;
+    const r = Rr - (zero === 'right' ? (NARROW() ? 56 : 43) : 23), t1 = zero === 'right' ? rot : rot + 180 - d, t2 = t1 + d;
     const pt = t => (cx + r * Math.cos(rad(t))).toFixed(1) + ' ' + (cy - r * Math.sin(rad(t))).toFixed(1);
     return `<path d="M${pt(t1)}A${r} ${r} 0 0 0 ${pt(t2)}" fill="none" stroke="#f08a24" stroke-width="16" stroke-opacity=".45" stroke-linecap="round"/>`;
   }
@@ -982,8 +983,7 @@ const Voice = (function () {
     const c = o.c || o.V;
     const ray = d => `<line x1="${o.V[0]}" y1="${o.V[1]}" x2="${(o.V[0] + o.L * Math.cos(rad(d))).toFixed(1)}" y2="${(o.V[1] - o.L * Math.sin(rad(d))).toFixed(1)}" stroke="#333" stroke-width="4" stroke-linecap="round"/>`;
     let s = ray(o.d1) + ray(o.d1 + o.deg) + `<circle cx="${o.V[0]}" cy="${o.V[1]}" r="6" fill="#333"/>`;
-    s += proto(c[0], c[1], o.R, o.zero, o.rot);
-    if (o.sweep) s += sweepArc(c[0], c[1], o.R, o.zero, o.rot, o.sweep);
+    s += proto(c[0], c[1], o.R, o.zero, o.rot, o.sweep ? sweepArc(c[0], c[1], o.R, o.zero, o.rot, o.sweep) : '');
     s += `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="4.5" fill="#e2574c" stroke="#fff" stroke-width="1.5"/>`;
     if (o.handle) {
       const hx = (c[0] + (o.R + 24) * Math.cos(rad(o.rot - HOFF))).toFixed(1), hy = (c[1] - (o.R + 24) * Math.sin(rad(o.rot - HOFF))).toFixed(1);
@@ -1394,16 +1394,16 @@ const Voice = (function () {
     const P = (d, r) => [(C + r * Math.sin(rad(d))).toFixed(1), (C - r * Math.cos(rad(d))).toFixed(1)];
     const show = () => {
       const deg = h <= 180 ? h : 360 - h, tip = P(h, 128), w = P(h, 62);
-      let s = `<circle cx="${C}" cy="${C}" r="165" fill="#fff" stroke="#b9a98f" stroke-width="6"/>`;
+      let s = `<circle cx="${C}" cy="${C}" r="176" fill="#fff" stroke="#b9a98f" stroke-width="6"/>`;
       for (let i = 1; i <= 12; i++) {
-        const p = P(i * 30, 140);
+        const p = P(i * 30, 156);
         s += `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="800" fill="#555">${i}</text>`;
       }
       if (deg > 0) s += deg === 180 ? '' : `<path d="M${C} ${C}L${C} ${C - 62}A62 62 0 0 ${h <= 180 ? 1 : 0} ${w[0]} ${w[1]}Z" fill="var(--soft)" stroke="var(--accent)" stroke-width="2"/>`;
       s += `<line x1="${C}" y1="${C}" x2="${C}" y2="${C - 118}" stroke="#333" stroke-width="7" stroke-linecap="round"/>` +
         `<line x1="${C}" y1="${C}" x2="${tip[0]}" y2="${tip[1]}" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/>` +
         `<circle cx="${C}" cy="${C}" r="8" fill="#333"/><circle cx="${tip[0]}" cy="${tip[1]}" r="14" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`;
-      board.innerHTML = `<svg width="360" height="360" viewBox="0 0 360 360">${s}</svg>`;
+      board.innerHTML = `<svg width="360" height="360" viewBox="-2 -2 364 364">${s}</svg>`;      // 숫자는 바늘 손잡이 바깥에 써서 가려지지 않게 한다
       const on = h % 30 === 0, k = deg / 30;
       $('#cr', el).innerHTML = `<div class="num">${deg}°</div><div>${deg === 0 ? '두 바늘이 겹쳤어요' : deg === 180 ? '일직선 (180°)' : deg === 90 ? '네모 모서리, 직각! 📐' : h === 120 ? '4시, 간식 먹을 시간? 🍪' : ''}` +
         `${on && deg > 0 ? ` · <small>숫자 ${k}칸 × 30° = ${deg}°</small>` : ''}</div>`;

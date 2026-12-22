@@ -1178,8 +1178,9 @@ const Voice = (function () {
       const k = 24, C = [170, 160], A = [C[0] - r * k, C[1]], B = [C[0] + r * k, C[1]];
       $('#rv', el).textContent = r + ' cm';
       $('#dz', el).innerHTML = SVG(340, 320, circ(C, r * k, { w: 4 }) + ln(A, C, { col: ACC, w: 7 }) + ln(C, B, { col: BLUE, w: 7 }) +
-        T((A[0] + C[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: ACC }) + T((C[0] + B[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: BLUE }) +
-        T(C[0], C[1] + 34, `지름 ${2 * r} cm`, { size: 20, fill: INK }) + center(C, '', { r: 7 }), ` style="${BOXCSS}"`);
+        (r === 1 ? T(C[0] - 6, C[1] - 42, r + ' cm', { size: 18, fill: ACC, anchor: 'end' }) + T(C[0] + 6, C[1] - 42, r + ' cm', { size: 18, fill: BLUE, anchor: 'start' })   // 좁아서 원 위에 쓴다
+          : T((A[0] + C[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: ACC }) + T((C[0] + B[0]) / 2, C[1] - 14, r + ' cm', { size: 18, fill: BLUE })) +
+        T(C[0], C[1] + (r === 1 ? 44 : 34), `지름 ${2 * r} cm`, { size: 20, fill: INK }) + center(C, '', { r: 7 }), ` style="${BOXCSS}"`);
       $('#ro', el).innerHTML = `반지름 <b>${r} cm</b> 두 개를 이으면 → 지름 <b class="num">${r} + ${r} = ${2 * r} cm</b>` + (ch >= 3 ? '<br>🎉 몇 번을 바꿔도 지름은 늘 반지름의 <b>2배</b>!' : '');
       update({ r, d: 2 * r, ch });
     };
@@ -1259,7 +1260,14 @@ const Voice = (function () {
           const p = svgPt(svg, e), d = dist(p, C);
           if (d < 8) return;
           if (Math.abs(d - R) <= 16) {
-            temp = null; radii.push(angOf(C, p)); flags.n = radii.length;
+            const a0 = angOf(C, p), P0 = polar(C, a0, R), k0 = radii.findIndex(a => dist(polar(C, a, R), P0) < 10);
+            temp = null;
+            if (k0 >= 0) {      // 같은 곳을 또 누르면 새로 세지 않고, 그 반지름을 보여 준다
+              radii.push(radii.splice(k0, 1)[0]);
+              ro.innerHTML = `이 반지름은 <b>벌써 그었어요</b>. 원 위의 다른 곳을 눌러 봐요.<br><small>지금까지 반지름 ${radii.length}개</small>`;
+              draw(); return;
+            }
+            radii.push(a0); flags.n = radii.length;
             ro.innerHTML = `<span class="num" style="font-size:34px">반지름 ${radii.length}개</span> · 모두 <b>4 cm</b>예요` + (radii.length >= 12 ? '<br><small>더 그을 수 있을까요? 원 위의 점마다 하나씩, 끝이 없어요!</small>' : '');
           } else {
             const inside = d < R;
@@ -1621,12 +1629,12 @@ const Voice = (function () {
       }
       case 'draw': {
         const t = { c: [R_int(7, 13), R_int(5, 7)], r: R_int(2, 4) }, byD = LV === 1 ? false : LV === 3 ? true : Math.random() < .5;
-        const N0 = [R_pick([2, 3]), R_pick([2, 3, 10])], r0 = R_pick([1, 5]);
+        const N0 = [R_pick([2, 3]), R_pick([2, 3, 10])], r0 = N0[1] === 2 ? 1 : R_pick([1, 5]);   // 연필은 침의 오른쪽 위에서 시작한다. 판 위로 나가지 않게
         return {
           type,
           prompt: `점 ㅇ을 중심으로 ${byD ? `<b>지름이 ${t.r * 2} cm</b>` : `<b>반지름이 ${t.r} cm</b>`}인 원을 컴퍼스로 그려 보세요.`,
           solution: `침을 <b>점 ㅇ</b>에 꽂고, 컴퍼스를 <b>${t.r} cm</b> 벌려요${byD ? ` (지름 ${t.r * 2} cm의 반)` : ''}. 그리고 빙 돌려요.` +
-            `<div class="vis">${SVG(300, 240, (() => { let s = ''; for (let i = 1; i < 10; i++) s += ln([i * CM, 0], [i * CM, 240], { col: '#efe6d6', w: 1 }); for (let j = 1; j < 8; j++) s += ln([0, j * CM], [300, j * CM], { col: '#efe6d6', w: 1 }); const c = [150, 120]; return s + circ(c, t.r * CM, { col: ACC, w: 4 }) + ln(c, [c[0] + t.r * CM, c[1]], { col: BLUE, w: 4 }) + T(c[0] + t.r * CM / 2, c[1] - 14, t.r + ' cm', { size: 15, fill: BLUE }) + center(c, 'ㅇ', { dy: 20 }); })())}</div>`,
+            `<div class="vis">${SVG(300, 300, (() => { let s = ''; for (let i = 1; i < 10; i++) s += ln([i * CM, 0], [i * CM, 300], { col: '#efe6d6', w: 1 }); for (let j = 1; j < 10; j++) s += ln([0, j * CM], [300, j * CM], { col: '#efe6d6', w: 1 }); const c = [150, 150]; return s + circ(c, t.r * CM, { col: ACC, w: 4 }) + ln(c, [c[0] + t.r * CM, c[1]], { col: BLUE, w: 4 }) + T(c[0] + t.r * CM / 2, c[1] - 14, t.r + ' cm', { size: 15, fill: BLUE }) + center(c, 'ㅇ', { dy: 20 }); })())}</div>`,
           custom(el, submit) {
             el.innerHTML = CSS + `<div id="bd"></div><div class="ctrl"><span id="op" style="font-size:20px;font-weight:800"></span><button class="big" id="sp">빙 돌려 그리기 ✏️</button></div>` +
               `<div class="redtip" id="rt"></div><div class="center"><button class="big" id="ok">확인</button></div><p class="tip">모눈 한 칸은 1 cm예요. 회색 침과 주황 연필을 끌어 옮겨요.</p>`;
