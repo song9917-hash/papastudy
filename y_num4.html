@@ -625,6 +625,12 @@ const Voice = (function () {
 .yn-b.right{background:#e7f8ee;box-shadow:inset 0 0 0 4px #2ea56b}
 .yn-ok{background:#2ea56b;color:#fff!important;min-width:calc(var(--btn) * 1.5);font-size:1.6rem}
 .yn-ask{font-size:1.4rem;font-weight:900;background:#fff;border-radius:18px;padding:6px 20px}
+.yn-sp{background:transparent;box-shadow:none;outline:4px dashed rgba(31,42,68,.28);outline-offset:-4px}
+.yn-sp.full{background:#fff;outline:0;box-shadow:0 4px 0 rgba(31,42,68,.13)}
+.yn-sp.peek i{color:var(--c)}
+.yn-wait{display:flex;align-items:center;justify-content:center;gap:10px;min-height:var(--btn);margin:0 auto 4px;font-size:1.4rem;font-weight:900}
+.yn-wait b{font-size:2.6em;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;display:inline-block;transition:transform .2s}
+.yn-wait b.drag{transition:none;cursor:grabbing}
 </style>`);
 
   const line = (list, o) => {
@@ -766,6 +772,67 @@ const Voice = (function () {
             reveal() {
               over = true; okB.disabled = true;
               bs.forEach((b, i) => { b.classList.toggle('hat', want[i]); b.querySelector('i').textContent = ord ? (i === k - 1 ? ORD[k] : '') : (i < k ? ['하나', '둘', '셋', '넷', '다섯'][i] : ''); b.disabled = true; });
+            }
+          };
+        } },
+      { title: '말하는 자리에 친구를 세워 줄 만들기 (6~7살은 깃발이 반대쪽일 때도)', kind: 'custom', rounds: 2,
+        say: '빈자리에 친구를 세워 줄을 만들어요. 자리를 누르거나, 친구를 끌어다 놓아요.',
+        hint: '깃발 쪽 첫 자리부터 하나씩 짚으며 세어 봐요.',
+        tip: '빈자리도 깃발 쪽부터 세면 돼요. 집에서 인형이나 컵을 줄 세우며 “곰은 둘째 자리에 놓아 줄래?” 하고 놀아 보세요. 깃발 대신 문 쪽을 맨 앞으로 정해도 좋아요.',
+        group: '친구들이 앞에 나와 줄을 서요. 선생님이 “○○는 셋째!” 하면 다 같이 깃발 쪽부터 세어 자리를 알려 줘요.',
+        play(el, api) {
+          const age = api.age, N = fit(el, age === 4 ? 3 : age === 5 ? 5 : R.int(5, 6));
+          const right = age === 6 && R.int(0, 1) === 1;   // 깃발이 오른쪽에 있으면 맨 앞도 오른쪽
+          const M = Math.min(age === 4 ? 2 : 3, N - 1);   // 세울 친구 수. 마지막 친구도 자리를 골라야 하게 빈자리를 남긴다
+          const ks = R.shuffle(Array.from({ length: N }, (x, i) => i + 1)).slice(0, M);   // 몇째 자리에 세울지
+          const who = R.shuffle(ANI).slice(0, M);
+          const ordAt = s => right ? N - s : s + 1, slotOf = k => right ? N - k : k - 1;
+          const flag = '<span class="yn-flag">🚩</span>';
+          el.innerHTML = '<div class="yn-wait"><b></b><span class="yn-ask"></span></div><div class="yn-row">' + (right ? '' : flag) +
+            Array.from({ length: N }, () => '<button class="yn-b yn-sp" aria-label="빈자리"><span></span><i></i></button>').join('') + (right ? flag : '') + '</div>';
+          const sp = [].slice.call(el.querySelectorAll('.yn-sp')), pal = el.querySelector('.yn-wait b'), tag = el.querySelector('.yn-wait .yn-ask'), miss = misses(api);
+          let n = 0, over = false, peekT = 0;
+          const fill = (s, a, k) => { sp[s].classList.add('full'); sp[s].firstChild.textContent = a[0]; sp[s].querySelector('i').textContent = ORD[k]; sp[s].setAttribute('aria-label', a[1]); };
+          const next = first => {
+            if (n >= M) { pal.textContent = ''; tag.style.visibility = 'hidden'; over = true; api.done(undefined, '줄을 다 섰어요!'); return; }
+            pal.textContent = who[n][0]; tag.textContent = `${who[n][1]} → ${ORD[ks[n]]}`;
+            api.ask(`${first && right ? '깃발을 잘 봐요! ' : ''}${jo(who[n][1], '을', '를')} 앞에서 ${ORD[ks[n]]} 자리에 세워요.`);
+          };
+          const put = s => {
+            if (over || !sp[s] || sp[s].classList.contains('full')) return;
+            const k = ks[n];
+            if (ordAt(s) === k) { fill(s, who[n], k); api.tone('tap'); n++; next(false); return; }
+            shake(sp[s]);
+            clearTimeout(peekT); sp.forEach(b => { if (!b.classList.contains('full')) b.querySelector('i').textContent = ''; });
+            sp[s].querySelector('i').textContent = ORD[ordAt(s)]; sp[s].classList.add('peek');   // 고른 자리가 몇째였는지만 잠깐 보여 준다
+            peekT = setTimeout(() => { if (!sp[s].classList.contains('full')) { sp[s].querySelector('i').textContent = ''; sp[s].classList.remove('peek'); } }, 2200);
+            miss(ordAt(s) === N + 1 - k && N + 1 - k !== k ? '깃발이 있는 쪽이 맨 앞이에요. 깃발 쪽부터 세어 봐요.' : '깃발 쪽 첫 자리부터 하나씩 짚으며 세어 봐요. 첫째, 둘째, 셋째…');
+          };
+          sp.forEach((b, s) => { b.onclick = () => put(s); });
+          // 기다리는 친구를 끌어 빈자리에 놓기 (누르기만 해도 된다)
+          let sx = 0, sy = 0, on = false;
+          pal.addEventListener('pointerdown', e => { if (over) return; on = true; sx = e.clientX; sy = e.clientY; pal.classList.add('drag'); try { pal.setPointerCapture(e.pointerId); } catch (x) {} });
+          pal.addEventListener('pointermove', e => { if (on) pal.style.transform = `translate(${e.clientX - sx}px,${e.clientY - sy}px)`; });
+          const drop = e => {
+            if (!on) return;
+            on = false; pal.classList.remove('drag'); pal.style.transform = '';
+            if (Math.hypot(e.clientX - sx, e.clientY - sy) < 12) { api.say(`앞에서 ${ORD[ks[n]]} 자리를 눌러요.`); return; }
+            pal.style.visibility = 'hidden';
+            const t = document.elementFromPoint(e.clientX, e.clientY);
+            pal.style.visibility = '';
+            const b = t && t.closest && t.closest('.yn-sp');
+            if (b) put(sp.indexOf(b));
+          };
+          pal.addEventListener('pointerup', drop);
+          pal.addEventListener('pointercancel', () => { on = false; pal.classList.remove('drag'); pal.style.transform = ''; });
+          next(true);
+          return {
+            key: j => put(j), okAt: () => n < M ? slotOf(ks[n]) : -1,
+            reveal() {
+              over = true; clearTimeout(peekT);
+              for (; n < M; n++) fill(slotOf(ks[n]), who[n], ks[n]);
+              sp.forEach((b, s) => { b.disabled = true; b.querySelector('i').textContent = ORD[ordAt(s)]; });
+              pal.textContent = ''; tag.style.visibility = 'hidden';
             }
           };
         } }

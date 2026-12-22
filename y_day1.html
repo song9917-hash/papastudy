@@ -659,6 +659,20 @@ html.k-class .yd-big{width:min(1000px,62vw)}
 .yd-game .stop.glow{stroke:#ffc531;stroke-width:7;stroke-dasharray:none}
 .yd-ask{display:flex;min-height:var(--btn);border:0;font-family:inherit;color:var(--ink);align-items:center;gap:12px;justify-content:center;font-size:1.6rem;font-weight:900;background:#fff;border-radius:20px;padding:8px 22px;box-shadow:0 4px 0 rgba(31,42,68,.12)}
 .yd-ask .yd-e{font-size:1.6em}
+.yd-sort{display:flex;gap:12px;justify-content:center;width:100%}
+.yd-sk{flex:1 1 0;max-width:300px;min-width:0;border:0;background:none;padding:0;font:inherit;font-weight:900;font-size:1.3rem;color:var(--ink);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:4px}
+.yd-sk svg.yd-sky{width:100%;height:auto;border-radius:16px;transition:box-shadow .25s}
+.yd-sk.want svg.yd-sky{box-shadow:0 0 0 5px var(--gold)}
+.yd-in{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:1.2em;font-size:1.5em;line-height:1.1}
+html.k-class .yd-sk{max-width:min(420px,40vh)}
+.yd-deck{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+.yd-cd{min-width:var(--btn);min-height:var(--btn);max-width:9.5em;border:0;border-radius:18px;background:#fff;box-shadow:0 4px 0 rgba(31,42,68,.12);font:inherit;font-weight:900;font-size:1rem;color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.yd-cd .yd-e{font-size:2em}
+.yd-cd.sel{outline:5px solid var(--gold)}
+.yd-cd.drag{cursor:grabbing;z-index:5;position:relative}
+.yd-cd.no{animation:kwig .4s}
 </style>`);
 
   // 큰 하늘: 해가 왼쪽 산에서 떠서 하늘 높이 갔다가 오른쪽으로 지고, 밤에는 달과 별
@@ -700,6 +714,21 @@ html.k-class .yd-big{width:min(1000px,62vw)}
     점심: { 아침: '해님이 아직 낮아요. 점심에는 해님이 어디까지 올라갈까요?', 저녁: '해님이 벌써 내려가고 있어요. 점심에는 해님이 어디까지 올라갈까요?' },
     저녁: { 아침: '이쪽은 해님이 떠오르는 쪽이에요. 저녁 해님은 어느 쪽으로 질까요?', 점심: '해님이 하늘 꼭대기에 있으면 점심이에요. 저녁 해님은 하늘을 다 건너가 내려가요.' }
   };
+
+  // 아침일까, 밤일까? 때가 하나로 분명한 것만 둔다(집마다 다른 일과는 빼고, 하루 순서 카드 EV 와 겹치지 않게).
+  // 점심·저녁은 밥 말고는 하나로 정해지는 것이 없어 아침과 밤 두 하늘만 쓴다. h: 틀렸을 때 답을 말하지 않고 떠올리게 하는 물음
+  const SORT = [
+    { w: '아침', e: '🐓', t: '꼬끼오 닭', s: '닭이 꼬끼오 울어요.', h: '닭이 꼬끼오 울면 우리는 잠에서 깨요. 잠에서 깨는 때는 언제일까요?' },
+    { w: '아침', e: '🌅', t: '해님이 떠올라요', s: '해님이 산 위로 떠올라요.', h: '해님이 떠오르면 하늘이 밝아지기 시작해요. 언제일까요?' },
+    { w: '아침', e: '🙇', t: '“안녕히 주무셨어요?”', s: '안녕히 주무셨어요? 하고 인사해요.', h: '이 인사는 자고 일어나서 해요. 언제일까요?' },
+    { w: '밤', e: '⭐', t: '별이 반짝반짝', s: '별이 반짝반짝 빛나요.', h: '해님이 밝게 비추면 별이 안 보여요. 별은 언제 보일까요?' },
+    { w: '밤', e: '🦉', t: '부엉이가 깨어나요', s: '부엉이가 깨어나요.', h: '부엉이는 우리가 잘 때 깨어 있는 새예요. 언제일까요?' },
+    { w: '밤', e: '💤', t: '“안녕히 주무세요”', s: '안녕히 주무세요, 하고 인사해요.', h: '이 인사는 자러 가기 전에 해요. 언제일까요?' },
+    { w: '밤', e: '💡', t: '가로등이 켜져요', s: '가로등에 불이 켜져요.', h: '가로등은 깜깜해지면 켜져요. 언제 깜깜할까요?' }
+  ];
+  let sortBag = { 아침: [], 밤: [] };
+  // 주머니가 비어 다시 채울 때 이번 판에 이미 뽑은 카드는 빼고 채운다(한 판에 같은 카드가 두 장 나오지 않게)
+  const sortPick = (w, n) => { const out = []; while (out.length < n) { if (!sortBag[w].length) sortBag[w] = R.shuffle(SORT.filter(x => x.w === w && out.indexOf(x) < 0)); out.push(sortBag[w].pop()); } return out; };
 
   window.LESSON = {
     id: 'y_day1', title: '아침·점심·저녁·밤', land: '시간', color: '#e8705a', soft: '#fde6e0',
@@ -834,6 +863,55 @@ html.k-class .yd-big{width:min(1000px,62vw)}
             hint: (k === 1 ? '아침, 점심, 저녁, 밤! 외치며 다음을 찾아요.' : '아침, 점심, 저녁, 밤! 외치며 바로 앞을 찾아요.') + (wrap ? (k === 1 ? ' 밤이 지나면 다시 아침이에요.' : ' 아침 바로 전은 밤이에요.') : ''),
             hintVis: age === 6 ? RING : '',
             choices: opts.map((i, m) => ({ html: sky(T[i]), ok: m === 0 ? 1 : 0 }))
+          };
+        } },
+      { title: '아침일까, 밤일까? 어울리는 하늘에 붙이기', kind: 'custom', rounds: 2,
+        say: '카드를 누르면 읽어 줘요. 그다음 어울리는 하늘을 눌러요. 카드를 하늘로 끌어도 돼요.',
+        hint: '해님이 떠오르는 밝은 아침일까, 깜깜한 밤일까 떠올려 봐요.',
+        tip: '아침에 일어나면 “안녕히 주무셨어요?”, 자기 전에는 “안녕히 주무세요” 하고 실제로 인사를 나눠 보세요. 저녁 산책길에 가로등이 켜지는 것을 같이 보는 것도 좋아요.',
+        group: '선생님이 카드를 읽으면, 아침이면 기지개를 쭉, 밤이면 두 손 모아 쿨쿨! 몸으로 먼저 답하고, 친구가 나와서 하늘에 붙여요.',
+        play(el, api) {
+          const nA = api.age === 6 ? R.int(2, 3) : api.age === 5 ? 2 : R.int(1, 2), nAll = api.age === 4 ? 3 : api.age === 5 ? 4 : 5;
+          const list = R.shuffle(sortPick('아침', nA).concat(sortPick('밤', nAll - nA)));
+          el.innerHTML = '<div class="yd-sort">' + ['아침', '밤'].map(w => `<button class="yd-sk" data-w="${w}" aria-label="${w} 하늘">${sky(w)}<span>${w}</span><span class="yd-in"></span></button>`).join('') + '</div>' +
+            '<div class="yd-deck">' + list.map((x, i) => `<button class="yd-cd" data-i="${i}"><span class="yd-e">${x.e}</span>${x.t}</button>`).join('') + '</div>';
+          const sks = [].slice.call(el.querySelectorAll('.yd-sk')), cds = [].slice.call(el.querySelectorAll('.yd-cd'));
+          let sel = null, left = list.length, over = false;
+          const pick = b => { sel = b; cds.forEach(c => c.classList.toggle('sel', c === b)); sks.forEach(k => k.classList.toggle('want', !!b)); };
+          const stick = (b, sk) => { sk.querySelector('.yd-in').insertAdjacentHTML('beforeend', `<span title="${list[+b.dataset.i].t}">${list[+b.dataset.i].e}</span>`); b.remove(); left--; };
+          const put = (b, sk) => {
+            if (over || !b || !b.isConnected) return;
+            const x = list[+b.dataset.i];
+            pick(null);
+            if (sk.dataset.w === x.w) { stick(b, sk); api.tone('tap'); if (!left) { over = true; api.done(); } return; }
+            b.classList.remove('no'); void b.offsetWidth; b.classList.add('no');
+            api.wrong(x.h);
+          };
+          sks.forEach(sk => { sk.onclick = () => { if (over) return; if (sel) put(sel, sk); else api.say('먼저 카드를 하나 눌러요.'); }; });
+          cds.forEach(b => {   // 짧게 누르면 읽고 고르기, 끌어서 하늘에 놓으면 붙이기
+            let sx = 0, sy = 0, on = false, moved = false;
+            b.addEventListener('pointerdown', e => { if (over) return; on = true; moved = false; sx = e.clientX; sy = e.clientY; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+            b.addEventListener('pointermove', e => {
+              if (!on) return;
+              const dx = e.clientX - sx, dy = e.clientY - sy;
+              if (!moved && Math.hypot(dx, dy) > 12) { moved = true; b.classList.add('drag'); }
+              if (moved) b.style.transform = `translate(${dx}px,${dy}px) scale(1.06)`;
+            });
+            b.addEventListener('pointerup', e => {
+              if (!on) return;
+              on = false; b.classList.remove('drag'); b.style.transform = '';
+              if (!moved) { if (over) return; pick(b); api.tone('tap'); api.say(list[+b.dataset.i].s); return; }
+              b.style.visibility = 'hidden';
+              const t = document.elementFromPoint(e.clientX, e.clientY);
+              b.style.visibility = '';
+              const sk = t && t.closest && t.closest('.yd-sk');
+              if (sk) put(b, sk);
+            });
+            b.addEventListener('pointercancel', () => { on = false; b.classList.remove('drag'); b.style.transform = ''; });
+          });
+          api.ask(api.age === 4 ? '아침일까, 밤일까? 카드를 하늘에 붙여요.' : '카드마다 아침일까, 밤일까 생각해서 하늘에 붙여요.');
+          return {
+            reveal() { over = true; pick(null); cds.forEach(b => { if (b.isConnected) stick(b, sks[list[+b.dataset.i].w === '아침' ? 0 : 1]); }); }
           };
         } }
     ],

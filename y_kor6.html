@@ -895,7 +895,9 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
   const SETS = {
     v: { 4: 'ㅡㅣㅏㅗ', 5: 'ㅏㅓㅗㅜ', 6: 'ㅑㅕㅛㅠㅓㅜ' },
     c: { 4: 'ㄱㄴㅇ', 5: 'ㄱㄴㄷㅅ', 6: 'ㄷㅁㅅㅋㅎ' },
-    s: { 4: ['이', '그', '으'], 5: ['가', '나', '고', '누', '소', '시'], 6: ['다', '도', '모', '너', '무', '하', '코', '서'] }
+    s: { 4: ['이', '그', '으'], 5: ['가', '나', '고', '누', '소', '시'], 6: ['다', '도', '모', '너', '무', '하', '코', '서'] },
+    // 쓰는 순서 찾기: 4살은 한 획 글자의 시작점, 5살은 두 획, 6~7살은 세 획 글자의 획 순서
+    o: { 4: 'ㅡㅣㄱㄴ', 5: 'ㅏㅓㅗㅜㅅㄷㅋ', 6: ['ㅑ', 'ㅕ', 'ㅛ', 'ㅠ', 'ㅁ', 'ㅎ', '가', '고', '누'] }
   };
   const HINT = '초록 점에서 시작해서 화살표를 따라가요. 위에서 아래로, 왼쪽에서 오른쪽으로!';
   // 같은 놀이 안에서 같은 글자가 바로 다시 나오지 않게
@@ -913,6 +915,15 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
 .yk6-ar{display:flex;gap:30px;justify-content:center;font-size:3.2rem}
 .yk6-ar span{display:flex;flex-direction:column;align-items:center;font-size:.4em;font-weight:900;gap:4px}
 .yk6-ar b{font-size:2.5em;line-height:1;color:var(--c)}
+.yk6-hit{fill:none;stroke:transparent;stroke-width:17;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke;cursor:pointer}
+.yk6-hit.no{stroke:rgba(229,72,77,.35)}
+.yk6-dot{fill:#fff;stroke:#1f2a44;stroke-opacity:.5;stroke-width:2.4;cursor:pointer}
+.yk6-dot.ok{fill:#2ea56b;stroke:#fff}
+.yk6-dot.no{fill:#ffd9da;stroke:#e5484d;stroke-opacity:1}
+.yk6-n{font-size:9px;font-weight:900;fill:var(--c);text-anchor:middle;dominant-baseline:central}
+.yk6-cue{min-height:2.4em;display:flex;align-items:center;justify-content:center;gap:16px;font-weight:900;font-size:1.1rem}
+.yk6-cue span{display:flex;align-items:center;gap:4px}.yk6-cue b{font-size:1.8em;line-height:1}
+.yk6-cue:empty{visibility:hidden}
 @media (max-width:640px){html .yk6-three .yk-tr{width:28vw;height:28vw}html.k-class .yk-trw > .yk-tr{width:min(60vh,92vw);height:min(60vh,92vw)}}
 </style>`);
 
@@ -925,6 +936,80 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
       });
       api.ask(`<b>${nm}</b>${jo(nm, '을', '를')} 따라 써요. 초록 점에서 시작해요.`);   // 틀이 놀이 안내 뒤에 읽고, 🔊·R 이 다시 읽는다
       return { reveal() { v.reveal(); } };
+    };
+  }
+
+  // 쓰는 순서 찾기: 초록 점·숫자 없이, 아이가 시작점(4살)이나 먼저 쓸 획(5살~)을 스스로 고른다. 고르면 그 획이 바른 방향으로 그려진다
+  const P2 = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+  const LEN = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
+  const BOX = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs), t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) }; };
+  const CUE = { d: '<span><b>⬇️</b>위에서 아래로</span>', r: '<span><b>➡️</b>왼쪽에서 오른쪽으로</span>' };
+  // 먼저 써야 할 획 a 대신 b 를 골랐을 때: 어느 약속을 떠올리면 되는지 (답 획을 가리키지는 않는다)
+  function why(a, b) {
+    const A = BOX(a), B = BOX(b);
+    if (A.b <= B.t + 2) return ['위에 있는 획을 먼저 써요. 위에서 아래로!', 'd'];
+    if (A.r <= B.l + 2) return ['왼쪽에 있는 획을 먼저 써요. 왼쪽에서 오른쪽으로!', 'r'];
+    if (A.t < B.t - 6) return ['더 위에서 시작하는 획을 먼저 써요. 위에서 아래로!', 'd'];
+    return ['위에서 아래로, 왼쪽에서 오른쪽으로 써요.', 'dr'];
+  }
+  function orderPlay(el, api) {
+    const ch = draw('o', api.age), nm = name(ch), S = Y.strokes(ch), dots = api.age === 4;
+    el.innerHTML = '<div class="yk6-cue"></div><div class="yk-trw"><svg class="yk-tr" viewBox="0 0 100 100" role="img" aria-label="쓰는 순서를 고르는 칸" style="cursor:default">' +
+      '<path class="grid" d="M50 4V96M4 50H96"/>' + S.map(st => `<path class="gd" d="${P2(st)}"/>`).join('') +
+      S.map(st => { const L = (LEN(st) + 1).toFixed(1); return `<path class="ink" d="${P2(st)}" stroke-dasharray="${L}" stroke-dashoffset="${L}"/>`; }).join('') +
+      S.map((st, i) => `<text class="yk6-n" x="${(st[0][0] - 7).toFixed(1)}" y="${(st[0][1] - 7).toFixed(1)}" style="visibility:hidden">${i + 1}</text>`).join('') +
+      (dots ? R.shuffle([0, 1]).map(e => { const p = e ? S[0][S[0].length - 1] : S[0][0]; return `<circle class="yk6-dot" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="8"/>`; }).join('')
+        : S.map((st, i) => [i, LEN(st)]).sort((x, y) => y[1] - x[1]).map(x => `<path class="yk6-hit" data-i="${x[0]}" d="${P2(S[x[0]])}"/>`).join('')) + '</svg></div>';
+    const svg = el.querySelector('svg'), inks = svg.querySelectorAll('.ink'), nums = svg.querySelectorAll('.yk6-n'), cue = el.querySelector('.yk6-cue');
+    let k = 0, over = false;
+    const ink = (i, then) => {
+      const p = inks[i]; p.style.transition = 'stroke-dashoffset .8s ease-in-out'; void p.getBoundingClientRect(); p.style.strokeDashoffset = '0';
+      nums[i].style.visibility = '';
+      if (then) setTimeout(() => { if (svg.isConnected) then(); }, 850);
+    };
+    const hint = (h, c) => { cue.innerHTML = c.split('').map(x => CUE[x]).join(''); api.wrong(h); };
+    const flash = t => { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); };
+    if (dots) svg.querySelectorAll('.yk6-dot').forEach(d => {
+      d.onclick = () => {
+        if (over) return;
+        if (d.dataset.e === '0') { over = true; d.classList.add('ok'); api.tone('tap'); ink(0, () => api.done()); return; }
+        flash(d);
+        hint(ch === 'ㅡ' ? '왼쪽에서 오른쪽으로 써요. 책 글씨를 읽는 쪽으로 가요.' : '위에서 아래로 써요. 어느 끝이 더 위에 있을까요?', ch === 'ㅡ' ? 'r' : 'd');
+      };
+    });
+    else {
+      // 누른 자리에서 가장 가까운 획을 고른다(맨 위에 그려진 획이 아니라). ㅏ의 ㅣ 가운데처럼 획이 닿는 곳을 눌러도 누른 획이 잡히게.
+      // 거의 같은 거리면(획이 닿는 곳) 그 자리가 획의 끝이 아니라 가운데로 지나는 획을 고르고(ㅓ의 ㅣ 가운데 = ㅣ), 그래도 같으면 지금 쓸 차례인 획. 이미 쓴 획은 고르지 않는다.
+      const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+      const near = (p, st) => { let d = 1e9; for (let s = 0; s < st.length - 1; s++) d = Math.min(d, seg(p, st[s], st[s + 1])); return d; };
+      svg.addEventListener('click', e => {
+        if (over) return;
+        const r = svg.getBoundingClientRect(), p = [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100];
+        const ds = S.map((st, j) => j < k ? 1e9 : near(p, st)), m = Math.min.apply(null, ds);
+        if (m > 9.5) return;
+        const tie = ds.map((d, j) => j).filter(j => ds[j] <= m + 2.5);
+        const end = j => Math.min(Math.hypot(p[0] - S[j][0][0], p[1] - S[j][0][1]), Math.hypot(p[0] - S[j][S[j].length - 1][0], p[1] - S[j][S[j].length - 1][1])) < 5;
+        const mid = tie.filter(j => !end(j)), pool = mid.length ? mid : tie;
+        const i = pool.indexOf(k) >= 0 ? k : pool.reduce((a, j) => ds[j] < ds[a] ? j : a), h = svg.querySelector(`.yk6-hit[data-i="${i}"]`);
+        if (i === k) {
+          h.style.pointerEvents = 'none'; api.tone('tap'); k++;
+          if (k >= S.length) { over = true; ink(i, () => api.done()); } else ink(i);
+          return;
+        }
+        flash(h);
+        const w = why(S[k], S[i]); hint(w[0], w[1]);
+      });
+    }
+    api.ask(dots ? `<b>${nm}</b>${jo(nm, '을', '를')} 쓸 때, 어디서 시작할까요? 시작할 점을 눌러요.`
+      : `<b>${nm}</b>${jo(nm, '을', '를')} 쓸 때, 어느 획을 먼저 쓸까요? 먼저 쓸 획부터 차례로 눌러요.`);
+    return {
+      reveal() {   // 남은 획을 순서대로, 바른 방향으로 그려 보여 준다
+        if (over) return;
+        over = true;
+        if (dots) svg.querySelector('.yk6-dot[data-e="0"]').classList.add('ok');
+        const go = () => { if (k < S.length && svg.isConnected) ink(k++, go); };
+        go();
+      }
     };
   }
 
@@ -986,7 +1071,13 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
         say: '자음과 모음이 만난 글자를 따라 써요.',
         tip: '글자는 자음을 먼저, 그다음 모음을 써요. 다 쓴 뒤 그 글자를 같이 소리 내어 읽어 주세요.',
         group: '다 같이 허공에 쓰고, 다 쓰면 글자를 크게 읽어요.',
-        play: tracer('s') }
+        play: tracer('s') },
+      { title: '쓰는 순서 찾기 (4살은 시작점, 5살부터는 먼저 쓸 획)', kind: 'custom', rounds: 3,
+        hint: '위에서 아래로, 왼쪽에서 오른쪽으로! 약속을 떠올려 봐요.',
+        say: '이번에는 초록 점이 없어요. 어디서부터 쓸지 스스로 찾아요.',
+        tip: '아이가 고른 뒤 “왜 거기서 시작해?” 하고 물어봐 주세요. “위에 있으니까”, “왼쪽이니까”처럼 약속을 자기 말로 말하면 충분해요. 획순이 확실한 글자만 나와요.',
+        group: '다 같이 허공에 먼저 써 보며 “여기부터!” 하고 손가락으로 가리켜요. 친구가 나와서 화면을 눌러요.',
+        play: orderPlay }
     ],
     star: '손가락으로 글자를 썼어요! 위에서 아래로, 왼쪽에서 오른쪽으로!',
     after: '다음 단원 “소리 듣고 글자 찾기”에서 소리를 듣고 글자를 찾아봐요.'
