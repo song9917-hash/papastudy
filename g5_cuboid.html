@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -735,6 +739,8 @@ const Voice = (function () {
       '.cb-in{width:110px;font-size:26px;font-weight:800;text-align:center;padding:6px;border-radius:12px;border:3px solid #e5ddd0;font-family:inherit}.cb-in:focus{outline:3px solid var(--accent)}' +
       '.cb-q{display:flex;align-items:center;justify-content:center;gap:8px;font-size:24px;font-weight:800;margin:10px 0;flex-wrap:wrap}' +
       '.cb-hit{cursor:pointer}.cb-rg{width:min(320px,70%);height:44px}';
+    // 휴대폰: 고를 그림을 두 칸씩
+    st.textContent += '@media (max-width:640px){.cb-tpw{gap:8px}.cb-tp{max-width:calc(50% - 4px)}.cb-tp svg{max-width:100%;height:auto}.choices.row:has(.cb-2){gap:8px}.choice:has(.cb-2){flex:0 1 calc(50% - 4px);min-width:0;padding:4px}}';
     document.head.appendChild(st);
   }
 
@@ -1428,7 +1434,7 @@ const Voice = (function () {
         const near = M.V.findIndex((_, i) => M.F.every((f, j) => !f.includes(i) || vv[j])), nearE = M.E.map((e, i) => (e.a === near || e.b === near ? i : -1)).filter(i => i >= 0);
         // 앞쪽 모서리 3개를 모두 점선으로 하면 반대쪽에서 본 바른 겨냥도가 되어 버린다. 숨은 모서리 둘과 앞쪽 모서리 하나를 점선으로 해서 어디에서 봐도 틀리게 한다
         const mixE = [...R.shuffle(hid).slice(1), R.pick(nearE)];
-        const pic = fn => solidSvg(M, pose[0], pose[1], { w: 170, h: 140, pad: 16, op: 0.3, edge: fn });
+        const pic = fn => `<span class="cb-2" style="display:contents">${solidSvg(M, pose[0], pose[1], { w: 170, h: 140, pad: 16, op: 0.3, edge: fn })}</span>`;
         const S = { col: INK, w: 2.8 }, Dd = { col: INK, w: 2.4, dash: '6 5' };
         return { type, layout: 'row',
           prompt: '직육면체의 <b>겨냥도</b>를 바르게 그린 것은 어느 것일까요?',

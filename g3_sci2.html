@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -794,7 +798,7 @@ const Voice = (function () {
   }
   // 줄마다 하나씩 고르기. rows: [{ label, opts: [{ key, html }] }]
   function rowPick(el, rows) {
-    el.innerHTML = STYLE + rows.map((r, i) => `<div class="rowp"><div class="rl">${r.label}</div><div class="mg-btns" data-r="${i}">${r.opts.map(o => `<button data-k="${o.key}">${o.html}</button>`).join('')}</div></div>`).join('');
+    el.innerHTML = STYLE + rows.map((r, i) => `<div class="rowp"><div class="rl">${r.label}</div><div class="mg-btns${r.opts.length > 3 && r.opts.some(o => o.html.length > 5) ? ' two' : ''}" data-r="${i}">${r.opts.map(o => `<button data-k="${o.key}">${o.html}</button>`).join('')}</div></div>`).join('');
     const sel = rows.map(() => null);
     let locked = false;
     el.querySelectorAll('.mg-btns').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -830,6 +834,8 @@ const Voice = (function () {
     '.ordc button.sel{border-color:var(--accent);background:var(--soft)}' +
     '.ordc button b{position:absolute;top:-12px;left:-10px;background:var(--accent);color:#fff;border-radius:50%;width:28px;height:28px;line-height:28px;font-size:17px}' +
     '.rowp{margin:10px 0;padding:10px;border-radius:16px;background:var(--soft)}.rowp .rl{text-align:center;font-weight:800;font-size:18px}' +
+    // 휴대폰: 글이 있는 단추 넷(.two)은 두 칸씩 놓아 줄 전체를 한 화면에
+    '@media (max-width:640px){.rowp:has(.two){margin:6px 0;padding:6px 8px}.rowp .two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 0}.rowp .two button{padding:4px 6px;font-size:15px;line-height:1.25;word-break:keep-all}}' +
     '.bins{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}' +
     '.bins button{flex:1 1 96px;max-width:150px;min-height:96px;border:3px dashed #9cc9d6;border-radius:16px;background:#f4fbfd;font-size:17px;font-weight:800;color:#2b6f85;cursor:pointer;padding:6px}' +
     '.bins button i{display:block;font-style:normal;font-size:22px;min-height:30px;line-height:1.3}' +

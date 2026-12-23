@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -1595,6 +1599,8 @@ const Voice = (function () {
         const other = () => th.items.map(() => R.int(2, 10));
         const o1 = other(), o2 = other(); o1[k] = c1; o2[k] = c2;
         const hl = []; hl[k] = ORANGE;
+        // 휴대폰: 반 이름을 그래프 왼쪽에 두고 고를 단추를 한 줄로 놓아 두 그래프와 함께 보이게 한다
+        const CMP = '<style>@media (max-width:640px){.vis:has(>.br-cmp){gap:4px;margin:4px 0}.br-cmp figure{display:flex;flex-direction:row-reverse;align-items:center;gap:4px}.br-cmp figcaption{margin:0;white-space:nowrap}#qh:has(.br-cmp) .choices{gap:8px}#qh:has(.br-cmp) .choice{min-width:0;padding:10px 14px;font-size:20px}}</style>';
         const mini = (cls, cs, S) => cap(barSvg({ items: th.items, vals: cs.map(c => c * S), scale: S, cells: 10, cp: 17, slot: 66, colors: hl, nameCol: hl.map(x => x && '#c25e00') }), cls);
         const ans = v1 > v2 ? 0 : v2 > v1 ? 1 : 2, longer = c1 > c2 ? 0 : c2 > c1 ? 1 : -1;
         const msgFor = i => i === longer ? '막대가 더 <b>길다</b>고 더 많은 것은 아니에요. 두 그래프는 <b>눈금 한 칸의 크기</b>가 달라요. 각각 몇 명인지 읽어서 견주어 봐요.'
@@ -1603,7 +1609,7 @@ const Voice = (function () {
         return {
           type, layout: 'row', noShuffle: true,
           prompt: `두 반의 친구들에게 물었어요.<br><b>${eul(it)}</b> ${th.v} 학생은 어느 반이 더 많을까요?`,
-          visual: mini('1반', o1, S1) + mini('2반', o2, S2),
+          visual: CMP + [mini('1반', o1, S1), mini('2반', o2, S2)].map(h => `<div class="br-cmp">${h}</div>`).join(''),
           choices: ['1반', '2반', '두 반이 같아요'].map((html, i) => i === ans ? { html, ok: 1 } : { html, msg: msgFor(i) }),
           solution: `1반은 눈금 한 칸이 ${S1}명이고 ${it} 막대가 ${c1}칸 → <b>${v1}명</b>.<br>2반은 눈금 한 칸이 ${S2}명이고 ${it} 막대가 ${c2}칸 → <b>${v2}명</b>.<br>` +
             (ans === 2 ? '그래서 두 반이 <b>같아요</b>.' : `그래서 <b>${ans + 1}반</b>이 더 많아요.`) + (ans === 2 ? ' 막대 길이는 달라도 한 칸의 크기가 다르면 나타내는 수는 같을 수 있어요.' : longer >= 0 && longer !== ans ? ' 막대가 길어도 한 칸의 크기가 작으면 수가 적을 수 있어요.' : '')

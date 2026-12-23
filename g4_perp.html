@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -1578,7 +1582,8 @@ const Voice = (function () {
   // 여러 그림 가운데 맞는 것을 모두 눌러 고르기. render(i, 보기용) → svg
   function tapPick(el, submit, n, render, judge, tools) {
     const on = Array(n).fill(false);
-    el.innerHTML = `<div id="tp" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"></div>${tools || ''}` +
+    // 휴대폰: 견줄 그림을 두 칸씩
+    el.innerHTML = `<style>@media (max-width:640px){.qpick{flex:0 1 calc(50% - 4px);min-width:0;box-sizing:border-box}}</style><div id="tp" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"></div>${tools || ''}` +
       `<div class="center" style="margin-top:10px"><button class="big" id="ok">확인</button></div>`;
     const box = $('#tp', el);
     const paint = () => {
@@ -1858,8 +1863,8 @@ const Voice = (function () {
         const kinds = lv === 3 ? ['ok', 'hyp', 'off', 'tilt'] : ['ok', 'hyp', 'tilt'];
         return {
           type, layout: 'row',
-          prompt: '점 ㄱ을 지나는 직선 가의 <b>수선</b>을 그으려고 해요.<br>파란 점선을 따라 그으면 <b>수선</b>이 되도록 삼각자를 댄 것은?',
-          choices: kinds.map(k => ({ html: placeSvg(k, b), ok: k === 'ok', why: k })),
+          prompt: '<style>@media (max-width:640px){.choices.row:has(.pp-2){gap:8px}.choice:has(.pp-2){flex:0 1 calc(50% - 4px);min-width:0;padding:4px}}</style>점 ㄱ을 지나는 직선 가의 <b>수선</b>을 그으려고 해요.<br>파란 점선을 따라 그으면 <b>수선</b>이 되도록 삼각자를 댄 것은?',
+          choices: kinds.map(k => ({ html: `<span class="pp-2" style="display:contents">${placeSvg(k, b)}</span>`, ok: k === 'ok', why: k })),
           feedback: {
             hyp: '그 삼각자는 <b>가장 긴 변</b>을 직선에 댔어요. 가장 긴 변과 다른 변 사이의 각은 직각이 아니에요. <b>직각을 낀 변</b>을 대야 해요.',
             tilt: '그 삼각자는 직선에 <b>꼭 맞게</b> 놓이지 않고 조금 들려 있어요. 변이 직선에 딱 붙어야 직각으로 그을 수 있어요.',

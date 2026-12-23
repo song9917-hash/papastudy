@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -734,6 +738,8 @@ const Voice = (function () {
       '.cg-in{width:110px;font-size:26px;font-weight:800;text-align:center;padding:6px;border-radius:12px;border:3px solid #e5ddd0;font-family:inherit}.cg-in:focus{outline:3px solid var(--accent)}' +
       '.cg-q{display:flex;align-items:center;justify-content:center;gap:8px;font-size:24px;font-weight:800;margin:10px 0;flex-wrap:wrap}' +
       '.cg-hit{cursor:pointer}';
+    // 휴대폰: 색칠한 도형과 고를 도형을 같은 배율로 줄여 한 화면에서 견준다
+    st.textContent += '@media (max-width:640px){.vis:has(.cg-ref){min-height:0}.cg-ref.a svg,#qh:has(.cg-ref.a) .choice svg{width:min(134px,34vw)}#qh:has(.cg-ref.a) .choices{gap:8px}#qh:has(.cg-ref.a) .choice{padding:4px;min-width:0}.cg-ref.b svg,#qh:has(.cg-ref.b) .cg-tp svg{width:min(104px,25vw);height:auto}#qh:has(.cg-ref.b) .cg-tpw{gap:6px}#qh:has(.cg-ref.b) .cg-tp{padding:1px}}';
     document.head.appendChild(st);
   }
 
@@ -1431,7 +1437,7 @@ const Voice = (function () {
         return {
           type, layout: 'row',
           prompt: '색칠한 도형과 <b>합동</b>인 도형은 어느 것일까요?',
-          visual: cpic(S.base, 150, YEL),
+          visual: `<div class="cg-ref a" style="display:flex">${cpic(S.base, 150, YEL)}</div>`,
           choices: S.figs.map(f => ({ html: cpic(f.pts, 150), ok: f.kd === 'ok' ? 1 : 0, why: f.kd })),
           feedback: { size: '모양은 같아요. 그런데 색칠한 도형을 그 위에 포개면 <b>꼭 맞을까요?</b> 크기를 견줘 봐요.', diff: '색칠한 도형을 그 위에 포개면 삐져나오는 곳이 있어요. 변의 길이를 하나씩 견줘 봐요.' },
           solution: '합동은 <b>모양과 크기가 모두 같아서</b> 포개면 완전히 겹치는 것이에요. 돌려서 겹쳐도 합동이에요.' +
@@ -1452,7 +1458,7 @@ const Voice = (function () {
         return {
           type, data: { base: S.base, figs }, grade,
           prompt: '색칠한 도형과 <b>합동</b>인 도형을 <b>모두</b> 눌러 보세요. <small>(다시 누르면 취소돼요)</small>',
-          visual: cpic(S.base, 130, YEL),
+          visual: `<div class="cg-ref b" style="display:flex">${cpic(S.base, 130, YEL)}</div>`,
           solution: '돌리거나 뒤집어서 포개었을 때 <b>완전히 겹치면</b> 합동이에요. 크기가 다르면 합동이 아니에요.' +
             `<div class="vis">${figs.map(f => cap(cpic(f.pts, 84), f.kd === 'ok' ? '⭕ 돌리면 맞아요' : f.kd === 'flip' ? '⭕ 뒤집으면 맞아요' : f.kd === 'size' ? '❌ 크기가 달라요' : '❌ 모양이 달라요')).join('')}</div>`,
           custom(el, submit) { return okFrame(el, submit, grade, host => tapPics(host, figs.map(f => cpic(f.pts, 130)))); }

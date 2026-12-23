@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -1029,6 +1033,7 @@ const Voice = (function () {
 .k9l .mk.x{background:#e2574c;color:#fff}
 .k9l .mk.f{background:#2e9e5b;color:#fff}
 .k9row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%;max-width:760px;margin:6px auto}
+.k9row .pp{flex:1;min-width:200px}
 .k9row .bx{flex:1;min-width:220px;border-radius:16px;padding:8px 12px;font-size:18px;text-align:left}
 .k9row .bx.w{background:#e8f1ff;border:3px solid #5b8fd6}
 .k9row .bx.p{background:#eaf7e4;border:3px solid #4fa34a}
@@ -1072,7 +1077,7 @@ const Voice = (function () {
 .solc b{color:#d1477a}
 .solo{max-width:680px;margin:6px auto;text-align:left;font-size:17px}
 .solo div{background:#fff;border:2px solid #e9b9cb;border-radius:10px;padding:4px 10px;margin:3px 0}
-@media (max-width:640px){.k9bd{grid-template-columns:1fr}.k9tri{grid-template-columns:1fr}.solc{grid-template-columns:1fr}.k9bd.col .k9bin .bh{width:70px}}
+@media (max-width:640px){.k9bd{grid-template-columns:1fr;gap:6px}.k9tri{grid-template-columns:1fr}.solc{grid-template-columns:1fr}.k9bd .k9bin{min-height:52px;flex-direction:row;align-items:center;padding:4px 6px}.k9bd .k9bin .bh{flex:none;width:70px;font-size:16px}.k9bin .bb{min-height:40px}.wtr{margin-top:8px;gap:6px}.k9row .pp{min-width:0}.k9row:has(.pp){flex-wrap:nowrap;gap:6px}.pic{min-height:84px;padding:6px 8px}.pic .deco{font-size:24px;letter-spacing:1px}.pic .pn{font-size:17px}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -1657,7 +1662,7 @@ const Voice = (function () {
         const bad = pick.filter(i => w.s[i].length === 2);
         const txt = (i, k) => (w.s[i].length === 2 ? verOf(w, w.s[i], k) : w.s[i][0]);
         return { type, prompt: `이야기의 배경을 <b>${PIC[from].n}</b>에서 <b>${ro(PIC[to].n)}</b> 바꾸려고 해요. 새 배경에 <b>어울리지 않는 문장</b>을 모두 눌러요.`,
-          visual: `<div class="k9row"><div style="flex:1;min-width:200px">${picHTML(from)}</div><div style="align-self:center;font-size:30px">➡️</div><div style="flex:1;min-width:200px">${picHTML(to)}</div></div>`,
+          visual: `<div class="k9row"><div class="pp">${picHTML(from)}</div><div style="align-self:center;font-size:30px">➡️</div><div class="pp">${picHTML(to)}</div></div>`,
           solution: `<div class="k9s"><span class="k9l first">${w.first[to]}</span>${pick.map(i => (w.s[i].length === 2 ? `<span class="k9l bad">❌ ${txt(i, from)}<br>✏️ ${txt(i, to)}</span>` : `<span class="k9l">⭕ ${txt(i, from)}</span>`)).join('')}</div><p>${inn(to)}는 할 수 없는 일이 ❌ 문장이에요. ⭕ 문장은 어느 때, 어느 곳에서나 할 수 있어서 그대로 두어도 돼요.</p>`,
           custom(el, submit) {
             let locked = false;

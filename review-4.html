@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -9036,7 +9040,7 @@ const Voice = (function () {
         `<div class="vis" style="gap:6px">${shapes.map((s, i) => `<figure>${draw(s, { eq: s.map(x => s.filter(y => y === x).length > 1) })}<figcaption>${want[i] ? '⭕ ' + name : '❌'}</figcaption></figure>`).join('')}</div>`,
       custom(el, submit) {
         const on = shapes.map(() => false);
-        el.innerHTML = `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">` +
+        el.innerHTML = `<style>@media (max-width:640px){.tsort{flex:0 1 calc(50% - 4px);min-width:0;box-sizing:border-box}}</style><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">` +
           shapes.map((s, i) => `<button class="ghost tsort" data-i="${i}" style="padding:4px;border:3px solid #ddd;border-radius:14px;background:#fff">${draw(s)}</button>`).join('') +
           `</div><div class="center" style="margin-top:10px"><button class="big" id="ok">확인</button></div>`;
         const bs = el.querySelectorAll('.tsort');
@@ -10018,7 +10022,8 @@ const Voice = (function () {
   // 여러 그림 가운데 맞는 것을 모두 눌러 고르기. render(i, 보기용) → svg
   function tapPick(el, submit, n, render, judge, tools) {
     const on = Array(n).fill(false);
-    el.innerHTML = `<div id="tp" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"></div>${tools || ''}` +
+    // 휴대폰: 견줄 그림을 두 칸씩
+    el.innerHTML = `<style>@media (max-width:640px){.qpick{flex:0 1 calc(50% - 4px);min-width:0;box-sizing:border-box}}</style><div id="tp" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"></div>${tools || ''}` +
       `<div class="center" style="margin-top:10px"><button class="big" id="ok">확인</button></div>`;
     const box = $('#tp', el);
     const paint = () => {
@@ -10298,8 +10303,8 @@ const Voice = (function () {
         const kinds = lv === 3 ? ['ok', 'hyp', 'off', 'tilt'] : ['ok', 'hyp', 'tilt'];
         return {
           type, layout: 'row',
-          prompt: '점 ㄱ을 지나는 직선 가의 <b>수선</b>을 그으려고 해요.<br>파란 점선을 따라 그으면 <b>수선</b>이 되도록 삼각자를 댄 것은?',
-          choices: kinds.map(k => ({ html: placeSvg(k, b), ok: k === 'ok', why: k })),
+          prompt: '<style>@media (max-width:640px){.choices.row:has(.pp-2){gap:8px}.choice:has(.pp-2){flex:0 1 calc(50% - 4px);min-width:0;padding:4px}}</style>점 ㄱ을 지나는 직선 가의 <b>수선</b>을 그으려고 해요.<br>파란 점선을 따라 그으면 <b>수선</b>이 되도록 삼각자를 댄 것은?',
+          choices: kinds.map(k => ({ html: `<span class="pp-2" style="display:contents">${placeSvg(k, b)}</span>`, ok: k === 'ok', why: k })),
           feedback: {
             hyp: '그 삼각자는 <b>가장 긴 변</b>을 직선에 댔어요. 가장 긴 변과 다른 변 사이의 각은 직각이 아니에요. <b>직각을 낀 변</b>을 대야 해요.',
             tilt: '그 삼각자는 직선에 <b>꼭 맞게</b> 놓이지 않고 조금 들려 있어요. 변이 직선에 딱 붙어야 직각으로 그을 수 있어요.',
@@ -19242,6 +19247,8 @@ table.ld tr.cur td.lab{color:var(--accent)}
         const other = () => th.items.map(() => R.int(2, 10));
         const o1 = other(), o2 = other(); o1[k] = c1; o2[k] = c2;
         const hl = []; hl[k] = ORANGE;
+        // 휴대폰: 반 이름을 그래프 왼쪽에 두고 고를 단추를 한 줄로 놓아 두 그래프와 함께 보이게 한다
+        const CMP = '<style>@media (max-width:640px){.vis:has(>.br-cmp){gap:4px;margin:4px 0}.br-cmp figure{display:flex;flex-direction:row-reverse;align-items:center;gap:4px}.br-cmp figcaption{margin:0;white-space:nowrap}#qh:has(.br-cmp) .choices{gap:8px}#qh:has(.br-cmp) .choice{min-width:0;padding:10px 14px;font-size:20px}}</style>';
         const mini = (cls, cs, S) => cap(barSvg({ items: th.items, vals: cs.map(c => c * S), scale: S, cells: 10, cp: 17, slot: 66, colors: hl, nameCol: hl.map(x => x && '#c25e00') }), cls);
         const ans = v1 > v2 ? 0 : v2 > v1 ? 1 : 2, longer = c1 > c2 ? 0 : c2 > c1 ? 1 : -1;
         const msgFor = i => i === longer ? '막대가 더 <b>길다</b>고 더 많은 것은 아니에요. 두 그래프는 <b>눈금 한 칸의 크기</b>가 달라요. 각각 몇 명인지 읽어서 견주어 봐요.'
@@ -19250,7 +19257,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
         return {
           type, layout: 'row', noShuffle: true,
           prompt: `두 반의 친구들에게 물었어요.<br><b>${eul(it)}</b> ${th.v} 학생은 어느 반이 더 많을까요?`,
-          visual: mini('1반', o1, S1) + mini('2반', o2, S2),
+          visual: CMP + [mini('1반', o1, S1), mini('2반', o2, S2)].map(h => `<div class="br-cmp">${h}</div>`).join(''),
           choices: ['1반', '2반', '두 반이 같아요'].map((html, i) => i === ans ? { html, ok: 1 } : { html, msg: msgFor(i) }),
           solution: `1반은 눈금 한 칸이 ${S1}명이고 ${it} 막대가 ${c1}칸 → <b>${v1}명</b>.<br>2반은 눈금 한 칸이 ${S2}명이고 ${it} 막대가 ${c2}칸 → <b>${v2}명</b>.<br>` +
             (ans === 2 ? '그래서 두 반이 <b>같아요</b>.' : `그래서 <b>${ans + 1}반</b>이 더 많아요.`) + (ans === 2 ? ' 막대 길이는 달라도 한 칸의 크기가 다르면 나타내는 수는 같을 수 있어요.' : longer >= 0 && longer !== ans ? ' 막대가 길어도 한 칸의 크기가 작으면 수가 적을 수 있어요.' : '')
@@ -20644,6 +20651,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
 .pt-figs{display:flex;gap:18px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
 .pt-figs figure{display:flex;flex-direction:column;align-items:center}
 .pt-figs figcaption{font-size:16px;color:#776}
+@media (max-width:640px){.vis:has(.pt-ask){min-height:0;margin:4px 0}.pt-ask .pt-figs{gap:8px;flex-wrap:nowrap}.pt-ask svg{zoom:.68}.pt-ask figcaption{font-size:15px}}   /* 휴대폰: 앞의 모양들을 한 줄에 놓아 타일 판과 함께 보이게 */
 .pt-board{display:grid;gap:2px;background:#e5ddd0;border:2px solid #cdbfa9;border-radius:10px;padding:2px;margin:6px auto;width:max-content;touch-action:none;user-select:none;cursor:pointer}
 .pt-board div{width:36px;height:36px;background:#fff;border-radius:4px}
 .pt-board div.base{background:#9fdcd3}
@@ -21716,7 +21724,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
         const pat = shapePick(lv, true), n = lv === 3 ? 5 : 4, help = lv < 3;
         return {
           type, prompt: `규칙에 따라 <b>${ORD[n]} 모양</b>을 타일로 만들어요.`,
-          visual: figsHTML(pat, 3, { s: 20, ask: n }),
+          visual: `<div class="pt-ask">${figsHTML(pat, 3, { s: 20, ask: n })}</div>`,
           solution: `모양마다 주황 칸이 새로 붙어요. ${[1, 2, 3, 4, 5].slice(0, n).map(i => PATS[pat].cnt(i)).join(' → ')}개` +
             `<div class="vis">${figsHTML(pat, n, { s: 14, count: true })}</div>`,
           pat, n, judge: cells => shapeJudge(pat, n, cells),
@@ -26144,7 +26152,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .e44-pm:active{transform:translateY(2px)}
 .e44-dr .st{flex-basis:100%;font-size:19px;font-weight:800;display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
 .e44-dr .st small{font-size:15px;color:#887}
-@media (max-width:600px){.e44-dr .ph{flex:0 1 calc(100% - 52px);min-width:0;font-size:19px}.e44-dr .nb{min-width:58px}.e44-dr .st{font-size:17px}}
+@media (max-width:600px){.e44-dr{padding:4px 8px;gap:4px 8px}.e44-dr .ph{flex:0 1 calc(100% - 52px);min-width:0;font-size:19px;flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}.e44-dr .nb{min-width:58px}.e44-dr .st{font-size:17px;gap:2px 6px}.e44-day{gap:6px}}
 .e44-dr.ch{border-color:var(--accent)}
 .e44-pd{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
 .e44-pd .em{font-size:72px;line-height:1}
@@ -27167,6 +27175,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.gs-o button{min-height:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 12px;font-size:16px;font-weight:700;color:#444;cursor:pointer}' +
     '.gs-o button.on{background:var(--soft);border-color:var(--accent)}.gs-r{text-align:center;font-size:16px;font-weight:700;color:var(--accent);min-height:22px}' +
     '.mixbox{text-align:center;font-size:20px;font-weight:800;margin:6px 0}' +
+    // 휴대폰: 카드는 두 줄로, 넣을 칸은 나란히 낮게 놓아 카드와 칸이 한 화면에 같이 보이게 한다
+    '@media (max-width:640px){.bs-tray{gap:6px;padding:6px;margin:4px 0 6px}.bs-card{gap:4px;font-size:15px;line-height:1.25;padding:4px 6px;word-break:keep-all}.bs-card .e{font-size:22px}.bs-tray .bs-card{flex:0 1 calc(50% - 3px);justify-content:center}' +
+    '.bs-bins{gap:6px}.bs-bin{flex:1 1 90px;min-width:0;min-height:84px;padding:4px}.bs-bin:first-child:nth-last-child(4),.bs-bin:first-child:nth-last-child(4)~.bs-bin{flex-basis:calc(50% - 6px)}.bs-h{font-size:15px;line-height:1.3;margin-bottom:4px;word-break:keep-all}.bs-in{gap:4px}.bs-in .bs-card{flex:1 1 100%;justify-content:center;font-size:14px;min-height:44px}.bs-bin:first-child:nth-last-child(3) .bs-card,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card{flex-direction:column;gap:1px;padding:3px 2px}.bs-bin:first-child:nth-last-child(3) .bs-card .e,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card .e{font-size:18px}.bs-bins~.tip{margin:6px 0}}' +
     '</style>';
   // 장면 그림을 넣을 자리 (다시 그려도 튀어나오는 효과가 되풀이되지 않게)
   const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
@@ -28577,6 +28588,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.gs-o button{min-height:44px;border:2px solid #ddd3c4;background:#fff;border-radius:14px;padding:6px 12px;font-size:16px;font-weight:700;color:#444;cursor:pointer}' +
     '.gs-o button.on{background:var(--soft);border-color:var(--accent)}.gs-r{text-align:center;font-size:16px;font-weight:700;color:var(--accent);min-height:22px}' +
     '.mixbox{text-align:center;font-size:20px;font-weight:800;margin:6px 0}' +
+    // 휴대폰: 카드는 두 줄로, 넣을 칸은 나란히 낮게 놓아 카드와 칸이 한 화면에 같이 보이게 한다
+    '@media (max-width:640px){.bs-tray{gap:6px;padding:6px;margin:4px 0 6px}.bs-card{gap:4px;font-size:15px;line-height:1.25;padding:4px 6px;word-break:keep-all}.bs-card .e{font-size:22px}.bs-tray .bs-card{flex:0 1 calc(50% - 3px);justify-content:center}' +
+    '.bs-bins{gap:6px}.bs-bin{flex:1 1 90px;min-width:0;min-height:84px;padding:4px}.bs-bin:first-child:nth-last-child(4),.bs-bin:first-child:nth-last-child(4)~.bs-bin{flex-basis:calc(50% - 6px)}.bs-h{font-size:15px;line-height:1.3;margin-bottom:4px;word-break:keep-all}.bs-in{gap:4px}.bs-in .bs-card{flex:1 1 100%;justify-content:center;font-size:14px;min-height:44px}.bs-bin:first-child:nth-last-child(3) .bs-card,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card{flex-direction:column;gap:1px;padding:3px 2px}.bs-bin:first-child:nth-last-child(3) .bs-card .e,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card .e{font-size:18px}.bs-bins~.tip{margin:6px 0}}' +
     '</style>';
   // 장면 그림을 넣을 자리 (다시 그려도 튀어나오는 효과가 되풀이되지 않게)
   const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
@@ -29912,6 +29926,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.sx-num{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:20px;font-weight:800;margin:10px 0}' +
     '.numin{width:120px;min-height:50px;font-size:24px;font-weight:800;text-align:center;border:3px solid #ddd3c4;border-radius:14px;padding:4px}' +
     '.sx svg{max-width:100%;height:auto}.sx>div{max-width:100%}' +
+    // 휴대폰: 카드는 두 줄로, 넣을 칸은 나란히 낮게 놓아 카드와 칸이 한 화면에 같이 보이게 한다
+    '@media (max-width:640px){.bs-tray{gap:6px;padding:6px;margin:4px 0 6px}.bs-card{gap:4px;font-size:15px;line-height:1.25;padding:4px 6px;word-break:keep-all}.bs-card .e{font-size:22px}.bs-tray .bs-card{flex:0 1 calc(50% - 3px);justify-content:center}' +
+    '.bs-bins{gap:6px}.bs-bin{flex:1 1 90px;min-width:0;min-height:84px;padding:4px}.bs-bin:first-child:nth-last-child(4),.bs-bin:first-child:nth-last-child(4)~.bs-bin{flex-basis:calc(50% - 6px)}.bs-h{font-size:15px;line-height:1.3;margin-bottom:4px;word-break:keep-all}.bs-in{gap:4px}.bs-in .bs-card{flex:1 1 100%;justify-content:center;font-size:14px;min-height:44px}.bs-bin:first-child:nth-last-child(3) .bs-card,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card{flex-direction:column;gap:1px;padding:3px 2px}.bs-bin:first-child:nth-last-child(3) .bs-card .e,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card .e{font-size:18px}.bs-bins~.tip{margin:6px 0}}' +
     '</style>';
   // 장면 그림을 넣을 자리 (다시 그려도 튀어나오는 효과가 되풀이되지 않게)
   const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
@@ -30552,6 +30569,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.sx-num{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:20px;font-weight:800;margin:10px 0}' +
     '.numin{width:120px;min-height:50px;font-size:24px;font-weight:800;text-align:center;border:3px solid #ddd3c4;border-radius:14px;padding:4px}' +
     '.sx svg{max-width:100%;height:auto}.sx>div{max-width:100%}' +
+    // 휴대폰: 카드는 두 줄로, 넣을 칸은 나란히 낮게 놓아 카드와 칸이 한 화면에 같이 보이게 한다
+    '@media (max-width:640px){.bs-tray{gap:6px;padding:6px;margin:4px 0 6px}.bs-card{gap:4px;font-size:15px;line-height:1.25;padding:4px 6px;word-break:keep-all}.bs-card .e{font-size:22px}.bs-tray .bs-card{flex:0 1 calc(50% - 3px);justify-content:center}' +
+    '.bs-bins{gap:6px}.bs-bin{flex:1 1 90px;min-width:0;min-height:84px;padding:4px}.bs-bin:first-child:nth-last-child(4),.bs-bin:first-child:nth-last-child(4)~.bs-bin{flex-basis:calc(50% - 6px)}.bs-h{font-size:15px;line-height:1.3;margin-bottom:4px;word-break:keep-all}.bs-in{gap:4px}.bs-in .bs-card{flex:1 1 100%;justify-content:center;font-size:14px;min-height:44px}.bs-bin:first-child:nth-last-child(3) .bs-card,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card{flex-direction:column;gap:1px;padding:3px 2px}.bs-bin:first-child:nth-last-child(3) .bs-card .e,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card .e{font-size:18px}.bs-bins~.tip{margin:6px 0}}' +
     '</style>';
   // 장면 그림을 넣을 자리 (다시 그려도 튀어나오는 효과가 되풀이되지 않게)
   const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
@@ -32300,6 +32320,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.blrow{display:flex;align-items:center;gap:8px;margin:4px 0;flex-wrap:wrap;justify-content:center}.blrow>em{font-style:normal;font-weight:800;color:#555;min-width:76px;text-align:right}' +
     '.blmix{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:420px;margin:0 auto}.blmix span{display:inline-block;width:38px;height:38px;line-height:38px;border:2px solid #d9cdb8;border-radius:8px;background:#fffdf6;font-size:22px;text-align:center}' +
     '.pick1{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}.pick1 button{min-height:52px;min-width:110px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:17px;font-weight:800;color:#444;cursor:pointer;padding:6px 12px}.pick1 button.on{border-color:var(--accent);background:var(--soft)}' +
+    // 휴대폰: 카드는 두 줄로, 넣을 칸은 나란히 낮게 놓아 카드와 칸이 한 화면에 같이 보이게 한다 (lib/sci.js 와 같은 규칙)
+    '@media (max-width:640px){.bs-tray{gap:6px;padding:6px;margin:4px 0 6px}.bs-card{gap:4px;font-size:15px;line-height:1.25;padding:4px 6px;word-break:keep-all}.bs-card .e{font-size:22px}.bs-tray .bs-card{flex:0 1 calc(50% - 3px);justify-content:center}' +
+    '.bs-bins{gap:6px}.bs-bin{flex:1 1 90px;min-width:0;min-height:84px;padding:4px}.bs-bin:first-child:nth-last-child(4),.bs-bin:first-child:nth-last-child(4)~.bs-bin{flex-basis:calc(50% - 6px)}.bs-h{font-size:15px;line-height:1.3;margin-bottom:4px;word-break:keep-all}.bs-in{gap:4px}.bs-in .bs-card{flex:1 1 100%;justify-content:center;font-size:14px;min-height:44px}.bs-bin:first-child:nth-last-child(3) .bs-card,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card{flex-direction:column;gap:1px;padding:3px 2px}.bs-bin:first-child:nth-last-child(3) .bs-card .e,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card .e{font-size:18px}.bs-bins~.tip{margin:6px 0}}' +
     '</style>';
   // 장면 그림을 넣을 자리 (다시 그려도 튀어나오는 효과가 되풀이되지 않게)
   const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
@@ -33946,6 +33969,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.ex-st{flex:1 1 200px;min-width:0;box-sizing:border-box;max-width:270px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;padding:8px;cursor:pointer;text-align:center}' +
     '.ex-st.ready{border-color:var(--accent);background:var(--soft)}.ex-st .h{font-size:18px;font-weight:800;color:#554}.ex-st .f{font-size:36px;line-height:1.2}' +
     '.ex-st ul{list-style:none;padding:0;margin:4px 0;text-align:left;font-size:15px;font-weight:700;color:#555}.ex-st li{padding:3px 4px;border-radius:8px}.ex-st li.ok{background:#e4f5e1;color:#2e7d32}' +
+    // 휴대폰: 카드는 두 줄로, 넣을 칸은 나란히 낮게 놓아 카드와 칸이 한 화면에 같이 보이게 한다 (lib/sci.js 와 같은 규칙)
+    '@media (max-width:640px){.bs-tray{gap:6px;padding:6px;margin:4px 0 6px}.bs-card{gap:4px;font-size:15px;line-height:1.25;padding:4px 6px;word-break:keep-all}.bs-card .e{font-size:22px}.bs-tray .bs-card{flex:0 1 calc(50% - 3px);justify-content:center}' +
+    '.bs-bins{gap:6px}.bs-bin{flex:1 1 90px;min-width:0;min-height:84px;padding:4px}.bs-bin:first-child:nth-last-child(4),.bs-bin:first-child:nth-last-child(4)~.bs-bin{flex-basis:calc(50% - 6px)}.bs-h{font-size:15px;line-height:1.3;margin-bottom:4px;word-break:keep-all}.bs-in{gap:4px}.bs-in .bs-card{flex:1 1 100%;justify-content:center;font-size:14px;min-height:44px}.bs-bin:first-child:nth-last-child(3) .bs-card,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card{flex-direction:column;gap:1px;padding:3px 2px}.bs-bin:first-child:nth-last-child(3) .bs-card .e,.bs-bin:first-child:nth-last-child(3)~.bs-bin .bs-card .e{font-size:18px}.bs-bins~.tip{margin:6px 0}}' +
     '</style>';
   const stage = el => { el.innerHTML = KSTYLE + '<div class="sx"></div>'; return el.lastChild; };
   const cheer = el => {
@@ -37767,6 +37793,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .h6d{width:84px;min-height:128px;border:3px dashed #cdbfa9;border-radius:14px;display:flex;flex-direction:column;align-items:center;padding:6px 2px;background:#fffdf8;cursor:pointer}
 .h6d b{font-size:17px}.h6d .dc{font-size:44px;font-weight:800;line-height:1.1;min-height:50px}.h6d .de{font-size:14px;min-height:20px;color:#6b6258;font-weight:700}
 .h6d.fill{border-style:solid;border-color:#5cb87f;background:#e6f7ec}
+@media (max-width:640px){#qh .h6bk{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}#qh .h6b{width:auto;min-width:0;min-height:108px;padding:6px 4px}#qh .h6b>b{font-size:36px}#qh .h6wk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#qh .h6d{width:auto;min-height:90px}#qh .h6tray{margin:8px auto;gap:6px}#qh .h6c{min-height:62px}}
 .h6d.put{border-style:solid;border-color:var(--accent);background:var(--soft)}
 .h6pl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .h6pl figure{background:#fff;border-radius:14px;padding:6px 8px;min-width:76px;animation:pop .5s both;border:3px solid transparent}
@@ -38685,6 +38712,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .sbh b{font-size:18px}
 .sbh small{font-size:14px;color:#8a7f70;text-align:center;max-width:140px}
 .sbh .w{font-size:26px;font-weight:800;letter-spacing:3px}
+@media (max-width:640px){#qh .sb:not(.txt){display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}#qh .sbh{min-width:0;padding:6px 4px 8px;gap:2px}#qh .sbh .e{font-size:36px}#qh .sbh small{font-size:12px;line-height:1.25}#qh .sbh .w{font-size:22px;letter-spacing:1px}#qh .sb:not(.txt) .h7slot{min-width:62px;min-height:68px}#qh .sb.txt{gap:8px}#qh .sb.txt .sbh{flex:1 1 40%;padding:4px 6px 8px}#qh .sb.txt .bigc{font-size:50px!important;line-height:1.1}#qh .sb.txt .h7slot{min-height:50px;min-width:0;width:100%}#qh .h7tray{margin:8px auto;gap:6px}#qh .h7c{height:64px}#qh .h7c.txt{height:50px;font-size:19px}}
 .sbh u,.sg u{text-decoration:none;color:var(--accent);border-bottom:3px solid var(--accent)}
 .bigc{font-size:96px;font-weight:800;line-height:1}
 .sgs{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -39073,7 +39101,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     cs = [...cs, ...R.shuffle(ALL)].filter((c, i, a) => a.indexOf(c) === i).slice(0, n);
     const conf = R.shuffle(cs.flatMap(c => CONF[c] || []).filter(c => !cs.includes(c)));
     const extra = level === 1 ? [] : [[...conf, ...R.shuffle(ALL)].find(c => !cs.includes(c))];
-    const cards = R.shuffle([...cs, ...extra]).map(c => ({ k: c, html: full(c), g: `<span style="font-size:26px">${full(c)}</span>` }));
+    const cards = R.shuffle([...cs, ...extra]).map(c => ({ k: c, html: full(c), g: `<span style='font-size:26px'>${full(c)}</span>` }));
     return { type, prompt: '한자마다 알맞은 <b>뜻과 소리</b> 카드를 칸에 놓아요.' + (extra.length ? '<br><small>남는 카드도 있어요.</small>' : ''),
       solution: `<div class="hz">${cs.map(c => `<div style="text-align:center"><b style="font-size:56px">${c}</b><br>${full(c)}</div>`).join('')}</div>` +
         '<p>무엇을 그린 글자인지, 어떤 부품이 들어 있는지 떠올리면 뜻이 보여요.</p>',
@@ -65795,7 +65823,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .sc .bt{display:flex;gap:4px;flex:none}
 .sc .bt button{border:2px solid #e5ddd0;background:#fff;border-radius:10px;font-size:16px;padding:2px 6px;min-width:44px;min-height:44px;cursor:pointer;font-weight:700;color:#555;white-space:nowrap}
 .sc .bt button.on{border-color:#d1477a;background:#fbe3ec}
-@media (max-width:600px){.sc:has(.bt){flex-wrap:wrap;row-gap:2px}.sc .bt{width:100%;justify-content:flex-end;gap:8px}.bdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.bdock .bask,.bdock .bub{box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .bub{font-size:17px;padding:8px 12px;margin-top:4px}.bdock .bask .it{font-size:16px}.bdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}}
+@media (max-width:600px){.sc:has(.bt){flex-wrap:wrap;row-gap:2px}.sc .bt{width:100%;justify-content:flex-end;gap:8px}.bdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.bdock .bask,.bdock .bub{box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .bub{font-size:17px;padding:8px 12px;margin-top:4px}.bdock .bask .it{font-size:16px}.bdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}#qh .vis .pa{padding:6px 10px;margin:4px auto}#qh .vis .pa .ttl{margin-bottom:0}#qh .vis .sc{font-size:18px;line-height:1.5;padding:2px 4px;margin:1px 0;gap:6px}#qh .vis .sc .n{width:24px;height:24px;font-size:13px}}
 .bub{border-radius:18px;padding:10px 16px;font-size:20px;text-align:center;margin:8px auto;max-width:640px;background:#f6f1e8;min-height:50px;transition:background .3s}
 .bub.clear{background:#e6f7ec;color:#17683a;font-weight:800}
 .bub.fog{background:#efeaf5;color:#6b5a86}
@@ -67623,6 +67651,7 @@ b.hl,.hl{color:#d1477a}
 .k6pr.on{opacity:1}
 .k6ps{display:flex;align-items:center;justify-content:center;gap:6px}
 @media (max-width:480px){.k6ps{flex-direction:column;text-align:center}}
+@media (max-width:640px){#qh .k6tgs:has(.k6sz){grid-template-columns:repeat(3,1fr);gap:6px}#qh .k6tg:has(.k6sz){padding:6px 4px;border-radius:14px}#qh .k6tg .k6sz{width:100%!important;height:76px!important}#qh .k6tg .k6sz svg{width:100%;height:100%}#qh .k6tg:has(.k6sz) .k6cp{font-size:14px}#qh .k6tg:has(.k6sz) .k6dock{min-width:0;width:100%}#qh .k6tg .k6pic{height:76px}}
 .k6pw{font-size:28px;font-weight:900;color:#2b2b2b}
 .k6sz{position:relative;width:130px;height:96px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-radius:14px;background:linear-gradient(#eaf5ff,#fffaf2)}
 .k6sz .k6e{position:relative;z-index:1;margin-bottom:8px}
@@ -68438,6 +68467,7 @@ b.hl,.hl{color:#d1477a}
 .hfig{font-size:64px;text-align:center;line-height:1.2;min-height:78px}
 .hcap{min-height:34px;text-align:center;font-size:20px;font-weight:800;color:#a14a6b;margin-top:4px}
 .hmsg{min-height:52px;border-radius:14px;padding:10px 14px;margin-top:10px;font-size:20px;background:#f6f1e8;text-align:center}
+@media (max-width:640px){.hdock + .hmsg{margin:2px 0 8px;font-size:17px;padding:8px 12px;min-height:0}}
 .hmsg.good{background:#e6f7ec;color:#17683a;font-weight:800}
 .hmsg.bad{background:#fff6d6}
 .hmsg.half{background:#eef4ff}
@@ -68827,6 +68857,7 @@ b.hl,.hl{color:#d1477a}
       '<div class="hdock"><span class="hbead">시</span><span style="font-size:18px;color:#8a7f70">← 끌어서 끝말 블록에 놓아요</span></div>' +
       '<div class="hcap sti"></div><div class="hstory"></div><div class="hmsg"></div><div class="center" style="margin-top:8px"><button class="ghost small knew">다른 이야기 ▶</button></div>';
     const msg = $('.hmsg', el), host = $('.hstory', el), bead = $('.hbead', el);
+    if (window.matchMedia && matchMedia('(max-width:640px)').matches) $('.hdock', el).after(msg);   // 휴대폰: 안내 글을 구슬 바로 아래로
     const seen = { good: new Set(), wrong: 0, done: new Set() };
     let k = -1, st, on;
     function round() {
@@ -69592,7 +69623,7 @@ b.hl,.hl{color:#d1477a}
 .ckb,.tb2{flex:none;border:2px solid #e5ddd0;background:#fff;border-radius:12px;font-size:16px;font-weight:800;padding:0 12px;min-height:44px;cursor:pointer;color:#555;white-space:nowrap}
 .tb2.on.f{border-color:#2f6fd0;background:#dbe8fb;color:#1f4f9a}
 .tb2.on.o{border-color:#d1477a;background:#fbd6e4;color:#a0154f}
-@media (max-width:600px){.srow:has(.tb2){display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:4px}.srow:has(.tb2) .tx{grid-row:span 2}}
+@media (max-width:600px){.srow:has(.tb2){gap:6px;padding:5px 8px;font-size:17px;line-height:1.45;margin:4px 0}.srow .tb2{width:58px;min-height:52px;padding:2px 4px;white-space:normal;line-height:1.15;font-size:15px}#qh .bk{min-height:72px}}
 .picw{max-width:620px;margin:0 auto 6px;text-align:center}
 .rul .ev{opacity:0;transition:opacity .4s}
 .rul .ev.evon{opacity:1}
@@ -70635,6 +70666,7 @@ b.hl,.hl{color:#d1477a}
 .k9l .mk.x{background:#e2574c;color:#fff}
 .k9l .mk.f{background:#2e9e5b;color:#fff}
 .k9row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;width:100%;max-width:760px;margin:6px auto}
+.k9row .pp{flex:1;min-width:200px}
 .k9row .bx{flex:1;min-width:220px;border-radius:16px;padding:8px 12px;font-size:18px;text-align:left}
 .k9row .bx.w{background:#e8f1ff;border:3px solid #5b8fd6}
 .k9row .bx.p{background:#eaf7e4;border:3px solid #4fa34a}
@@ -70678,7 +70710,7 @@ b.hl,.hl{color:#d1477a}
 .solc b{color:#d1477a}
 .solo{max-width:680px;margin:6px auto;text-align:left;font-size:17px}
 .solo div{background:#fff;border:2px solid #e9b9cb;border-radius:10px;padding:4px 10px;margin:3px 0}
-@media (max-width:640px){.k9bd{grid-template-columns:1fr}.k9tri{grid-template-columns:1fr}.solc{grid-template-columns:1fr}.k9bd.col .k9bin .bh{width:70px}}
+@media (max-width:640px){.k9bd{grid-template-columns:1fr;gap:6px}.k9tri{grid-template-columns:1fr}.solc{grid-template-columns:1fr}.k9bd .k9bin{min-height:52px;flex-direction:row;align-items:center;padding:4px 6px}.k9bd .k9bin .bh{flex:none;width:70px;font-size:16px}.k9bin .bb{min-height:40px}.wtr{margin-top:8px;gap:6px}.k9row .pp{min-width:0}.k9row:has(.pp){flex-wrap:nowrap;gap:6px}.pic{min-height:84px;padding:6px 8px}.pic .deco{font-size:24px;letter-spacing:1px}.pic .pn{font-size:17px}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -71263,7 +71295,7 @@ b.hl,.hl{color:#d1477a}
         const bad = pick.filter(i => w.s[i].length === 2);
         const txt = (i, k) => (w.s[i].length === 2 ? verOf(w, w.s[i], k) : w.s[i][0]);
         return { type, prompt: `이야기의 배경을 <b>${PIC[from].n}</b>에서 <b>${ro(PIC[to].n)}</b> 바꾸려고 해요. 새 배경에 <b>어울리지 않는 문장</b>을 모두 눌러요.`,
-          visual: `<div class="k9row"><div style="flex:1;min-width:200px">${picHTML(from)}</div><div style="align-self:center;font-size:30px">➡️</div><div style="flex:1;min-width:200px">${picHTML(to)}</div></div>`,
+          visual: `<div class="k9row"><div class="pp">${picHTML(from)}</div><div style="align-self:center;font-size:30px">➡️</div><div class="pp">${picHTML(to)}</div></div>`,
           solution: `<div class="k9s"><span class="k9l first">${w.first[to]}</span>${pick.map(i => (w.s[i].length === 2 ? `<span class="k9l bad">❌ ${txt(i, from)}<br>✏️ ${txt(i, to)}</span>` : `<span class="k9l">⭕ ${txt(i, from)}</span>`)).join('')}</div><p>${inn(to)}는 할 수 없는 일이 ❌ 문장이에요. ⭕ 문장은 어느 때, 어느 곳에서나 할 수 있어서 그대로 두어도 돼요.</p>`,
           custom(el, submit) {
             let locked = false;
@@ -75841,6 +75873,8 @@ b.hl,.hl{color:#d1477a}
     '.tg3{display:flex;flex-direction:column;gap:10px;align-items:center;margin:8px 0}' +
     '.tg3 .row{display:flex;gap:8px}.tg3 .row button{min-width:150px;min-height:46px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:17px;font-weight:800;color:#555;cursor:pointer}' +
     '.tg3 .row button.on{border-color:var(--accent);background:var(--soft);color:#1d4f8f}' +
+    // 휴대폰: 물건 하나를 한 줄로 (그림·이름·단추 셋)
+    '@media (max-width:640px){.st3{gap:6px}.st3 .cd{width:100%;box-sizing:border-box;display:grid;grid-template-columns:34px 1.3fr 1fr 1fr 1fr;gap:5px;align-items:center;padding:5px 6px}.st3 .cd .e{font-size:28px}.st3 .cd .n{margin:0;font-size:15px;line-height:1.25;word-break:keep-all}.st3 .cd button{min-height:44px;margin:0}}' +
     '</style>';
   const box = el => { el.innerHTML = STYLE + '<div class="mg-row"></div>'; return el.lastChild; };
 
@@ -78420,6 +78454,8 @@ b.hl,.hl{color:#d1477a}
     '.ge-msg{min-height:44px;text-align:center;font-size:19px;font-weight:700;margin:6px auto;max-width:660px}' +
     '.ge-row svg{user-select:none;-webkit-user-select:none}' +
     '.pick.on{border-color:var(--accent);background:var(--soft)}' +
+    // 휴대폰: 카드는 석 장씩, 넣을 칸은 나란히
+    '@media (max-width:640px){.sb .ge-cards{gap:6px;margin:4px 0}.sb .tray .ge-card{flex:0 1 calc(33.3% - 4px);min-width:0;padding:4px;font-size:15px;line-height:1.25;word-break:keep-all;justify-content:center}.sb .ge-bins{gap:6px}.sb .ge-bin{flex:1 1 0;min-width:0;min-height:84px;padding:4px}.sb .ge-bin h4{font-size:16px;margin:0 0 2px}.sb .ge-bin .ge-cards{min-height:0}.sb .ge-bin .ge-card{min-width:0;padding:4px;font-size:14px;line-height:1.25;word-break:keep-all}}' +
     '</style>';
   const cheer = el => { const d = DOC.createElement('div'); d.className = 'ge-msg'; el.appendChild(d); return d; };
 

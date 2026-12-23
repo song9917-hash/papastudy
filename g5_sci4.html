@@ -361,8 +361,12 @@ window.Papa = (function () {
     var put = function () {
       var b = document.createElement('div');
       b.setAttribute('role', 'note');
-      b.style.cssText = 'background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center';
-      b.innerHTML = '👀 둘러보기 중이에요. 푼 기록은 남지 않아요. <a href="index.html" style="color:#8a5a00;font-weight:700;white-space:nowrap">학년 고르고 시작하기 →</a>';
+      b.className = 'gbar';
+      // 휴대폰에서는 한 줄로 짧게: 놀이와 문제가 한 화면에 들어오게
+      b.innerHTML = '<style>.gbar{background:#fff7dd;border-bottom:1px solid #ecd9a0;color:#5a4a1a;padding:10px 14px;font-size:15px;line-height:1.5;text-align:center}.gbar a{color:#8a5a00;font-weight:700;white-space:nowrap;padding:8px 0}.gbar .s{display:none}' +
+        '@media (max-width:640px){.gbar{padding:6px 8px;font-size:13px;white-space:nowrap}.gbar .l{display:none}.gbar .s{display:inline}}</style>' +
+        '<span class="l">👀 둘러보기 중이에요. 푼 기록은 남지 않아요. </span><span class="s">👀 둘러보기 중 · 기록이 안 남아요 </span>' +
+        '<a href="index.html">학년 고르<span class="l">고 시작하</span>기 →</a>';
       document.body.insertBefore(b, document.body.firstChild);
     };
     if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
@@ -946,6 +950,9 @@ const Voice = (function () {
     '.sx-pre button{min-height:44px;border:2px solid #cfd8dc;background:#fff;border-radius:14px;padding:6px 14px;font-size:16px;font-weight:700;color:#444;cursor:pointer}' +
     '.sx-pre button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.sx-pre .r{margin-top:8px;color:#345;min-height:0}' +
     '.sx-tb{border-collapse:collapse;margin:8px auto;font-size:18px;font-weight:700}.sx-tb td,.sx-tb th{border:2px solid #cfd8dc;padding:6px 12px;text-align:center}.sx-tb th{background:var(--soft)}' +
+    // 휴대폰: 처음과 나중 그림을 낮게 (이름은 그림 왼쪽에), 고를 카드는 세 장씩
+    '@media (max-width:640px){.sx-mv{gap:6px}.sx-mv figure{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;width:100%}.sx-mv figure svg{flex:1 1 0;min-width:0}.sx-mv figcaption{flex:none;width:44px;margin:0;font-size:15px;word-break:keep-all}' +
+    '.sx-mv~.sx-tp{gap:6px}.sx-mv~.sx-tp button{width:calc(33.3% - 4px);max-width:104px;min-height:62px;font-size:15px;gap:0;padding:4px}.sx-mv~.sx-tp .e{font-size:26px}.sx-tp.wide{gap:8px}.sx-tp.wide button{min-height:58px}}' +
     '@media (max-width:480px){.sx-tb{font-size:16px}.sx-tb td,.sx-tb th{padding:6px 5px}}' +
     '.sx-num{display:flex;gap:8px;justify-content:center;align-items:center;font-size:22px;font-weight:800;margin-top:12px;flex-wrap:wrap}.sx-num input{margin-right:0;width:140px}' +
     '</style>';
@@ -1374,7 +1381,7 @@ const Voice = (function () {
           .concat(still.concat(fixed).map(m => { const a = R.int(0, 9); return { e: m[0], n: m[1], a, b: a, mv: 0 }; })));
         const W = 320, H = 30 + objs.length * 40;
         const pic = (second, mark) => { let s = BG(W, H, GR); for (let c = 0; c < 10; c++) s += `<line x1="${34 + c * 28}" y1="6" x2="${34 + c * 28}" y2="${H - 22}" stroke="#b9d3a8" stroke-width="1.5"/>` + T(34 + c * 28, H - 7, c, 12, '#5c7a4a'); objs.forEach((o, i) => { const x = 34 + (second ? o.b : o.a) * 28, y = 36 + i * 40; s += mov(o.e, x, y, 24, 0) + (mark && o.mv ? `<circle cx="${x}" cy="${y - 9}" r="17" fill="none" stroke="#e67e22" stroke-width="3"/>` : ''); }); return svg(W, H, s); };
-        const head = m => `<div class="sx-row"><figure>${pic(false, m)}<figcaption>처음</figcaption></figure><figure>${pic(true, m)}<figcaption>${sec}초 뒤</figcaption></figure></div>`;
+        const head = m => `<div class="sx-row sx-mv"><figure>${pic(false, m)}<figcaption>처음</figcaption></figure><figure>${pic(true, m)}<figcaption>${sec}초 뒤</figcaption></figure></div>`;
         const good = objs.filter(o => o.mv).map(o => o.n), items = objs.map(o => ({ key: o.n, emo: o.e, name: o.n }));
         const judge = sel => {
           if (sameSet(sel, good)) return { ok: true };
