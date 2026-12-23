@@ -843,13 +843,15 @@ const Voice = (function () {
     '.grp>div{flex:1 1 200px;max-width:330px;border:3px solid #9cc9d6;border-radius:16px;background:#f4fbfd;padding:8px;text-align:center;font-weight:800;color:#2b6f85}' +
     '.grp>div span{display:inline-block;margin:2px 6px;font-size:17px;color:#333}.grp>div span i{font-style:normal;font-size:28px;vertical-align:-4px}' +
     '.bins button .pe{display:block;font-size:34px;line-height:1.2}.tp button small{font-size:13px;color:#2b6f85;font-weight:800}' +
+    // 휴대폰: 활동 1의 동물 카드를 네 칸씩 놓아 돋보기 그림, 물음까지 한 화면에 같이 보이게 한다
+    '@media (max-width:520px){.tp.four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tp.four button{width:auto;min-height:70px;padding:4px 2px;font-size:16px;gap:0;word-break:keep-all}.tp.four .e{font-size:30px}.tp.four small{line-height:1.25}#s2lk svg{width:260px;height:auto}#s2lq [data-g=l]>span{flex-basis:100%;text-align:center}#s2lq [data-g=l] button{padding:6px 10px}}' +
     '</style>';
 
   // ===== 동물 자료 =====
   // legs 다리 수, wing 날개(1 있음 0 없음 null 헷갈림), w 물속에서 사는가, fe 깃털, home 사는 곳, t 돋보기 그림 종류
   const AN = {
     dog: { n: '개', e: '🐕', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#c9a27a' },
-    rabbit: { n: '토끼', e: '🐇', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#e8e2da', home: 'land' },
+    rabbit: { n: '토끼', e: '🐇', legs: 4, wing: 0, w: 0, fe: 0, t: 'rabbit', c: '#e8e2da', home: 'land' },
     cow: { n: '소', e: '🐄', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#f3f0ea' },
     sparrow: { n: '참새', e: '🐦', legs: 2, wing: 1, w: 0, fe: 1, t: 'bird', c: '#b98a5e' },
     chicken: { n: '닭', e: '🐔', legs: 2, wing: 1, w: 0, fe: 1, t: 'bird', c: '#f5efe6' },
@@ -876,10 +878,18 @@ const Voice = (function () {
     const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="3" fill="#222"/>`;
     let s = '';
     switch (a.t) {
-      case 'beast': s = legs(4, 62, 136, 84, 38, 8, 4) + `<path d="M52 66 q-16 -10 -10 -24" fill="none" ${st}/><ellipse cx="100" cy="70" rx="50" ry="24" fill="${c}" ${st}/><circle cx="156" cy="50" r="19" fill="${c}" ${st}/><ellipse cx="150" cy="${k === 'rabbit' ? 22 : 30}" rx="6" ry="${k === 'rabbit' ? 16 : 8}" fill="${c}" ${st}/>` + eye(162, 48); break;
+      case 'beast': s = legs(4, 62, 136, 84, 38, 8, 4) + `<path d="M52 66 q-16 -10 -10 -24" fill="none" ${st}/><ellipse cx="100" cy="70" rx="50" ry="24" fill="${c}" ${st}/><circle cx="156" cy="50" r="19" fill="${c}" ${st}/><ellipse cx="150" cy="30" rx="6" ry="8" fill="${c}" ${st}/>` + eye(162, 48); break;
+      // 토끼: 긴 귀 두 개, 짧고 둥근 꼬리, 뒤쪽이 둥근 몸
+      case 'rabbit': s = legs(4, 60, 124, 94, 27, 8, 3) + `<circle cx="41" cy="76" r="10" fill="#fff" ${st}/><path d="M42 84 Q44 48 86 52 Q122 54 134 72 Q138 100 108 102 L64 102 Q44 100 42 84Z" fill="${c}" ${st}/>` +
+        [[136, 27, -14], [153, 26, 8]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} ${y + 20})"><ellipse cx="${x}" cy="${y}" rx="7" ry="22" fill="${c}" ${st}/><ellipse cx="${x}" cy="${y + 2}" rx="3" ry="14" fill="#f3b8c0"/></g>`).join('') +
+        `<ellipse cx="146" cy="62" rx="21" ry="18" fill="${c}" ${st}/>` + eye(152, 58) + `<circle cx="166" cy="64" r="3" fill="#e08a96"/><path d="M160 71 l14 -2 M160 73 l13 4" stroke="#998" stroke-width="1.2"/>`; break;
       case 'bird': s = legs(2, 92, 110, 92, 30, 4, 3) + `<path d="M64 76 l-24 8 l22 6Z" fill="${c}" ${st}/><ellipse cx="100" cy="72" rx="40" ry="24" fill="${c}" ${st}/><ellipse cx="92" cy="68" rx="26" ry="13" fill="#fff" fill-opacity=".45" ${st} transform="rotate(-18 92 68)"/><circle cx="142" cy="48" r="15" fill="${c}" ${st}/><path d="M155 44 l16 5 l-16 5Z" fill="#f0a030" ${st}/>` + eye(146, 45); break;
-      case 'bug': s = legs(6, 74, 126, 78, 32, 2.6, 18) + (a.wing ? `<ellipse cx="88" cy="42" rx="30" ry="15" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(-12 88 42)"/><ellipse cx="118" cy="40" rx="24" ry="13" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(10 118 40)"/>` : '') +
-        `<ellipse cx="78" cy="70" rx="26" ry="14" fill="${c}" ${st}/><ellipse cx="112" cy="70" rx="14" ry="11" fill="${c}" ${st}/><circle cx="136" cy="68" r="11" fill="${c}" ${st}/><path d="M142 60 q8 -14 16 -12 M138 58 q2 -14 10 -18" fill="none" ${st}/>` + `<circle cx="140" cy="66" r="2.5" fill="#fff"/>`; break;
+      case 'bug': s = legs(6, 102, 122, 76, 42, 2.6, 44) +
+        `<ellipse cx="74" cy="70" rx="26" ry="${k === 'butterfly' ? 8 : 14}" fill="${c}" ${st}/>` +
+        (k === 'butterfly' ? `<path d="M108 64 Q70 62 58 40 Q56 24 76 26 Q98 34 108 64Z" fill="${a.wc}" fill-opacity=".9" ${st}/><path d="M112 64 Q84 34 92 12 Q104 2 120 14 Q130 36 112 64Z" fill="${a.wc}" fill-opacity=".9" ${st}/>`
+          : a.wing ? `<ellipse cx="86" cy="50" rx="26" ry="9" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(22 86 50)"/><ellipse cx="96" cy="40" rx="30" ry="11" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(48 96 40)"/>` : '') +
+        `<ellipse cx="112" cy="70" rx="14" ry="11" fill="${c}" ${st}/><circle cx="136" cy="68" r="11" fill="${c}" ${st}/><path d="M142 60 q8 -14 16 -12 M138 58 q2 -14 10 -18" fill="none" ${st}/>` + `<circle cx="140" cy="66" r="2.5" fill="#fff"/>`; break;
+      // 개미·나비·벌(옆에서 본 모습): 다리 여섯 개와 날개는 모두 가운데 몸(가슴)에서 나온다
       // 거미(위에서 본 모습): 다리 여덟 개가 양쪽 네 개씩 모두 앞쪽 몸(머리가슴)에서 나온다. 다리를 먼저 그리고 몸을 위에 얹는다
       case 'spider': { const LG = [[-30, -32, -60, -30], [-10, -40, -28, -44], [12, -40, 26, -44], [30, -32, 58, -30]];
         LG.forEach(([kx, ky, fx, fy], j) => [-1, 1].forEach(sg => { const sx = 110 + j * 6, sy = 70 + sg * 6; s += `<polyline points="${sx},${sy} ${sx + kx},${sy - sg * ky} ${sx + fx},${sy - sg * fy}" fill="none" stroke="#554" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }));
@@ -905,7 +915,7 @@ const Voice = (function () {
   // ===== 활동 1: 돋보기로 살펴 수첩에 적기 =====
   function playLook(el, update) {
     const LIST = ['rabbit', 'sparrow', 'ant', 'spider', 'fish', 'butterfly', 'snake'];
-    el.innerHTML = ST + `<p class="tip">동물을 하나 골라 돋보기 그림을 살펴보고, 수첩에 적어요.</p><div class="tp"></div><div class="mg-row"><div id="s2lk"></div></div><div id="s2lq"></div>`;
+    el.innerHTML = ST + `<p class="tip">동물을 하나 골라 돋보기 그림을 살펴보고, 수첩에 적어요.</p><div class="tp four"></div><div class="mg-row"><div id="s2lk"></div></div><div id="s2lq"></div>`;
     const fx = cheer(el), tray = $('.tp', el), lk = $('#s2lk', el), lq = $('#s2lq', el), noted = new Set(), S = { n: 0, six: 0, zero: 0 };
     const open = (k, b) => {
       const a = AN[k], wing = a.wing ? 1 : 0;
@@ -1035,7 +1045,7 @@ const Voice = (function () {
       el.querySelectorAll('button[data-pl]').forEach(x => x.classList.toggle('on', x.dataset.pl === place));
       el.querySelectorAll('button[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f));
       pr.innerHTML = `<span>예상: 어느 발이 더 멀리 갈까요?</span>${['wide', 'thin', 'same'].map(p => `<button data-p="${p}"${pred[place] === p ? ' class="on"' : ''}>${p === 'same' ? '똑같아요' : FOOT[p]}</button>`).join('')}`;
-      pr.querySelectorAll('button').forEach(x => x.onclick = () => { if (busy) return; pred[place] = x.dataset.p; show(); fx.innerHTML = '좋아요. 발을 고르고 ▶ 를 눌러 확인해요!'; });
+      pr.querySelectorAll('button').forEach(x => x.onclick = () => { if (busy) return; pred[place] = x.dataset.p; show(); fx.innerHTML = '좋아요. 발을 고르고 ▶를 눌러 확인해요!'; });
       const r = res[place];
       rec.innerHTML = ['wide', 'thin'].map(k => `${FOOT[k]}: ${r[k] == null ? '아직 안 해 봤어요' : r[k] >= 400 ? '🚩 깃발까지 도착!' : '세 번 움직였는데 아직 멀었어요'}`).join(' &nbsp;|&nbsp; ');
       ft.innerHTML = footScene(place, f, r[f] || 0, 0);
@@ -1086,7 +1096,7 @@ const Voice = (function () {
   const lab = (x, y, t, c = '#665', fs = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${t}</text>`;
   const emo = (x, y, e, fs = 44) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs}">${e}</text>`;
   const scenes = [
-    { say: '수달 대장 🦦 의 동물 탐험대에 온 걸 환영해요! 동물은 저마다 <b>생김새</b>가 달라요. 다리는 몇 개인지, 날개가 있는지 돋보기로 살펴봐요.',
+    { say: '수달 대장 🦦의 동물 탐험대에 온 걸 환영해요! 동물은 저마다 <b>생김새</b>가 달라요. 다리는 몇 개인지, 날개가 있는지 돋보기로 살펴봐요.',
       init: async el => {
         const b = box(el), ks = ['rabbit', 'sparrow', 'fish', 'butterfly', 'snake', 'spider'];
         while (el.isConnected) {
@@ -1115,12 +1125,12 @@ const Voice = (function () {
       } },
     { say: '동물은 <b>사는 곳</b>도 저마다 달라요. 숲과 들, 강과 바다, 메마른 사막, 얼음 나라… 길 잃은 동물들의 집을 찾아 줘요.',
       vis: svg(480, 170, bg(480, 170) + PK.map((p, i) => `<rect x="${20 + i * 114}" y="24" width="98" height="110" rx="14" fill="#fff" stroke="#9cc9d6" stroke-width="3"/>` + emo(69 + i * 114, 86, PL[p][0], 46) + lab(69 + i * 114, 122, PL[p][1], '#2b6f85', 15)).join('')) },
-    { say: '오리 🦆 의 발가락 사이에는 <b>물갈퀴</b>라는 얇은 막이 있어서 발이 <b>넓적</b>해요. 닭의 발은 발가락이 갈라져 <b>좁아요</b>. 발 모양은 왜 다를까요? 탐험 로봇으로 실험해 봐요.',
+    { say: '오리 🦆의 발가락 사이에는 <b>물갈퀴</b>라는 얇은 막이 있어서 발이 <b>넓적</b>해요. 닭의 발은 발가락이 갈라져 <b>좁아요</b>. 발 모양은 왜 다를까요? 탐험 로봇으로 실험해 봐요.',
       vis: svg(480, 190, bg(480, 190) + footG('wide', 150, 80, 0, 2) + footG('thin', 330, 80, 0, 2) + lab(150, 172, '오리처럼 넓적한 발') + lab(330, 172, '닭처럼 좁은 발')) },
-    { say: '낙타 🐪 는 사막에 살아요. 발바닥이 넓적하고, 긴 속눈썹이 모래바람을 막아 줘요. 등의 혹에는 물이 아니라 <b>기름(지방)</b>이 들어 있어서, 먹이가 없을 때 꺼내 써요.',
+    { say: '낙타 🐪는 사막에 살아요. 발바닥이 넓적하고, 긴 속눈썹이 모래바람을 막아 줘요. 등의 혹에는 물이 아니라 <b>기름(지방)</b>이 들어 있어서, 먹이가 없을 때 꺼내 써요.',
       vis: svg(480, 190, bg(480, 190) + emo(240, 120, '🐪', 110) + '<path d="M150 50 L205 62 M330 40 L262 52 M330 150 L275 150" stroke="#0e8fb3" stroke-width="3"/>' + lab(96, 54, '긴 속눈썹', '#0e8fb3') + lab(390, 44, '혹: 기름(지방)', '#0e8fb3') + lab(396, 156, '넓적한 발바닥', '#0e8fb3')),
       check: { q: '낙타의 혹에는 무엇이 들어 있을까요?', a: ['기름(지방)', '물', '모래'], hint: '먹이가 없을 때 꺼내 쓰는 것이에요.' } },
-    { say: '북극곰 🐻‍❄️ 은 <b>두꺼운 털과 살</b>이 추위를 막아 줘요. 사막여우 🦊 는 <b>커다란 귀</b>로 몸의 열을 밖으로 내보내요. 물고기는 <b>지느러미</b>를 살랑살랑 움직여 헤엄쳐요. 동물의 몸은 사는 곳에 알맞아요.',
+    { say: '북극곰 🐻‍❄️은 <b>두꺼운 털과 살</b>이 추위를 막아 줘요. 사막여우 🦊는 <b>커다란 귀</b>로 몸의 열을 밖으로 내보내요. 물고기는 <b>지느러미</b>를 살랑살랑 움직여 헤엄쳐요. 동물의 몸은 사는 곳에 알맞아요.',
       init: async el => {
         const b = box(el);
         while (el.isConnected) {

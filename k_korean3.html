@@ -819,7 +819,8 @@ const Voice = (function () {
   ];
   const HS = HOM.flatMap(h => h.s.map(s => ({ h, t: s[0], k: s[1], f: s[2] || h.w })));
   // 문장 그리기: 낱말 자리(word), 실마리 낱말 강조(on)
-  const hsent = (t, word, on) => t.replace(/\[([^\]]+)\]/g, on ? '<span class="cl on">$1</span>' : '<span class="cl">$1</span>').replace('{}', word);
+  // 빈칸(낱말)과 바로 뒤 조사는 한 덩어리로 묶어 조사만 다음 줄로 떨어지지 않게 한다
+  const hsent = (t, word, on) => t.replace(/\[([^\]]+)\]/g, on ? '<span class="cl on">$1</span>' : '<span class="cl">$1</span>').replace(/\{\}([가-힣]*[.,!?]?)/, (m, j) => `<span style="white-space:nowrap">${word}${j}</span>`);
   const ttl = l => l.replace(/\s*\(.*\)/, '');
   const rani = l => `‘${ttl(l)}’` + (hasB(ttl(l)) ? '이라는' : '라는');
   const mpic = (m, big) => `<span class="mp${big ? ' big' : ''}">${m[0]}</span>`;
@@ -904,6 +905,8 @@ const Voice = (function () {
 .hrow{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#fffdf6;border:2px solid #eee4d4;border-radius:16px;padding:6px 12px;margin:8px 0}
 .hrow .wsn{font-size:21px;line-height:1.9;text-align:left;flex:1}
 .hrow .hp{min-width:120px;text-align:center;font-size:15px;font-weight:800;color:#776}
+.hpq{display:inline-block;border:2px dashed #d8ccb8;border-radius:12px;padding:6px 8px;font-size:14px;font-weight:700;color:#a59a88;line-height:1.3}
+@media (max-width:600px){.hrow{gap:8px;padding:6px 8px}.hrow .wsn{font-size:19px}.hrow .hp{min-width:78px}.hdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.hdock .wtr{margin-top:6px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.hdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}}
 .wbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0}
 .wbtns button{border:3px solid #e5ddd0;background:#fff;border-radius:14px;padding:6px 16px;font-size:22px;font-weight:800;cursor:pointer;color:#2b2b2b}
 .wbtns button.on{border-color:#d1477a;background:#fbe3ec}
@@ -1179,7 +1182,7 @@ const Voice = (function () {
       if (!bag.length) bag = R.shuffle(SW.filter(p => p.s.length >= 2));
       const P = bag.pop(), S = P.s;
       const cur = S.map(s => (s.ok === 'b' ? 'b' : 'a'));
-      $('.sww', el).innerHTML = S.map((s, i) => `<div class="swl"><div class="wsn">${s.t.replace('{}', `<span class="slot full" data-i="${i}"></span>`)}</div><div class="face"></div></div>`).join('') +
+      $('.sww', el).innerHTML = S.map((s, i) => `<div class="swl"><div class="wsn">${s.t.replace(/\{\}([가-힣]*[.,!?]?)/, (m, j) => `<span style="white-space:nowrap"><span class="slot full" data-i="${i}"></span>${j}</span>`)}</div><div class="face"></div></div>`).join('') +
         `<div class="wtr">${['a', 'b'].map(k => `<span class="wc" data-k="${k}">${P[k]}</span>`).join('')}</div>`;
       msg.className = 'wmsg'; msg.innerHTML = `${Q(P.a, '과/와')} ${Q(P.b, '은/는')} 비슷한말이에요. 문장마다 바꿔 넣어 봐요.`;
       const slots = [...el.querySelectorAll('.sww .slot')];
@@ -1211,14 +1214,14 @@ const Voice = (function () {
   // 활동 3: 같은 소리 낱말을 문장에 넣으면 그림이 바뀐다
   function actHomo(el, update) {
     el.innerHTML = '<p class="tip">낱말을 골라요. 그 낱말 카드를 문장의 빈칸에 끌어다 넣으면, 그 문장에 맞는 <b>뜻 그림</b>이 나타나요.</p>' +
-      `<div class="wbtns">${HOM.map((h, i) => `<button data-h="${i}">${h.w}</button>`).join('')}</div><div class="hw"></div><div class="wmsg"></div>`;
+      `<div class="wbtns">${HOM.map((h, i) => `<button data-h="${i}">${h.w}</button>`).join('')}</div><div class="hw"></div><div class="hdock"><div class="wtr htr"></div><div class="wmsg"></div></div>`;
     const msg = $('.wmsg', el), seen = {}, B = el.querySelectorAll('.wbtns button');
     function show(hi) {
       const H = HOM[hi];
       B.forEach((b, i) => b.classList.toggle('on', i === hi));
       seen[hi] = seen[hi] || new Set();
-      $('.hw', el).innerHTML = H.s.map((s, i) => `<div class="hrow"><div class="wsn">${hsent(s[0], `<span class="slot" data-i="${i}">?</span>`)}</div><div class="hp">❓</div></div>`).join('') +
-        `<div class="wtr"><span class="wc">${H.w}</span></div>`;
+      $('.hw', el).innerHTML = H.s.map((s, i) => `<div class="hrow"><div class="wsn">${hsent(s[0], `<span class="slot" data-i="${i}">?</span>`)}</div><div class="hp"><span class="hpq">🖼️<br>뜻 그림</span></div></div>`).join('');
+      $('.htr', el).innerHTML = `<span class="wc">${H.w}</span>`;
       msg.className = 'wmsg'; msg.innerHTML = `‘${H.w}’ 카드를 문장마다 넣어 봐요. 같은 ‘${H.w}’인데 그림이 똑같을까요?`;
       const slots = [...el.querySelectorAll('.hw .slot')], rows = el.querySelectorAll('.hw .hrow');
       const D = dnd({ targets: () => slots, drop(c, t) {
@@ -1236,7 +1239,7 @@ const Voice = (function () {
         update({ bae: (seen[0] || new Set()).size, words: Object.keys(seen).filter(k => seen[k].size >= Object.keys(HOM[k].m).length).length,
           poly: HOM.some((h, k) => h.kind === 'poly' && seen[k] && seen[k].size >= Object.keys(h.m).length) });
       } });
-      el.querySelectorAll('.hw .wc').forEach(c => D.card(c));
+      el.querySelectorAll('.htr .wc').forEach(c => D.card(c));
       slots.forEach(s => D.target(s));
     }
     B.forEach((b, i) => { b.onclick = () => show(i); });

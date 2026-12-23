@@ -1136,6 +1136,7 @@ const Voice = (function () {
 .ckb,.tb2{flex:none;border:2px solid #e5ddd0;background:#fff;border-radius:12px;font-size:16px;font-weight:800;padding:0 12px;min-height:44px;cursor:pointer;color:#555;white-space:nowrap}
 .tb2.on.f{border-color:#2f6fd0;background:#dbe8fb;color:#1f4f9a}
 .tb2.on.o{border-color:#d1477a;background:#fbd6e4;color:#a0154f}
+@media (max-width:600px){.srow:has(.tb2){display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:4px}.srow:has(.tb2) .tx{grid-row:span 2}}
 .picw{max-width:620px;margin:0 auto 6px;text-align:center}
 .rul .ev{opacity:0;transition:opacity .4s}
 .rul .ev.evon{opacity:1}
@@ -1188,6 +1189,7 @@ const Voice = (function () {
 .rslot{min-height:52px;border:3px dashed #e0b43a;border-radius:12px;background:#fffbe6;display:flex;align-items:center;justify-content:center;color:#b08a1a;font-weight:800;font-size:16px;padding:4px;touch-action:none}
 .rslot.full{border-style:solid;background:#fff6d6}
 .rslot .wc{width:100%;border-color:#e0b43a}
+@media (max-width:600px){.opx{margin:6px auto;padding:6px 8px}.opx .ot{font-size:17px}.rslot{min-height:46px}.pdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.pdock .wtr{margin-top:6px;gap:5px;padding:6px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.pdock .wc{font-size:15px;padding:4px 8px}.pdock .wmsg{font-size:16px;min-height:0;margin-top:6px;padding:6px 10px}}
 .adp{max-width:520px;margin:0 auto;border-radius:20px;background:linear-gradient(135deg,#fff1a8,#ffd6e6);border:4px solid #f2b84b;padding:10px 14px;text-align:center}
 .adt{font-size:24px;font-weight:900;color:#c2185b}
 .adm{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px}
@@ -1516,7 +1518,7 @@ const Voice = (function () {
   // 활동 4: 의견 카드 아래에 알맞은 까닭 카드 붙이기
   function actPair(el, update) {
     el.innerHTML = '<p class="tip">의견 아래 <b>까닭 칸</b>에 알맞은 까닭 카드를 끌어다 놓아요. (카드를 누르고 칸을 눌러도 돼요)<br>알맞은 까닭이 붙으면 친구들이 고개를 끄덕여요.</p>' +
-      '<div class="ph"></div><div class="wmsg"></div><div class="center nx" style="margin-top:8px"></div>';
+      '<div class="ph"></div><div class="pdock"><div class="wtr ptr"></div><div class="wmsg"></div></div><div class="center nx" style="margin-top:8px"></div>';
     const msg = $('.wmsg', el), st = { pairs: 0, rounds: 0 };
     let bag = [];
     function round() {
@@ -1524,8 +1526,8 @@ const Voice = (function () {
       const ps = bag.splice(0, 3), just = R.pick(JUST);
       const rs = R.shuffle([...ps.map((p, k) => ({ t: p.r, k })), { t: just, k: -1 }]);
       let left = 3;
-      $('.ph', el).innerHTML = ps.map((p, k) => `<div class="opx"><div class="ot">💭 ${p.o}</div><div class="nod n${k}">🐻🐥🐶 “왜?”</div><div class="rslot" data-k="${k}">왜냐하면… (까닭 칸)</div></div>`).join('') +
-        `<div class="wtr">${rs.map(r => `<span class="wc" data-k="${r.k}">${r.t}</span>`).join('')}</div>`;
+      $('.ph', el).innerHTML = ps.map((p, k) => `<div class="opx"><div class="ot">💭 ${p.o}</div><div class="nod n${k}">🐻🐥🐶 “왜?”</div><div class="rslot" data-k="${k}">왜냐하면… (까닭 칸)</div></div>`).join('');
+      $('.ptr', el).innerHTML = rs.map(r => `<span class="wc" data-k="${r.k}">${r.t}</span>`).join('');
       $('.nx', el).innerHTML = '';
       msg.className = 'wmsg'; msg.innerHTML = '의견을 읽고 “왜냐하면…” 하고 이어 읽어 봐요.';
       const slots = [...el.querySelectorAll('.ph .rslot')];
@@ -1547,7 +1549,7 @@ const Voice = (function () {
         }
         update(Object.assign({}, st));
       } });
-      el.querySelectorAll('.ph .wc').forEach(c => D.card(c)); slots.forEach(t => D.target(t));
+      el.querySelectorAll('.ptr .wc').forEach(c => D.card(c)); slots.forEach(t => D.target(t));
     }
     round();
   }
@@ -1601,7 +1603,7 @@ const Voice = (function () {
 
   const activities = [
     { title: '🔍 확인 버튼으로 그림에서 확인할 수 있는 문장을 찾아요', play: actCheck,
-      missions: [{ text: '🔍 로 사실 문장 2개 확인하기', test: s => s.fact >= 2 }, { text: '확인할 수 없는 문장도 눌러 보기', test: s => s.op >= 1 },
+      missions: [{ text: '🔍로 사실 문장 2개 확인하기', test: s => s.fact >= 2 }, { text: '확인할 수 없는 문장도 눌러 보기', test: s => s.op >= 1 },
         { text: '그림 두 개에서 문장을 모두 확인하기', test: s => s.rounds >= 2 }] },
     { title: '🧺 같은 대상을 두고 한 말을 사실 바구니와 의견 바구니에 나누어요', play: actBasket,
       missions: [{ text: '사실 바구니에 카드 3장 담기', test: s => s.f >= 3 }, { text: '의견 바구니에 카드 3장 담기', test: s => s.o >= 3 },

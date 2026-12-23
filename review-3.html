@@ -3077,6 +3077,7 @@ const Voice = (function () {
 .gp-tap{font-size:16px;color:#8a7f70;font-weight:700}
 @keyframes gpflip{from{transform:scale(.9);opacity:.15}to{transform:none;opacity:1}}
 .gp-rcb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;min-height:56px}
+@media (max-width:600px){.gp-rcb{flex-wrap:nowrap;gap:8px;align-self:stretch}.gp-rcb>button{flex:1 1 0;min-width:0;max-width:200px;padding:12px 8px;font-size:17px;white-space:nowrap}}
 .gp-mg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:600px;margin:0 auto}
 .gp-mc{min-height:100px;background:var(--accent);border:3px solid var(--accent);border-radius:16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;color:#2b2b2b;padding:4px;font-size:16px;line-height:1.25}
 .gp-mc .q{font-size:34px;color:#fff;margin:0}
@@ -9406,6 +9407,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
       '.m2-pv.drag .m2-card{transition:none}' +
       '.m2-np{display:grid;grid-template-columns:repeat(5,54px);gap:8px;justify-content:center;margin:10px 0}.m2-np button{padding:8px 0;font-size:24px}' +
       '.m2-cover{transition:transform 2.2s linear;transform-box:fill-box;transform-origin:bottom}' +
+      '@media (max-width:520px){.m2-fill #gp{order:1}}' +   // 휴대폰: 숫자판을 세로셈 바로 아래에 두어 채울 칸과 한 화면에 같이 보이게 한다 (모눈은 그 아래)
       '@media (max-width:420px){.m2-pv{zoom:.82}}@media (max-width:380px){.m2-pv{zoom:.76}}';   // 휴대폰: 자리 판(76px 칸 다섯)을 통째로 줄인다. 끌기는 판 너비로 나눠 이미 맞는다
     document.head.appendChild(st);
   }
@@ -9658,7 +9660,7 @@ button.cm.on{background:#fde3df;border-color:#e2574c;color:#e2574c}
   // 활동 2: 세로셈을 한 칸씩 채우는데, 지금 줄이 모눈의 어느 부분인지 색으로 보여 준다
   function actFill(el, update) {
     let a, b, list, i, vals, hint, wrongs, count = 0, carryDone = false, perfect = false, turn = 0, errs = 0;
-    el.innerHTML = `<div style="display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap"><div id="tb"></div><div id="gp"></div>` +
+    el.innerHTML = `<div class="m2-fill" style="display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap"><div id="tb"></div><div id="gp"></div>` +
       `<div style="max-width:380px;flex:1;min-width:280px"><div class="fb hint" id="tx" style="margin-top:0;min-height:120px"></div>` +
       `<div class="m2-np" id="np">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="ghost" data-v="${n}">${n}</button>`).join('')}</div>` +
       `<div class="center"><button class="ghost small" id="nw">새 문제 ▶</button></div></div></div>`;
@@ -14469,13 +14471,13 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
   // ───── ② 만져 보기 ─────
   // 활동 1: 빨간 끈을 늘이며 cm와 mm 보기
   function actTape(el, update) {
-    el.innerHTML = CSS + `<div id="tt"></div><p class="tip">빨간 동그라미를 끌어 끈을 늘여 봐요. 아래 돋보기에서 끌거나 ◀ ▶ 를 누르면 1mm씩 움직여요.</p>`;
+    el.innerHTML = CSS + `<div id="tt"></div><p class="tip">빨간 동그라미를 끌어 끈을 늘여 봐요. 아래 돋보기에서 끌거나 ◀ ▶를 누르면 1mm씩 움직여요.</p>`;
     tapeTool($('#tt', el), { read: 1, cm: 12 }, mm => update({ mm }));
   }
   // 활동 2: 걷기 길에서 1km 느끼기
   function actWalk(el, update) {
     const seen = {};
-    el.innerHTML = CSS + `<div id="ww"></div><p class="tip">🧒 를 끌어 길을 걸어 봐요. 작은 눈금 한 칸이 100m, 깃발 하나가 1km예요.</p>`;
+    el.innerHTML = CSS + `<div id="ww"></div><p class="tip">🧒를 끌어 길을 걸어 봐요. 작은 눈금 한 칸이 100m, 깃발 하나가 1km예요.</p>`;
     roadTool($('#ww', el), { read: 1, snap: 50, places: PLACES }, d => { seen[d] = 1; update({ d, seen }); });
   }
   // 활동 3: 물건 카드를 알맞은 단위 상자에 넣기
@@ -14721,7 +14723,7 @@ table.pv td.n{border:0;background:none;text-align:right;font-size:20px;width:aut
         if (LV === 3) { tgt = R.int(1, 2) * 1000 + R.pick([50, 150, 250, 350, 450, 550, 650, 750, 850, 950]); kmForm = Math.random() < 0.5; }
         else { do { tgt = R.int(1, 2) * 1000 + R.int(1, 9) * 100; } while (tgt === 1200 || tgt === 2050); kmForm = LV === 1 || Math.random() < 0.4; }
         const a = Math.floor(tgt / 1000), b = tgt % 1000, label = kmForm ? kmm(tgt) : `${tgt}m`;
-        return toolQ(type, `🧒 를 끌어 집에서 <b style="font-size:30px">${label}</b> 떨어진 곳에 세워 보세요.`,
+        return toolQ(type, `🧒를 끌어 집에서 <b style="font-size:30px">${label}</b> 떨어진 곳에 세워 보세요.`,
           (kmForm ? '' : `${tgt}m = ${a * 1000}m + ${b}m = <b>${kmm(tgt)}</b>.<br>`) +
             `깃발 ${a}개(${a}km)를 지나고, ${b >= 100 ? `100m 눈금을 ${Math.floor(b / 100)}칸${b % 100 ? ' 하고 반 칸(50m)' : ''}` : '100m 눈금의 반 칸(50m)만큼'} 더 가요.`,
           (host, touch) => roadTool(host, { snap }, touch),
@@ -21132,7 +21134,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   const scenes1 = [
     E.sc.row(['ball', 'bus', 'bed'], '🔊를 눌러 ball, bus, bed를 들어 봐요. 맨 처음에 나는 소리가 똑같아요. 그래서 셋 다 <b>b</b>로 시작해요.',
       { q: 'ball, bus, bed의 첫 글자는 무엇일까요?', a: ['b', 'd', 'p'], hint: '카드의 낱말에서 맨 왼쪽 글자를 봐요.' }),
-    { vis: `<div class="en-col">${E.card('moon')}<span class="en-chip">🐢 를 누르면 천천히 읽어 줘요</span></div>`,
+    { vis: `<div class="en-col">${E.card('moon')}<span class="en-chip">🐢를 누르면 천천히 읽어 줘요</span></div>`,
       say: '첫소리를 찾을 때는 낱말을 <b>천천히</b> 말해 봐요. 므~문! 맨 처음 입 모양과 소리에 귀를 기울여요.' }
   ];
   const scenes2 = [
@@ -22442,7 +22444,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       }; });
     } };
   // ④ Popo 체조: 말을 누르면 Popo 가 움직인다. 🎲 Popo 가 혼자 움직이면 그 말을 찾는다
-  const actMove = { title: '시키는 말을 눌러 Popo를 움직여 봐요. 🎲 를 누르면 Popo가 혼자 움직여요. 어떤 말인지 맞혀요.',
+  const actMove = { title: '시키는 말을 눌러 Popo를 움직여 봐요. 🎲를 누르면 Popo가 혼자 움직여요. 어떤 말인지 맞혀요.',
     missions: [
       { text: '시키는 말 세 가지로 Popo를 움직여요', test: s => s.kinds >= 3 },
       { text: '다섯 가지를 모두 해 봐요', test: s => s.kinds >= 5 },
@@ -22481,7 +22483,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
         if (quiz) {
           if (p === quiz) {
             hit++; b.classList.add('ok'); EL.say(p.en);
-            kol.innerHTML = `<b>${p.en}</b> ${spk(p.en)} ${p.ko}`; msg.innerHTML = '⭕ 맞아요! 🎲 를 눌러 또 해 봐요.'; quiz = null; dice.hidden = false;
+            kol.innerHTML = `<b>${p.en}</b> ${spk(p.en)} ${p.ko}`; msg.innerHTML = '⭕ 맞아요! 🎲를 눌러 또 해 봐요.'; quiz = null; dice.hidden = false;
           } else {
             b.classList.add('no'); msg.innerHTML = `<b>${en0(p.en)}</b>${ej(p.en, '은', '는')} ‘${kp(p)}’라는 뜻이에요. Popo가 한 동작을 다시 봐요. ${OPP[p.k] === quiz.k ? 'up은 위로, down은 아래로!' : ''}`;
             act(quiz);
@@ -22961,8 +22963,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   const actAlbum = { title: '사진을 눌러 가족을 소개해요. 🐻 단추를 누르면 곰 친구가 <b>Who is this?</b> 하고 물어요.',
     missions: [
       { text: '사진 세 장으로 가족을 소개해요', test: s => s.intro >= 3 },
-      { text: '🐻 의 물음에 대답해요', test: s => s.ans >= 1 },
-      { text: '🐻 의 물음에 세 번 대답해요', test: s => s.ans >= 3 }],
+      { text: '🐻의 물음에 대답해요', test: s => s.ans >= 1 },
+      { text: '🐻의 물음에 세 번 대답해요', test: s => s.ans >= 3 }],
     play(el, update) {
       const seen = new Set();
       let ans = 0, quiz = null;
@@ -22996,7 +22998,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       };
     } };
   // ④ 생일 케이크: 초를 꽂아 나이를 바꾸면 대답이 바로 바뀐다. 🐰 친구의 나이 맞히기
-  const actCake = { title: '➕ ➖ 로 케이크에 초를 꽂아 봐요. 초의 수에 따라 대답이 어떻게 바뀌나요?',
+  const actCake = { title: '➕ ➖로 케이크에 초를 꽂아 봐요. 초의 수에 따라 대답이 어떻게 바뀌나요?',
     missions: [
       { text: '초를 꽂아 나이를 말해요', test: s => s.kinds >= 1 },
       { text: '서로 다른 나이 세 가지를 말해 봐요', test: s => s.kinds >= 3 },
@@ -23011,13 +23013,13 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
         ck.innerHTML = cake(n);
         nn.innerHTML = `${n}<small>초 ${n}개</small>`;
         if (n) { sen.innerHTML = `<span>I'm</span><span>${NUM[n]}</span><b>.</b>${spk(ageS(n))}`; kol.textContent = `나는 ${NUMKO[n]} 살이에요.`; }
-        else { sen.innerHTML = '<span>I\'m</span><span class="hole">?</span><b>.</b>'; kol.textContent = '➕ 를 눌러 초를 꽂아요.'; }
+        else { sen.innerHTML = '<span>I\'m</span><span class="hole">?</span><b>.</b>'; kol.textContent = '➕를 눌러 초를 꽂아요.'; }
         if (speak && n) EL.say(ageS(n));
       }
       el.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => {
         n = Math.max(0, Math.min(10, n + +b.dataset.d)); draw(1);
         if (n) kinds.add(n);
-        if (want && n === want) { hit++; msg.innerHTML = `⭕ 🐰 는 <b>${NUM[n]}</b>, ${NUMKO[n]} 살! 초 ${n}개가 딱 맞아요.`; want = 0; rab.hidden = false; }
+        if (want && n === want) { hit++; msg.innerHTML = `⭕ 🐰는 <b>${NUM[n]}</b>, ${NUMKO[n]} 살! 초 ${n}개가 딱 맞아요.`; want = 0; rab.hidden = false; }
         bump(msg.textContent.trim() ? msg : kol);
         update({ kinds: kinds.size, hit });
       }; });
@@ -23146,7 +23148,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     // "I'm ○." 을 듣고(읽고) 케이크에 초를 꽂아 나이 만들기
     age(type, lv) {
       const n = lv === 1 ? R.int(2, 5) : lv === 2 ? R.int(2, 10) : R.int(6, 10), s = lv === 3 ? `I'm ${NUM[n]} years old.` : ageS(n);
-      return { type, prompt: `🐰 친구가 나이를 말했어요. ➕ ➖ 로 🐰 의 나이만큼 케이크에 초를 꽂아요.`,
+      return { type, prompt: `🐰 친구가 나이를 말했어요. ➕ ➖로 🐰의 나이만큼 케이크에 초를 꽂아요.`,
         visual: `<div class="e35-talk">${bub('🐻', 'How old are you?', '', 1)}<div class="e35-sp"><span class="e35-who">🐰</span><span class="e35-bub"><span>${s}</span>${spk(s, { slow: 1 })}</span></div>${lv === 1 ? `<span class="en-kr">한글 도움말: ${NUMKR[n]}</span>` : ''}</div>`,
         solution: `<div class="en-col">${cake(n, 'mini')}<b style="font-size:24px">${s}</b>${spk(s)}<span class="en-chip">${NUM[n]} = ${n} · 나는 ${NUMKO[n]} 살이에요.</span></div>`,
         custom(el, submit) {
@@ -23158,7 +23160,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
           go.onclick = () => {
             if (c === n) return submit(true);
             const g = c, near = Math.abs(g - n) === 1;
-            submit(false, near ? 'near' : 'num', `초 ${g}개는 <b>${NUM[g]}</b>(${g})${nj(g)}. 🐰 가 말한 수는 <b>${NUM[n]}</b> ${spk(NUM[n])}. ${near ? '하나 차이예요. one, two, three… 하고 차례로 세어 봐요.' : 'one부터 차례로 세어 그 수를 찾아요.'}`);
+            submit(false, near ? 'near' : 'num', `초 ${g}개는 <b>${NUM[g]}</b>(${g})${nj(g)}. 🐰가 말한 수는 <b>${NUM[n]}</b> ${spk(NUM[n])}. ${near ? '하나 차이예요. one, two, three… 하고 차례로 세어 봐요.' : 'one부터 차례로 세어 그 수를 찾아요.'}`);
           };
           draw();
           return { lock() { locked = true; el.querySelectorAll('button').forEach(b => { b.disabled = true; }); } };
@@ -23340,6 +23342,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.ordbox{text-align:center;font-size:19px;font-weight:800;margin:6px 0;padding:10px;border-radius:16px;background:var(--soft)}' +
     '.ordbox .big{font-size:54px;line-height:1.2}' +
     '.clue{text-align:center;font-weight:700;font-size:18px;margin:4px 0;padding:8px;border-radius:12px;background:#f6f1e8}' +
+    // 휴대폰: 활동 1의 물체 12장을 네 칸씩 세 줄로 놓아 물질 통과 한 화면에 같이 보이게 한다
+    '@media (max-width:520px){.tp.four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tp.four button{width:auto;min-height:84px;padding:4px 2px;font-size:14px;line-height:1.2;word-break:keep-all}.tp.four .e{font-size:30px}.tp.four .e svg{height:42px;width:auto}.tp.four+.bins button{min-height:78px}}' +
     '</style>';
   const box = el => { el.innerHTML = STYLE + '<div class="mg-row"></div>'; return el.lastChild; };
 
@@ -23372,7 +23376,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     { k: 'cw', e: cup('wood'), n: '나무 컵', m: 'wood', cup: 1 }, { k: 'cp', e: cup('plastic'), n: '플라스틱 컵', m: 'plastic', cup: 1 }
   ];
   function playSort(el, update) {
-    el.innerHTML = STYLE + `<p class="tip">물체를 하나 누르고, 그 물체를 만든 <b>물질</b> 통을 눌러요.</p><div class="tp"></div><div class="bins">${MK.map(m => `<button data-m="${m}">${sw(m)}<i></i></button>`).join('')}</div>`;
+    el.innerHTML = STYLE + `<p class="tip">물체를 하나 누르고, 그 물체를 만든 <b>물질</b> 통을 눌러요.</p><div class="tp four"></div><div class="bins">${MK.map(m => `<button data-m="${m}">${sw(m)}<i></i></button>`).join('')}</div>`;
     const fx = cheer(el), tray = $('.tp', el);
     let cur = null;
     const S = { placed: 0, cups: 0, total: THINGS.length }, cupBins = new Set();
@@ -23624,7 +23628,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   const lab = (x, y, t, c = '#665') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="16" font-weight="800" fill="${c}">${t}</text>`;
   const bg = (W, H) => `<rect width="${W}" height="${H}" rx="16" fill="#f6f1e8"/>`;
   const scenes = [
-    { say: '여기는 너구리 박사 🦝 의 뚝딱 공방이에요. 선반에 컵이 네 개 있어요. 모두 <b>컵</b>인데, <b>만든 재료</b>가 서로 달라요.',
+    { say: '여기는 너구리 박사 🦝의 뚝딱 공방이에요. 선반에 컵이 네 개 있어요. 모두 <b>컵</b>인데, <b>만든 재료</b>가 서로 달라요.',
       vis: svg(480, 190, bg(480, 190) + ['glass', 'metal', 'wood', 'plastic'].map((m, i) => cupG(m, 75 + i * 110, 80, 1.3) + lab(75 + i * 110, 160, MAT[m].n + ' 컵')).join('') + '<rect x="20" y="126" width="440" height="8" rx="4" fill="#a5774a"/>') },
     { say: '컵, 못, 풍선처럼 모양이 있는 물건을 <b>물체</b>라고 해요. 유리, 금속, 고무처럼 물체를 만든 재료를 <b>물질</b>이라고 해요.',
       vis: svg(480, 190, bg(480, 190) + cupG('glass', 110, 86, 1.5) + lab(110, 170, '물체: 컵') + '<path d="M180 86 L290 86" stroke="#0e8fb3" stroke-width="4" stroke-dasharray="7 6"/><text x="235" y="72" text-anchor="middle" font-size="15" font-weight="800" fill="#0e8fb3">무엇으로 만들었나?</text>' +
@@ -24049,13 +24053,15 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.grp>div{flex:1 1 200px;max-width:330px;border:3px solid #9cc9d6;border-radius:16px;background:#f4fbfd;padding:8px;text-align:center;font-weight:800;color:#2b6f85}' +
     '.grp>div span{display:inline-block;margin:2px 6px;font-size:17px;color:#333}.grp>div span i{font-style:normal;font-size:28px;vertical-align:-4px}' +
     '.bins button .pe{display:block;font-size:34px;line-height:1.2}.tp button small{font-size:13px;color:#2b6f85;font-weight:800}' +
+    // 휴대폰: 활동 1의 동물 카드를 네 칸씩 놓아 돋보기 그림, 물음까지 한 화면에 같이 보이게 한다
+    '@media (max-width:520px){.tp.four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tp.four button{width:auto;min-height:70px;padding:4px 2px;font-size:16px;gap:0;word-break:keep-all}.tp.four .e{font-size:30px}.tp.four small{line-height:1.25}#s2lk svg{width:260px;height:auto}#s2lq [data-g=l]>span{flex-basis:100%;text-align:center}#s2lq [data-g=l] button{padding:6px 10px}}' +
     '</style>';
 
   // ===== 동물 자료 =====
   // legs 다리 수, wing 날개(1 있음 0 없음 null 헷갈림), w 물속에서 사는가, fe 깃털, home 사는 곳, t 돋보기 그림 종류
   const AN = {
     dog: { n: '개', e: '🐕', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#c9a27a' },
-    rabbit: { n: '토끼', e: '🐇', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#e8e2da', home: 'land' },
+    rabbit: { n: '토끼', e: '🐇', legs: 4, wing: 0, w: 0, fe: 0, t: 'rabbit', c: '#e8e2da', home: 'land' },
     cow: { n: '소', e: '🐄', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#f3f0ea' },
     sparrow: { n: '참새', e: '🐦', legs: 2, wing: 1, w: 0, fe: 1, t: 'bird', c: '#b98a5e' },
     chicken: { n: '닭', e: '🐔', legs: 2, wing: 1, w: 0, fe: 1, t: 'bird', c: '#f5efe6' },
@@ -24082,10 +24088,18 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="3" fill="#222"/>`;
     let s = '';
     switch (a.t) {
-      case 'beast': s = legs(4, 62, 136, 84, 38, 8, 4) + `<path d="M52 66 q-16 -10 -10 -24" fill="none" ${st}/><ellipse cx="100" cy="70" rx="50" ry="24" fill="${c}" ${st}/><circle cx="156" cy="50" r="19" fill="${c}" ${st}/><ellipse cx="150" cy="${k === 'rabbit' ? 22 : 30}" rx="6" ry="${k === 'rabbit' ? 16 : 8}" fill="${c}" ${st}/>` + eye(162, 48); break;
+      case 'beast': s = legs(4, 62, 136, 84, 38, 8, 4) + `<path d="M52 66 q-16 -10 -10 -24" fill="none" ${st}/><ellipse cx="100" cy="70" rx="50" ry="24" fill="${c}" ${st}/><circle cx="156" cy="50" r="19" fill="${c}" ${st}/><ellipse cx="150" cy="30" rx="6" ry="8" fill="${c}" ${st}/>` + eye(162, 48); break;
+      // 토끼: 긴 귀 두 개, 짧고 둥근 꼬리, 뒤쪽이 둥근 몸
+      case 'rabbit': s = legs(4, 60, 124, 94, 27, 8, 3) + `<circle cx="41" cy="76" r="10" fill="#fff" ${st}/><path d="M42 84 Q44 48 86 52 Q122 54 134 72 Q138 100 108 102 L64 102 Q44 100 42 84Z" fill="${c}" ${st}/>` +
+        [[136, 27, -14], [153, 26, 8]].map(([x, y, r]) => `<g transform="rotate(${r} ${x} ${y + 20})"><ellipse cx="${x}" cy="${y}" rx="7" ry="22" fill="${c}" ${st}/><ellipse cx="${x}" cy="${y + 2}" rx="3" ry="14" fill="#f3b8c0"/></g>`).join('') +
+        `<ellipse cx="146" cy="62" rx="21" ry="18" fill="${c}" ${st}/>` + eye(152, 58) + `<circle cx="166" cy="64" r="3" fill="#e08a96"/><path d="M160 71 l14 -2 M160 73 l13 4" stroke="#998" stroke-width="1.2"/>`; break;
       case 'bird': s = legs(2, 92, 110, 92, 30, 4, 3) + `<path d="M64 76 l-24 8 l22 6Z" fill="${c}" ${st}/><ellipse cx="100" cy="72" rx="40" ry="24" fill="${c}" ${st}/><ellipse cx="92" cy="68" rx="26" ry="13" fill="#fff" fill-opacity=".45" ${st} transform="rotate(-18 92 68)"/><circle cx="142" cy="48" r="15" fill="${c}" ${st}/><path d="M155 44 l16 5 l-16 5Z" fill="#f0a030" ${st}/>` + eye(146, 45); break;
-      case 'bug': s = legs(6, 74, 126, 78, 32, 2.6, 18) + (a.wing ? `<ellipse cx="88" cy="42" rx="30" ry="15" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(-12 88 42)"/><ellipse cx="118" cy="40" rx="24" ry="13" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(10 118 40)"/>` : '') +
-        `<ellipse cx="78" cy="70" rx="26" ry="14" fill="${c}" ${st}/><ellipse cx="112" cy="70" rx="14" ry="11" fill="${c}" ${st}/><circle cx="136" cy="68" r="11" fill="${c}" ${st}/><path d="M142 60 q8 -14 16 -12 M138 58 q2 -14 10 -18" fill="none" ${st}/>` + `<circle cx="140" cy="66" r="2.5" fill="#fff"/>`; break;
+      case 'bug': s = legs(6, 102, 122, 76, 42, 2.6, 44) +
+        `<ellipse cx="74" cy="70" rx="26" ry="${k === 'butterfly' ? 8 : 14}" fill="${c}" ${st}/>` +
+        (k === 'butterfly' ? `<path d="M108 64 Q70 62 58 40 Q56 24 76 26 Q98 34 108 64Z" fill="${a.wc}" fill-opacity=".9" ${st}/><path d="M112 64 Q84 34 92 12 Q104 2 120 14 Q130 36 112 64Z" fill="${a.wc}" fill-opacity=".9" ${st}/>`
+          : a.wing ? `<ellipse cx="86" cy="50" rx="26" ry="9" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(22 86 50)"/><ellipse cx="96" cy="40" rx="30" ry="11" fill="${a.wc}" fill-opacity=".8" ${st} transform="rotate(48 96 40)"/>` : '') +
+        `<ellipse cx="112" cy="70" rx="14" ry="11" fill="${c}" ${st}/><circle cx="136" cy="68" r="11" fill="${c}" ${st}/><path d="M142 60 q8 -14 16 -12 M138 58 q2 -14 10 -18" fill="none" ${st}/>` + `<circle cx="140" cy="66" r="2.5" fill="#fff"/>`; break;
+      // 개미·나비·벌(옆에서 본 모습): 다리 여섯 개와 날개는 모두 가운데 몸(가슴)에서 나온다
       // 거미(위에서 본 모습): 다리 여덟 개가 양쪽 네 개씩 모두 앞쪽 몸(머리가슴)에서 나온다. 다리를 먼저 그리고 몸을 위에 얹는다
       case 'spider': { const LG = [[-30, -32, -60, -30], [-10, -40, -28, -44], [12, -40, 26, -44], [30, -32, 58, -30]];
         LG.forEach(([kx, ky, fx, fy], j) => [-1, 1].forEach(sg => { const sx = 110 + j * 6, sy = 70 + sg * 6; s += `<polyline points="${sx},${sy} ${sx + kx},${sy - sg * ky} ${sx + fx},${sy - sg * fy}" fill="none" stroke="#554" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }));
@@ -24111,7 +24125,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   // ===== 활동 1: 돋보기로 살펴 수첩에 적기 =====
   function playLook(el, update) {
     const LIST = ['rabbit', 'sparrow', 'ant', 'spider', 'fish', 'butterfly', 'snake'];
-    el.innerHTML = ST + `<p class="tip">동물을 하나 골라 돋보기 그림을 살펴보고, 수첩에 적어요.</p><div class="tp"></div><div class="mg-row"><div id="s2lk"></div></div><div id="s2lq"></div>`;
+    el.innerHTML = ST + `<p class="tip">동물을 하나 골라 돋보기 그림을 살펴보고, 수첩에 적어요.</p><div class="tp four"></div><div class="mg-row"><div id="s2lk"></div></div><div id="s2lq"></div>`;
     const fx = cheer(el), tray = $('.tp', el), lk = $('#s2lk', el), lq = $('#s2lq', el), noted = new Set(), S = { n: 0, six: 0, zero: 0 };
     const open = (k, b) => {
       const a = AN[k], wing = a.wing ? 1 : 0;
@@ -24241,7 +24255,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       el.querySelectorAll('button[data-pl]').forEach(x => x.classList.toggle('on', x.dataset.pl === place));
       el.querySelectorAll('button[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f));
       pr.innerHTML = `<span>예상: 어느 발이 더 멀리 갈까요?</span>${['wide', 'thin', 'same'].map(p => `<button data-p="${p}"${pred[place] === p ? ' class="on"' : ''}>${p === 'same' ? '똑같아요' : FOOT[p]}</button>`).join('')}`;
-      pr.querySelectorAll('button').forEach(x => x.onclick = () => { if (busy) return; pred[place] = x.dataset.p; show(); fx.innerHTML = '좋아요. 발을 고르고 ▶ 를 눌러 확인해요!'; });
+      pr.querySelectorAll('button').forEach(x => x.onclick = () => { if (busy) return; pred[place] = x.dataset.p; show(); fx.innerHTML = '좋아요. 발을 고르고 ▶를 눌러 확인해요!'; });
       const r = res[place];
       rec.innerHTML = ['wide', 'thin'].map(k => `${FOOT[k]}: ${r[k] == null ? '아직 안 해 봤어요' : r[k] >= 400 ? '🚩 깃발까지 도착!' : '세 번 움직였는데 아직 멀었어요'}`).join(' &nbsp;|&nbsp; ');
       ft.innerHTML = footScene(place, f, r[f] || 0, 0);
@@ -24292,7 +24306,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
   const lab = (x, y, t, c = '#665', fs = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${t}</text>`;
   const emo = (x, y, e, fs = 44) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs}">${e}</text>`;
   const scenes = [
-    { say: '수달 대장 🦦 의 동물 탐험대에 온 걸 환영해요! 동물은 저마다 <b>생김새</b>가 달라요. 다리는 몇 개인지, 날개가 있는지 돋보기로 살펴봐요.',
+    { say: '수달 대장 🦦의 동물 탐험대에 온 걸 환영해요! 동물은 저마다 <b>생김새</b>가 달라요. 다리는 몇 개인지, 날개가 있는지 돋보기로 살펴봐요.',
       init: async el => {
         const b = box(el), ks = ['rabbit', 'sparrow', 'fish', 'butterfly', 'snake', 'spider'];
         while (el.isConnected) {
@@ -24321,12 +24335,12 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       } },
     { say: '동물은 <b>사는 곳</b>도 저마다 달라요. 숲과 들, 강과 바다, 메마른 사막, 얼음 나라… 길 잃은 동물들의 집을 찾아 줘요.',
       vis: svg(480, 170, bg(480, 170) + PK.map((p, i) => `<rect x="${20 + i * 114}" y="24" width="98" height="110" rx="14" fill="#fff" stroke="#9cc9d6" stroke-width="3"/>` + emo(69 + i * 114, 86, PL[p][0], 46) + lab(69 + i * 114, 122, PL[p][1], '#2b6f85', 15)).join('')) },
-    { say: '오리 🦆 의 발가락 사이에는 <b>물갈퀴</b>라는 얇은 막이 있어서 발이 <b>넓적</b>해요. 닭의 발은 발가락이 갈라져 <b>좁아요</b>. 발 모양은 왜 다를까요? 탐험 로봇으로 실험해 봐요.',
+    { say: '오리 🦆의 발가락 사이에는 <b>물갈퀴</b>라는 얇은 막이 있어서 발이 <b>넓적</b>해요. 닭의 발은 발가락이 갈라져 <b>좁아요</b>. 발 모양은 왜 다를까요? 탐험 로봇으로 실험해 봐요.',
       vis: svg(480, 190, bg(480, 190) + footG('wide', 150, 80, 0, 2) + footG('thin', 330, 80, 0, 2) + lab(150, 172, '오리처럼 넓적한 발') + lab(330, 172, '닭처럼 좁은 발')) },
-    { say: '낙타 🐪 는 사막에 살아요. 발바닥이 넓적하고, 긴 속눈썹이 모래바람을 막아 줘요. 등의 혹에는 물이 아니라 <b>기름(지방)</b>이 들어 있어서, 먹이가 없을 때 꺼내 써요.',
+    { say: '낙타 🐪는 사막에 살아요. 발바닥이 넓적하고, 긴 속눈썹이 모래바람을 막아 줘요. 등의 혹에는 물이 아니라 <b>기름(지방)</b>이 들어 있어서, 먹이가 없을 때 꺼내 써요.',
       vis: svg(480, 190, bg(480, 190) + emo(240, 120, '🐪', 110) + '<path d="M150 50 L205 62 M330 40 L262 52 M330 150 L275 150" stroke="#0e8fb3" stroke-width="3"/>' + lab(96, 54, '긴 속눈썹', '#0e8fb3') + lab(390, 44, '혹: 기름(지방)', '#0e8fb3') + lab(396, 156, '넓적한 발바닥', '#0e8fb3')),
       check: { q: '낙타의 혹에는 무엇이 들어 있을까요?', a: ['기름(지방)', '물', '모래'], hint: '먹이가 없을 때 꺼내 쓰는 것이에요.' } },
-    { say: '북극곰 🐻‍❄️ 은 <b>두꺼운 털과 살</b>이 추위를 막아 줘요. 사막여우 🦊 는 <b>커다란 귀</b>로 몸의 열을 밖으로 내보내요. 물고기는 <b>지느러미</b>를 살랑살랑 움직여 헤엄쳐요. 동물의 몸은 사는 곳에 알맞아요.',
+    { say: '북극곰 🐻‍❄️은 <b>두꺼운 털과 살</b>이 추위를 막아 줘요. 사막여우 🦊는 <b>커다란 귀</b>로 몸의 열을 밖으로 내보내요. 물고기는 <b>지느러미</b>를 살랑살랑 움직여 헤엄쳐요. 동물의 몸은 사는 곳에 알맞아요.',
       init: async el => {
         const b = box(el);
         while (el.isConnected) {
@@ -25591,7 +25605,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 
   // ===== ① 보기 =====
   const scenes = [
-    { say: '우주 탐험선 별똥호 🚀 에 탔어요! 로봇 삐삐 🤖 가 창밖을 가리켜요. “저기 봐요, <b>지구</b>예요!” 우리가 사는 지구는 <b>둥근 공 모양</b>이에요.',
+    { say: '우주 탐험선 별똥호 🚀에 탔어요! 로봇 삐삐 🤖가 창밖을 가리켜요. “저기 봐요, <b>지구</b>예요!” 우리가 사는 지구는 <b>둥근 공 모양</b>이에요.',
       init: async el => {
         const b = box(el);
         while (el.isConnected) {
@@ -33938,6 +33952,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .h7c.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
 .h7c.used{opacity:.35}
 .h7tray{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px auto;max-width:660px}
+@media (max-width:600px){.h7dock{position:sticky;bottom:72px;z-index:3;background:#fff;padding:2px 0 4px;box-shadow:0 -4px 10px rgba(0,0,0,.06)}.h7dock .h7tray{margin:6px auto}.h7dock .tmsg{font-size:16px;margin-top:4px;padding:6px 10px}}
 .h7slot{min-width:72px;min-height:80px;border:3px dashed #cdbfa9;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fffdf8;font-size:40px;font-weight:800;line-height:1.05;cursor:pointer;color:#2b2b2b}
 .h7slot small{font-size:13px;color:#887;font-weight:700}
 .h7slot .sy{font-size:18px;color:#c9bba4}
@@ -34163,8 +34178,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       `<div class="sgs">${SIGNS.map((s, si) => `<div class="sg"><span class="e">${s.e}</span><div class="sgw">${[...s.hj].map((c, k) => (s.pre.includes(k)
         ? `<div class="h7slot pre">${c}<small>${full(c)}</small></div>`
         : `<div class="h7slot" data-s="${si}" data-k="${k}"><span class="sy">${s.w[k]}</span></div>`)).join('')}</div><b>${s.w}</b><small>${s.m}</small></div>`).join('')}</div>` +
-      `<div class="h7tray">${['校', '門', '室', '敎'].map(c => `<button class="h7c" data-c="${c}" data-g="${c}">${c}<small>${full(c)}</small></button>`).join('')}</div>` +
-      '<div class="tmsg">카드는 여러 번 쓸 수 있어요. ‘교’ 소리가 나는 카드가 둘이에요!</div>';
+      `<div class="h7dock"><div class="h7tray">${['校', '門', '室', '敎'].map(c => `<button class="h7c" data-c="${c}" data-g="${c}">${c}<small>${full(c)}</small></button>`).join('')}</div>` +
+      '<div class="tmsg">카드는 여러 번 쓸 수 있어요. ‘교’ 소리가 나는 카드가 둘이에요!</div></div>';
     const msg = s => { $('.tmsg', el).innerHTML = s; };
     const slots = [...el.querySelectorAll('.h7slot[data-s]')], cbs = [...el.querySelectorAll('.h7tray .h7c')], sgs = el.querySelectorAll('.sg');
     const st = () => update({ filled, signs: doneS.size });
@@ -35036,7 +35051,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     title: '해를 띄워 날을 보내 봐요. <b>日</b>과 <b>月</b>의 수가 언제 늘어나는지 살펴봐요.',
     missions: [
       { text: '해를 세 번 띄워 <b>三日</b>을 만들어요', test: s => s.day === 3 || s.total >= 3 },
-      { text: '보름달 🌕 이 뜰 때까지 날을 보내요', test: s => s.fullMoon },
+      { text: '보름달 🌕이 뜰 때까지 날을 보내요', test: s => s.fullMoon },
       { text: '달이 한 바퀴 돌아 <b>一月</b>이 될 때까지 보내요', test: s => s.months >= 1 }],
     play(el, update) {
       let total = 0, fullMoon = false;
@@ -60111,7 +60126,8 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
   ];
   const HS = HOM.flatMap(h => h.s.map(s => ({ h, t: s[0], k: s[1], f: s[2] || h.w })));
   // 문장 그리기: 낱말 자리(word), 실마리 낱말 강조(on)
-  const hsent = (t, word, on) => t.replace(/\[([^\]]+)\]/g, on ? '<span class="cl on">$1</span>' : '<span class="cl">$1</span>').replace('{}', word);
+  // 빈칸(낱말)과 바로 뒤 조사는 한 덩어리로 묶어 조사만 다음 줄로 떨어지지 않게 한다
+  const hsent = (t, word, on) => t.replace(/\[([^\]]+)\]/g, on ? '<span class="cl on">$1</span>' : '<span class="cl">$1</span>').replace(/\{\}([가-힣]*[.,!?]?)/, (m, j) => `<span style="white-space:nowrap">${word}${j}</span>`);
   const ttl = l => l.replace(/\s*\(.*\)/, '');
   const rani = l => `‘${ttl(l)}’` + (hasB(ttl(l)) ? '이라는' : '라는');
   const mpic = (m, big) => `<span class="mp${big ? ' big' : ''}">${m[0]}</span>`;
@@ -60196,6 +60212,8 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .hrow{display:flex;align-items:center;gap:12px;justify-content:space-between;background:#fffdf6;border:2px solid #eee4d4;border-radius:16px;padding:6px 12px;margin:8px 0}
 .hrow .wsn{font-size:21px;line-height:1.9;text-align:left;flex:1}
 .hrow .hp{min-width:120px;text-align:center;font-size:15px;font-weight:800;color:#776}
+.hpq{display:inline-block;border:2px dashed #d8ccb8;border-radius:12px;padding:6px 8px;font-size:14px;font-weight:700;color:#a59a88;line-height:1.3}
+@media (max-width:600px){.hrow{gap:8px;padding:6px 8px}.hrow .wsn{font-size:19px}.hrow .hp{min-width:78px}.hdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.hdock .wtr{margin-top:6px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.hdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}}
 .wbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0}
 .wbtns button{border:3px solid #e5ddd0;background:#fff;border-radius:14px;padding:6px 16px;font-size:22px;font-weight:800;cursor:pointer;color:#2b2b2b}
 .wbtns button.on{border-color:#d1477a;background:#fbe3ec}
@@ -60471,7 +60489,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
       if (!bag.length) bag = R.shuffle(SW.filter(p => p.s.length >= 2));
       const P = bag.pop(), S = P.s;
       const cur = S.map(s => (s.ok === 'b' ? 'b' : 'a'));
-      $('.sww', el).innerHTML = S.map((s, i) => `<div class="swl"><div class="wsn">${s.t.replace('{}', `<span class="slot full" data-i="${i}"></span>`)}</div><div class="face"></div></div>`).join('') +
+      $('.sww', el).innerHTML = S.map((s, i) => `<div class="swl"><div class="wsn">${s.t.replace(/\{\}([가-힣]*[.,!?]?)/, (m, j) => `<span style="white-space:nowrap"><span class="slot full" data-i="${i}"></span>${j}</span>`)}</div><div class="face"></div></div>`).join('') +
         `<div class="wtr">${['a', 'b'].map(k => `<span class="wc" data-k="${k}">${P[k]}</span>`).join('')}</div>`;
       msg.className = 'wmsg'; msg.innerHTML = `${Q(P.a, '과/와')} ${Q(P.b, '은/는')} 비슷한말이에요. 문장마다 바꿔 넣어 봐요.`;
       const slots = [...el.querySelectorAll('.sww .slot')];
@@ -60503,14 +60521,14 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
   // 활동 3: 같은 소리 낱말을 문장에 넣으면 그림이 바뀐다
   function actHomo(el, update) {
     el.innerHTML = '<p class="tip">낱말을 골라요. 그 낱말 카드를 문장의 빈칸에 끌어다 넣으면, 그 문장에 맞는 <b>뜻 그림</b>이 나타나요.</p>' +
-      `<div class="wbtns">${HOM.map((h, i) => `<button data-h="${i}">${h.w}</button>`).join('')}</div><div class="hw"></div><div class="wmsg"></div>`;
+      `<div class="wbtns">${HOM.map((h, i) => `<button data-h="${i}">${h.w}</button>`).join('')}</div><div class="hw"></div><div class="hdock"><div class="wtr htr"></div><div class="wmsg"></div></div>`;
     const msg = $('.wmsg', el), seen = {}, B = el.querySelectorAll('.wbtns button');
     function show(hi) {
       const H = HOM[hi];
       B.forEach((b, i) => b.classList.toggle('on', i === hi));
       seen[hi] = seen[hi] || new Set();
-      $('.hw', el).innerHTML = H.s.map((s, i) => `<div class="hrow"><div class="wsn">${hsent(s[0], `<span class="slot" data-i="${i}">?</span>`)}</div><div class="hp">❓</div></div>`).join('') +
-        `<div class="wtr"><span class="wc">${H.w}</span></div>`;
+      $('.hw', el).innerHTML = H.s.map((s, i) => `<div class="hrow"><div class="wsn">${hsent(s[0], `<span class="slot" data-i="${i}">?</span>`)}</div><div class="hp"><span class="hpq">🖼️<br>뜻 그림</span></div></div>`).join('');
+      $('.htr', el).innerHTML = `<span class="wc">${H.w}</span>`;
       msg.className = 'wmsg'; msg.innerHTML = `‘${H.w}’ 카드를 문장마다 넣어 봐요. 같은 ‘${H.w}’인데 그림이 똑같을까요?`;
       const slots = [...el.querySelectorAll('.hw .slot')], rows = el.querySelectorAll('.hw .hrow');
       const D = dnd({ targets: () => slots, drop(c, t) {
@@ -60528,7 +60546,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
         update({ bae: (seen[0] || new Set()).size, words: Object.keys(seen).filter(k => seen[k].size >= Object.keys(HOM[k].m).length).length,
           poly: HOM.some((h, k) => h.kind === 'poly' && seen[k] && seen[k].size >= Object.keys(h.m).length) });
       } });
-      el.querySelectorAll('.hw .wc').forEach(c => D.card(c));
+      el.querySelectorAll('.htr .wc').forEach(c => D.card(c));
       slots.forEach(s => D.target(s));
     }
     B.forEach((b, i) => { b.onclick = () => show(i); });
@@ -61060,6 +61078,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .sc .bt{display:flex;gap:4px;flex:none}
 .sc .bt button{border:2px solid #e5ddd0;background:#fff;border-radius:10px;font-size:16px;padding:2px 6px;min-width:44px;min-height:44px;cursor:pointer;font-weight:700;color:#555;white-space:nowrap}
 .sc .bt button.on{border-color:#d1477a;background:#fbe3ec}
+@media (max-width:600px){.sc:has(.bt){flex-wrap:wrap;row-gap:2px}.sc .bt{width:100%;justify-content:flex-end;gap:8px}.bdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.bdock .bask,.bdock .bub{box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .bub{font-size:17px;padding:8px 12px;margin-top:4px}.bdock .bask .it{font-size:16px}.bdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}}
 .bub{border-radius:18px;padding:10px 16px;font-size:20px;text-align:center;margin:8px auto;max-width:640px;background:#f6f1e8;min-height:50px;transition:background .3s}
 .bub.clear{background:#e6f7ec;color:#17683a;font-weight:800}
 .bub.fog{background:#efeaf5;color:#6b5a86}
@@ -61258,8 +61277,8 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 
   // 활동 1: 문장을 가려 보고, 하나만 남겨 보며 중심 문장 찾기
   function actHide(el, update) {
-    el.innerHTML = '<p class="tip">🙈 로 문장을 가려 보고, 🔦 로 그 문장만 남겨 봐요. 무슨 이야기인지 알 수 있는지 아래 말풍선을 보세요.<br>중심 문장을 찾았으면 👑 를 눌러요.</p>' +
-      '<div class="ph"></div><div class="bub"></div><div class="wmsg"></div><div class="center" style="margin-top:8px"><button class="ghost small nx">다른 문단 ▶</button></div>';
+    el.innerHTML = '<p class="tip">🙈로 문장을 가려 보고, 🔦로 그 문장만 남겨 봐요. 무슨 이야기인지 알 수 있는지 아래 말풍선을 보세요.<br>중심 문장을 찾았으면 👑를 눌러요.</p>' +
+      '<div class="ph"></div><div class="bdock"><div class="bub"></div><div class="wmsg"></div></div><div class="center" style="margin-top:8px"><button class="ghost small nx">다른 문단 ▶</button></div>';
     const bub = $('.bub', el), msg = $('.wmsg', el), next = rotator(), st = { hidMain: 0, onlyMain: 0, found: 0, notFirst: 0 };
     function round() {
       const p = next(), hid = p.s.map(() => false);
@@ -61294,7 +61313,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
               msg.className = 'wmsg good'; msg.innerHTML = `👑 맞아요! 중심 문장이 <b>${POSNAME[posOf(p)]}</b>에 있었어요. 나머지 문장들은 모두 이 문장을 자세히 풀어 줘요.`;
             } else {
               shake(S[i]); msg.className = 'wmsg bad';
-              msg.innerHTML = (i === 0 ? '첫 문장이 언제나 중심 문장은 아니에요. ' : i === longest(p) ? '길다고 중심 문장은 아니에요. ' : '') + '🔦 로 그 문장만 남겨 봐요. 문단 전체가 무슨 이야기인지 알 수 있나요?';
+              msg.innerHTML = (i === 0 ? '첫 문장이 언제나 중심 문장은 아니에요. ' : i === longest(p) ? '길다고 중심 문장은 아니에요. ' : '') + '🔦로 그 문장만 남겨 봐요. 문단 전체가 무슨 이야기인지 알 수 있나요?';
             }
           }
           draw();
@@ -61416,7 +61435,9 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
       const T = bag.pop(), got = T.P.map(() => false);
       let done = false;
       $('.wh', el).innerHTML = `<div class="txw">${T.P.map((p, k) => paraHTML(p.s, { tap: 1, title: `문단 ${k + 1}` })).join('')}</div>` +
-        `<div class="bask"><h4>🧺 중심 문장 바구니</h4><div class="bi"></div></div><div class="fin"></div>`;
+        `<div class="bdock"><div class="bask"><h4>🧺 중심 문장 바구니</h4><div class="bi"></div></div></div><div class="fin"></div>`;
+      // 휴대폰에서는 바구니와 알림 글을 화면 아래(단추 줄 위)에 붙여, 문단을 내려 읽으면서도 바구니가 보이게 한다
+      if (window.matchMedia && matchMedia('(max-width:600px)').matches) $('.bdock', el).appendChild(msg); else el.insertBefore(msg, $('.nx', el));
       $('.nx', el).innerHTML = '';
       msg.className = 'wmsg'; msg.innerHTML = `글의 제목: <b>${T.e} ${T.t}</b>. 문단 1부터 중심 문장을 찾아봐요.`;
       const pas = el.querySelectorAll('.wh .pa');
@@ -61460,7 +61481,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 
   const activities = [
     { title: '🔦 문장을 가려 보고 하나만 남겨 보며 중심 문장을 찾아요', play: actHide,
-      missions: [{ text: '중심 문장을 가려 보고 말풍선 보기', test: s => s.hidMain }, { text: '🔦 로 중심 문장만 남겨 보기', test: s => s.onlyMain },
+      missions: [{ text: '중심 문장을 가려 보고 말풍선 보기', test: s => s.hidMain }, { text: '🔦로 중심 문장만 남겨 보기', test: s => s.onlyMain },
         { text: '👑 중심 문장 3번 찾기', test: s => s.found >= 3 }, { text: '맨 앞이 아닌 곳에 있는 중심 문장 찾기', test: s => s.notFirst >= 1 }] },
     { title: '🌳 중심 문장은 기둥, 뒷받침 문장은 가지! 문장 나무를 만들어요', play: actTree,
       missions: [{ text: '나무 한 그루 완성하기', test: s => s.trees >= 1 }, { text: '중심 문장이 가운데나 끝에 있는 문단으로 나무 만들기', test: s => s.endMid >= 1 },
@@ -61578,7 +61599,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
       { title: '중심 문장은 문단의 기둥',
         why: { q: '곰 문단에서 왜 1번 문장이 중심 문장일까요?',
           a: ['다른 문장들이 모두 1번을 자세히 설명하니까', '중심 문장은 언제나 맨 앞에 있으니까', '문단에서 가장 짧고 쉬운 문장이니까'],
-          hint: '🔦 로 한 문장만 남겼을 때 말풍선이 뭐라고 했나요?', say: '그 문장만 남겨도 문단 전체가 보이면 중심 문장이에요.' },
+          hint: '🔦로 한 문장만 남겼을 때 말풍선이 뭐라고 했나요?', say: '그 문장만 남겨도 문단 전체가 보이면 중심 문장이에요.' },
         promise: { what: '새 문단을 시작할 때는 첫 줄을 <b>한 칸 들여</b> 써요.',
           tip: '🚪 문단은 새 방이에요. 새 방에 들어갈 땐 문 앞에서 <b>한 발짝 쏙</b> 들어가서 “여기부터 새 문단!” 하고 인사해요.',
           q: '새 문단을 시작할 때 첫 줄은 어떻게 쓸까요?', a: ['한 칸 들여 써요', '맨 앞에 붙여 써요'], hint: '새 방에 한 발짝 쏙!' }, scenes: [0, 1, 2, 3], activity: 0, types: ['find'],
@@ -61802,7 +61823,8 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .wc.big{font-size:30px;padding:6px 18px}
 .wc.sel{border-color:#d1477a;background:#fbe3ec;box-shadow:0 0 0 3px #f6c3d6}
 .wc.lift{opacity:.3}
-.wc.sc{font-size:19px;font-weight:700;line-height:1.6;max-width:100%;text-align:left;white-space:normal}
+.wc.sc{display:inline-block;font-size:19px;font-weight:700;line-height:1.6;max-width:100%;text-align:left;white-space:normal}
+@media (max-width:600px){.sact{display:flex;flex-direction:column}.sact .str{order:1;gap:6px;margin-top:8px}.sact .ew{order:2;margin-top:10px}.sact .wmsg{order:3;font-size:17px}.sact .str .wc.sc{font-size:16px;line-height:1.45;min-height:40px;padding:3px 10px}}
 .em{font-size:.9em;margin-right:3px}
 .wg{position:fixed;pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);z-index:99;box-shadow:0 8px 18px rgba(0,0,0,.2)}
 .wtr{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px;min-height:66px;padding:8px;background:#f6f1e8;border-radius:16px;touch-action:none}
@@ -62321,8 +62343,9 @@ b.hl,.hl{color:#d1477a}
 
   // 활동 5: 뜻이 여럿인 낱말 — 문장 카드를 사전의 알맞은 뜻 번호에 놓는다
   function actSense(el, update) {
-    el.innerHTML = '<p class="tip">낱말을 골라요. 문장 카드를 끌어서 사전의 알맞은 <b>뜻 번호</b>에 놓아요. (카드를 누른 다음 뜻을 눌러도 돼요)</p>' +
-      `<div class="wbtns">${ENT.map((E, i) => `<button data-e="${i}">${E.w}</button>`).join('')}</div><div class="ew"></div><div class="wtr str"></div><div class="wmsg"></div>`;
+    // 휴대폰에서는 문장 카드 쟁반을 사전 위로 올려(.sact) 카드와 뜻이 한 화면에 같이 보이게 한다
+    el.innerHTML = '<div class="sact"><p class="tip">낱말을 골라요. 문장 카드를 끌어서 사전의 알맞은 <b>뜻 번호</b>에 놓아요. (카드를 누른 다음 뜻을 눌러도 돼요)</p>' +
+      `<div class="wbtns">${ENT.map((E, i) => `<button data-e="${i}">${E.w}</button>`).join('')}</div><div class="ew"></div><div class="wtr str"></div><div class="wmsg"></div></div>`;
     const msg = $('.wmsg', el), B = [...el.querySelectorAll('.wbtns button')], st = { ok: 0, full: 0 }, done = new Set();
     function show(ei) {
       const E = ENT[ei], pk = picker();
@@ -63716,6 +63739,7 @@ b.hl,.hl{color:#d1477a}
 .hstory{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
 .hstory .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;font-size:22px;font-weight:700;background:#fffdf6;border-radius:14px;padding:4px 8px}
 .hstory .row .who{font-size:28px}
+.hstory .hend{white-space:nowrap;display:inline-flex;align-items:center;gap:2px}
 .hdock{display:flex;justify-content:center;align-items:center;gap:12px;margin:10px 0;touch-action:none}
 .hbead{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#f7a8c4 30%,#d1477a 100%);color:#fff;font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 4px 10px rgba(209,71,122,.35)}
 .hbead.g{position:fixed;pointer-events:none;transform:translate(-50%,-50%);z-index:99}
@@ -64091,7 +64115,7 @@ b.hl,.hl{color:#d1477a}
     function round() {
       k = (k + 1) % STORY.length; st = STORY[k]; on = st.s.map(() => 0);
       $('.sti', el).textContent = st.t;
-      host.innerHTML = st.s.map((x, i) => `<div class="row"><span class="who">${x.w}</span>${x.pre} <span class="hb vb" data-i="${i}"></span>.</div>`).join('');
+      host.innerHTML = st.s.map((x, i) => `<div class="row"><span class="who">${x.w}</span>${x.pre} <span class="hend"><span class="hb vb" data-i="${i}"></span>.</span></div>`).join('');
       host.querySelectorAll('.vb').forEach(b => { b.onclick = () => set(+b.dataset.i, on[+b.dataset.i] ? 0 : 1); });
       draw();
       msg.className = 'hmsg'; msg.innerHTML = '누가 한 일인지 앞을 먼저 봐요. 웃어른이 한 일일까요?';
@@ -64851,6 +64875,7 @@ b.hl,.hl{color:#d1477a}
 .ckb,.tb2{flex:none;border:2px solid #e5ddd0;background:#fff;border-radius:12px;font-size:16px;font-weight:800;padding:0 12px;min-height:44px;cursor:pointer;color:#555;white-space:nowrap}
 .tb2.on.f{border-color:#2f6fd0;background:#dbe8fb;color:#1f4f9a}
 .tb2.on.o{border-color:#d1477a;background:#fbd6e4;color:#a0154f}
+@media (max-width:600px){.srow:has(.tb2){display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:4px}.srow:has(.tb2) .tx{grid-row:span 2}}
 .picw{max-width:620px;margin:0 auto 6px;text-align:center}
 .rul .ev{opacity:0;transition:opacity .4s}
 .rul .ev.evon{opacity:1}
@@ -64903,6 +64928,7 @@ b.hl,.hl{color:#d1477a}
 .rslot{min-height:52px;border:3px dashed #e0b43a;border-radius:12px;background:#fffbe6;display:flex;align-items:center;justify-content:center;color:#b08a1a;font-weight:800;font-size:16px;padding:4px;touch-action:none}
 .rslot.full{border-style:solid;background:#fff6d6}
 .rslot .wc{width:100%;border-color:#e0b43a}
+@media (max-width:600px){.opx{margin:6px auto;padding:6px 8px}.opx .ot{font-size:17px}.rslot{min-height:46px}.pdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.pdock .wtr{margin-top:6px;gap:5px;padding:6px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.pdock .wc{font-size:15px;padding:4px 8px}.pdock .wmsg{font-size:16px;min-height:0;margin-top:6px;padding:6px 10px}}
 .adp{max-width:520px;margin:0 auto;border-radius:20px;background:linear-gradient(135deg,#fff1a8,#ffd6e6);border:4px solid #f2b84b;padding:10px 14px;text-align:center}
 .adt{font-size:24px;font-weight:900;color:#c2185b}
 .adm{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px}
@@ -65231,7 +65257,7 @@ b.hl,.hl{color:#d1477a}
   // 활동 4: 의견 카드 아래에 알맞은 까닭 카드 붙이기
   function actPair(el, update) {
     el.innerHTML = '<p class="tip">의견 아래 <b>까닭 칸</b>에 알맞은 까닭 카드를 끌어다 놓아요. (카드를 누르고 칸을 눌러도 돼요)<br>알맞은 까닭이 붙으면 친구들이 고개를 끄덕여요.</p>' +
-      '<div class="ph"></div><div class="wmsg"></div><div class="center nx" style="margin-top:8px"></div>';
+      '<div class="ph"></div><div class="pdock"><div class="wtr ptr"></div><div class="wmsg"></div></div><div class="center nx" style="margin-top:8px"></div>';
     const msg = $('.wmsg', el), st = { pairs: 0, rounds: 0 };
     let bag = [];
     function round() {
@@ -65239,8 +65265,8 @@ b.hl,.hl{color:#d1477a}
       const ps = bag.splice(0, 3), just = R.pick(JUST);
       const rs = R.shuffle([...ps.map((p, k) => ({ t: p.r, k })), { t: just, k: -1 }]);
       let left = 3;
-      $('.ph', el).innerHTML = ps.map((p, k) => `<div class="opx"><div class="ot">💭 ${p.o}</div><div class="nod n${k}">🐻🐥🐶 “왜?”</div><div class="rslot" data-k="${k}">왜냐하면… (까닭 칸)</div></div>`).join('') +
-        `<div class="wtr">${rs.map(r => `<span class="wc" data-k="${r.k}">${r.t}</span>`).join('')}</div>`;
+      $('.ph', el).innerHTML = ps.map((p, k) => `<div class="opx"><div class="ot">💭 ${p.o}</div><div class="nod n${k}">🐻🐥🐶 “왜?”</div><div class="rslot" data-k="${k}">왜냐하면… (까닭 칸)</div></div>`).join('');
+      $('.ptr', el).innerHTML = rs.map(r => `<span class="wc" data-k="${r.k}">${r.t}</span>`).join('');
       $('.nx', el).innerHTML = '';
       msg.className = 'wmsg'; msg.innerHTML = '의견을 읽고 “왜냐하면…” 하고 이어 읽어 봐요.';
       const slots = [...el.querySelectorAll('.ph .rslot')];
@@ -65262,7 +65288,7 @@ b.hl,.hl{color:#d1477a}
         }
         update(Object.assign({}, st));
       } });
-      el.querySelectorAll('.ph .wc').forEach(c => D.card(c)); slots.forEach(t => D.target(t));
+      el.querySelectorAll('.ptr .wc').forEach(c => D.card(c)); slots.forEach(t => D.target(t));
     }
     round();
   }
@@ -65316,7 +65342,7 @@ b.hl,.hl{color:#d1477a}
 
   const activities = [
     { title: '🔍 확인 버튼으로 그림에서 확인할 수 있는 문장을 찾아요', play: actCheck,
-      missions: [{ text: '🔍 로 사실 문장 2개 확인하기', test: s => s.fact >= 2 }, { text: '확인할 수 없는 문장도 눌러 보기', test: s => s.op >= 1 },
+      missions: [{ text: '🔍로 사실 문장 2개 확인하기', test: s => s.fact >= 2 }, { text: '확인할 수 없는 문장도 눌러 보기', test: s => s.op >= 1 },
         { text: '그림 두 개에서 문장을 모두 확인하기', test: s => s.rounds >= 2 }] },
     { title: '🧺 같은 대상을 두고 한 말을 사실 바구니와 의견 바구니에 나누어요', play: actBasket,
       missions: [{ text: '사실 바구니에 카드 3장 담기', test: s => s.f >= 3 }, { text: '의견 바구니에 카드 3장 담기', test: s => s.o >= 3 },
@@ -66301,7 +66327,7 @@ b.hl,.hl{color:#d1477a}
 
   // 활동 3: 인물·배경·사건 카드로 이야기 무대 꾸미기
   function actStage(el, update) {
-    el.innerHTML = '<p class="tip">카드를 끌어 <b>인물</b>, <b>배경</b>, <b>사건</b> 칸에 하나씩 놓고 ▶ 를 눌러 이야기를 보세요. (카드를 누르고 칸을 눌러도 돼요)</p><div class="sth"></div>' +
+    el.innerHTML = '<p class="tip">카드를 끌어 <b>인물</b>, <b>배경</b>, <b>사건</b> 칸에 하나씩 놓고 ▶를 눌러 이야기를 보세요. (카드를 누르고 칸을 눌러도 돼요)</p><div class="sth"></div>' +
       '<div class="center" style="margin-top:8px"><button class="big pl" disabled>▶ 이야기 보기</button></div><div class="wmsg"></div><div class="sbox"></div>';
     const msg = $('.wmsg', el), pl = $('.pl', el), st = { plays: 0, combos: 0, bgChange: 0, object: 0 }, seen = new Set();
     const items = R.shuffle([...SC.map(c => ({ kind: 'cast', c, h: `${c.e} ${c.n}` })), ...Object.keys(SB).map(b => ({ kind: 'bg', b, h: `${PIC[b].ico} ${PIC[b].n}` })), ...SE.map(e => ({ kind: 'ev', e, h: `${e.e} ${e.n}` }))]);
@@ -66316,7 +66342,7 @@ b.hl,.hl{color:#d1477a}
           : x.kind === 'bg' ? `${q1(PIC[x.b].n)}${P(PIC[x.b].n, '은/는')} 이야기가 펼쳐지는 <b>때와 곳</b>이에요. ${KN[k]} 칸이 맞을까요?`
             : `${q1(x.e.n)}${P(x.e.n, '은/는')} 이야기 속에서 <b>일어나는 일</b>이에요. ${KN[k]} 칸이 맞을까요?`;
       },
-      change(v) { pl.disabled = ['cast', 'bg', 'ev'].some(k => v.indexOf(k) < 0); if (!pl.disabled) { msg.className = 'wmsg good'; msg.innerHTML = '세 칸이 다 찼어요! ▶ 를 눌러 이야기를 보세요.'; } }
+      change(v) { pl.disabled = ['cast', 'bg', 'ev'].some(k => v.indexOf(k) < 0); if (!pl.disabled) { msg.className = 'wmsg good'; msg.innerHTML = '세 칸이 다 찼어요! ▶를 눌러 이야기를 보세요.'; } }
     });
     pl.onclick = () => {
       const v = B.val, c = items[v.indexOf('cast')].c, b = items[v.indexOf('bg')].b, e = items[v.indexOf('ev')].e;
@@ -73142,6 +73168,10 @@ b.hl,.hl{color:#d1477a}
     '.lf-bin .lf-cards{min-height:40px}' +
     '.lf-msg{min-height:44px;text-align:center;font-size:19px;font-weight:700;margin:6px auto;max-width:660px}' +
     '.lf-row svg{user-select:none;-webkit-user-select:none}' +
+    // 휴대폰: 카드를 두 줄로 작게, 칸 두 개는 나란히 놓아 카드와 칸이 한 화면에 같이 보이게 한다
+    '@media (max-width:520px){.lf-cards.tray{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0}.lf-cards.tray>span{grid-column:1/-1;text-align:center}' +
+    '.tray .lf-card,.lf-bin .lf-card{min-width:0;padding:4px 6px;font-size:16px;line-height:1.25;flex-flow:row wrap;justify-content:center;gap:0 6px}.tray .lf-card svg,.lf-bin .lf-card svg{width:40px;height:40px}' +
+    '.lf-card .strip{flex-basis:100%;word-break:keep-all}.lf-bins{flex-wrap:nowrap;gap:6px}.lf-bin{min-width:0;padding:6px 4px;min-height:90px}.lf-bin h4{font-size:16px}.lf-bin .lf-cards{gap:5px;margin:0}.lf-bin .lf-card{width:100%}.pl .lf-card svg,.pr .lf-card svg{width:50px;height:50px}}' +
     '</style>';
   const cheer = el => { const d = DOC.createElement('div'); d.className = 'lf-msg'; el.appendChild(d); return d; };
 

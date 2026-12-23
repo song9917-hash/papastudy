@@ -122,9 +122,12 @@ h1 .logo .w{animation:light 1.2s .4s ease-out backwards}
 .today b{display:block;font-size:18px;font-weight:900;line-height:1.25}
 .today small{margin-top:3px;font-size:14px;opacity:.92}
 .today i{display:block;font-style:normal;font-size:13px;font-weight:700;opacity:.88;margin-bottom:2px}
-.cont{background:var(--cc,var(--c))}
+.cont{background:color-mix(in srgb,var(--cc,var(--c)) 70%,#000)}   /* 3학년 주황·유치원 숫자나라도 흰 작은 글자가 4.5:1 넘게 */
 .rv{background:var(--blue)}
-.pp{background:#bf7a22}
+.pp{background:#56607a}
+.cont::after{content:"▶";position:absolute;right:16px;top:50%;margin-top:-14px;font-size:20px;line-height:24px}
+.cont{padding-right:44px!important}
+.cont small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}   /* 긴 단원 설명은 두 줄까지 (768 세 칸에서 카드가 너무 길어지지 않게) */
 /* 나라와 지도 */
 .wcard{padding:12px;border-radius:24px;background:#fff;box-shadow:var(--lift)}
 .lands{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:4px;border-radius:16px;background:var(--soft)}
@@ -220,6 +223,9 @@ h1 .logo .w{animation:light 1.2s .4s ease-out backwards}
 @media (max-width:700px){.board{grid-template-columns:auto minmax(0,1fr);padding:12px}.board .side{grid-column:1/-1;grid-template-columns:auto auto;justify-content:space-between;align-items:center;justify-items:start}.steps li{width:64px}}
 @media (max-width:520px){main{padding:16px 12px 32px}.hut .tag{gap:4px;padding:2px 8px 2px 2px;font-size:12px}.hut .tag b{min-width:19px;height:19px;font-size:11px}.gate,.goal{padding:3px 8px 3px 7px;font-size:12px}.me{width:30px;height:38px;margin:-36px 0 0 -15px}.say{max-width:190px;padding:8px 10px 10px}.say p{font-size:14px}.board{gap:6px 10px}.board .num{width:44px;height:44px;font-size:19px}.board b{font-size:17px}.board .learn{font-size:14px}.lands{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}}
 .note{margin:28px 0 0;padding:16px 4px 0;border-top:1px solid var(--line);font-size:13px;color:var(--ink3);line-height:1.8}.note a{display:inline-flex;align-items:center;min-height:32px;color:var(--ink2);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:520px){.gsel,.gsel span{width:100%}.gsel button{flex:1;min-width:0;padding:0;font-size:14px;letter-spacing:-.03em}
+.today{display:flex;flex-wrap:wrap;gap:10px}.today a{box-sizing:border-box;flex:1 1 40%;min-height:60px;padding:8px 10px 12px 56px;border-radius:16px}.today a::before{left:10px;width:38px;height:38px;margin-top:-21px;border-radius:12px;font-size:21px;line-height:38px}.today b{font-size:16px}.today small{font-size:13px}
+.today .cont{flex-basis:100%;min-height:92px;padding:12px 44px 16px 74px;border-radius:18px}.today .cont::before{left:14px;width:46px;height:46px;margin-top:-25px;font-size:25px;line-height:46px}.today .cont b{font-size:20px}}
 @media (max-width:480px){h1{font-size:23px}h1 .logo{width:36px;height:36px}.kid{padding:18px}.form{padding:20px}.who .tools{margin-left:0}}
 /* 후원 (공개 판에만, build.py 가 <aside class="support" aria-label="후원"><p><b>💗 공부방을 응원해 주세요</b>광고 없이 무료로 운영해요. 도움이 되셨다면 커피 한 잔 값으로 응원해 주세요. 새 단원을 만드는 데 쓰여요.</p><span><a href="https://qr.kakaopay.com/Ej8QEboyY" target="_blank" rel="noopener noreferrer">카카오페이로 후원하기</a></span></aside> 를 채운다) */
 .support{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 20px;margin:16px 0 0;padding:18px 22px;border-radius:24px;background:#fff;box-shadow:var(--lift)}
@@ -844,6 +850,30 @@ window.Papa = (function () {
   var refit = null;   // 창 크기가 바뀌면 토끼 말풍선을 다시 맞춘다
   window.addEventListener('resize', function () { if (refit) refit(); });
 
+  function forGrade(c, g) { return c.grade ? c.grade === g : (c.min || 1) <= g; }   // 그 학년의 단원(공통 단원은 min 학년부터)
+
+  // 다음에 갈 곳: 마지막에 한 단원과 같은 갈래(과목·나라)에서 그 뒤의 안 마친 단원(없으면 앞에 남은 단원), 그 갈래를 다 마쳤으면 갈래 순서대로 첫 안 마친 단원
+  function nextOf(list, events, r, key, order) {
+    var open = function (c) { var s = r.state(c.id); return !(s && s.done); };
+    // 지도의 길과 같은 차례: 갈래 → 마을(수학은 영역 순서, 다른 과목은 처음 나온 순서) → order
+    var byOrder = list.slice().sort(function (a, b) { return a.order - b.order; });
+    var vil = function (c) { return c.subject === '수학' ? (AREAS.indexOf(c.area) + 1 || 99) : byOrder.findIndex(function (x) { return x[key] === c[key] && (x.area || '') === (c.area || ''); }); };
+    var rank = {}; byOrder.forEach(function (c) { rank[c.id] = vil(c); });
+    var sorted = byOrder.slice().sort(function (a, b) { return order.indexOf(a[key]) - order.indexOf(b[key]) || rank[a.id] - rank[b.id] || a.order - b.order; });
+    for (var i = events.length - 1; i >= 0; i--) {
+      var at = sorted.findIndex(function (c) { return c.id === events[i].l; });
+      if (at < 0) continue;
+      var left = sorted.filter(function (c) { return c[key] === sorted[at][key] && open(c); });
+      var same = left.filter(function (c) { return sorted.indexOf(c) > at; })[0] || left[0];   // 뒤에 없으면 같은 나라에 남은 앞 단원
+      if (same) return same;
+      break;
+    }
+    return sorted.filter(open)[0] || null;
+  }
+  function goCard(c, head, sub, color) {
+    return '<a class="cont" data-ic="🎒" href="' + c.id + '.html" style="--cc:' + color + '"><i>' + head + '</i><b>' + esc(c.label) + '</b><small>' + esc(sub) + '</small></a>';
+  }
+
   // ③ 아이 방: 나라(과목) → 마을(영역) → 길 위의 집(단원)
   function showRoom(p) {
     var r = reader(p), events = r.events(), kc = MC[p.grade] || MC[4], stars = 0;
@@ -863,14 +893,16 @@ window.Papa = (function () {
       var c0 = byId[events[i].l], s0 = c0 && r.state(c0.id);
       if (s0 && !s0.done) cont = c0;
     }
-    var subs = SUBJECTS.filter(function (s) { return CAT.some(function (c) { return c.subject === s; }); });
+    var SUBS = p.grade <= 2 ? ['수학', '국어', '생활'].concat(SUBJECTS.filter(function (s) { return ['수학', '국어', '생활'].indexOf(s) < 0; })) : SUBJECTS;   // 1·2학년은 학교에서 배우는 과목 먼저
+    var subs = SUBS.filter(function (s) { return CAT.some(function (c) { return c.subject === s; }); });
+    var next = cont || nextOf(CAT.filter(function (c) { return forGrade(c, p.grade); }), events, r, 'subject', subs);
 
     view.innerHTML = '<section style="--c:' + kc[0] + ';--s:' + kc[1] + '">' +
       '<div class="who"><span class="face">' + bunny(kc[0]) + '</span><h2>' + esc(Papa.label(p)) + (p.name ? ' <span>' + p.grade + '학년</span>' : '') + '</h2>' +
       '<span class="stars">⭐ ' + stars + '</span><span class="streak">' + (streak >= 2 ? '🔥 ' + streak + '일째 여행 중' : '') + '</span>' +
       '<span class="tools"><button class="pill" id="edit" type="button">이름·학년 바꾸기</button><button class="pill" id="swap" type="button">사람 바꾸기</button></span></div>' +
-      '<div class="today">' + (cont ? '<a class="cont" data-ic="🎒" href="' + cont.id + '.html" style="--cc:' + colorOf(cont.subject, cont.grade)[0] + '"><i>하던 여행 이어 가기</i><b>' + esc(cont.label) + '</b><small>' + esc(cont.subject) + '나라 · ' + esc(stageName(r.state(cont.id))) + '부터</small></a>' : '') +
-      (GRADES.indexOf(p.grade) >= 0 ? '<a class="rv" data-ic="🔁" href="review-' + p.grade + '.html"><b>오늘의 복습</b><small>배운 것을 잊기 전에 다시 꺼내 봐요</small></a>' : '') +   // 단원이 없는 학년은 복습 화면도 없다
+      '<div class="today">' + (next ? goCard(next, cont ? '하던 여행 이어 가기' : stars ? '다음에 갈 곳' : '여기서 시작해요', next.subject + '나라 · ' + (cont ? stageName(r.state(next.id)) + '부터' : next.sub || ''), colorOf(next.subject, next.grade)[0]) : '') +
+      (stars && GRADES.indexOf(p.grade) >= 0 ? '<a class="rv" data-ic="🔁" href="review-' + p.grade + '.html"><b>오늘의 복습</b><small>잊기 전에 꺼내 봐요</small></a>' : '') +   // 배운 것이 생긴 뒤에만 (단원이 없는 학년은 복습 화면도 없다)
       '<a class="pp" id="pp" data-ic="📒" href="#passport"><b>여행 여권</b><small id="ppn"></small></a></div>' +
       '<div class="wcard"><div class="lands" role="tablist" aria-label="어느 나라로 갈까요?">' + subs.map(function (s) {
         return '<button class="land" role="tab" data-sub="' + s + '" style="--c:' + colorOf(s, p.grade)[0] + '"><i>' + LANDS[s] + '</i>' + s + '나라</button>'; }).join('') + '</div>' +
@@ -883,7 +915,6 @@ window.Papa = (function () {
 
     // 여행 여권 (모으는 재미): 다녀온 단원마다 도장. 점수·순위가 아니라 모으기만 한다
     // 공통 단원은 머리말 min(몇 학년부터)이 이 학년 이하일 때만 이 학년 것으로 본다
-    var forGrade = function (c, g) { return c.grade ? c.grade === g : (c.min || 1) <= g; };
     var mine = CAT.filter(function (c) { return forGrade(c, p.grade) || stateOf(c) > 0; });
     var nDone = mine.filter(function (c) { return stateOf(c) === 2; }).length;
     document.getElementById('ppn').textContent = nDone ? '도장 ' + nDone + '개를 모았어요' : '단원을 마치면 도장을 찍어요';
@@ -1040,7 +1071,7 @@ window.Papa = (function () {
       map.querySelectorAll('.hut').forEach(function (b) {
         b.onclick = function () { var i = +b.dataset.i; if (i === sel && at === stops[i].step) ask(true); else pick(i, true); };
       });
-      var start = stops.findIndex(function (s) { return cont && s.L.c.id === cont.id; });
+      var start = stops.findIndex(function (s) { return next && s.L.c.id === next.id; });
       if (start < 0) start = stops.findIndex(function (s) { return s.L.st !== 2; });
       if (start < 0) start = stops.length - 1;
       // 새로 다녀온 집: 지난번 본 뒤로 통과한 단원
@@ -1067,8 +1098,11 @@ window.Papa = (function () {
       };
     });
     gsel.querySelectorAll('button').forEach(function (b) { b.onclick = function () { mathGrade = +b.dataset.g; show2(curSub); }; });
+    // 처음 여는 나라와 토끼 = 카드가 가리키는 곳 (papa_tab_ 은 그릴 때마다 저장되니 카드가 없을 때만 쓴다).
+    // 다른 학년 단원을 하던 중이면 그 학년 나라를 연다
     var saved = null; try { saved = localStorage.getItem('papa_tab_' + p.id); } catch (e) {}
-    show2(subs.indexOf(saved) >= 0 ? saved : cont ? cont.subject : subs[0]);
+    if (next && !forGrade(next, p.grade)) mathGrade = next.grade || next.min;
+    show2(next ? next.subject : subs.indexOf(saved) >= 0 ? saved : subs[0]);
     document.getElementById('swap').onclick = function () { Papa.use(''); show(); };
     document.getElementById('edit').onclick = function () { showForm(p); };
   }
@@ -1078,10 +1112,12 @@ window.Papa = (function () {
     rec.hidden = false;
     var r = reader(p), stars = starsOf(p), saved = null;
     try { saved = localStorage.getItem('papa_tab_' + p.id); } catch (e) {}
+    var order = KL.map(function (l) { return l[0]; }), next = nextOf(KCAT, r.events(), r, 'land', order), nl = next && KL[order.indexOf(next.land)];
     view.innerHTML = '<section style="--c:' + KC[0] + ';--s:' + KC[1] + '">' +
       '<div class="who"><span class="face">' + bunny(KC[0]) + '</span><h2>' + esc(Papa.label(p)) + (p.name ? ' <span>' + kidSub(p) + '</span>' : '') + '</h2>' +
       '<span class="stars">⭐ ' + stars + '</span>' +
       '<span class="tools"><button class="pill" id="edit" type="button">이름·나이 바꾸기</button><button class="pill" id="swap" type="button">사람 바꾸기</button></span></div>' +
+      (next ? '<div class="today">' + goCard(next, stars ? '다음에 갈 곳' : '여기서 시작해요', nl[0] + '나라', nl[2]) + '</div>' : '') +
       '<p class="ask">어느 나라로 갈까요?</p><div class="klands">' + KL.map(function (l) {
         var us = KCAT.filter(function (c) { return c.land === l[0]; }), d = us.filter(function (c) { var s = r.state(c.id); return s && s.done; }).length;
         return '<button class="kland" type="button" data-land="' + esc(l[0]) + '" aria-pressed="false" style="--c:' + l[2] + '"' + (us.length ? '' : ' disabled') + '><i>' + l[1] + '</i><b>' + esc(l[0]) + '나라</b>' +
@@ -1113,7 +1149,7 @@ window.Papa = (function () {
       if (scroll) path.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     lands.forEach(function (b) { b.onclick = function () { open(b.dataset.land, true); }; });
-    open(KCAT.some(function (c) { return c.land === saved; }) ? saved : KCAT.length ? KCAT[0].land : '', false);
+    open(next ? next.land : KCAT.some(function (c) { return c.land === saved; }) ? saved : KCAT.length ? KCAT[0].land : '', false);   // 처음 여는 나라 = 카드가 가리키는 나라
     document.getElementById('swap').onclick = function () { Papa.use(''); show(); };
     document.getElementById('edit').onclick = function () { showForm(p); };
   }
@@ -1160,6 +1196,7 @@ window.Papa = (function () {
 
   function show() {
     var list = Papa.list(), p = Papa.current();
+    document.querySelector('.tagline').hidden = !!list.length;   // 소개는 처음 온 사람에게만
     if (!list.length) showForm(null);
     else if (p && p.grade === 'y') showKinder(p);
     else if (p) showRoom(p);

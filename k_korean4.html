@@ -839,6 +839,7 @@ const Voice = (function () {
 .sc .bt{display:flex;gap:4px;flex:none}
 .sc .bt button{border:2px solid #e5ddd0;background:#fff;border-radius:10px;font-size:16px;padding:2px 6px;min-width:44px;min-height:44px;cursor:pointer;font-weight:700;color:#555;white-space:nowrap}
 .sc .bt button.on{border-color:#d1477a;background:#fbe3ec}
+@media (max-width:600px){.sc:has(.bt){flex-wrap:wrap;row-gap:2px}.sc .bt{width:100%;justify-content:flex-end;gap:8px}.bdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.bdock .bask,.bdock .bub{box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .bub{font-size:17px;padding:8px 12px;margin-top:4px}.bdock .bask .it{font-size:16px}.bdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}}
 .bub{border-radius:18px;padding:10px 16px;font-size:20px;text-align:center;margin:8px auto;max-width:640px;background:#f6f1e8;min-height:50px;transition:background .3s}
 .bub.clear{background:#e6f7ec;color:#17683a;font-weight:800}
 .bub.fog{background:#efeaf5;color:#6b5a86}
@@ -1037,8 +1038,8 @@ const Voice = (function () {
 
   // 활동 1: 문장을 가려 보고, 하나만 남겨 보며 중심 문장 찾기
   function actHide(el, update) {
-    el.innerHTML = '<p class="tip">🙈 로 문장을 가려 보고, 🔦 로 그 문장만 남겨 봐요. 무슨 이야기인지 알 수 있는지 아래 말풍선을 보세요.<br>중심 문장을 찾았으면 👑 를 눌러요.</p>' +
-      '<div class="ph"></div><div class="bub"></div><div class="wmsg"></div><div class="center" style="margin-top:8px"><button class="ghost small nx">다른 문단 ▶</button></div>';
+    el.innerHTML = '<p class="tip">🙈로 문장을 가려 보고, 🔦로 그 문장만 남겨 봐요. 무슨 이야기인지 알 수 있는지 아래 말풍선을 보세요.<br>중심 문장을 찾았으면 👑를 눌러요.</p>' +
+      '<div class="ph"></div><div class="bdock"><div class="bub"></div><div class="wmsg"></div></div><div class="center" style="margin-top:8px"><button class="ghost small nx">다른 문단 ▶</button></div>';
     const bub = $('.bub', el), msg = $('.wmsg', el), next = rotator(), st = { hidMain: 0, onlyMain: 0, found: 0, notFirst: 0 };
     function round() {
       const p = next(), hid = p.s.map(() => false);
@@ -1073,7 +1074,7 @@ const Voice = (function () {
               msg.className = 'wmsg good'; msg.innerHTML = `👑 맞아요! 중심 문장이 <b>${POSNAME[posOf(p)]}</b>에 있었어요. 나머지 문장들은 모두 이 문장을 자세히 풀어 줘요.`;
             } else {
               shake(S[i]); msg.className = 'wmsg bad';
-              msg.innerHTML = (i === 0 ? '첫 문장이 언제나 중심 문장은 아니에요. ' : i === longest(p) ? '길다고 중심 문장은 아니에요. ' : '') + '🔦 로 그 문장만 남겨 봐요. 문단 전체가 무슨 이야기인지 알 수 있나요?';
+              msg.innerHTML = (i === 0 ? '첫 문장이 언제나 중심 문장은 아니에요. ' : i === longest(p) ? '길다고 중심 문장은 아니에요. ' : '') + '🔦로 그 문장만 남겨 봐요. 문단 전체가 무슨 이야기인지 알 수 있나요?';
             }
           }
           draw();
@@ -1195,7 +1196,9 @@ const Voice = (function () {
       const T = bag.pop(), got = T.P.map(() => false);
       let done = false;
       $('.wh', el).innerHTML = `<div class="txw">${T.P.map((p, k) => paraHTML(p.s, { tap: 1, title: `문단 ${k + 1}` })).join('')}</div>` +
-        `<div class="bask"><h4>🧺 중심 문장 바구니</h4><div class="bi"></div></div><div class="fin"></div>`;
+        `<div class="bdock"><div class="bask"><h4>🧺 중심 문장 바구니</h4><div class="bi"></div></div></div><div class="fin"></div>`;
+      // 휴대폰에서는 바구니와 알림 글을 화면 아래(단추 줄 위)에 붙여, 문단을 내려 읽으면서도 바구니가 보이게 한다
+      if (window.matchMedia && matchMedia('(max-width:600px)').matches) $('.bdock', el).appendChild(msg); else el.insertBefore(msg, $('.nx', el));
       $('.nx', el).innerHTML = '';
       msg.className = 'wmsg'; msg.innerHTML = `글의 제목: <b>${T.e} ${T.t}</b>. 문단 1부터 중심 문장을 찾아봐요.`;
       const pas = el.querySelectorAll('.wh .pa');
@@ -1239,7 +1242,7 @@ const Voice = (function () {
 
   const activities = [
     { title: '🔦 문장을 가려 보고 하나만 남겨 보며 중심 문장을 찾아요', play: actHide,
-      missions: [{ text: '중심 문장을 가려 보고 말풍선 보기', test: s => s.hidMain }, { text: '🔦 로 중심 문장만 남겨 보기', test: s => s.onlyMain },
+      missions: [{ text: '중심 문장을 가려 보고 말풍선 보기', test: s => s.hidMain }, { text: '🔦로 중심 문장만 남겨 보기', test: s => s.onlyMain },
         { text: '👑 중심 문장 3번 찾기', test: s => s.found >= 3 }, { text: '맨 앞이 아닌 곳에 있는 중심 문장 찾기', test: s => s.notFirst >= 1 }] },
     { title: '🌳 중심 문장은 기둥, 뒷받침 문장은 가지! 문장 나무를 만들어요', play: actTree,
       missions: [{ text: '나무 한 그루 완성하기', test: s => s.trees >= 1 }, { text: '중심 문장이 가운데나 끝에 있는 문단으로 나무 만들기', test: s => s.endMid >= 1 },
@@ -1357,7 +1360,7 @@ const Voice = (function () {
       { title: '중심 문장은 문단의 기둥',
         why: { q: '곰 문단에서 왜 1번 문장이 중심 문장일까요?',
           a: ['다른 문장들이 모두 1번을 자세히 설명하니까', '중심 문장은 언제나 맨 앞에 있으니까', '문단에서 가장 짧고 쉬운 문장이니까'],
-          hint: '🔦 로 한 문장만 남겼을 때 말풍선이 뭐라고 했나요?', say: '그 문장만 남겨도 문단 전체가 보이면 중심 문장이에요.' },
+          hint: '🔦로 한 문장만 남겼을 때 말풍선이 뭐라고 했나요?', say: '그 문장만 남겨도 문단 전체가 보이면 중심 문장이에요.' },
         promise: { what: '새 문단을 시작할 때는 첫 줄을 <b>한 칸 들여</b> 써요.',
           tip: '🚪 문단은 새 방이에요. 새 방에 들어갈 땐 문 앞에서 <b>한 발짝 쏙</b> 들어가서 “여기부터 새 문단!” 하고 인사해요.',
           q: '새 문단을 시작할 때 첫 줄은 어떻게 쓸까요?', a: ['한 칸 들여 써요', '맨 앞에 붙여 써요'], hint: '새 방에 한 발짝 쏙!' }, scenes: [0, 1, 2, 3], activity: 0, types: ['find'],
