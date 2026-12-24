@@ -873,10 +873,11 @@ const Voice = (function () {
   if (typeof document !== 'undefined' && document.head && !document.getElementById('l2-css')) document.head.insertAdjacentHTML('beforeend', ST.replace('<style>', '<style id="l2-css">'));
 
   // ── 자료 ──────────────────────────────────────────
-  const THINGS = [['가위', '✂️'], ['연필', '✏️'], ['크레파스', '🖍️'], ['자', '📏'], ['책', '📚'], ['공', '⚽']];
+  const THINGS = [['가위', '✂️'], ['연필', '✏️'], ['크레파스', '🖍️'], ['자', '📏'], ['책', '📚'], ['공', '⚽'], ['인형', '🧸'], ['퍼즐', '🧩']];
   const VOICE = [   // [이름, 그림, 알맞은 크기]
     ['도서관에서 책 읽기', '📚', 0], ['선생님 말씀 듣기', '👂', 0], ['짝과 이야기', '👫', 1],
-    ['친구들 앞에서 발표', '🙋', 2], ['운동장에서 친구 부르기', '⚽', 3]];
+    ['친구들 앞에서 발표', '🙋', 2], ['운동장에서 친구 부르기', '⚽', 3],
+    ['영화관에서 영화 보기', '🎬', 0], ['버스에서 옆 친구와 이야기', '🚌', 1], ['친구들 앞에서 책 읽어 주기', '📖', 2], ['놀이터에서 멀리 있는 동생 부르기', '🛝', 3]];
   const VNAME = ['조용히', '소곤소곤', '발표 목소리', '운동장 목소리'];
   const ZONE = { hall: '복도', stair: '계단', field: '운동장' };
   const bars = n => `<span class="l2-bars">${[1, 2, 3].map(k => `<s class="${k <= n ? 'f' : ''}" style="height:${6 + k * 6}px"></s>`).join('')}</span>`;
@@ -898,7 +899,7 @@ const Voice = (function () {
         film(el, [[900, () => { fl[1].textContent = ''; fl[3].textContent = '🧒'; }],
           [900, () => { fl[6].textContent = '🧑'; t.textContent = '앗, 문에서 친구가 나왔어요! ❗'; }]]);
       },
-      check: { q: '교실 문 앞에서 미리 볼 수 없는 것은 무엇일까요?', a: ['문에서 나올 친구', '복도 바닥', '내 발'] } },
+      check: { q: '교실 문 앞에서 미리 볼 수 없는 것은 무엇일까요?', a: ['나오는 친구', '복도 바닥', '내 신발'] } },
     { vis: ST + `<div class="l2"><div class="l2-shelf l2-s"></div></div><div class="l2-w l2-t" style="margin-top:8px"></div>`,
       say: '가위를 쓰고 아무 데나 두었어요. 친구가 가위를 찾느라 <b>여기저기</b> 살펴봐요.',
       init(el) {
@@ -1055,22 +1056,28 @@ const Voice = (function () {
     const LV = level === 1 || level === 3 ? level : 2;
     switch (type) {
       case 'safe': {   // 뛰어 놀아도 되는 곳
-        const PL = [['운동장', '⚽'], ['복도', '🚪'], ['계단', '🪜'], ['교실', '🪑']];
-        const n = LV === 1 ? 2 : LV === 2 ? 3 : 4;
+        // 뛰어도 되는 곳과 걷는 곳을 여러 가지에서 뽑는다 (되풀이하지 않게)
+        const YES = [['운동장', '⚽'], ['체육관', '🏀'], ['공원 잔디밭', '🌳'], ['놀이터', '🛝']];
+        const NO = [['복도', '🚪', 'hall'], ['계단', '🪜', 'stair'], ['교실', '🪑', 'room'], ['도서관', '📚', 'lib'], ['주차장', '🚗', 'park']];
+        const good = R.pick(YES), n = LV === 1 ? 1 : LV === 2 ? 2 : 3;
+        const inSchool = LV < 3;
         return { type, layout: 'row',
           prompt: '친구들과 <b>뛰어 놀아도</b> 되는 곳은 어디일까요?', speak: '친구들과 뛰어 놀아도 되는 곳은 어디일까요?',
-          choices: PL.slice(0, n).map((p, i) => i === 0 ? { html: place(p), ok: 1 } : { html: place(p), why: ['', 'hall', 'stair', 'room'][i] }),
+          choices: [{ html: place(good), ok: 1 }].concat(R.shuffle(inSchool ? NO.slice(0, 4) : NO.slice()).slice(0, n).map(p => ({ html: place(p), why: p[2] }))),
           feedback: { hall: '복도는 여러 반 친구가 함께 다니는 길이에요. 교실 문에서 누가 나올지 몰라요.',
             stair: '계단에서 뛰면 발을 헛디디기 쉬워요. 한 칸씩 걸어요.',
-            room: '교실은 책상과 의자가 가까이 붙어 있어서 뛰면 부딪히기 쉬워요.' },
-          solution: ST + `<div class="l2">${place(PL[0])}</div>넓고 탁 트인 <b>운동장</b>에서 뛰어 놀아요. 복도·계단·교실에서는 걸어요.` };
+            room: '교실은 책상과 의자가 가까이 붙어 있어서 뛰면 부딪히기 쉬워요.',
+            lib: '도서관은 조용히 책을 읽는 곳이에요. 책장에 부딪힐 수도 있어요.', park: '주차장은 자동차가 다니는 곳이라 아주 위험해요.' },
+          solution: ST + `<div class="l2">${place(good)}</div>뛰어 놀아도 되는 곳은 <b>${good[0]}</b>${good[0] === '놀이터' ? '예요' : '이에요'}. 복도·계단·교실·도서관에서는 걸어요.` };
       }
       case 'find': {   // 약속을 지키지 않은 친구 찾기
-        const zones = LV === 1 ? [['hall', 3, 1, 1]] : LV === 2 ? [['hall', 4, 1, 2], ['field', 2, 1, 1]] : [['hall', 3, 1, 1], ['stair', 2, 1, 1], ['field', 3, 1, 2]];
+        // 1단계는 방금 배운 복도, 2단계는 복도나 계단 한 곳, 3단계는 둘 다
+        const at = LV === 2 ? R.pick(['hall', 'stair']) : 'hall';
+        const zones = LV === 1 ? [[at, R.int(3, 6), 1, 1]] : LV === 2 ? [[at, R.int(3, 5), 1, 2], ['field', R.int(2, 3), 1, 1]] : [['hall', 3, 1, 1], ['stair', 2, 1, 1], ['field', 3, 1, 2]];
         const kids = []; zones.forEach(([z, n, a, b]) => { const r = R.int(a, b); R.shuffle(Array.from({ length: n }, (_, i) => i < r)).forEach(run => kids.push({ z, run })); });
         const bad = kids.map((k, i) => k.run && k.z !== 'field' ? i : -1).filter(i => i >= 0);
         const zoneHtml = (mark) => zones.map(([z]) => `<div class="l2-zone ${z}"><div class="zn">${ZONE[z]}</div><div class="zk">${kids.map((k, i) => k.z === z ? kid(k.run, mark && bad.includes(i) ? ' bad' : '').replace('<button', `<button data-i="${i}"`) : '').join('')}</div></div>`).join('');
-        return { type, ans: bad.join(','),
+        return { type, ans: bad.join(','), data: { kids: kids.map(k => k.z[0] + (k.run ? 1 : 0)).join('') },
           prompt: LV === 1 ? '복도에서 <b>약속을 지키지 않은</b> 친구를 눌러요.' : '<b>약속을 지키지 않은</b> 친구를 모두 눌러요.',
           speak: LV === 1 ? '복도에서 약속을 지키지 않은 친구를 눌러요. 다 고르면 확인을 눌러요.' : '약속을 지키지 않은 친구를 모두 눌러요. 다 고르면 확인을 눌러요.',
           solution: ST + zoneHtml(true).replace(/<button/g, '<button disabled') + '복도와 계단에서 <b>뛰는</b> 친구가 약속을 지키지 않았어요. 운동장에서는 뛰어 놀아도 돼요.',
@@ -1084,7 +1091,7 @@ const Voice = (function () {
               const picked = [...sel];
               if (picked.some(i => kids[i].run && kids[i].z === 'field')) return submit(false, 'field', '운동장은 뛰어 노는 곳이라 <b>뛰어도 돼요</b>. 어디에서 뛰는지 봐요.');
               if (picked.some(i => !kids[i].run)) return submit(false, 'walker', '걷는 친구는 약속을 잘 지켰어요. 💨 표시가 있는 친구를 봐요.');
-              if (bad.some(i => !sel.has(i))) return submit(false, 'miss', `아직 약속을 지키지 않은 친구가 남아 있어요. ${zones.length > 2 ? '복도와 계단을' : '복도를'} 다시 봐요.`);
+              if (bad.some(i => !sel.has(i))) return submit(false, 'miss', `아직 약속을 지키지 않은 친구가 남아 있어요. ${zones.length > 2 ? '복도와 계단을' : at === 'hall' ? '복도를' : '계단을'} 다시 봐요.`);
               submit(true, 'ok');
             };
             return lock(el);
@@ -1093,12 +1100,13 @@ const Voice = (function () {
       case 'tidy': {   // 물건을 제 집에 넣기
         const nb = LV === 1 ? 2 : LV === 2 ? 3 : 4, ni = LV === 1 ? 2 : LV === 2 ? 3 : 4;
         // 3단계는 이름표가 그림자라, 그림자 모양이 비슷한 것(연필·자·크레파스는 모두 비스듬한 막대)은 한 가지만 넣는다
-        const bins = LV === 3 ? R.shuffle([THINGS[0], R.pick([THINGS[1], THINGS[2], THINGS[3]]), THINGS[4], THINGS[5]]) : R.shuffle(THINGS.slice()).slice(0, nb);
+        const bins = LV === 3 ? R.shuffle([THINGS[0], R.pick([THINGS[1], THINGS[2], THINGS[3]])].concat(THINGS.slice(4))).slice(0, nb) : R.shuffle(THINGS.slice()).slice(0, nb);
         const items = R.shuffle(bins.concat(R.shuffle(bins.slice()).slice(0, ni - nb))).slice(0, ni);
-        return { type, ans: items.map(x => x[0]).join(','),
+        const inOrder = THINGS.filter(x => bins.includes(x));   // 풀이와 data 는 늘 같은 차례로: 놓인 차례만 다른 것은 같은 문제다
+        return { type, ans: items.map(x => x[0]).join(','), data: { set: inOrder.map(x => x[0]) },
           prompt: '바닥에 있는 물건을 <b>제 집</b>에 넣어요. 물건을 누르고, 그 물건의 통을 눌러요.',
           speak: '바닥에 있는 물건을 제 집에 넣어요. 물건을 누르고, 그 물건의 통을 눌러요.',
-          solution: ST + `<div class="l2-shelf">${bins.map(x => `<div class="l2-bin"><span class="lab">${x[1]}</span><span class="in">${x[1]}</span></div>`).join('')}</div>통에 붙은 그림과 <b>같은 물건</b>을 넣어요.`,
+          solution: ST + `<div class="l2-shelf">${inOrder.map(x => `<div class="l2-bin"><span class="lab">${x[1]}</span><span class="in">${x[1]}</span></div>`).join('')}</div>통에 붙은 그림과 <b>같은 물건</b>을 넣어요.`,
           custom(el, submit) {
             const at = items.map(() => -1); let pick = -1;
             el.innerHTML = ST + `<div class="l2-shelf">${bins.map((x, i) => `<button type="button" class="l2-bin" data-b="${i}" aria-label="${x[0]} 통"><span class="lab${LV === 3 ? ' sh' : ''}">${x[1]}</span><span class="in"></span></button>`).join('')}</div><div class="l2-floor"></div>` +
@@ -1128,9 +1136,10 @@ const Voice = (function () {
           } };
       }
       case 'voice': {   // 곳에 알맞은 목소리 크기
-        const pool = LV === 1 ? [VOICE[0], VOICE[4]] : LV === 2 ? [VOICE[0], VOICE[2], VOICE[3], VOICE[4]] : VOICE;
+        // 1단계: 0과 3만 / 2단계: ‘선생님 말씀 듣기’(말하지 않고 듣기)는 빼고
+        const pool = LV === 1 ? VOICE.filter((x, i) => i !== 1 && (x[2] === 0 || x[2] === 3)) : LV === 2 ? VOICE.filter((x, i) => i !== 1) : VOICE;
         const p = R.pick(pool);
-        return { type, ans: p[2],
+        return { type, ans: p[2], data: { at: p[0] },
           prompt: '이곳에 알맞은 <b>목소리 크기</b>를 골라요.', speak: `${p[0]}. 이곳에 알맞은 목소리 크기를 골라요.`,
           visual: ST + `<div class="l2 l2-q">${place(p)}</div>`,
           solution: ST + `<div class="l2">${place(p)}<span style="font-size:28px">➜</span>${lv(p[2])}</div>‘${p[0]}’에는 <b>${p[2]}</b> 목소리(${VNAME[p[2]]})가 알맞아요.`,
@@ -1142,8 +1151,8 @@ const Voice = (function () {
             go.onclick = () => {
               if (v < 0) return;
               if (v === p[2]) return submit(true, 'ok');
-              if (v > p[2]) submit(false, 'loud', '너무 커요. 이 목소리로 말하면 둘레의 친구들이 <b>깜짝 놀라요</b>.');
-              else submit(false, 'soft', p[2] === 3 ? '너무 작아요. 멀리 있는 친구에게는 <b>잘 안 들려요</b>.' : '너무 작아요. 들어야 할 친구가 <b>잘 안 들려요</b>.');
+              if (v > p[2]) submit(false, 'loud', '너무 커요. 이 목소리로 말하면 둘레 사람들이 <b>깜짝 놀라요</b>.');
+              else submit(false, 'soft', p[2] === 3 ? '너무 작아요. 멀리 있는 사람에게는 <b>잘 안 들려요</b>.' : '너무 작아요. 들어야 할 친구에게 <b>잘 안 들려요</b>.');
             };
             return lock(el);
           } };
@@ -1172,11 +1181,11 @@ const Voice = (function () {
     concepts: [
       { title: '복도에서는 걸어요', scenes: [0, 1], activity: 0, types: ['find', 'safe'],
         sum: '뛰면 바로 멈출 수 없어요. 복도·계단·교실에서는 <b>걸어요</b>. 운동장에서는 뛰어 놀아요.',
-        why: { q: '왜 복도에서는 걸어야 할까요?', a: ['뛰면 바로 멈출 수 없어서', '걸으면 더 멋져 보여서', '선생님이 화를 내셔서'],
+        why: { q: '왜 복도에서는 걸어야 할까요?', a: ['뛰면 바로 멈출 수 없어서', '복도에서는 말하면 안 돼서', '뛰면 바닥이 푹 꺼져서'],
           hint: '복도 놀이에서 뛰었을 때 몇 칸을 더 가서 멈췄나요?', say: '뛰면 바로 멈출 수 없어서 복도에서는 걸어요.' } },
       { title: '쓴 물건은 제자리에', scenes: [2, 3], activity: 1, types: ['tidy'],
         sum: '쓴 물건을 <b>제 집</b>에 두면 다음 사람이 한 번에 찾아요.',
-        why: { q: '왜 쓴 물건을 제자리에 둘까요?', a: ['다음 사람이 바로 찾으니까', '물건이 혼자 있으면 슬퍼서', '정리하면 칭찬을 받으니까'],
+        why: { q: '왜 쓴 물건을 제자리에 둘까요?', a: ['다음 사람이 바로 찾으니까', '물건이 새것으로 바뀌니까', '정리하면 칭찬을 받으니까'],
           hint: '정리하기 전과 정리한 뒤에 친구가 몇 군데를 찾아봤나요?', say: '제자리에 두면 다음 사람이 바로 찾아요.' } },
       { title: '목소리 크기 0, 1, 2, 3', scenes: [4, 5, 6], activity: 2, types: ['voice', 'vplace'],
         sum: '도서관은 0, 짝과 이야기는 1, 발표는 2, 운동장은 3. 학교마다 약속이 조금 다르면 <b>선생님 약속</b>을 따라요.<br>👨‍👩‍👧 같이 해 봐요: 가족과 0, 1, 2, 3 목소리로 "안녕" 하고 말해 봐요.',
@@ -1187,7 +1196,7 @@ const Voice = (function () {
     scenes, activities, make,
     practice: ['safe', 'find', 'find', 'tidy', 'tidy', 'voice', 'vplace', 'voice', 'find', 'tidy'],
     test: ['safe', 'find', 'tidy', 'voice', 'vplace', 'find', 'tidy', 'voice', 'safe', 'vplace'],
-    typeNames: { safe: '뛰어 놀아도 되는 곳', find: '복도 약속 지키지 않은 친구 찾기', tidy: '물건을 제자리에 정리하기', voice: '곳에 알맞은 목소리 크기', vplace: '목소리 크기에 어울리는 곳' }
+    typeNames: { safe: '뛰어 놀아도 되는 곳', find: '복도·계단 약속을 지키지 않은 친구 찾기', tidy: '물건을 제자리에 정리하기', voice: '곳에 알맞은 목소리 크기', vplace: '목소리 크기에 어울리는 곳' }
   };
 })();
 

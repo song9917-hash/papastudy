@@ -1560,11 +1560,14 @@ const Voice = (function () {
         };
       }
       case 'cond': {
-        const k = R.pick(lvPick(lv, KEYS, [0, 1, 3], [2, 4]));
+        // 3단계: 이름 다섯 가운데 하나, 보기는 넷(정답 + 다른 뜻 셋). 보기 글은 길이가 비슷하게 (정사각형의 뜻만 길어 티 나지 않게)
+        const k = R.pick(lv === 3 ? KEYS : lvPick(lv, KEYS, [0, 1, 3], [2, 4]));
+        const SHORT = Object.assign({}, COND, { sq: '네 변이 같고, 네 각이 직각이다' });
+        const opts = lv === 3 ? [k].concat(R.shuffle(KEYS.filter(x => x !== k)).slice(0, 3)) : KEYS;
         return {
-          type,
+          type, data: { k, opts: opts.slice().sort().join(',') },
           prompt: `어떤 사각형을 <b>${NAMES[k]}</b>${rago(NAMES[k])} 할까요? <b>${NAMES[k]}</b>의 <b>뜻</b>을 골라요.`,
-          choices: KEYS.map(x => ({ html: COND[x], ok: x === k, why: 'c' })),
+          choices: opts.map(x => ({ html: SHORT[x], ok: x === k, why: 'c' })),
           feedback: { c: `이름에 힌트가 있어요. ${k === 'para' ? '"평행"한 "사변(네 변)"' : k === 'rect' ? '"직"은 직각의 직' : k === 'trap' ? '사다리는 가로대 두 개가 나란해요' : k === 'rhom' ? '마름모는 "변의 길이"를 봐요' : '정사각형은 조건을 두 가지 모두 가져요'}.` },
           solution: `${NAMES[k]}의 조건: <b>${COND[k]}</b>`
         };

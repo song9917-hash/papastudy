@@ -936,13 +936,14 @@ const Voice = (function () {
         m.textContent = '7월'; s.innerHTML = '';
         film(el, ['7월', '8월', '9월', '10월'].map(x => [900, () => { m.textContent = x; s.insertAdjacentHTML('beforeend', flower(22).repeat(6)); }]));
       },
-      check: { q: '무궁화는 언제 꽃이 필까요?', a: ['여름부터 가을까지 날마다', '겨울에 하루만', '봄에 딱 한 번만'] } }
+      check: { q: '무궁화는 언제 꽃이 필까요?', a: ['여름과 가을에', '추운 겨울에', '봄에 딱 하루만'] } }
   ];
 
   // ── ② 활동 ──────────────────────────────────────────
   const PAL = [['red', RED, '빨강'], ['blue', BLUE, '파랑'], ['yellow', '#f2c12e', '노랑'], ['white', '#ffffff', '흰색']];
   const palette = list => `<div class="l4-cards l4-pal">${list.map(p => `<button type="button" data-p="${p[0]}" aria-label="${p[2]}"><span class="l4-sw" style="background:${p[1]}"></span>${p[2]}</button>`).join('')}</div>`;
-  const PC = {}; PAL.forEach(p => { PC[p[0]] = p[1]; });
+  const PAL_X = [['green', '#3aa655', '초록'], ['black', '#2b2b2b', '검정']];   // 문제에서만 쓰는 헷갈리기 색
+  const PC = {}; PAL.concat(PAL_X).forEach(p => { PC[p[0]] = p[1]; });
 
   const activities = [
     { title: '색을 고르고, 바탕과 태극의 위·아래를 눌러 칠해 봐요.',
@@ -1079,19 +1080,22 @@ const Voice = (function () {
   function make(type, level) {
     const LV = level === 1 || level === 3 ? level : 2;
     switch (type) {
-      case 'taeguk': {   // 태극(과 바탕) 칠하기. 1단계: 위만 칠하기 / 2단계: 위·아래 / 3단계: 바탕까지
-        const pal = LV === 1 ? PAL.slice(0, 3) : PAL;
+      case 'taeguk': {   // 태극(과 바탕) 칠하기. 1단계: 위나 아래 한 곳 / 2단계: 위·아래 / 3단계: 바탕까지
+        // 칠할 곳(1단계는 위나 아래 한 곳)과 팔레트의 헷갈리기 색을 바꿔 가며 낸다
+        const by = k => PAL.concat(PAL_X).find(p => p[0] === k), blank = LV === 1 ? R.pick(['top', 'low']) : '';
+        const extra = LV === 1 ? R.shuffle(['yellow', 'green', 'black']).slice(0, 1) : LV === 2 ? R.shuffle(['yellow', 'green', 'black', 'white']).slice(0, 2) : R.shuffle(['yellow', 'green', 'black']).slice(0, R.int(1, 2));
+        const pal = R.shuffle(['red', 'blue'].concat(LV === 3 ? ['white'] : [], extra)).map(by);
         const prompt = LV === 1 ? '태극 무늬의 빈 곳을 알맞은 색으로 칠해요.' : LV === 2 ? '태극 무늬의 위와 아래를 알맞은 색으로 칠해요.' : '바탕과 태극 무늬를 모두 알맞은 색으로 칠해요.';
-        return { type, prompt,
+        return { type, prompt, data: { blank, pal: pal.map(p => p[0]) },
           solution: ST + flag({ w: 220 }) + '<p>태극기의 바탕은 <b>흰색</b>, 태극 무늬는 <b>위가 빨강</b>, <b>아래가 파랑</b>이에요.</p>',
           custom(el, submit) {
-            const st = { top: '', low: LV === 1 ? 'blue' : '', bg: LV === 3 ? '' : 'white' };
+            const st = { top: blank === 'low' ? 'red' : '', low: blank === 'top' ? 'blue' : '', bg: LV === 3 ? '' : 'white' };
             let pen = '';
             el.innerHTML = ST + palette(pal) + `<div class="l4-cv"></div><div class="l4-ok"><button type="button" class="big l4-go" disabled>확인</button></div>`;
             const cv = el.querySelector('.l4-cv'), go = el.querySelector('.l4-go');
             const draw = () => {
               cv.innerHTML = flag({ w: 240, top: st.top ? PC[st.top] : '', low: st.low ? PC[st.low] : '', bg: st.bg ? PC[st.bg] : '#e9e9e9', halves: 1, bgTap: LV === 3 });
-              cv.querySelectorAll('.l4-half').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); if (!pen) return; if (LV === 1 && h.dataset.h === 'low') return; st[h.dataset.h] = pen; draw(); }));
+              cv.querySelectorAll('.l4-half').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); if (!pen) return; if (LV === 1 && h.dataset.h !== blank) return; st[h.dataset.h] = pen; draw(); }));
               go.disabled = !(st.top && st.low && st.bg);
             };
             el.querySelectorAll('.l4-pal button').forEach(b => { b.onclick = () => { pen = b.dataset.p; el.querySelectorAll('.l4-pal button').forEach(x => x.classList.toggle('on', x === b)); }; });
@@ -1105,10 +1109,12 @@ const Voice = (function () {
             return { lock() { el.querySelectorAll('button').forEach(x => { x.disabled = true; }); cv.style.pointerEvents = 'none'; } };
           } };
       }
-      case 'gwae': {   // 빈 귀퉁이에 괘 맞추기. 1단계: 건·곤 중 한 곳 / 2단계: 두 곳 / 3단계: 네 곳
-        const blanks = LV === 1 ? [R.pick(['tl', 'br'])] : LV === 2 ? R.pick([['tl', 'br'], ['tl', 'tr'], ['br', 'bl'], ['tr', 'bl']]) : ['tl', 'tr', 'bl', 'br'];
-        const tray = LV === 1 ? ['geon', 'gon'] : LV === 2 ? R.shuffle(Object.keys(GW)) : R.shuffle(Object.keys(GW));
-        return { type, prompt: LV === 3 ? '네 귀퉁이에 괘를 모두 맞춰요. 조각을 고르고 빈 곳을 눌러요.' : '빈 귀퉁이에 알맞은 괘를 맞춰요. 조각을 고르고 빈 곳을 눌러요.',
+      case 'gwae': {   // 빈 귀퉁이에 괘 맞추기
+        // 1단계: 한 곳(짝 괘 둘 가운데 고르기) / 2단계: 두 곳 / 3단계: 세 곳이나 네 곳
+        const C4 = ['tl', 'tr', 'bl', 'br'], PAIR = { tl: 'br', br: 'tl', tr: 'bl', bl: 'tr' };
+        const blanks = LV === 1 ? [R.pick(C4)] : LV === 2 ? R.pick([['tl', 'br'], ['tl', 'tr'], ['br', 'bl'], ['tr', 'bl'], ['tl', 'bl'], ['tr', 'br']]) : R.int(0, 1) ? C4 : R.shuffle(C4.slice()).slice(0, 3);
+        const tray = LV === 1 ? R.shuffle([HOME[blanks[0]], HOME[PAIR[blanks[0]]]]) : R.shuffle(Object.keys(GW));
+        return { type, data: { blanks }, prompt: blanks.length === 4 ? '네 귀퉁이에 괘를 모두 맞춰요. 조각을 고르고 빈 곳을 눌러요.' : '빈 귀퉁이에 알맞은 괘를 맞춰요. 조각을 고르고 빈 곳을 눌러요.',
           solution: ST + flag({ w: 220 }) + `<p>건(하늘) 왼쪽 위, 감(물) 오른쪽 위, 이(불) 왼쪽 아래, 곤(땅) 오른쪽 아래. 하늘은 높이, 땅은 낮게!</p>`,
           custom(el, submit) {
             const g = Object.assign({}, HOME); blanks.forEach(c => { g[c] = ''; });
@@ -1141,6 +1147,20 @@ const Voice = (function () {
           hs: { o: { g: swap('tl', 'br') }, m: '하늘(건)과 땅(곤)이 자리를 바꿨어요. 하늘은 높이, 땅은 낮게!' },
           wf: { o: { g: swap('tr', 'bl') }, m: '물(감)과 불(이)이 자리를 바꿨어요. 막대 가운데를 잘 봐요.' }
         };
+        // 잘못 그린 태극기를 보고 고칠 곳 찾기 (바른 태극기 고르기만 되풀이하지 않게)
+        if (LV === 1 && !R.int(0, 3)) {
+          const c = t => `<span style="font-size:18px;font-weight:900">${t}</span>`;
+          return { type, layout: 'row', prompt: '태극기의 <b>바탕</b>은 무슨 색일까요?', choices: [{ html: c('⬜ 하얀색'), ok: 1 }, { html: c('🟨 노란색'), msg: '태극기를 떠올려 봐요. 태극 무늬 뒤쪽은 무슨 색이었나요?' }],
+            solution: ST + `<div class="l4-row">${flag({ w: 220 })}</div><p>태극기의 바탕은 <b>하얀색</b>이에요.</p>` };
+        }
+        if (R.int(0, 2)) {
+          const k = R.pick(LV === 1 ? ['flip', 'bg'] : LV === 2 ? ['flip', 'bg', 'hs'] : ['flip', 'bg', 'hs', 'wf']);
+          const P = [['flip', '🔴🔵', '태극의 색', '태극 무늬를 봐요. 위가 빨강, 아래가 파랑으로 맞게 칠했어요.'], ['bg', '⬜', '바탕의 색', '바탕은 흰색으로 맞게 칠했어요.'], ['g', '☰', '괘의 자리', '네 귀퉁이의 괘는 모두 제자리에 있어요.']];
+          const right = k === 'flip' || k === 'bg' ? k : 'g', use = LV === 1 ? P.slice(0, 2) : P;
+          return { type, layout: 'row', prompt: '이 태극기는 <b>한 곳</b>이 잘못됐어요. 어디를 고쳐야 할까요?', visual: ST + `<div class="l4-q">${flag(Object.assign({ w: 220 }, W[k].o))}</div>`,
+            choices: use.map(p => Object.assign({ html: `<span style="font-size:18px;font-weight:900">${p[1]} ${p[2]}</span>` }, p[0] === right ? { ok: 1 } : { msg: p[3] })),
+            solution: ST + `<div class="l4-row">${flag({ w: 220 })}</div><p>${W[k].m}</p>` };
+        }
         const keys = LV === 1 ? ['flip', 'bg'] : LV === 2 ? ['flip', 'hs', 'bg'] : ['hs', 'wf', 'flip'];
         return { type, layout: 'row', prompt: '바르게 그린 태극기를 골라요.',
           choices: [{ html: flag({ w: 140 }), ok: 1 }].concat(keys.map(k => ({ html: flag(Object.assign({ w: 140 }, W[k].o)), msg: W[k].m }))),
@@ -1173,23 +1193,47 @@ const Voice = (function () {
             choices: R.shuffle([{ html: pic(d[2] ? 0 : 1), ok: 1 }, { html: pic(d[2] ? 1 : 0), msg: d[2] ? `${d[1]}은 나라의 기쁜 날이에요. 내려 다는 날은 현충일이에요.` : '현충일은 나라를 지키다 돌아가신 분들을 기리는 날이에요. 기쁜 날과 다르게 달아요.' }]),
             solution: ST + `<div class="l4-row">${pole(d[2] ? 0 : 1)}${dayCard(d)}</div>` };
         }
-        const d = R.pick(LV === 2 ? DAYS.filter(x => x[3] === 1) : DAYS), NOT = [['내 생일', '🎂'], ['소풍 가는 날', '🎒'], ['비 오는 날', '☔']];
+        const d = R.pick(LV === 2 ? DAYS.filter(x => x[3] === 1) : DAYS), IC = { '3·1절': '🙌', '제헌절': '📜', '광복절': '🎉', '국군의 날': '🎖️', '개천절': '⛰️', '한글날': '🔤', '현충일': '🌼' }, NOT = [['내 생일', '🎂'], ['소풍날', '🎒'], ['어린이날', '🎈'], ['설날', '🥣']];
         const wrong = R.shuffle(NOT.slice()).slice(0, 2);
         const card = (t, e) => `<span style="display:grid;justify-items:center;gap:2px"><span class="l4-big" style="font-size:34px">${e}</span><span style="font-size:17px;font-weight:900">${t}</span></span>`;
         return { type, layout: 'row', prompt: '나라에서 정한 <b>태극기를 다는 날</b>은 언제일까요?',
-          choices: [{ html: card(`${d[1]} (${d[0]})`, '🇰🇷'), ok: 1 }].concat(wrong.map(w => ({ html: card(w[0], w[1]), msg: `${w[0]}은 나라에서 정한 날이 아니에요. 3·1절, 광복절, 한글날처럼 나라의 날을 찾아봐요.` }))),
+          choices: [{ html: card(d[1], IC[d[1]] || '📅'), ok: 1 }].concat(wrong.map(w => ({ html: card(w[0], w[1]), msg: `${w[0]}은 태극기를 다는 날로 정해진 날이 아니에요. 3·1절, 광복절, 한글날처럼 태극기를 다는 날을 찾아봐요.` }))),
           solution: ST + `<div class="l4-row">${dayCard(d)}</div><p>3·1절, 제헌절, 광복절, 개천절, 한글날, 국군의 날에는 태극기를 달고, 현충일에는 내려서 달아요.</p>` };
       }
       case 'flower': {   // 나라꽃 고르기
         const OTH = [['🌻', '해바라기'], ['🌷', '튤립'], ['🌹', '장미']], wrong = R.shuffle(OTH.slice()).slice(0, LV === 1 ? 2 : 3);
         const named = LV < 3;
+        // 나라꽃을 다른 쪽에서 묻기
+        const w0 = t => `<span style="font-size:18px;font-weight:900">${t}</span>`;
+        const MORE = [
+          { q: '이 꽃의 이름은 무엇일까요?', v: 1, ok: '무궁화', no: [['해바라기', '해바라기는 노란 꽃잎이 둥글게 나 있어요.'], ['튤립', '튤립은 컵처럼 오므린 모양이에요.']] },
+          { q: '무궁화는 우리나라의 무엇일까요?', v: 1, ok: '나라꽃', no: [['깃발', '우리나라 깃발은 태극기예요.'], ['노래', '우리나라를 나타내는 노래는 애국가예요.']] },
+          { q: '우리나라를 나타내는 것끼리 모은 것은 무엇일까요?', ok: '태극기와 무궁화', no: [['태극기와 해바라기', '해바라기는 우리나라를 나타내는 꽃이 아니에요.'], ['만국기와 무궁화', '만국기는 여러 나라의 깃발을 모은 거예요. 우리나라 깃발은 무엇일까요?']] }
+        ];
+        if (R.int(0, 3)) {
+          const m = R.pick(MORE), no = LV === 1 ? [R.pick(m.no)] : m.no;
+          return Object.assign({ type, layout: 'row', prompt: m.q, choices: [{ html: w0(m.ok), ok: 1 }].concat(no.map(x => ({ html: w0(x[0]), msg: x[1] }))),
+            solution: ST + `<div class="l4-row">${flower(100)}</div><p>우리나라 꽃은 <b>무궁화</b>예요. 태극기와 함께 우리나라를 나타내요.</p>` }, m.v ? { visual: ST + `<div class="l4-row">${flower(110)}</div>` } : {});
+        }
         return { type, layout: 'row', prompt: named ? '우리나라를 나타내는 꽃(나라꽃)을 골라요.' : '‘피고 또 피는 꽃’이라는 뜻의 이름을 가진, 우리나라 꽃을 골라요.',
           choices: [{ html: `<span style="display:grid;justify-items:center">${flower(64)}${named ? '<span style="font-size:16px;font-weight:900">무궁화</span>' : ''}</span>`, ok: 1 }].concat(wrong.map(w => ({ html: `<span style="display:grid;justify-items:center"><span style="font-size:52px;line-height:1.2">${w[0]}</span>${named ? `<span style="font-size:16px;font-weight:900">${w[1]}</span>` : ''}</span>`, msg: `${w[1]}도 예쁜 꽃이지만, 우리나라를 나타내는 꽃은 아니에요. ‘○○○ 꽃이 피었습니다’ 놀이를 떠올려 봐요.` }))),
           solution: ST + `<div class="l4-row">${flower(100)}</div><p>우리나라 꽃은 <b>무궁화</b>예요. 여름부터 가을까지 날마다 새 꽃이 피어요.</p>` };
       }
       case 'bloom': {   // 무궁화가 피는 때
-        const opts = [['여름부터 가을까지 날마다', '☀️🍂', 1], ['겨울에 딱 하루만', '❄️', 0, '무궁화는 추운 겨울에는 피지 않아요. 무궁화 놀이에서 몇 월에 꽃이 피었나요?'], ['봄에 딱 한 번만', '🌱', 0, '무궁화는 한 번만 피고 끝나지 않아요. 날마다 새 꽃이 피었지요?']];
+        const opts = [['여름과 가을에', '☀️🍂', 1], ['추운 겨울에', '❄️', 0, '무궁화는 추운 겨울에는 피지 않아요. 무궁화 놀이에서 몇 월에 꽃이 피었나요?'], ['봄에 딱 하루만', '🌱', 0, '무궁화는 하루만 피고 끝나지 않아요. 날마다 새 꽃이 피었지요?']];
         const use = LV === 1 ? [opts[0], R.pick(opts.slice(1))] : opts;
+        // 무궁화가 피는 때를 다른 쪽에서 묻기
+        const w0 = t => `<span style="font-size:18px;font-weight:900">${t}</span>`;
+        const MORE = [
+          { q: '무궁화꽃을 볼 수 있는 달은 언제일까요?', ok: '8월', no: [['1월', '1월은 추운 겨울이에요. 무궁화는 언제 피었나요?'], ['12월', '12월은 추운 겨울이에요. 무궁화는 언제 피었나요?']] },
+          { q: '여름날 아침, 무궁화나무 아래에 어제 핀 꽃이 떨어져 있어요. 오늘은 어떨까요?', ok: '새 꽃이 피어요', no: [['꽃이 다 끝났어요', '무궁화는 날마다 새 꽃이 피었지요?'], ['진 꽃이 다시 붙어요', '떨어진 꽃은 다시 붙지 않아요. 날마다 무엇이 피었나요?']] },
+          { q: '무궁화라는 이름에는 어떤 뜻이 있을까요?', ok: '피고 또 피는 꽃', no: [['밤에만 피는 꽃', '무궁화는 낮에도 볼 수 있어요. 날마다 새 꽃이 피었지요?'], ['딱 한 번 피는 꽃', '무궁화는 날마다 새 꽃이 피었지요?']] }
+        ];
+        if (R.int(0, 3)) {
+          const m = R.pick(MORE), no = LV === 1 ? [R.pick(m.no)] : m.no;
+          return { type, layout: 'row', prompt: m.q, visual: ST + `<div class="l4-row">${flower(90)}</div>`, choices: [{ html: w0(m.ok), ok: 1 }].concat(no.map(x => ({ html: w0(x[0]), msg: x[1] }))),
+            solution: ST + `<div class="l4-row">${flower(80)}</div><p>무궁화는 7월부터 10월까지, 여름부터 가을까지 <b>날마다 새 꽃</b>이 피어요.</p>` };
+        }
         return { type, layout: 'row', prompt: LV === 3 ? '무궁화 이름에는 ‘피고 또 피는 꽃’이라는 뜻이 있어요. 왜 그런 이름일까요? 꽃이 피는 때를 골라요.' : '무궁화는 언제 꽃이 필까요?',
           choices: use.map(o => o[2] ? { html: `<span style="display:grid;justify-items:center"><span style="font-size:30px">${o[1]}</span><span style="font-size:16px;font-weight:900">${o[0]}</span></span>`, ok: 1 } : { html: `<span style="display:grid;justify-items:center"><span style="font-size:30px">${o[1]}</span><span style="font-size:16px;font-weight:900">${o[0]}</span></span>`, msg: o[3] }),
           solution: ST + `<div class="l4-row">${flower(80)}</div><p>무궁화는 7월부터 10월까지, 여름부터 가을까지 <b>날마다 새 꽃</b>이 피어요.</p>` };

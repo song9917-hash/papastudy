@@ -1040,7 +1040,7 @@ const Voice = (function () {
   // 차례 맞추기 문제 공통: seq 는 바른 차례의 [그림키, 이름], extra 는 끼면 안 되는 카드
   function seqQ(type, seq, extra, prompt, sol, wrongMsg) {
     const all = seq.map((s, i) => ({ s, i })).concat(extra ? [{ s: extra, i: -1 }] : []), shown = R.shuffle(all);
-    return { type, prompt,
+    return { type, prompt, data: { k: seq.map(s => s[0]).join('>'), x: extra ? extra[0] : '' },
       solution: `${sol}<div class="vis">${strip(seq, 70)}</div>`,
       custom(el, submit) {
         return orderCards(el, shown.map(x => `${pic(x.s[0], 76)}<span>${x.s[1]}</span>`), prompt, got => {
@@ -1053,8 +1053,48 @@ const Voice = (function () {
         });
       } };
   }
+  // 빠진 모습 찾기: 한살이 띠의 g 번째가 빈칸이다. wrong 은 [그림키, 이름, 그 카드를 골랐을 때 설명]
+  // 알을 고를 때는 카드 이름만 읽고 답이 보이지 않게, 이름 대신 알이 있는 곳을 적는다
+  const EGGAT = { egg: '잎에 붙은 알', fegg: '물속의 알 덩어리', degg: '물풀에 붙은 알' };
+  function gapQ(type, seq, g, wrong, who, sol) {
+    const shown = R.shuffle([{ s: seq[g], ok: 1 }].concat(wrong.map(w => ({ s: w, msg: w[2] }))));
+    const box = '<div style="text-align:center"><div style="width:52px;height:52px;border:3px dashed var(--accent);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:var(--accent);background:var(--soft)">?</div><div style="font-weight:800;font-size:13px">&nbsp;</div></div>';
+    const band = seq.map((s, i) => `${i ? '<span style="font-size:20px;color:#b9a98f">→</span>' : ''}${i === g ? box : `<div style="text-align:center;max-width:70px">${pic(s[0], 52)}<div style="font-weight:800;font-size:13px;line-height:1.2;word-break:keep-all">${s[1]}</div></div>`}`).join('');
+    return { type, prompt: `${who}의 한살이 띠에서 <b>?</b> 자리에 들어갈 모습을 골라요.`,
+      data: { k: seq.map(s => s[0]).join('>'), g, c: wrong.map(w => w[0]) },
+      solution: `${sol}<div class="vis">${strip(seq, 70)}</div>`,
+      custom(el, submit) {
+        let got = -1, locked = false;
+        const go = withBtn(el, `<div class="lf-row" style="gap:6px">${band}</div><p class="tip">아래 카드에서 하나를 골라요.</p><div class="lf-cards gc"></div>`, () => {
+          if (got < 0) return nudge(el, '아래 카드에서 하나를 골라요.');
+          const c = shown[got];
+          if (c.ok) return submit(true);
+          submit(false, 'gap', c.msg);
+        });
+        const draw = () => {
+          el.querySelector('.gc').innerHTML = shown.map((c, i) => `<button class="lf-card${i === got ? ' sel' : ''}" data-i="${i}">${pic(c.s[0], 64)}<span>${EGGAT[c.s[0]] || c.s[1]}</span></button>`).join('');
+          el.querySelectorAll('.gc .lf-card').forEach(b => b.onclick = () => { if (locked) return; got = +b.dataset.i; draw(); });
+        };
+        draw();
+        return { lock() { locked = true; go.disabled = true; } };
+      } };
+  }
+  const rot = (seq, s) => seq.slice(s).concat(seq.slice(0, s));
+  // 이미 띠에 있는 같은 한살이 카드를 골랐을 때
+  const dupMsg = n => `‘${n}’${jo(n, '은', '는').slice(n.length)} 벌써 띠에 있어요. ? 앞과 뒤의 모습을 보고, 그 사이에 오는 모습을 떠올려요.`;
+  // seq 에서 k 장 고르기(차례는 그대로). ok(번호 배열) 가 참인 조합만 쓴다
+  const pickK = (seq, k, ok) => {
+    const all = [], go = (from, cur) => {
+      if (cur.length === k) { if (!ok || ok(cur)) all.push(cur); return; }
+      for (let i = from; i < seq.length; i++) go(i + 1, cur.concat(i));
+    };
+    go(0, []);
+    return R.pick(all).map(i => seq[i]);
+  };
 
   const LIFE = [
+    { lv: [1], q: '배추흰나비 알에서 처음 나오는 것은 무엇일까요?', ok: '애벌레',
+      w: [['번데기', '번데기는 애벌레가 다 자란 뒤의 모습이에요. 알에서 막 나온 것은 꼬물꼬물 잎을 먹었지요?'], ['날개 달린 나비', '나비는 한살이의 마지막 모습이에요. 그 앞에 두 가지 모습을 거쳐요.']] },
     { lv: [1, 2], q: '번데기일 때 배추흰나비는 먹이를 먹을까요?', ok: '먹지 않아요',
       w: [['배추 잎을 가장 많이 먹어요', '배추 잎을 많이 먹는 것은 <b>애벌레</b> 때예요. 번데기는 거의 움직이지도 않았지요?'], ['꽃의 꿀을 빨아 먹어요', '꿀을 먹는 것은 날개 달린 <b>어른벌레</b>예요. 번데기 때는 어땠나요?']] },
     { lv: [1, 2], q: '올챙이에게 먼저 나오는 다리는?', ok: '뒷다리',
@@ -1077,19 +1117,36 @@ const Voice = (function () {
     const lv = level || 2;
     switch (type) {
       case 'cycle': {
-        // 1: 애벌레·번데기·어른벌레 / 2: 넷 / 3: 넷 + 다른 동물 카드 하나
-        const seq = lv === 1 ? BFLY.slice(1) : BFLY.slice();
-        return seqQ(type, seq, lv === 3 ? R.pick([['tad0', '올챙이'], ['nymph', '잠자리 애벌레']]) : null,
-          `배추흰나비가 자라는 <b>차례대로</b> 눌러요.${lv === 3 ? '<br><small>배추흰나비의 모습이 아닌 카드도 하나 있어요.</small>' : ''}`,
-          '배추흰나비는 <b>알 → 애벌레 → 번데기 → 어른벌레</b>로 자라요.',
-          (j, got) => j === 0 ? '카드 가운데 가장 어린 모습부터 눌러요.' : got[1] === '어른벌레' ? '날개 달린 나비가 나오기 전에 거치는 모습이 있어요. 움직이지 않고 먹지도 않던 모습!' : `${j}번째까지는 맞았어요! 그다음 모습은 무엇이었나요?`);
+        // 1: 넷 가운데 세 모습의 차례 / 2: 넷의 차례, 또는 띠에서 빠진 모습 찾기 / 3: 다른 동물 카드가 낀 차례, 또는 알이 아닌 때부터 한 바퀴
+        const sol = '배추흰나비는 <b>알 → 애벌레 → 번데기 → 어른벌레</b>로 자라요. 어른벌레가 알을 낳으면 다시 처음부터예요.';
+        const msg = (j, got, want) => j === 0 ? '카드 가운데 가장 어린 모습부터 눌러요.' : got[1] === '어른벌레' && want[1] === '번데기' ? '날개 달린 나비가 나오기 전에 거치는 모습이 있어요. 움직이지 않고 먹지도 않던 모습!' : `${j}번째까지는 맞았어요! 그다음 모습은 무엇이었나요?`;
+        const v = R.int(0, 4);
+        const other = g => g === 0 ? [['fegg', '개구리 알', '그건 물속에 낳는 개구리 알이에요. 배추흰나비는 잎에 알을 낳아요.'], ['degg', '잠자리 알', '그건 잠자리 알이에요. 배추흰나비는 잎에 알을 낳아요.']]
+          : [['tad0', '올챙이', '올챙이는 개구리의 어린 모습이에요. 배추흰나비의 모습을 골라요.'], ['nymph', '잠자리 애벌레', '잠자리 애벌레는 물속에서 살아요. 배추흰나비의 모습을 골라요.']];
+        // 1단계 빈칸: 다른 동물 카드 둘 가운데에서 고른다 / 2단계 빈칸: 다른 동물 하나 + 띠에 이미 있는 모습 하나
+        if (lv === 1) {
+          if (R.int(0, 1)) return seqQ(type, pickK(BFLY, 3), null, '배추흰나비가 자라는 <b>차례대로</b> 눌러요.', sol, msg);
+          const g = R.int(0, 3);
+          return gapQ(type, BFLY, g, other(g), '배추흰나비', sol);
+        }
+        if (lv === 2 && v > 0) {
+          const g = v - 1, near = BFLY[g === 3 ? 2 : g + 1];
+          return gapQ(type, BFLY, g, [R.pick(other(g)), [near[0], near[1], dupMsg(near[1])]], '배추흰나비', sol);
+        }
+        if (lv === 2) return seqQ(type, BFLY, null, '배추흰나비가 자라는 <b>차례대로</b> 눌러요.', sol, msg);
+        if (v < 2) return seqQ(type, BFLY, [['tad0', '올챙이'], ['nymph', '잠자리 애벌레']][v],
+          '배추흰나비가 자라는 <b>차례대로</b> 눌러요.<br><small>배추흰나비의 모습이 아닌 카드도 하나 있어요.</small>', sol, msg);
+        const st = BFLY[v - 1];
+        return seqQ(type, rot(BFLY, v - 1), null, `어른벌레가 알을 낳으면 한살이가 다시 시작돼요.<br><b>${st[1]}</b>부터 한 바퀴 차례대로 눌러요.`, sol,
+          (j, got, want) => j === 0 ? `‘${st[1]}’ 카드부터 눌러요.` : got[1] === '어른벌레' && want[1] === '번데기' ? msg(j, got, want) : `${j}번째까지는 맞았어요! 그다음 모습은 무엇이었나요? 어른벌레가 알을 낳으면 다시 처음으로 돌아가요.`);
       }
       case 'pupa': {
-        // 1: 나비·잠자리 / 2: 넷 / 3: 여섯
+        // 1: 있는 것 하나·없는 것 하나 / 2: 넷 (나비·잠자리 + 둘) / 3: 여섯
         const n = lv === 1 ? 2 : lv === 2 ? 4 : 6;
-        const pool = lv === 1 ? [BUGS[0], BUGS[1]] : [BUGS[0], BUGS[1]].concat(R.shuffle(BUGS.slice(2)).slice(0, n - 2));
+        const pool = (lv === 1 ? [R.pick([BUGS[0], BUGS[2], BUGS[6]]), R.pick([BUGS[1], BUGS[3]])] : [BUGS[0], BUGS[1]].concat(R.shuffle(BUGS.slice(2)).slice(0, n - 2)))
+          .sort((a, b) => BUGS.indexOf(a) - BUGS.indexOf(b));
         const items = R.shuffle(pool).map(b => ({ b, html: `${pic(b.e, 56)}<span>${b.n}</span><span class="strip">${b.s}</span>` }));
-        return { type, prompt: '곤충이 자라는 차례를 읽고, <b>번데기가 있는</b> 곤충과 <b>없는</b> 곤충으로 나눠요.',
+        return { type, prompt: '곤충이 자라는 차례를 읽고, <b>번데기가 있는</b> 곤충과 <b>없는</b> 곤충으로 나눠요.', data: { b: pool.map(b => b.n) },
           solution: `차례에 ‘번데기’가 있는지 봐요.<br>${pool.map(b => `${b.full ? '🛏️' : '⏭️'} <b>${b.n}</b>: ${b.s}`).join('<br>')}`,
           custom(el, submit) {
             let S;
@@ -1106,25 +1163,40 @@ const Voice = (function () {
           } };
       }
       case 'frog': {
-        // 1: 알·올챙이·개구리 / 2: + 뒷다리 / 3: 다섯
-        const seq = lv === 1 ? [FROG[0], FROG[1], FROG[4]] : lv === 2 ? [FROG[0], FROG[1], FROG[2], FROG[4]] : FROG.slice();
-        return seqQ(type, seq, null, '개구리가 자라는 <b>차례대로</b> 눌러요.',
-          '개구리는 <b>알 → 올챙이 → 뒷다리 → 앞다리 → 개구리</b>로 자라요. 다리가 나오면서 꼬리는 점점 짧아져요.',
-          (j, got) => /다리/.test(got[1]) && /앞/.test(got[1]) ? '다리는 어느 쪽부터 나왔나요? 올챙이를 키울 때를 떠올려요.' : j === 0 ? '가장 어린 모습부터 눌러요. 개구리의 한살이는 물속에서 시작해요.' : `${j}번째까지는 맞았어요! 그다음에는 어떤 모습이 되었나요?`);
+        // 1: 다섯 가운데 세 모습의 차례(두 다리 모습을 함께 내지 않는다) / 2: 네 모습의 차례, 또는 띠에서 빠진 모습 찾기 / 3: 다섯, 또는 알이 아닌 때부터 한 바퀴
+        const sol = '개구리는 <b>알 → 올챙이 → 뒷다리 → 앞다리 → 개구리</b>로 자라요. 다리가 나오면서 꼬리는 점점 짧아져요.';
+        const msg = (j, got, want) => /앞/.test(got[1]) && want && /뒷/.test(want[1]) ? '다리는 어느 쪽부터 나왔나요? 올챙이를 키울 때를 떠올려요.' : j === 0 ? '가장 어린 모습부터 눌러요. 개구리의 한살이는 물속에서 시작해요.' : `${j}번째까지는 맞았어요! 그다음에는 어떤 모습이 되었나요?`;
+        const pr = '개구리가 자라는 <b>차례대로</b> 눌러요.';
+        if (lv === 1) return seqQ(type, pickK(FROG, 3, s => !(s.includes(2) && s.includes(3))), null, pr, sol, msg);
+        if (lv === 2) {
+          const v = R.int(0, 9);
+          if (v < 5) return seqQ(type, pickK(FROG, 4), null, pr, sol, msg);
+          const g = v - 5, near = FROG[g === 4 ? 3 : g + 1];
+          const OTHER = g === 0 ? [['egg', '배추흰나비 알', '그건 잎에 붙은 배추흰나비 알이에요. 개구리는 물속에 알을 낳아요.'], ['degg', '잠자리 알', '그건 잠자리 알이에요. 개구리의 알을 골라요.']]
+            : g === 1 ? [['🐟', '물고기', '올챙이는 물고기처럼 생겼지만, 자라서 개구리가 돼요. 개구리의 모습을 골라요.'], ['larva', '애벌레', '애벌레는 배추흰나비의 어린 모습이에요. 개구리의 모습을 골라요.']]
+            : [['larva', '애벌레', '애벌레는 배추흰나비의 어린 모습이에요. 개구리의 모습을 골라요.'], ['nymph', '잠자리 애벌레', '잠자리 애벌레는 자라서 잠자리가 돼요. 개구리의 모습을 골라요.']];
+          return gapQ(type, FROG, g, [R.pick(OTHER), [near[0], near[1], dupMsg(near[1])]], '개구리', sol);
+        }
+        const s = R.int(0, 4), st = FROG[s];
+        if (!s) return seqQ(type, FROG, null, pr, sol, msg);
+        return seqQ(type, rot(FROG, s), null, `개구리가 알을 낳으면 한살이가 다시 시작돼요.<br><b>${st[1]}</b>부터 한 바퀴 차례대로 눌러요.`, sol,
+          (j, got, want) => j === 0 ? `‘${st[1]}’ 카드부터 눌러요.` : /앞/.test(got[1]) && /뒷/.test(want[1]) ? msg(j, got, want) : `${j}번째까지는 맞았어요! 그다음 모습은 무엇이었나요? 개구리가 알을 낳으면 다시 처음으로 돌아가요.`);
       }
       case 'bean': {
-        // 1: 씨·떡잎·꼬투리 / 2: 씨·떡잎·꽃·꼬투리 / 3: 씨·뿌리·떡잎·꽃·꼬투리
-        const seq = lv === 1 ? [BEAN[0], BEAN[2], BEAN[5]] : lv === 2 ? [BEAN[0], BEAN[2], BEAN[4], BEAN[5]] : [BEAN[0], BEAN[1], BEAN[2], BEAN[4], BEAN[5]];
+        // 1: 세 모습의 차례 / 2: 네 모습의 차례 / 3: 뿌리가 나온 씨가 낀 다섯·여섯 모습의 차례
+        // 뿌리가 나온 씨(1)는 3단계에만. 1단계는 떡잎(2)과 본잎(3)을 함께 내지 않는다
+        const seq = lv === 1 ? pickK(BEAN, 3, s => !s.includes(1) && !(s.includes(2) && s.includes(3)))
+          : lv === 2 ? pickK(BEAN, 4, s => !s.includes(1)) : pickK(BEAN, R.pick([5, 5, 6]), s => s.includes(1));
         return seqQ(type, seq, null, '강낭콩이 자라는 <b>차례대로</b> 눌러요.',
           '강낭콩은 <b>씨 → 뿌리 → 떡잎 → 본잎 → 꽃 → 꼬투리</b>로 자라요. 꼬투리 속에 다시 씨가 생겨요.',
-          (j, got) => got[1] === '꼬투리' ? '꼬투리는 꽃이 진 자리에 열려요. 꼬투리보다 먼저 오는 모습이 있어요.' : j === 0 ? '가장 처음 모습부터 눌러요. 강낭콩을 키울 때 흙에 무엇을 심었나요?' : `${j}번째까지는 맞았어요! 그다음에는 무엇이 나왔나요?`);
+          (j, got, want) => got[1] === '꼬투리' ? '꼬투리는 꽃이 진 자리에 열려요. 꼬투리보다 먼저 오는 모습이 있어요.' : j === 0 && want[1] !== '씨' ? '카드 가운데 가장 먼저 오는 모습부터 눌러요.' : j === 0 ? '가장 처음 모습부터 눌러요. 강낭콩을 키울 때 흙에 무엇을 심었나요?' : `${j}번째까지는 맞았어요! 그다음에는 무엇이 나왔나요?`);
       }
       case 'part': {
-        // 1: 떡잎이나 뿌리 / 2: 떡잎·뿌리·본잎 / 3: 가장 먼저 나온 부분
-        const ask = lv === 1 ? R.pick(['cot', 'root']) : lv === 2 ? R.pick(['cot', 'root', 'leaf']) : 'root';
+        // 1: 떡잎이나 뿌리 / 2: 떡잎·뿌리·본잎 / 3: 가장 먼저 나온 부분, 또는 떡잎 다음에 새로 나온 잎
+        const ask = lv === 1 ? R.pick(['cot', 'root']) : lv === 2 ? R.pick(['cot', 'root', 'leaf']) : R.pick(['root', 'leaf']);
         const NAME = { cot: '떡잎', root: '뿌리', leaf: '본잎', stem: '줄기' };
-        return { type, prompt: lv === 3 ? '강낭콩 싹 그림에서 씨에서 <b>가장 먼저 나온 부분</b>을 눌러요.' : `강낭콩 싹 그림에서 <b>${NAME[ask]}</b>을 눌러요.`.replace(`${NAME[ask]}</b>을`, `${NAME[ask]}</b>${jo(NAME[ask], '을', '를').slice(NAME[ask].length)}`),
-          solution: `통통한 두 장이 <b>떡잎</b>, 그 위의 새 잎이 <b>본잎</b>, 흙 속으로 뻗은 것이 <b>뿌리</b>예요. 씨에서는 뿌리가 가장 먼저 나와요. → <b>${NAME[ask]}</b>`,
+        return { type, prompt: lv === 3 ? (ask === 'root' ? '강낭콩 싹 그림에서 씨에서 <b>가장 먼저 나온 부분</b>을 눌러요.' : '강낭콩 싹 그림에서 떡잎이 나온 <b>다음에 새로 나온 잎</b>을 눌러요.') : `강낭콩 싹 그림에서 <b>${NAME[ask]}</b>을 눌러요.`.replace(`${NAME[ask]}</b>을`, `${NAME[ask]}</b>${jo(NAME[ask], '을', '를').slice(NAME[ask].length)}`),
+          solution: `통통한 두 장이 <b>떡잎</b>, 그 위의 새 잎이 <b>본잎</b>, 흙 속으로 뻗은 것이 <b>뿌리</b>예요.${ask === 'root' ? ' 씨에서는 뿌리가 가장 먼저 나와요.' : ''} → <b>${NAME[ask]}</b>`,
           custom(el, submit) {
             let got = null, locked = false;
             const zone = (k, d) => `<path data-z="${k}" d="${d}" fill="#fff" fill-opacity="0" stroke="none" style="cursor:pointer"/>`;
@@ -1137,7 +1209,7 @@ const Voice = (function () {
             const go = withBtn(el, '<div class="lf-row"><div class="pv"></div></div>', () => {
               if (!got) return nudge(el, '그림에서 한 곳을 눌러요.');
               if (got === ask) return submit(true);
-              submit(false, 'part', lv === 3 ? '땅 위로 먼저 보이는 것이 가장 먼저 나온 것은 아니에요. 흙 속에서 먼저 일어난 일을 떠올려요.' : got === 'leaf' && ask === 'cot' ? '그건 나중에 나온 새 잎(본잎)이에요. 처음 나오는 통통한 두 장은 어디 있나요?' : `그곳은 ‘${NAME[got]}’${hasB(NAME[got]) ? '이에요' : '예요'}. 강낭콩을 키울 때 본 모습을 떠올려요.`);
+              submit(false, 'part', lv === 3 && ask === 'leaf' ? (got === 'cot' ? '그건 씨에서 처음 나온 통통한 두 장, 떡잎이에요. 그 뒤에 새로 나온 잎은 어디 있나요?' : `그곳은 ‘${NAME[got]}’${hasB(NAME[got]) ? '이에요' : '예요'}. 잎 가운데에서 찾아봐요.`) : lv === 3 ? '땅 위로 먼저 보이는 것이 가장 먼저 나온 것은 아니에요. 흙 속에서 먼저 일어난 일을 떠올려요.' : got === 'leaf' && ask === 'cot' ? '그건 나중에 나온 새 잎(본잎)이에요. 처음 나오는 통통한 두 장은 어디 있나요?' : `그곳은 ‘${NAME[got]}’${hasB(NAME[got]) ? '이에요' : '예요'}. 강낭콩을 키울 때 본 모습을 떠올려요.`);
             });
             draw();
             return { lock() { locked = true; go.disabled = true; } };
@@ -1146,8 +1218,8 @@ const Voice = (function () {
       case 'match': {
         // 1: 두 짝 / 2: 세 짝 / 3: 네 짝
         const ps = R.shuffle(PAIRS).slice(0, lv + 1), sh = R.shuffle(ps.map((p, i) => i));
-        return { type, prompt: '어린 모습과 <b>자란 모습</b>을 짝 지어요. 왼쪽을 누르고 오른쪽을 눌러요.',
-          solution: ps.map(p => `${p.bn} → <b>${p.an}</b>${p.like ? ' (닮았어요)' : ' (많이 달라요)'}`).join('<br>'),
+        return { type, prompt: '어린 모습과 <b>자란 모습</b>을 짝 지어요. 왼쪽을 누르고 오른쪽을 눌러요.', data: { p: ps.map(p => p.bn) },
+          solution: ps.slice().sort((a, b) => PAIRS.indexOf(a) - PAIRS.indexOf(b)).map(p => `${p.bn} → <b>${p.an}</b>${p.like ? ' (닮았어요)' : ' (많이 달라요)'}`).join('<br>'),
           custom(el, submit) {
             let B;
             const go = withBtn(el, '<div class="pb"></div>', () => {
@@ -1167,8 +1239,9 @@ const Voice = (function () {
         let pool = lv === 1 ? R.shuffle(E.slice(0, 3)).slice(0, 2).concat(R.shuffle(N.slice(0, 3)).slice(0, 2))
           : lv === 2 ? R.shuffle(E).slice(0, 3).concat(R.shuffle(N).slice(0, 3))
           : [BORN[4], BORN[8]].concat(R.shuffle(E.slice(0, 4)).slice(0, 3), R.shuffle(N.slice(0, 3)).slice(0, 2));
+        pool = pool.sort((a, b) => BORN.indexOf(a) - BORN.indexOf(b));
         const items = R.shuffle(pool).map(b => ({ b, html: `${pic(b.e, 56)}<span>${b.n}</span>` }));
-        return { type, prompt: '알을 낳는 동물과 <b>새끼를 낳는</b> 동물로 나눠요.',
+        return { type, prompt: '알을 낳는 동물과 <b>새끼를 낳는</b> 동물로 나눠요.', data: { b: pool.map(b => b.n) },
           solution: `${pool.map(b => `${b.egg ? '🥚' : '🍼'} <b>${b.n}</b>: ${b.egg ? '알을 낳아요' : '새끼를 낳아 젖을 먹여요'}`).join('<br>')}`,
           custom(el, submit) {
             let S;
@@ -1200,7 +1273,7 @@ const Voice = (function () {
       { title: '나비는 번데기를 거쳐요', scenes: [0, 1, 2], activity: 0, types: ['cycle'],
         sum: '배추흰나비는 <b>알 → 애벌레 → 번데기 → 어른벌레</b>로 자라요. 애벌레는 허물을 벗으며 커요.',
         why: { q: '배추흰나비는 왜 배추 같은 잎에 알을 낳을까요?',
-          a: ['알에서 나온 애벌레가 바로 그 잎을 먹으니까','잎이 알을 따뜻하게 데워 주니까', '나비가 초록색을 좋아해서'],
+          a: ['애벌레가 그 잎을 먹고 자라니까', '잎이 알을 따뜻하게 데워 주니까', '나비가 배춧잎을 갉아 먹으니까'],
           hint: '키워 볼 때 알에서 나온 애벌레가 무엇을 하고 있었나요?', say: '애벌레가 바로 잎을 먹을 수 있어서예요.' },
         promise: [
           { what: '태어나 자라서 다시 알이나 새끼, 씨를 남기기까지의 과정을 <b>한살이</b>라고 불러요.',
@@ -1213,7 +1286,7 @@ const Voice = (function () {
       { title: '번데기 없는 곤충도 있어요', scenes: [3], activity: 1, types: ['pupa'],
         sum: '잠자리·메뚜기·매미는 <b>번데기 없이</b> 애벌레에서 바로 어른벌레가 돼요.',
         why: { q: '“모든 곤충은 번데기를 거친다”는 말이 왜 틀렸을까요?',
-          a: ['잠자리·메뚜기는 번데기 없이 어른벌레가 되니까','번데기는 나비만 만드는 집이라서', '곤충은 원래 모두 번데기가 없어서'],
+          a: ['잠자리는 번데기를 안 거치니까', '나비만 번데기를 거치는 곤충이니까', '번데기는 곤충이 아닌 동물이니까'],
           hint: '곤충을 나눠 볼 때 ‘번데기가 없어요’ 칸에 들어간 곤충이 있었나요?', say: '번데기를 거치지 않는 곤충도 있어요.' },
         promise: { what: '번데기를 거치지 않고 자라는 것을 <b>불완전탈바꿈</b>이라고 불러요.',
           tip: '⏭️ 번데기 방을 <b>건너뛰면 “불”완전</b>! 잠자리는 번데기 방을 휙 건너뛰고 날아가요.',
@@ -1221,12 +1294,12 @@ const Voice = (function () {
       { title: '올챙이가 개구리가 돼요', scenes: [4, 5], activity: 2, types: ['frog'],
         sum: '개구리는 <b>알 → 올챙이 → 뒷다리 → 앞다리 → 개구리</b>로 자라요. 꼬리는 점점 짧아져요.',
         why: { q: '올챙이는 물고기처럼 생겼는데 왜 물고기가 아니라 개구리의 어린 모습일까요?',
-          a: ['자라면 다리가 나와 개구리가 되니까','개구리와 같은 연못에 살아서', '색깔이 개구리와 비슷해서'],
+          a: ['자라면서 개구리로 바뀌니까', '개구리와 같은 연못에 사니까', '개구리와 몸 색깔이 비슷하니까'],
           hint: '시간 막대를 끝까지 밀었을 때 올챙이는 무엇이 되었나요?', say: '올챙이는 자라서 개구리가 돼요.' } },
       { title: '강낭콩의 한살이', scenes: [6, 7], activity: 3, types: ['bean', 'part'],
         sum: '강낭콩은 <b>씨 → 뿌리 → 떡잎 → 본잎 → 꽃 → 꼬투리</b>로 자라고, 꼬투리 속에 다시 씨가 생겨요.',
         why: { q: '강낭콩 씨에 물을 주지 않으면 왜 싹이 트지 않을까요?',
-          a: ['씨가 싹 트려면 물이 꼭 있어야 하니까', '흙 속 거름이 씨에게 닿지 않아서', '물을 주지 않으면 씨가 너무 가벼워서'],
+          a: ['씨가 싹 트려면 물이 꼭 있어야 하니까', '흙 속 거름이 씨에게 닿지 않으니까', '물을 주지 않으면 씨가 너무 가벼우니까'],
           hint: '물 주지 않기를 누르고 시간 막대를 밀었을 때 씨는 어떻게 되었나요?', say: '씨가 싹 트려면 물이 있어야 해요.' },
         promise: { what: '씨에서 처음 나오는 두 장의 통통한 잎을 <b>떡잎</b>이라고 불러요.',
           tip: '🍡 통통하고 두툼한 모양이 <b>떡</b> 두 조각 같아요 → <b>떡잎</b>! 그다음에 나오는 진짜 초록 잎은 <b>본잎</b>. <small>(떡 모양은 외우기 쉽게 붙인 그림이에요.)</small>',
@@ -1234,7 +1307,7 @@ const Voice = (function () {
       { title: '동물마다 한살이가 달라요', scenes: [8, 9], activity: 4, types: ['match', 'born'],
         sum: '병아리·강아지처럼 <b>어릴 때부터 닮은</b> 동물도 있고, 올챙이·애벌레처럼 <b>모습이 크게 바뀌는</b> 동물도 있어요.',
         why: { q: '병아리는 닭과 닮았는데, 왜 올챙이는 개구리와 많이 다를까요?',
-          a: ['올챙이는 자라면서 몸의 모습이 크게 바뀌니까', '올챙이는 개구리의 아기가 아니라서', '병아리가 올챙이보다 빨리 자라서'],
+          a: ['올챙이는 자라며 모습이 바뀌니까', '올챙이는 물고기의 새끼이니까', '올챙이는 알에서 태어나니까'],
           hint: '짝 맞추기에서 ‘아주 많이 달라져요’가 나온 짝들을 떠올려요.', say: '어떤 동물은 자라면서 모습이 크게 바뀌어요.' } }
     ],
     scenes, activities, make,

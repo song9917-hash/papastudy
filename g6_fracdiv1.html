@@ -1400,12 +1400,18 @@ const Voice = (function () {
         const bad = [w * d * k + n, d * k], good = [T / k, d];
         const sol = `통 피자 ${w}판도 ${k}명이 나눠야 해요. 가분수로 바꿔서:<br>${mx(w, n, d)} ÷ ${k} = ${frac(T, d)} ÷ ${k} = ${frac(`${T} ÷ ${k}`, d)} = <b>${tidy(T / k, d)}</b>`;
         if (lv === 3) {
-          const whole = [w * d + n * k, d * k];
-          if (whole[0] * d === good[0] * whole[1] || whole[0] * bad[1] === bad[0] * whole[1]) return make(type, level);
+          // 착각에서 나온 값: 정답보다 큰 것(part·whole·mul)과 작은 것(conv·drop). 큰 것 둘 / 작은 것 둘 / 하나씩을 똑같이 골라 정답이 크기로 티 나지 않게
+          const BIG = [{ v: bad, why: 'part' }, { v: [w * d + n * k, d * k], why: 'whole' }, { v: [T * k, d], why: 'mul' }];
+          const SMALL = [{ v: [w * d, d * k], why: 'conv' }, { v: [n, d * k], why: 'drop' }];
+          const pat = R.pick(['BB', 'SS', 'BS']), wr = pat === 'BB' ? R.shuffle(BIG).slice(0, 2) : pat === 'SS' ? SMALL.slice() : [R.pick(BIG), R.pick(SMALL)];
+          const eq = (x, y) => x[0] * y[1] === y[0] * x[1];
+          if (wr.some(o => eq(o.v, good)) || eq(wr[0].v, wr[1].v)) return make(type, level);
           return {
-            type, data: { w, n, d, k }, prompt: '바르게 계산한 것은 어느 것일까요?' + ex(`${mx(w, n, d)} ÷ ${k}`),
-            choices: [{ html: tidy(...good), ok: 1 }, ...R.shuffle([{ html: tidy(...bad), why: 'part' }, { html: tidy(...whole), why: 'whole' }, { html: tidy(w * d, d * k), why: 'conv' }]).slice(0, 2)],   // 정답이 늘 가장 작은 수가 되지 않게 착각 셋 가운데 둘
+            type, data: { w, n, d, k, wr: wr.map(o => o.why).sort().join(',') }, prompt: '바르게 계산한 것은 어느 것일까요?' + ex(`${mx(w, n, d)} ÷ ${k}`),
+            choices: [{ html: tidy(...good), ok: 1 }, ...wr.map(o => ({ html: tidy(...o.v), why: o.why }))],
             feedback: {
+              drop: `분수 부분 ${frac(n, d)}만 나누고 자연수 ${w}${P(w, '은', '는')} 빠뜨렸어요. 먼저 <b>가분수</b>로 바꿔 봐요.`,
+              mul: `${k}${P(k, '으로', '로')} 나누어야 하는데 곱했어요. ${k}명이 나누면 한 명 몫은 처음보다 <b>작아져요</b>.`,
               part: `분수 부분만 나누고 자연수 ${w}${P(w, '은', '는')} 그대로 두었어요. 먼저 <b>가분수</b>로 바꿔 봐요.`,
               whole: `자연수 부분만 나누고 분수 부분은 그대로 두었어요. 먼저 <b>가분수</b>로 바꿔 봐요.`,
               conv: `자연수 ${w}만 나누고 분수 부분 ${frac(n, d)}${P(n, '은', '는')} 빠뜨렸어요. 가분수로 바꿀 때 분자에 ${n}${P(n, '을', '를')} 더했는지 봐요.`
