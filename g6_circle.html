@@ -1596,11 +1596,11 @@ const Voice = (function () {
             solution: `원주 = 지름 × 원주율. 지름이 ${kn}가 되면 원주도 <b>${kn}</b>가 돼요.`
           };
         }
-        const ds = lv === 1 ? [10, 20, 30] : R.shuffle([R.int(2, 9), R.int(11, 19), R.int(21, 29)]).slice().sort((a, b) => a - b);
+        const ds = lv === 1 ? [R.int(1, 3) * 10 - R.int(0, 1) * 5, R.int(4, 6) * 10, R.int(7, 9) * 10] : R.shuffle([R.int(2, 9), R.int(11, 19), R.int(21, 29)]).slice().sort((a, b) => a - b);      // 1단계도 지름을 바꿔 같은 문제가 되풀이되지 않게
         const tbl = lv === 2 ? `<table style="margin:6px auto;border-collapse:collapse;font-size:18px">${['지름', ...ds.map(d => `${d} cm`)].map((h, i) => `<td style="border:2px solid #e5ddd0;padding:4px 10px;font-weight:800">${h}</td>`).join('')}<tr>${['원주', ...ds.map(d => `${fmt(d * 3.14)} cm`)].map(h => `<td style="border:2px solid #e5ddd0;padding:4px 10px">${h}</td>`).join('')}</tr></table>` : '';
         return {
           type, prompt: lv === 1 ? `지름이 ${ds.join(' cm, ')} cm인 원이 있어요. (원주) ÷ (지름)이 가장 큰 원은 어느 것일까요?` : '세 원의 지름과 원주를 재었어요. (원주) ÷ (지름)은 어떻게 될까요?' + tbl,
-          choices: lv === 1 ? [{ html: '세 원 모두 같아요', ok: 1 }, { html: `지름 ${ds[2]} cm인 원`, why: 'big' }, { html: `지름 ${ds[0]} cm인 원`, why: 'small' }]
+          choices: lv === 1 ? [{ html: '세 원 모두 똑같아요', ok: 1 }, { html: `지름 ${ds[2]} cm인 원`, why: 'big' }, { html: `지름 ${ds[0]} cm인 원`, why: 'small' }]
             : [{ html: '세 원 모두 같아요', ok: 1 }, { html: '큰 원일수록 커져요', why: 'big' }, { html: '작은 원일수록 커져요', why: 'small' }],
           feedback: { big: '큰 원은 원주가 길지만 지름도 길어요. 나누어 보면 어떻게 되나요?', small: '작은 원은 지름이 짧지만 원주도 짧아요. 나누어 보면 어떻게 되나요?' },
           solution: `원주 ÷ 지름은 원의 크기와 상관없이 언제나 3.14…로 같아요. 이 값이 <b>원주율</b>이에요.`
@@ -1832,7 +1832,7 @@ const Voice = (function () {
         const k = R.pick([5, 6, 7, 8, 9, 10]), big = 4 * k, small = 2 * k;
         const n = lv === 1 ? 2 : lv === 2 ? R.pick([3, 4, 5]) : R.pick([4, 5, 6]);
         const cmp = 4 - n;   // 큰 피자 넓이 : 작은 피자 n판 = 4 : n
-        const ch = [{ html: '큰 피자 1판', k: 'B' }, { html: `작은 피자 ${n}판`, k: 'S' }, { html: '넓이가 똑같아요', k: 'E' }];
+        const ch = [{ html: '큰 피자 1판이 넓어요', k: 'B' }, { html: `작은 피자 ${n}판이 넓어요`, k: 'S' }, { html: '둘 다 넓이가 같아요', k: 'E' }];
         const okK = cmp > 0 ? 'B' : cmp < 0 ? 'S' : 'E';
         const pz = (r, x) => `<circle cx="${x}" cy="60" r="${r}" fill="#f6c86b" stroke="#c0392b" stroke-width="3"/>` + [0.3, 1.5, 2.6, 4, 5.2].map((a, i) => `<circle cx="${f1(x + r * 0.55 * Math.cos(a))}" cy="${f1(60 + r * 0.55 * Math.sin(a))}" r="${f1(r / 7)}" fill="#c0392b"/>`).join('');
         let s = pz(50, 60) + txt(60, 128, `지름 ${big} cm`, { s: 14 });
@@ -1842,7 +1842,7 @@ const Voice = (function () {
           type, prompt: `큰 피자 1판과 작은 피자 ${n}판이 있어요. 어느 쪽이 더 넓을까요?`, visual: svg(160 + n * 56, 140, s),
           choices: ch.map(c => (c.k === okK ? { html: c.html, ok: 1 } : { html: c.html, why: c.k === 'E' ? 'lin' : c.k === 'S' ? (n === 2 ? 'lin' : 'lin2') : 'big' })),
           feedback: { lin: '지름이 2배면 넓이도 2배일까요? 반지름 × 반지름을 견줘 봐요.', lin2: '지름이 2배면 넓이도 2배일까요? 반지름 × 반지름을 견줘 봐요.', big: '큰 피자가 몇 배 넓은지 반지름 × 반지름으로 견줘 봐요.' },
-          solution: `큰 피자: ${2 * k} × ${2 * k} × 원주율 = ${4 * k * k} × 원주율<br>작은 피자 ${n}판: ${k} × ${k} × 원주율 × ${n} = ${n * k * k} × 원주율<br>→ <b>${okK === 'B' ? '큰 피자 1판' : okK === 'S' ? `작은 피자 ${n}판` : '넓이가 똑같아요'}</b> (지름이 2배면 넓이는 4배)`
+          solution: `큰 피자: ${2 * k} × ${2 * k} × 원주율 = ${4 * k * k} × 원주율<br>작은 피자 ${n}판: ${k} × ${k} × 원주율 × ${n} = ${n * k * k} × 원주율<br>→ <b>${ch.find(c => c.k === okK).html}</b> (지름이 2배면 넓이는 4배)`
         };
       }
     }
@@ -1855,7 +1855,7 @@ const Voice = (function () {
     concepts: [
       { title: '원주는 지름의 3배쯤', scenes: [0, 1, 2, 3], activity: 0, types: ['est', 'same'], quiz: 2,
         sum: '원의 둘레가 <b>원주</b>. 원주 ÷ 지름은 원의 크기와 상관없이 늘 같고, 이 값을 <b>원주율</b>(3.14…)이라고 해요.',
-        why: { q: '바퀴가 커져도 원주 ÷ 지름은 왜 늘 같을까요?', a: ['지름이 2배면 원주도 2배가 되어서', '큰 바퀴는 더 천천히 굴러가서', '원래 3.14로 정해져 있어서'],
+        why: { q: '바퀴가 커져도 원주 ÷ 지름은 왜 늘 같을까요?', a: ['지름이 2배면 원주도 2배가 되어서', '지름이 1 늘면 원주도 1 늘어서', '바퀴가 커져도 원주는 그대로라서'],
           hint: '지름 2 cm와 4 cm 바퀴의 원주는 어땠나요?', say: '지름이 2배, 3배가 되면 원주도 2배, 3배가 되어서 원주 ÷ 지름은 늘 같아요.' },
         promise: { what: '원주 ÷ 지름을 <b>원주율</b>이라고 불러요. 3.1415…로 끝없이 이어져서, 문제에서 알려 주는 <b>3, 3.1, 3.14</b> 가운데 하나를 써요.',
           tip: '원주가 지름의 몇 배인지 나타내는 <b>비율</b>이라 원주<b>율</b>이에요. 값 3.14는 🥧 3월 14일, 원주율을 기리는 <b>파이 데이</b>로 떠올려요!',
@@ -1863,19 +1863,19 @@ const Voice = (function () {
           q: '원주 ÷ 지름을 무엇이라고 부를까요?', a: ['원주율', '원주', '지름률'], hint: '파이 데이는 무엇을 기리는 날이었나요?' } },
       { title: '원주와 지름 구하기', scenes: [4, 5], activity: 1, types: ['circ', 'diam'], quiz: 2,
         sum: '<b>원주 = 지름 × 원주율</b>, 거꾸로 <b>지름 = 원주 ÷ 원주율</b>. 반지름이면 먼저 2배 해서 지름을 구해요.',
-        why: { q: '원주를 알 때 지름은 왜 원주 ÷ 원주율로 구할까요?', a: ['원주는 지름의 원주율 배라서', '나눗셈이 곱셈보다 늘 쉬워서', '원주율은 늘 나누는 데만 써서'],
+        why: { q: '원주를 알 때 지름은 왜 원주 ÷ 원주율로 구할까요?', a: ['원주는 지름의 원주율 배라서', '지름은 원주의 원주율 배라서', '지름에 원주율을 더하면 원주라서'],
           hint: '굴렁쇠가 한 바퀴 간 거리는 지름에 무엇을 곱한 것이었나요?', say: '원주는 지름 × 원주율이니까, 거꾸로 원주 ÷ 원주율을 하면 지름이에요.' } },
       { title: '원의 넓이 어림하기', scenes: [6, 7], activity: 2, types: ['range'], quiz: 2,
         sum: '원의 넓이는 안쪽 마름모보다 넓고 바깥 정사각형보다 좁아요. <b>반지름 × 반지름의 3배쯤</b>이에요.',
-        why: { q: '모눈으로 센 원의 넓이는 왜 꽉 찬 칸 수보다 넓을까요?', a: ['걸친 칸에도 원의 일부가 들어 있어서', '모눈 칸마다 크기가 조금씩 달라서', '칸을 셀 때마다 수가 달라져서'],
+        why: { q: '모눈으로 센 원의 넓이는 왜 꽉 찬 칸 수보다 넓을까요?', a: ['걸친 칸에도 원이 조금 들어 있어서', '꽉 찬 칸을 한 칸씩 두 번 세어서', '원 밖에 있는 칸도 모두 더해서'],
           hint: '원의 선에 걸친 칸은 원 밖에만 있었나요?', say: '걸친 칸에도 원의 일부가 들어 있어서, 꽉 찬 칸만 센 것보다 넓어요.' } },
       { title: '원을 잘라 직사각형으로', scenes: [8, 9, 10], activity: 3, types: ['area', 'rect'], quiz: 2,
         sum: '원을 잘게 잘라 붙이면 가로가 원주의 절반, 세로가 반지름인 직사각형. 그래서 <b>원의 넓이 = 반지름 × 반지름 × 원주율</b>',
-        why: { q: '원을 잘라 붙인 직사각형의 가로는 왜 원주의 절반일까요?', a: ['둥근 변이 위아래로 반씩 나뉘어서', '직사각형은 가로가 세로의 2배라서', '원 조각을 반만 써서 붙였으니까'],
+        why: { q: '원을 잘라 붙인 직사각형의 가로는 왜 원주의 절반일까요?', a: ['둥근 변이 위아래로 반씩 나뉘어서', '직사각형은 가로가 세로의 2배라서', '원 조각을 반만 골라 붙여서'],
           hint: '펼친 모양에서 파란 둥근 변은 어디에 있었나요?', say: '둥근 변이 반은 위로, 반은 아래로 가서 가로는 원주의 절반이에요.' } },
       { title: '여러 가지 모양의 넓이', scenes: [11, 12], activity: 4, types: ['shape'], quiz: 2,
         sum: '반원은 원 ÷ 2, 고리는 큰 원 − 작은 원, 정사각형 귀퉁이는 정사각형 − 원. <b>어떤 모양에서 무엇을 빼거나 더하는지</b> 먼저 봐요.',
-        why: { q: '고리 모양의 넓이는 왜 큰 원에서 작은 원의 넓이를 뺄까요?', a: ['큰 원에서 작은 원을 오려 낸 모양이라서', '큰 원의 반지름이 작은 원보다 길어서', '두 원의 반지름끼리 빼도 똑같아서'],
+        why: { q: '고리 모양의 넓이는 왜 큰 원에서 작은 원의 넓이를 뺄까요?', a: ['큰 원에서 작은 원을 오려 내서', '큰 원의 반지름이 작은 원보다 길어서', '두 원의 반지름끼리 빼도 똑같아서'],
           hint: '고리를 만들 때 큰 원에서 무엇을 오려 냈나요?', say: '고리는 큰 원에서 작은 원을 오려 낸 모양이라서 큰 원 − 작은 원이에요.' } }
     ],
     scenes, activities, make,
@@ -2428,7 +2428,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2440,6 +2440,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2552,7 +2566,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2595,7 +2609,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2643,7 +2657,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

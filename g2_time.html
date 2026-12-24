@@ -1546,7 +1546,7 @@ const Voice = (function () {
           q: '2시 50분은 3시 몇 분 전일까요?', a: ['3시 10분 전', '3시 50분 전'], hint: '긴바늘이 10에 있으면 12까지 몇 칸 남았나요?' } },
       { title: '긴바늘 한 바퀴는 1시간', scenes: [5, 6], activity: 2, types: ['hour', 'elapsed'],
         sum: '긴바늘이 한 바퀴 돌면 <b>60분 = 1시간</b>. 시간 띠의 10분 칸을 세면 걸린 시간을 알아요.',
-        why: { q: '1시간은 왜 60분일까요?', a: ['긴바늘 한 바퀴가 작은 눈금 60칸이니까', '시계에 숫자가 12개 있으니까', '짧은바늘이 숫자 6을 가리키니까'],
+        why: { q: '1시간은 왜 60분일까요?', a: ['한 바퀴가 작은 눈금 60칸이니까', '시계에 큰 숫자가 12개 있으니까', '숫자 6 뒤에 0을 붙여 읽으니까'],
           hint: '긴바늘을 한 바퀴 돌렸을 때 지난 시간이 몇 분이 되었나요?', say: '긴바늘 한 바퀴, 60분이 1시간이에요.' } },
       { title: '오전과 오후', scenes: [7], activity: 3, types: ['ampm'],
         sum: '낮 12시 전은 <b>오전</b>, 뒤는 <b>오후</b>. 짧은바늘이 두 바퀴 돌면 하루, <b>24시간</b>.',
@@ -2105,7 +2105,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2117,6 +2117,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2229,7 +2243,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2272,7 +2286,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2320,7 +2334,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

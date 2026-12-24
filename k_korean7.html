@@ -1535,13 +1535,15 @@ const Voice = (function () {
       case 'who': {
         const v = R.pick(VB), H = R.pick(HON), Lw = R.pick(LOW.filter(x => !x.ani || v.ani)), past = R.int(0, 1);
         const P = past ? v.pp : v.p, Hh = past ? v.hp : v.h;
+        // 웃어른이 아닌 쪽도 ‘내 동생’처럼 길게 불러서, 이름 길이로 정답을 고를 수 없게 한다
+        const Ln = { 동생: '내 동생', 친구: '옆집 친구', 강아지: '우리 강아지', 고양이: '아기 고양이' }[Lw.n] || Lw.n;
         const ch = [{ html: `${H.n}께서 ${v.o} ${Hh}.`, ok: 1 }, { html: `${H.n}께서 ${v.o} ${P}.`, why: 'nosi' }];
-        if (lv >= 2) ch.push({ html: `${Lw.n}께서 ${v.o} ${Hh}.`, why: 'over' });
+        if (lv >= 2) ch.push({ html: `${Ln}께서 ${v.o} ${Hh}.`, why: 'over' });
         if (lv >= 3) ch.push({ html: `나는 ${v.o} ${Hh}.`, why: 'self' });
         return { type, prompt: '높임 표현을 <b>바르게</b> 쓴 문장을 골라요.',
           choices: ch,
           feedback: { nosi: '‘께서’로 높였는데 끝말에 ‘시’가 없어요. ‘께서’와 끝말의 짝이 맞는지 이어 읽어 봐요.',
-            over: `${Q(Lw.n, '은/는')} 웃어른이 아니에요. ‘께서’와 ‘시’는 웃어른에게만 써요.`,
+            over: `${Q(Ln, '은/는')} 웃어른이 아니에요. ‘께서’와 ‘시’는 웃어른에게만 써요.`,
             self: '‘시’는 남을 높이는 말이에요. 내가 한 일에 넣으면 내가 나를 높이는 꼴이 돼요.' },
           solution: `<p>웃어른이 ‘누가’ 자리에 오면 <b>께서</b>, 끝말에는 <b>시</b>를 넣어요. 동생·친구·나는 높이지 않아요.</p><p>→ <b>${H.n}께서 ${v.o} ${Hh}.</b></p>` };
       }
@@ -1681,7 +1683,7 @@ const Voice = (function () {
     concepts: [
       { title: '웃어른이 ‘누가’면 께서',
         why: { q: '왜 ‘동생께서 집에 오신다.’라고 하지 않을까요?',
-          a: ['동생은 높여야 할 웃어른이 아니라서', '‘께서’는 글자가 길어서 쓰기 힘들어서', '동생은 집에 오지 않아서'],
+          a: ['동생은 높여야 할 웃어른이 아니라서', '‘께서’는 글자가 길어서 쓰기 힘들어서', '같은 집에 사는 가족은 안 높여서'],
           hint: '높임 기계에서 동생을 골랐을 때 어떤 말이 나왔나요? 높이는 사람은 누구였나요?', say: '께서는 웃어른을 높일 때만 써요.' },
         promise: { what: '웃어른이 ‘누가’ 자리에 오면 <b>이/가 → 께서</b>, <b>은/는 → 께서는</b>으로 바꿔요.',
           tip: '🙇 이렇게 외워요: 웃어른 앞에서는 고개를 <b>꾸</b>벅! ‘꾸벅’의 <b>ㄲ</b>을 떠올리면 → <b>께</b>서.<br>‘은/는’ 자리면 꼬리 ‘는’이 따라와요 → 께서<b>는</b>.',
@@ -1690,7 +1692,7 @@ const Voice = (function () {
         sum: '웃어른이 ‘누가’ 자리에 오면 <b>이/가 → 께서</b>, <b>은/는 → 께서는</b>. 동생·친구·강아지에게는 쓰지 않아요.' },
       { title: '끝말에 ‘시’를 넣어요',
         why: { q: '왜 ‘저는 학교에 가세요.’라고 하면 이상할까요?',
-          a: ['‘시’는 남을 높이는데 나를 높였으니까', '학교는 높은 곳에 있지 않으니까', '문장이 너무 짧아서 어색하니까'],
+          a: ['‘시’로 나 자신을 높였으니까', '학교는 높은 곳에 있지 않으니까', '학교에 갈 때는 높임말을 안 쓰니까'],
           hint: '이야기에서 ‘나’가 한 일에 ‘시’ 구슬을 넣었을 때 어떤 말이 나왔나요?', say: '시는 남을 높일 때만 넣어요.' },
         promise: { what: '웃어른이 한 일의 끝말에 <b>시</b>를 넣어요. 받침이 있으면 <b>으시</b>예요.',
           tip: '🪨 이렇게 외워요: 받침은 무거운 짐이에요. 짐을 진 ‘읽’은 ‘으’ 징검다리를 딛고서야 ‘시’로 건너가요 → 읽<b>으시</b>다.<br>받침이 없는 ‘가’는 바로 폴짝 → 가<b>시</b>다.',
@@ -1699,7 +1701,7 @@ const Voice = (function () {
         sum: '웃어른이 한 일에는 끝말에 <b>시</b>(받침 뒤에는 <b>으시</b>)를 넣어요: 가셨다, 읽으셨다. 나와 동생이 한 일에는 넣지 않아요.' },
       { title: '높임 낱말로 바꿔요',
         why: { q: '왜 ‘할머니께서 나에게 용돈을 드렸다.’는 틀렸을까요?',
-          a: ['받는 사람이 웃어른이 아니라 나라서', '용돈에는 높임 말이 따로 없어서', '할머니는 용돈을 안 주셔서'],
+          a: ['용돈을 받는 사람이 나라서', '용돈에는 높임 말이 따로 없어서', '‘드렸다’는 어른만 쓰는 말이라서'],
           hint: '그림에서 🎁가 누구에게 갈 때 ‘드렸다’였나요?', say: '드리다는 내가 웃어른께 줄 때 써요.' },
         promise: { what: '웃어른의 밥은 <b>진지</b>, 나이는 <b>연세</b>, 집은 <b>댁</b>, 말은 <b>말씀</b>, 생일은 <b>생신</b>이에요. 자다는 <b>주무시다</b>, 있다는 <b>계시다</b>, 먹다는 <b>드시다·잡수시다</b>, (웃어른께) 주다는 <b>드리다</b>예요.',
           tip: '🍚 정성껏 <b>진지</b>하게 차린 밥 → 진지<br>😴 이불을 주물주물 덮어 드리면 쿨쿨 → <b>주무</b>시다<br>🎵 ‘할머니’를 앞에 붙여 노래처럼: 할머니 <b>진지</b>, 할머니 <b>연세</b>, 할머니 <b>댁</b>, 할머니 <b>말씀</b>, 할머니 <b>생신</b>!',
@@ -1708,7 +1710,7 @@ const Voice = (function () {
         sum: '진지, 연세, 댁, 말씀, 생신 / 주무시다, 계시다, 드시다·잡수시다, 드리다. 웃어른에게만 쓰고, 나와 동생에게는 쓰지 않아요.' },
       { title: '듣는 분을 높여 말해요',
         why: { q: '왜 선생님께는 ‘했어.’ 대신 ‘했어요.’라고 할까요?',
-          a: ['듣는 분을 높여 공손하게 말하려고', '‘요’를 붙이면 문장이 길어져 멋있어서', '선생님은 ‘요’가 붙은 말만 알아들으셔서'],
+          a: ['듣는 분을 높여 공손하게 말하려고', '‘요’를 붙이면 더 귀엽게 들려서', '선생님 앞에서는 말을 길게 해야 해서'],
           hint: '대화 놀이에서 선생님께 ‘했어’라고 했을 때 얼굴이 어땠나요?', say: '듣는 분이 웃어른이면 요나 습니다로 높여요.' },
         promise: { what: '받침이 있으면 <b>-습니다</b>(먹습니다), 없으면 <b>-ㅂ니다</b>(갑니다). 웃어른께는 나 → <b>저</b>, 내가 → <b>제가</b>.',
           tip: '받침이 있는 ‘먹’은 받침 자리가 꽉 차서 ‘스’를 따로 데려와요 → 먹<b>습</b>니다.<br>받침 자리가 빈 ‘가’는 ㅂ이 쏙 들어가 앉아요 → <b>갑</b>니다.',
@@ -1717,7 +1719,7 @@ const Voice = (function () {
         sum: '듣는 분이 웃어른이면 끝을 <b>-요</b>, <b>-습니다/-ㅂ니다</b>로 높이고, 나는 <b>저</b>로 낮춰요. 내 이야기에는 ‘시’를 넣지 않아요.' },
       { title: '물건은 높이지 않아요',
         why: { q: '왜 ‘커피 나오셨습니다.’는 어색할까요?',
-          a: ['‘시’로 사람이 아닌 커피를 높였으니까', '손님이 커피를 아직 안 마셔서', '‘나왔습니다’가 더 짧고 쉬워서'],
+          a: ['사람이 아닌 커피를 높였으니까', '주문한 손님을 높였으니까', '‘나왔습니다’가 더 짧고 쉬우니까'],
           hint: '가게 놀이에서 ‘나오셨습니다’를 눌렀을 때 누구를 높인다고 나왔나요?', say: '시는 사람을 높이는 말이라 물건에는 붙이지 않아요.' },
         scenes: [9], activity: 4, types: ['thing'],
         sum: '‘시’는 <b>사람</b>을 높여요. 커피·옷·값 같은 <b>물건</b>에는 붙이지 않아요. ‘주문하신’처럼 손님을 높이는 ‘시’는 그대로!' }
@@ -2265,7 +2267,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2277,6 +2279,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2389,7 +2405,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2432,7 +2448,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2480,7 +2496,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

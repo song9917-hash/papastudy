@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1327,9 +1330,11 @@ const Voice = (function () {
       { lv: [1], q: '우리나라는 어느 대륙의 동쪽에 있나요?', ok: '아시아', w: [['유럽', '지도에서 우리나라와 땅으로 이어진 큰 땅을 떠올려요. 중국이 있는 대륙이에요.'], ['아프리카', '중국, 러시아와 같은 대륙이에요.']] },
       { lv: [1, 2], q: '우리나라는 몇 면이 바다일까요?', ok: '세 면', w: [['네 면', '네 면이 모두 바다면 섬이에요. 북쪽은 어디와 이어졌나요?'], ['한 면', '활동에서 바다 이름표를 몇 개 붙였나요?']] },
       { lv: [1, 2], q: '땅으로 이어지지 않고 바다로만 떨어진 이웃 나라는?', ok: '일본', w: [['중국', '중국은 북쪽에서 땅으로 이어져 있어요.'], ['러시아', '러시아는 북동쪽 끝에서 땅으로 이어져 있어요.']] },
-      { lv: [2], q: '해가 뜨는 쪽에 있는 우리나라 바다는?', ok: '동해', w: [['서해', '서해는 해가 지는 쪽 바다예요.'], ['남해', '남해는 아래쪽(남쪽) 바다예요.']] },
+      { lv: [1, 2], q: '해가 뜨는 쪽에 있는 우리나라 바다는?', ok: '동해', w: [['서해', '서해는 해가 지는 쪽 바다예요.'], ['남해', '남해는 아래쪽(남쪽) 바다예요.']] },
       { lv: [2, 3], q: '반도의 좋은 점은 무엇일까요?', ok: '대륙과 바다로 모두 나아가기 좋아요', w: [['다른 나라와 오갈 일이 전혀 없어요', '반도는 땅 쪽과 바다 쪽이 모두 열려 있어요.'], ['사방이 바다로 막혀 있어 안전해요', '사방이 바다인 땅은 섬이에요.']] },
-      { lv: [3], q: '중국은 우리나라의 서쪽에 있어요. 두 나라 사이에 있는 바다는?', ok: '서해', w: [['동해', '동해는 우리나라와 일본 사이 바다예요.'], ['남해', '남해는 아래쪽 바다예요. 중국이 어느 쪽에 있는지 봐요.']] }
+      { lv: [3], q: '중국은 우리나라의 서쪽에 있어요. 두 나라 사이에 있는 바다는?', ok: '서해', w: [['동해', '동해는 우리나라와 일본 사이 바다예요.'], ['남해', '남해는 아래쪽 바다예요. 중국이 어느 쪽에 있는지 봐요.']] },
+      { lv: [2, 3], q: '우리나라처럼 세 면이 바다이고 한 면이 대륙과 이어진 땅을 무엇이라고 하나요?', ok: '반도', w: [['섬', '섬은 사방이 모두 바다예요. 우리나라 북쪽은 어디와 이어졌나요?'], ['대륙', '대륙은 아주 넓은 땅덩어리예요. 우리나라는 대륙에 붙어 바다로 뻗어 나왔어요.']] },
+      { lv: [3], q: '러시아는 우리나라의 어느 쪽에서 땅으로 이어져 있나요?', ok: '북동쪽', w: [['북서쪽', '북서쪽에서 땅으로 길게 이어진 나라는 중국이에요.'], ['남서쪽', '남서쪽은 바다예요. 땅으로 이어진 곳은 북쪽이에요.']] }
     ],
     zoneq: [
       { lv: [1], q: '나라의 주인이 다스리는 땅을 무엇이라고 하나요?', ok: '영토', w: [['영해', '영해는 바다예요.'], ['영공', '영공은 하늘이에요.']] },
@@ -1337,23 +1342,30 @@ const Voice = (function () {
       { lv: [2], q: '우리나라 동쪽 끝에 있는 섬은?', ok: '독도', w: [['제주도', '제주도는 남쪽에 있는 큰 섬이에요.'], ['강화도', '강화도는 서쪽 바다 가까이 있는 섬이에요.']] },
       { lv: [2, 3], q: '다른 나라 비행기가 우리 영공을 지나려면?', ok: '우리나라의 허락을 받아야 해요', w: [['마음대로 지나가도 돼요', '영공은 우리나라가 다스리는 하늘이에요.'], ['바다 위 하늘이면 그냥 지나가요', '영해 위 하늘도 영공이었어요.']] },
       { lv: [3], q: '우리나라 영해는 대부분 기준선에서 얼마까지일까요?', ok: '12해리(약 22 km)', w: [['1해리(약 2 km)', '활동에서 영해는 꽤 넓었어요. 고기잡이배가 일할 만큼 넓어요.'], ['바다 끝까지 모두', '활동에서 영해 끝 줄 밖의 바다도 우리 영해였나요?']] },
-      { lv: [3], q: '독도 위의 하늘은 무엇에 들어갈까요?', ok: '영공', w: [['영해', '영해는 바다예요. 하늘은요?'], ['영토', '영토는 땅이에요. 섬 위의 하늘은요?']] }
+      { lv: [3], q: '독도 위의 하늘은 무엇에 들어갈까요?', ok: '영공', w: [['영해', '영해는 바다예요. 하늘은요?'], ['영토', '영토는 땅이에요. 섬 위의 하늘은요?']] },
+      { lv: [1, 2], q: '땅 둘레의 가까운 바다로, 나라가 다스리는 곳은?', ok: '영해', w: [['영토', '영토는 땅이에요. 바다는요?'], ['영공', '영공은 하늘이에요. 바다는요?']] },
+      { lv: [1], q: '영토·영해·영공을 모두 합쳐 무엇이라고 하나요?', ok: '영역', w: [['영토', '영토는 땅만 말해요. 바다와 하늘까지 합친 이름은?'], ['영해', '영해는 바다만 말해요. 땅과 하늘까지 합친 이름은?']] },
+      { lv: [3], q: '다른 나라 배가 허락 없이 우리 영해에 들어와 고기를 잡으면?', ok: '우리나라가 막을 수 있어요', w: [['바다라서 막을 수 없어요', '영해는 우리나라가 다스리는 바다예요.'], ['먼저 온 배가 주인이에요', '영해의 주인은 먼저 온 배가 아니라 나라예요.']] }
     ],
     landq: [
       { lv: [1], q: '우리나라 땅에 가장 많은 것은?', ok: '산지', w: [['평평한 들', '비행기에서 내려다본 열 칸을 떠올려요. 갈색이 몇 칸이었나요?'], ['호수', '호수는 아주 조금이에요.']] },
       { lv: [1, 2], q: '우리나라는 어느 쪽 땅이 더 높을까요?', ok: '동쪽', w: [['서쪽', '높은 산줄기가 어느 바다 쪽에 길게 있었나요?'], ['어디나 같아요', '지도에서 갈색이 짙은 곳이 한쪽에 몰려 있었어요.']] },
       { lv: [2], q: '한강은 어느 바다로 흘러갈까요?', ok: '서해', w: [['동해', '한강은 동쪽 산에서 시작해 어느 쪽 낮은 곳으로 흘렀나요?'], ['남해', '한강은 아래쪽이 아니라 서쪽으로 흘러요.']] },
       { lv: [2, 3], q: '낙동강은 어느 바다로 흘러갈까요?', ok: '남해', w: [['서해', '낙동강은 동쪽 산에서 시작해 남쪽으로 길게 흘러요. 지도에서 따라가 봐요.'], ['동해', '낙동강은 길게 남쪽으로 흘렀어요.']] },
-      { lv: [2], q: '지도에서 위쪽은 언제나 높은 곳일까요?', ok: '아니에요, 위쪽은 북쪽이에요', w: [['네, 위쪽이 늘 높아요', '지도의 위쪽은 방향(북쪽)이에요. 높이는 색으로 봐요.'], ['네, 위로 갈수록 추워서요', '지도의 위아래는 높낮이가 아니에요.']] },
-      { lv: [3], q: '산줄기 동쪽에서 동해로 흐르는 강이 짧은 까닭은?', ok: '높은 산줄기가 동해 가까이 있어서', w: [['동해가 서해보다 깊어서', '바다 깊이가 아니라 산이 어디에 있는지 떠올려요.'], ['동쪽에는 비가 안 와서', '동쪽에도 비가 와요. 빗물이 바다까지 간 길이를 떠올려요.']] }
+      { lv: [1, 2], q: '지도에서 위쪽은 언제나 높은 곳일까요?', ok: '아니에요, 위쪽은 북쪽이에요', w: [['네, 위쪽이 늘 높아요', '지도의 위쪽은 방향(북쪽)이에요. 높이는 색으로 봐요.'], ['네, 위로 갈수록 추워서요', '지도의 위아래는 높낮이가 아니에요.']] },
+      { lv: [3], q: '산줄기 동쪽에서 동해로 흐르는 강이 짧은 까닭은?', ok: '산줄기가 동해에 가까워서', w: [['동해가 서해보다 깊어서', '바다 깊이가 아니라 산이 어디에 있는지 떠올려요.'], ['동쪽에는 비가 안 와서', '동쪽에도 비가 와요. 빗물이 바다까지 간 길이를 떠올려요.']] },
+      { lv: [1, 3], q: '산줄기에 내린 빗물이 서쪽으로 많이 흐르는 까닭은?', ok: '서쪽 땅이 더 낮아서', w: [['서쪽 바다가 더 넓어서', '바다 넓이가 물을 끌어당기지는 않아요. 땅의 높낮이를 떠올려요.'], ['서쪽에 비가 더 와서', '빗물은 산줄기에 내렸어요. 물은 어느 쪽으로 흐르나요?']] },
+      { lv: [3], q: '서쪽 들에서 동해 바닷가로 가려면 무엇을 넘어야 할까요?', ok: '높은 산줄기', w: [['넓은 들판', '동쪽으로 갈수록 땅이 어떻게 되었나요? 평평한 들일까요?'], ['큰 호수', '우리나라에 호수는 아주 조금이에요. 동쪽에 길게 뻗은 것은?']] }
     ],
     climq: [
       { lv: [1], q: '1년 중 비가 가장 많이 오는 계절은?', ok: '여름', w: [['겨울', '겨울에는 메마르고 비·눈이 적었어요.'], ['봄', '활동에서 비 막대가 가장 높았던 계절을 떠올려요.']] },
       { lv: [1, 2], q: '여름 초에 오래 내리는 비를 무엇이라고 하나요?', ok: '장마', w: [['황사', '황사는 봄에 바람에 실려 오는 흙먼지예요.'], ['단풍', '단풍은 가을에 잎 색이 바뀌는 거예요.']] },
-      { lv: [2], q: '옛집의 온돌은 어느 계절에 특히 쓸모 있었을까요?', ok: '겨울', w: [['여름', '온돌은 방바닥을 데워요. 더운 여름에 필요할까요?'], ['봄', '가장 추운 계절을 떠올려요.']] },
+      { lv: [1, 2], q: '옛집의 온돌은 어느 계절에 특히 쓸모 있었을까요?', ok: '겨울', w: [['여름', '온돌은 방바닥을 데워요. 더운 여름에 필요할까요?'], ['봄', '가장 추운 계절을 떠올려요.']] },
       { lv: [2, 3], q: '겨울에 부는 바람은 어떤 바람일까요?', ok: '북서쪽에서 오는 차갑고 마른 바람', w: [['남쪽에서 오는 따뜻하고 축축한 바람', '그런 바람이 불면 따뜻하고 비가 많겠죠? 겨울은 어땠나요?'], ['바람이 전혀 불지 않아요', '활동에서 겨울의 바람을 떠올려요.']] },
       { lv: [3], q: '대청마루가 여름에 좋은 까닭은?', ok: '바람이 잘 통해 시원해서', w: [['아래에서 불을 때 따뜻해서', '불을 때는 것은 온돌이에요.'], ['빗물을 모아 두려고', '마루는 바람이 지나가는 넓은 곳이에요.']] },
-      { lv: [3], q: '늦가을에 김장을 하는 까닭은?', ok: '겨울 채소를 미리 저장하려고', w: [['겨울에 배추가 가장 잘 자라서', '겨울은 춥고 메말라서 밭에서 채소를 얻기 어려워요.'], ['가을에는 할 일이 없어서', '가을은 곡식을 거두느라 바빠요. 다가올 계절을 떠올려요.']] }
+      { lv: [3], q: '늦가을에 김장을 하는 까닭은?', ok: '겨울 채소를 미리 저장하려고', w: [['겨울에 배추가 가장 잘 자라서', '겨울은 춥고 메말라서 밭에서 채소를 얻기 어려워요.'], ['가을에는 할 일이 없어서', '가을은 곡식을 거두느라 바빠요. 다가올 계절을 떠올려요.']] },
+      { lv: [1, 2], q: '덥고 비가 많은 여름, 옛사람들이 시원하게 지낸 곳은?', ok: '대청마루', w: [['온돌방', '온돌방은 바닥을 데워 겨울에 따뜻하게 지내는 방이에요.'], ['부엌 아궁이', '아궁이는 불을 때는 곳이라 더워요. 바람이 잘 통하는 곳은?']] },
+      { lv: [3], q: '여름에 장마가 길어지면 생길 수 있는 일은?', ok: '강물이 넘칠 수 있어요', w: [['땅이 바싹 메말라요', '비가 오래 오면 땅은 어떻게 될까요?'], ['눈이 많이 쌓여요', '장마는 여름에 내리는 비예요.']] }
     ]
   };
   const SOL = {
@@ -1465,7 +1477,7 @@ const Voice = (function () {
         sum: '우리나라는 국토의 약 70%가 <b>산지</b>예요. 높은 산줄기가 동쪽에 있어 <b>동쪽이 높고 서쪽이 낮아요</b>(동고서저). 그래서 한강·금강은 서해로, 낙동강은 남해로 흘러요.' },
       { title: '사계절에 맞춘 생활', scenes: [8, 9, 10], activity: 3, types: ['season', 'climq'], quiz: 2,
         why: { q: '왜 옛집에는 온돌과 대청마루가 함께 있었을까요?',
-          a: ['겨울엔 춥고 여름엔 더워서', '집을 크고 멋있게 보이려고', '집 지을 나무가 아주 많아서'],
+          a: ['겨울엔 춥고 여름엔 더워서', '사계절 내내 늘 따뜻해서', '집 지을 나무가 아주 많아서'],
           hint: '활동에서 여름과 겨울의 기온 막대를 견줘 봐요. 집은 어떻게 달랐나요?', say: '겨울은 춥고 여름은 더워서, 온돌과 대청마루가 둘 다 필요했어요.' },
         sum: '우리나라는 <b>사계절</b>이 뚜렷해요. 여름은 덥고 비가 많고(<b>장마</b>), 겨울은 차가운 <b>북서풍</b>으로 춥고 메말라요. 옛사람들은 <b>온돌·대청마루·김장</b>으로 계절에 맞춰 살았어요.' }
     ],
@@ -2018,7 +2030,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2030,6 +2042,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2142,7 +2168,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2185,7 +2211,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2233,7 +2259,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

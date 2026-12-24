@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1406,7 +1409,7 @@ const Voice = (function () {
     { say: '사람들은 무너진 학교와 집을 다시 지으며 일어섰어요. <b>1983년</b>에는 텔레비전으로 헤어진 가족을 찾는 방송을 했는데, <b>1만이 넘는 가족</b>이 다시 만났어요.',
       vis: '<div style="font-size:46px;text-align:center">🏫 🏠 🔨 &nbsp; 📺 ➜ 🤗</div>' },
     { say: '<b>1960년</b>, 선거가 바르게 치러지지 않자 학생과 시민들이 “바른 선거”를 외쳤어요. 이 일을 <b>4·19 혁명</b>이라고 해요.',
-      check: { q: '4·19 혁명 때 학생과 시민들이 바란 것은?', a: ['바르게 치르는 선거', '더 긴 방학', '임금이 다스리는 나라'], hint: '4·19 혁명은 나라의 대표를 뽑는 일과 관계있어요.' },
+      check: { q: '4·19 혁명 때 학생과 시민들이 바란 것은?', a: ['바르게 치르는 선거', '물건값을 내려 주기', '임금이 다스리는 나라'], hint: '4·19 혁명은 나라의 대표를 뽑는 일과 관계있어요.' },
       vis: '<div style="font-size:46px;text-align:center">🧑‍🎓 🧑‍🎓 📢 🗳️ ✅</div>' },
     { say: '<b>1980년 5월</b>에는 <b>광주</b>의 시민들이 민주주의를 바라며 나섰어요(<b>5·18 민주화 운동</b>). <b>1987년 6월</b>에는 온 나라의 많은 시민이 “국민이 대통령을 직접 뽑자”고 외쳤어요(<b>6월 민주 항쟁</b>).',
       vis: shelf([['📢', '4·19 혁명 (1960년 4월)'], ['🕊️', '5·18 민주화 운동 (1980년 5월)'], ['🗳️', '6월 민주 항쟁 (1987년 6월)']], 38) },
@@ -1422,8 +1425,11 @@ const Voice = (function () {
       { lv: [1, 2], q: '개항 뒤 밤에도 환하게 불을 밝힌 새 물건은?', ok: '전등', w: [['등잔', '등잔은 옛날부터 쓰던 기름 불이에요.'], ['횃불', '횃불은 아주 오래전부터 썼어요.']] },
       { lv: [2], q: '조선이 항구를 연 해(개항)는?', ok: '1876년', w: [['1919년', '1919년은 3·1 운동이 일어난 해예요.'], ['1592년', '1592년은 임진왜란이 일어난 해예요.']] },
       { lv: [2, 3], q: '1899년 서울 거리를 달리기 시작한 탈것은?', ok: '전차', w: [['가마', '가마는 사람이 메고 다니던 옛날 탈것이에요.'], ['비행기', '비행기는 하늘을 날아요. 거리를 달린 것은?']] },
-      { lv: [3], q: '개항 뒤 생활이 크게 달라진 까닭은?', ok: '새 물건과 기술이 들어와서', w: [['옛 물건을 모두 버려서', '옛 물건도 함께 쓰였어요. 다른 나라와 오가며 무엇이 들어왔나요?'], ['날씨가 갑자기 바뀌어서', '날씨와는 관계없어요. 항구를 연 뒤 무엇이 들어왔나요?']] },
-      { lv: [3], q: '1896년에 나온, 한글로 쓴 신문은?', ok: '독립신문', w: [['난중일기', '난중일기는 이순신 장군의 일기예요.'], ['훈민정음', '훈민정음은 세종 대왕이 만든 글자예요.']] }
+      { lv: [3], q: '개항 뒤 생활이 크게 달라진 까닭은?', ok: '새 물건과 기술이 들어와서', w: [['옛 물건을 모두 버려서', '옛 물건도 함께 쓰였어요. 다른 나라와 오가며 무엇이 들어왔나요?'], ['옛 물건이 한꺼번에 낡아서', '옛 물건이 낡아서 바뀐 것이 아니에요. 항구를 연 뒤 무엇이 들어왔나요?']] },
+      { lv: [3], q: '1896년에 나온, 한글로 쓴 신문은?', ok: '독립신문', w: [['난중일기', '난중일기는 이순신 장군의 일기예요.'], ['훈민정음', '훈민정음은 세종 대왕이 만든 글자예요.']] },
+      { lv: [1, 2], q: '개항 뒤, 편지를 전하는 일을 맡아 1884년에 문을 연 곳은?', ok: '우정총국', w: [['봉수대', '봉수대는 불과 연기로 급한 소식을 알리던 곳이에요. 개항 전부터 있었어요.'], ['서당', '서당은 아이들이 글을 배우던 곳이에요.']] },
+      { lv: [1], q: '다음 가운데 개항 뒤에 새로 생긴 것은?', ok: '기차', w: [['짚신', '짚신은 개항 전부터 신던 신발이에요.'], ['가마', '가마는 개항 전부터 사람이 메고 다니던 탈것이에요.']] },
+      { lv: [3], q: '개항 뒤 기차가 다니게 되자 생활은 어떻게 달라졌을까요?', ok: '먼 곳을 빨리 오갔어요', w: [['옛 탈것이 다 사라졌어요', '가마나 수레 같은 옛 탈것도 한동안 함께 쓰였어요.'], ['편지가 더 늦게 갔어요', '기차는 빠른 탈것이에요. 빨라지면 무엇이 달라질까요?']] }
     ],
     indepq: [
       { lv: [1], q: '1919년 3월 1일, 온 나라 사람들이 외친 말은?', ok: '대한 독립 만세', w: [['임금님 만세', '그때는 나라를 빼앗긴 때였어요. 사람들이 무엇을 바랐을까요?'], ['전쟁 그만', '3·1 운동은 나라를 되찾자는 외침이었어요.']] },
@@ -1431,7 +1437,10 @@ const Voice = (function () {
       { lv: [2], q: '‘광복’은 무슨 뜻일까요?', ok: '빛을 되찾음', w: [['새 나라를 세움', '광복은 새 나라를 세운 날이 아니에요. 빼앗긴 나라를 어떻게 한 날이었나요?'], ['전쟁을 멈춤', '전쟁을 멈춘 것은 휴전이에요.']] },
       { lv: [2, 3], q: '고향에서 만세 운동에 앞장선 학생은?', ok: '유관순', w: [['장영실', '장영실은 조선 세종 때 물시계를 만드는 데 힘쓴 사람이에요.'], ['이순신', '이순신은 임진왜란 때 바다를 지킨 장군이에요.']] },
       { lv: [3], q: '1919년 중국 상하이에 세운 우리 정부는?', ok: '대한민국 임시 정부', w: [['조선 총독부', '조선 총독부는 일본이 우리나라를 다스리려고 세운 곳이에요.'], ['조선어 학회', '조선어 학회는 우리말 사전을 만들려 애쓴 모임이에요.']] },
-      { lv: [3], q: '조선어 학회 사람들이 지키려고 애쓴 것은?', ok: '우리말과 글', w: [['임금의 궁궐', '조선어 학회는 말을 모아 사전을 만들려 했어요.'], ['바다의 배', '바다를 지킨 것은 임진왜란 때 이야기예요.']] }
+      { lv: [3], q: '조선어 학회 사람들이 지키려고 애쓴 것은?', ok: '우리말과 글', w: [['임금의 궁궐', '조선어 학회는 말을 모아 사전을 만들려 했어요.'], ['나라의 군대', '조선어 학회는 군대가 아니에요. 말을 모아 사전을 만들려 했어요.']] },
+      { lv: [1, 2], q: '빼앗긴 나라를 되찾은 날을 기념하는 날은?', ok: '광복절', w: [['삼일절', '삼일절은 3·1 운동을 기념하는 날이에요.'], ['한글날', '한글날은 훈민정음을 펴낸 것을 기념해요.']] },
+      { lv: [1], q: '1910년 우리나라에 일어난 일은?', ok: '나라를 빼앗겼어요', w: [['나라를 되찾았어요', '나라를 되찾은 것은 1945년 광복이에요.'], ['항구를 열었어요', '항구를 연 것은 1876년 개항이에요.']] },
+      { lv: [3], q: '3·1 운동 소식이 온 나라로 퍼진 것으로 알 수 있는 것은?', ok: '많은 사람이 독립을 바랐어요', w: [['한 고장에서만 만세를 외쳤어요', '소식이 온 나라로 퍼졌어요. 몇 고장에서 외쳤을까요?'], ['다들 나라 일에 관심이 없었어요', '관심이 없었다면 소식을 듣고 함께 나섰을까요?']] }
     ],
     warq: [
       { lv: [1], q: '6·25 전쟁이 일어난 해는?', ok: '1950년', w: [['1945년', '1945년은 광복을 맞은 해예요.'], ['1919년', '1919년은 3·1 운동이 일어난 해예요.']] },
@@ -1439,15 +1448,21 @@ const Voice = (function () {
       { lv: [2], q: '전쟁을 피해 안전한 곳으로 옮겨 간 것을 무엇이라고 할까요?', ok: '피란', w: [['여행', '여행은 즐겁게 떠나는 거예요. 전쟁을 피해 떠난 것은?'], ['이사', '이사는 살 집을 옮기는 거예요. 전쟁을 피해 떠난 것을 따로 부르는 말이 있어요.']] },
       { lv: [2, 3], q: '전쟁으로 헤어져 서로 소식을 모르는 가족을 무엇이라고 할까요?', ok: '이산가족', w: [['대가족', '대가족은 여러 세대가 함께 사는 가족이에요.'], ['핵가족', '핵가족은 부모와 자녀가 함께 사는 가족이에요.']] },
       { lv: [3], q: '1983년 텔레비전 방송으로 일어난 일은?', ok: '헤어진 가족들이 다시 만남', w: [['전쟁이 다시 시작됨', '그 방송은 헤어진 가족을 찾는 일이었어요.'], ['남과 북이 하나가 됨', '남과 북은 지금도 나뉘어 있어요.']] },
-      { lv: [3], q: '6·25 전쟁 때 여러 나라가 우리를 도우러 보낸 군대는?', ok: '유엔군', w: [['의병', '의병은 임진왜란 때 스스로 일어난 백성의 군대예요.'], ['임시 정부', '임시 정부는 1919년 상하이에 세운 우리 정부예요.']] }
+      { lv: [3], q: '6·25 전쟁 때 여러 나라가 우리를 도우러 보낸 군대는?', ok: '유엔군', w: [['의병', '의병은 임진왜란 때 스스로 일어난 백성의 군대예요.'], ['임시 정부', '임시 정부는 1919년 상하이에 세운 우리 정부예요.']] },
+      { lv: [1, 2], q: '6·25 전쟁 뒤 지금도 남과 북 사이를 가로막고 있는 선은?', ok: '휴전선', w: [['적도', '적도는 지구 가운데를 둘러 그은 선이에요.'], ['해안선', '해안선은 바다와 땅이 만나는 선이에요.']] },
+      { lv: [1], q: '1953년 싸움을 멈추기로 한 것을 무엇이라고 할까요?', ok: '휴전', w: [['광복', '광복은 빼앗긴 나라를 되찾은 거예요.'], ['개항', '개항은 항구를 열어 다른 나라와 오간 거예요.']] },
+      { lv: [3], q: '휴전선 때문에 지금도 어려운 일은?', ok: '남과 북을 오가기', w: [['서울과 부산을 오가기', '서울과 부산은 모두 휴전선 남쪽이라 자유롭게 오가요.'], ['섬과 육지를 오가기', '섬과 육지 사이는 배나 다리로 오가요. 휴전선은 어디를 가로막나요?']] }
     ],
     demoq: [
-      { lv: [1], q: '4·19 혁명 때 학생과 시민들이 바란 것은?', ok: '바르게 치르는 선거', w: [['더 긴 방학', '4·19 혁명은 나라의 대표를 뽑는 일과 관계있어요.'], ['임금이 다스리는 나라', '그때도 임금은 없었어요. 무엇을 바로잡으려 했나요?']] },
+      { lv: [1], q: '4·19 혁명 때 학생과 시민들이 바란 것은?', ok: '바르게 치르는 선거', w: [['물건값을 내려 주기', '4·19 혁명은 물건값이 아니라 나라의 대표를 뽑는 일과 관계있어요.'], ['임금이 다스리는 나라', '그때도 임금은 없었어요. 무엇을 바로잡으려 했나요?']] },
       { lv: [1, 2], q: '6월 민주 항쟁 뒤 바뀐 것은?', ok: '국민이 대통령을 직접 뽑음', w: [['임금을 다시 나라에 모심', '임금은 이제 없어요. 시민들이 외친 말을 떠올려요.'], ['선거를 모두 없애 버림', '시민들이 선거를 없애자고 외쳤을까요? 광장에서 외친 말을 떠올려요.']] },
       { lv: [2], q: '1980년 5월, 민주주의를 바라며 시민들이 나선 도시는?', ok: '광주', w: [['한양', '한양은 조선의 도읍 이름이에요.'], ['상하이', '상하이는 1919년 임시 정부를 세운 곳이에요.']] },
       { lv: [2, 3], q: '민주주의를 이룬 사람들은 누구일까요?', ok: '함께 나선 많은 시민', w: [['앞장선 한 명의 영웅', '광장 활동에서 한 무리만 모였을 때 목소리는 어땠나요?'], ['도우러 온 다른 나라 군인', '광장에 모인 사람들은 어디에 사는 누구였나요?']] },
       { lv: [3], q: '1960년 학생과 시민이 바른 선거를 외친 일은?', ok: '4·19 혁명', w: [['3·1 운동', '3·1 운동은 1919년 나라의 독립을 외친 일이에요.'], ['6·25 전쟁', '6·25 전쟁은 1950년에 일어난 전쟁이에요.']] },
-      { lv: [3], q: '세 일을 일어난 차례로 놓으면?', ok: '4·19 → 5·18 → 6월', w: [['5·18 → 4·19 → 6월', '이름 속 달이 4 → 5 → 6 차례로 왔어요.'], ['6월 → 5·18 → 4·19', '거꾸로예요. 이름 속 달이 작은 것부터예요.']] }
+      { lv: [3], q: '세 일을 일어난 차례로 놓으면?', ok: '4·19 → 5·18 → 6월', w: [['5·18 → 4·19 → 6월', '이름 속 달이 4 → 5 → 6 차례로 왔어요.'], ['6월 → 5·18 → 4·19', '거꾸로예요. 이름 속 달이 작은 것부터예요.']] },
+      { lv: [1, 2], q: '1980년 5월 광주의 시민들이 민주주의를 바라며 나선 일은?', ok: '5·18 민주화 운동', w: [['4·19 혁명', '4·19 혁명은 1960년에 바른 선거를 외친 일이에요.'], ['6월 민주 항쟁', '6월 민주 항쟁은 1987년 6월 온 나라에서 일어났어요.']] },
+      { lv: [1], q: '오늘날 우리나라 대통령은 어떻게 정할까요?', ok: '국민이 선거로 뽑아요', w: [['임금의 아들이 이어요', '이제 임금은 없어요. 6월 민주 항쟁 때 시민들이 무엇을 외쳤나요?'], ['군인들이 정해요', '시민들은 “국민이 직접 뽑자”고 외쳤어요.']] },
+      { lv: [3], q: '4·19 혁명이 일어난 해는?', ok: '1960년', w: [['1980년', '1980년은 광주의 5·18 민주화 운동이 일어난 해예요.'], ['1987년', '1987년은 6월 민주 항쟁이 일어난 해예요.']] }
     ]
   };
   const SOL = {
@@ -1540,7 +1555,7 @@ const Voice = (function () {
         sum: '<b>1876년</b> 조선은 항구를 열었어요(<b>개항</b>). 다른 나라와 오가며 우정총국, 전등, 신문, 전차와 기차 같은 새 물건과 기술이 들어와 생활이 달라졌어요.' },
       { title: '나라를 되찾으려 한 사람들', scenes: [2, 3, 4, 5], activity: 1, types: ['holiday', 'indepq'], quiz: 2,
         why: { q: '왜 3·1 운동은 온 나라로 퍼질 수 있었을까요?',
-          a: ['소식을 들은 사람들이 함께 나서서', '한 사람이 온 나라를 다 돌아다녀서', '그날 마침 날씨가 아주 맑아서'],
+          a: ['소식을 들은 사람들이 함께 나서서', '한 사람이 온 나라를 다 돌아다녀서', '일본이 만세를 허락해 주어서'],
           hint: '활동에서 “소식 전하기”를 껐을 때와 켰을 때 무엇이 달랐나요?', say: '만세 소식을 들은 이웃 고장 사람들이 함께 나서서 온 나라로 퍼졌어요.' },
         promise: [
           { kind: 'fact', what: '<b>1919년 3월 1일</b>, 온 나라 사람들이 “대한 독립 만세”를 외쳤어요(<b>3·1 운동</b>). 이날을 기념하는 날이 <b>삼일절</b>이에요.',
@@ -2116,7 +2131,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2128,6 +2143,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2240,7 +2269,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2283,7 +2312,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2331,7 +2360,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

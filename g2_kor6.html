@@ -1198,7 +1198,8 @@ const Voice = (function () {
           } };
       }
       case 'kind': {   // 생각이나 느낌을 쓴 문장 고르기
-        const f = R.pick(FEEL)[0], s = R.pick(STORY), evs = R.shuffle(s.ev.slice()).slice(0, LV === 1 ? 1 : 2);
+        // 느낌 문장은 짧은 것(참 재미있었어요)과 그 이야기의 긴 것(내가 만든 김밥이라 더 맛있었어요)을 섞어, 길이로 고르지 않게 한다
+        const s = R.pick(STORY), f = R.int(0, 1) ? s.f : R.pick(FEEL)[0], evs = R.shuffle(s.ev.slice()).slice(0, LV === 1 ? 1 : 2);
         return { type, prompt: '<b>생각이나 느낌</b>을 쓴 문장을 골라요.', speak: '생각이나 느낌을 쓴 문장을 골라요.',
           choices: [{ html: `<span class="k26-sent" style="font-size:21px">${f}</span>`, ok: 1 }].concat(evs.map(t => ({ html: `<span class="k26-sent" style="font-size:21px">${t}</span>`, msg: `‘${t}’는 <b>한 일</b>(일어난 일)을 쓴 문장이에요. 그때 마음이 어땠는지 쓴 문장을 찾아요.` }))),
           solution: ST + `<div class="k26-sent" style="color:#c73737">${f}</div>‘재미있었어요’, ‘속상했어요’, ‘또 하고 싶어요’처럼 <b>마음</b>을 쓴 문장이 생각이나 느낌이에요.` };
@@ -1240,15 +1241,15 @@ const Voice = (function () {
     concepts: [
       { title: '언제·누구와·어디서·무엇을', scenes: [0, 1, 2], activity: 0, types: ['w4'],
         sum: '겪은 일을 쓸 때 <b>언제</b>, <b>누구와</b>, <b>어디서</b>, <b>무엇을</b> 했는지 쓰면 읽는 사람이 그림처럼 떠올려요.',
-        why: { q: '언제, 어디서, 누구와, 무엇을 했는지 쓰면 왜 좋을까요?', a: ['읽는 사람이 그림처럼 떠올릴 수 있어서', '글자 수가 많아야 더 잘 쓴 글이라서', '어려운 낱말을 많이 쓸 수 있어서'],
+        why: { q: '언제, 어디서, 누구와, 무엇을 했는지 쓰면 왜 좋을까요?', a: ['읽는 사람이 일을 떠올릴 수 있어서', '글자 수가 많아야 잘 쓴 글이라서', '어려운 낱말을 많이 쓸 수 있어서'],
           hint: '바구니에서 카드를 고를 때마다 그림에 무엇이 생겼나요?', say: '언제, 어디서, 누구와, 무엇을 쓰면 그림처럼 떠올라요.' } },
       { title: '생각이나 느낌을 한 문장 더', scenes: [3, 4], activity: 1, types: ['feel'],
         sum: '겪은 일 끝에 그때의 <b>생각이나 느낌</b>(재미있었어요, 아쉬웠어요, 또 하고 싶어요)을 한 문장 더 써요.',
-        why: { q: '겪은 일 끝에 느낌을 쓰면 왜 좋을까요?', a: ['읽는 사람이 내 마음까지 알 수 있어서', '글의 줄 수를 금방 채울 수 있어서', '느낌이라는 말이 꼭 들어가야 해서'],
+        why: { q: '겪은 일 끝에 느낌을 쓰면 왜 좋을까요?', a: ['읽는 사람이 내 마음을 알게 되어서', '글의 줄 수를 금방 채울 수 있어서', '느낌이라는 말이 꼭 들어가야 해서'],
           hint: '느낌 문장을 붙였을 때 얼굴이 어떻게 바뀌었나요?', say: '느낌을 쓰면 내 마음까지 전해져요.' } },
       { title: '일어난 차례대로 써요', scenes: [5, 6], activity: 2, types: ['order'],
         sum: '겪은 일은 <b>일어난 차례대로</b> 써요. 갔어요 → 했어요 → 돌아왔어요, 그리고 끝에 느낌.',
-        why: { q: '겪은 일은 왜 일어난 차례대로 쓸까요?', a: ['차례가 바뀌면 무슨 일인지 헷갈려서', '첫 문장이 가장 길어야 보기 좋아서', '차례대로 쓰면 글씨가 예뻐져서'],
+        why: { q: '겪은 일은 왜 일어난 차례대로 쓸까요?', a: ['차례가 바뀌면 무슨 일인지 헷갈려서', '첫 문장이 가장 길어야 보기 좋아서', '선생님이 그렇게 쓰라고 하셔서'],
           hint: '뒤죽박죽 그대로 읽었을 때 어땠나요?', say: '일어난 차례대로 써야 잘 알 수 있어요.' } }
     ],
     scenes, activities, make,
@@ -1797,7 +1798,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1809,6 +1810,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1921,7 +1936,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -1964,7 +1979,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2012,7 +2027,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

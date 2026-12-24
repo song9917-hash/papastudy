@@ -954,7 +954,7 @@ const Voice = (function () {
       } },
     { vis: ST + `<div class="k1"><div class="k1-col">${block('감')}<div class="kl"><span class="c">첫소리</span><span class="v">모음</span><span class="j">받침</span></div></div></div>`,
       say: `글자 <b>아래</b>에 붙은 자음을 <b>받침</b>이라고 해요. ‘감’의 받침은 ${jm('ㅁ')}이에요.`,
-      check: { q: '받침은 글자의 어디에 있을까요?', a: ['맨 아래', '맨 위', '왼쪽'] } },
+      check: { q: '받침은 글자의 어디에 있을까요?', a: ['맨 아래', '맨 위', '맨 왼쪽'] } },
     { vis: ST + `<div class="k1"><span class="k1-b">${block('고', { slot: 1 })}</span><span class="k1-arr">➜</span><div class="k1-col"><div class="k1-big k1-r">고</div><div class="k1-w k1-t"></div></div></div>`,
       say: `‘고’처럼 모음이 <b>누워</b> 있어도, 받침 자리는 언제나 <b>맨 아래</b>예요. ‘고’에 ${jm('ㅇ')}을 붙이면 ‘공’!`,
       init(el) {
@@ -1220,11 +1220,11 @@ const Voice = (function () {
           q: '받침은 글자의 어디에 쓸까요?', a: ['맨 아래', '맨 위'], hint: '컵 받침은 컵의 어디에 있었나요?' } },
       { title: '받침이 붙으면 끝소리가 하나 더', scenes: [3, 4, 5], activity: 1, types: ['make'],
         sum: `받침은 글자 <b>끝에 소리를 하나 더</b> 붙여요. 고에 ${jm('ㅁ')}을 붙이면 <b>곰</b>, 가에 ${jm('ㅇ')}을 붙이면 <b>강</b>.`,
-        why: { q: '왜 ‘고’에 받침을 붙이면 다른 글자가 될까요?', a: ['끝에 소리가 하나 더 붙어서', '글자가 조금 더 커 보여서', '원래 그렇게 외우는 거라서'],
+        why: { q: '왜 ‘고’에 받침을 붙이면 다른 글자가 될까요?', a: ['끝에 소리가 하나 더 붙어서', '글자가 조금 더 커 보여서', '모음 소리가 다르게 바뀌어서'],
           hint: '받침 기계에서 받침을 붙였다 뗐을 때, 소리가 어디가 달라졌나요?', say: '받침은 글자 끝에 소리를 하나 더 붙여요.' } },
       { title: '받침까지 읽어야 낱말이 돼요', scenes: [6, 7], activity: 2, types: ['read'],
         sum: '낱말은 한 글자씩 <b>받침까지</b> 읽고 이어 읽어요. 받침이 다르면 <b>다른 낱말</b>이에요(밤 🌰, 밥 🍚).',
-        why: { q: '‘밤’과 ‘밥’은 왜 다른 낱말일까요?', a: ['받침 소리가 서로 다르니까', '글자 크기가 서로 달라서', '읽는 사람 마음대로라서'],
+        why: { q: '‘밤’과 ‘밥’은 왜 다른 낱말일까요?', a: ['받침 소리가 서로 다르니까', '글자 크기가 서로 다르니까', '모음 소리가 서로 다르니까'],
           hint: '짝 낱말 카드를 눌렀을 때, 두 낱말에서 다른 곳은 어디였나요?', say: '받침이 다르면 다른 낱말이에요.' } }
     ],
     scenes, activities, make,
@@ -1773,7 +1773,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1785,6 +1785,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1897,7 +1911,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -1940,7 +1954,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -1988,7 +2002,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

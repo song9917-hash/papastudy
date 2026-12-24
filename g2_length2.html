@@ -1411,16 +1411,18 @@ const Voice = (function () {
       }
       case 'cmp': {
         let a, b;
-        if (LV === 1) { a = 100; b = R.int(6, 9) * 10; }
+        // 1단계: 몇 m 와 몇십 cm. cm 쪽이 더 짧을 때(1 m 와 80 cm)도, 더 길 때(1 m 와 130 cm)도 있다
+        if (LV === 1) { a = R.int(1, 2) * 100; b = a + R.pick([-1, 1]) * R.int(2, 4) * 10; }
         else if (LV === 2) { a = R.int(11, 19) * 10; do { b = R.int(11, 19) * 10; } while (b === a); }
         else { a = R.int(2, 3) * 100 + R.int(1, 9); do { b = Math.floor(a / 100) * 100 + R.int(1, 9) * 10; } while (b === a); }
-        // 하나는 cm 로만, 하나는 m cm 로
-        const ca = R.pick([true, false]), A = ca ? `${a} cm` : mc(a), B = ca ? mc(b) : `${b} cm`;
+        // 하나는 cm 로만, 하나는 m cm 로 (1단계는 a 가 늘 몇 m)
+        const ca = LV === 1 ? false : R.pick([true, false]), A = ca ? `${a} cm` : mc(a), B = ca ? mc(b) : `${b} cm`;
         const longer = a > b ? A : B, shorter = a > b ? B : A;
-        const order = R.shuffle([{ html: longer, ok: 1 }, { html: shorter, why: 'num' }]);
+        // 짧은 쪽이 m 로 쓴 것이면 아이는 'm 가 붙었으니 길겠지' 하고 고른 것이다. 큰 숫자를 고른 착각과 설명을 가른다
+        const order = R.shuffle([{ html: longer, ok: 1 }, { html: shorter, why: / m/.test(shorter) ? 'mword' : 'num' }]);
         return { type, layout: 'row', noShuffle: true, prompt: '더 <b>긴</b> 것을 골라요.', choices: order,
           speak: '더 긴 것을 골라요. ' + order.map(c => c.html.replace(/ m/g, ' 미터').replace(/ cm/g, ' 센티미터')).join(', 아니면 ') + '.',
-          feedback: { num: '보이는 수만 견주면 안 돼요. <b>같은 단위</b>로 바꿔 봐요. 1 m는 100 cm예요.' },
+          feedback: { num: '보이는 수만 견주면 안 돼요. <b>같은 단위</b>로 바꿔 봐요. 1 m는 100 cm예요.', mword: 'm가 붙었다고 늘 더 긴 것은 아니에요. <b>같은 단위</b>로 바꿔 봐요. 1 m는 100 cm예요.' },
           solution: `${A} = ${a} cm, ${B} = ${b} cm<br>${Math.max(a, b)} cm가 더 길어요 → <b>${longer}</b>` };
       }
       case 'add': case 'sub': {
@@ -1476,15 +1478,15 @@ const Voice = (function () {
           q: '100 cm는 몇 m일까요?', a: ['1 m', '10 m'], hint: '10 cm 막대를 몇 개 이어 1 m를 만들었나요?' } },
       { title: '몇 m 몇 cm', scenes: [3, 4], activity: 1, types: ['tom', 'tape'],
         sum: '130 cm = 100 cm + 30 cm = <b>1 m 30 cm</b>. 100 cm마다 1 m, 남은 것이 cm.',
-        why: { q: '왜 135 cm는 1 m 35 cm일까요?', a: ['100 cm는 1 m, 35 cm가 남으니까', '1과 35를 띄어서 읽으면 되니까', '줄자의 눈금이 원래 그렇게 생겨서'],
+        why: { q: '왜 135 cm는 1 m 35 cm일까요?', a: ['100 cm를 1 m로 바꿔서', '1과 35를 띄어 읽으면 돼서', '10 cm가 모이면 1 m라서'],
           hint: '줄자를 135 cm 풀었을 때 빨간 100 눈금을 지나 얼마나 더 갔나요?', say: '100 cm마다 1 m, 남은 것이 cm예요.' } },
       { title: '같은 단위끼리 더하고 빼요', scenes: [5, 6], activity: 2, types: ['add', 'sub'],
         sum: '세로로 맞춰 쓰고 <b>cm는 cm끼리, m는 m끼리</b> 더하고 빼요.',
-        why: { q: '왜 cm는 cm끼리, m는 m끼리 더할까요?', a: ['1 m와 1 cm는 길이가 다르니까', 'm가 앞에 쓰여 있어서 그러니까', '숫자가 큰 것부터 더해야 하니까'],
+        why: { q: '왜 cm는 cm끼리, m는 m끼리 더할까요?', a: ['1 m와 1 cm는 길이가 다르니까', 'm가 cm보다 앞에 쓰여 있으니까', '큰 숫자부터 먼저 더해야 하니까'],
           hint: '1 m는 100 cm였어요. 1 m와 1 cm는 같은 길이인가요?', say: '단위가 같은 것끼리 계산해요.' } },
       { title: '알맞은 단위와 어림', scenes: [7, 8], activity: 3, types: ['unitpick', 'estm'],
         sum: '짧은 것은 <b>cm</b>, 긴 것은 <b>m</b>. 1 m 막대를 떠올리면 긴 길이도 어림할 수 있어요.',
-        why: { q: '버스의 길이는 왜 cm보다 m로 말할까요?', a: ['cm로 말하면 수가 너무 커지니까', 'm가 cm보다 글자가 짧으니까', '버스는 사람이 타는 것이니까'],
+        why: { q: '버스의 길이는 왜 cm보다 m로 말할까요?', a: ['cm로 말하면 수가 너무 커서', 'm가 cm보다 글자가 짧아서', '버스가 아주 무거운 차라서'],
           hint: '칠판을 30 cm 자로 잴 때 수가 어떻게 되었나요?', say: '긴 것은 m로 말하면 수가 알맞아요.' } }
     ],
     scenes, activities, make,
@@ -2033,7 +2035,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2045,6 +2047,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2157,7 +2173,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2200,7 +2216,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2248,7 +2264,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

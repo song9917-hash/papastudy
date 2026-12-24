@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -1914,14 +1923,14 @@ const Voice = (function () {
   const scenes2 = [
     { vis: `<div class="l2-talk"><div class="l2-cus">🐰${think({ e: '🐟' }, 0)}</div>${bub('🐰', 'I don\'t like fish.', '나는 생선을 좋아하지 않아요.')}</div>`,
       say: '토끼 손님은 생선 접시를 보고 고개를 저어요. <b>I don\'t like fish.</b> ‘나는 생선을 좋아하지 않아요.’',
-      check: { q: 'I don\'t like fish. 는 무슨 뜻일까요?', a: ['나는 생선을 좋아하지 않아요.', '나는 생선을 좋아해요.', '너는 생선을 좋아하니?'], hint: '토끼의 생각 풍선에 💔가 있어요.' } },
+      check: { q: 'I don\'t like fish. 는 무슨 뜻일까요?', a: ['나는 생선을 좋아하지 않아요.', '나는 생선을 좋아해요.', '너는 생선을 좋아하지 않니?'], hint: '토끼의 생각 풍선에 💔가 있어요.' } },
     { vis: `<div class="en-col"><div class="l2-eq"><span>do not</span><span class="en-op">→</span><span>don<span class="to">'</span>t</span>${spk('don\'t')}</div><span class="en-chip">o가 빠진 자리에 작은 점 <b>'</b>을 찍어요</span></div>`,
       say: '<b>don\'t</b>는 <b>do not</b>을 줄인 말이에요. like 앞에 don\'t를 넣으면 어떻게 될까요? 스위치로 넣었다 뺐다 해 봐요.' }
   ];
   const scenes3 = [
     { vis: `<div class="l2-talk">${bub('🧑‍🍳', 'Do you like carrots?', '너는 당근을 좋아하니?', 1)}${bub('🐰', 'Yes, I do.', '응, 좋아해.')}</div>`,
       say: '손님에게 물어봐요. <b>Do you like carrots?</b> ‘너는 당근을 좋아하니?’ 좋아하면 <b>Yes, I do.</b> 하고 대답해요.',
-      check: { q: 'Do you like ~? 는 언제 쓰는 말일까요?', a: ['좋아하는지 물어볼 때', '내가 좋아한다고 말할 때', '헤어질 때'], hint: '문장 끝에 물음표(?)가 있어요.' } },
+      check: { q: 'Do you like ~? 는 언제 쓰는 말일까요?', a: ['좋아하는지 물어볼 때', '내가 좋아한다고 말할 때', '무엇을 먹는지 물어볼 때'], hint: '문장 끝에 물음표(?)가 있어요.' } },
     { vis: `<div class="l2-talk">${bub('🧑‍🍳', 'Do you like carrots?', '너는 당근을 좋아하니?', 1)}${bub('🐱', 'No, I don\'t.', '아니, 좋아하지 않아.')}</div>`,
       say: '좋아하지 않으면 <b>No, I don\'t.</b> 하고 대답해요. Yes에는 do, No에는 don\'t가 짝이에요.',
       check: { q: 'No와 짝이 되는 말은 어느 것일까요?', a: ['I don\'t.', 'I do.'], hint: '고양이의 대답을 다시 봐요.' } },
@@ -2086,7 +2095,7 @@ const Voice = (function () {
     { title: 'I don\'t like ~ (좋아하지 않아요)', words: WORDS0, sents: [3, 4, 5], scenes: scenes2, acts: [actSwitch], types: ['face', 'sw'], quiz: 2,
       sum: 'like 앞에 <b>don\'t</b>를 넣으면 ‘좋아하지 않아요’. <b>I don\'t like fish.</b>',
       why: { q: 'I like fish. 와 I don\'t like fish. 는 왜 뜻이 반대일까요?',
-        a: ['like 앞에 don\'t가 들어가면 ‘~하지 않아요’가 되어서', 'fish가 문장의 맨 뒤에 있어서', '문장이 길어지면 뜻이 반대가 되어서'],
+        a: ['don\'t가 ‘~하지 않다’는 뜻이라서', '낱말이 하나 늘면 뜻이 반대가 되어서', 'like가 문장 안에서 자리를 옮겨서'],
         hint: 'don\'t 칸을 눌러 넣었을 때, 문장의 표정이 어떻게 바뀌었나요?', say: 'don\'t가 들어가면 뜻이 반대!' },
       promise: { what: '<b>don\'t</b>는 <b>do not</b>을 줄여 쓴 말이에요. 빠진 o의 자리에 작은 점(\')을 찍기로 약속했어요.',
         vis: `<div class="l2-eq"><span>do n<span class="to">o</span>t</span><span class="en-op">→</span><span>don<span class="to">'</span>t</span></div>`,
@@ -2095,7 +2104,7 @@ const Voice = (function () {
     { title: 'Do you like ~? 묻고 답하기', words: WORDS0, sents: [6, 7, 8, 9], scenes: scenes3, acts: [actAsk], types: ['ans'], quiz: 2,
       sum: '<b>Do you like ~?</b> 좋아하니? → <b>Yes, I do.</b> / <b>No, I don\'t.</b>',
       why: { q: '똑같이 Do you like fish? 하고 물었는데, 왜 손님마다 대답이 달랐을까요?',
-        a: ['you(너)가 좋아하는지 묻는 말이라, 대답하는 손님의 마음에 따라 달라서', 'Yes와 No는 뜻이 같은 말이라서', 'fish가 짧은 낱말이라서'],
+        a: ['손님마다 좋아하는 마음이 달라서', '손님마다 영어를 아는 만큼이 달라서', '물을 때마다 Do의 뜻이 바뀌어서'],
         hint: '표에 ⭕와 ✖가 손님마다 어떻게 적혔나요?', say: 'Do you like ~? 는 너의 마음을 묻는 말!' },
       promise: { what: '묻는 문장은 <b>Do</b>로 시작해요. 대답은 <b>Yes, I do.</b> 또는 <b>No, I don\'t.</b>로 짝을 맞춰요.',
         vis: `<div class="l2-eq"><span>Yes, I do.</span><span class="en-op">/</span><span><span class="to">N</span>o, I do<span class="to">n</span>'t.</span></div>`,
@@ -2771,7 +2780,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2783,6 +2792,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2895,7 +2918,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2938,7 +2961,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2986,7 +3009,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

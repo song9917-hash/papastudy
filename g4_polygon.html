@@ -1002,7 +1002,7 @@ const Voice = (function () {
   // ───────── ① 보기 ─────────
   const scenes = [
     { say: '여러 도형을 하나씩 살펴봐요. 곧은 선(<b>선분</b>)으로만 빈틈없이 <b>둘러싸인</b> 도형에 ⭕를 붙였어요.<br>이런 도형을 <b>다각형</b>이라고 해요. 굽은 선이 있거나 끝이 열려 있으면 ❌!',
-      check: { q: '원은 다각형일까요?', a: ['아니요, 굽은 선으로 둘러싸여 있어서', '네, 둘러싸여 있으니까', '네, 모양이 동그라니까'], hint: '다각형은 "선분으로만" 둘러싸여야 해요. 원의 둘레는 곧은 선인가요?' },
+      check: { q: '원은 다각형일까요?', a: ['아니요, 굽은 선이 있어서', '네, 빈틈없이 둘러싸였으니까', '네, 꼭짓점이 없어도 되니까'], hint: '다각형은 "선분으로만" 둘러싸여야 해요. 원의 둘레는 곧은 선인가요?' },
       init: async el => {
         const box = stage(el), list = [['tri', 1], ['circle', 0, 'curve'], ['pent', 1], ['open', 0, 'open'], ['half', 0, 'curve'], ['quad', 1]];
         while (el.isConnected) {
@@ -1655,7 +1655,8 @@ const Voice = (function () {
         const Q = { rect: [[0, 0], [6, 0], [6, 4], [0, 4]], rhom: [[3, 0], [6, 2], [3, 4], [0, 2]], sq: [[2, 0], [4, 2], [2, 4], [0, 2]], para: [[1, 0], [6, 0], [5, 3], [0, 3]] };
         const NM = { rect: '직사각형', rhom: '마름모', sq: '정사각형', para: '평행사변형' };
         const pic = k => svgBox(220, 160, quadDiagG(Q[k].map(q => [30 + q[0] * S, 26 + q[1] * S]), analyze(Q[k])));
-        if (lv === 1 || (lv === 2 && Math.random() < .5) || (lv === 3 && Math.random() < .4)) {
+        // 1단계도 "이 성질의 사각형 고르기"와 "이 사각형의 성질 고르기"를 섞어 낸다 (한 가지 꼴만이면 문제가 두 개뿐이다)
+        if (Math.random() < (lv === 3 ? .4 : .5)) {
           const c = R.pick(byLv(lv, [['eq', '두 대각선의 <b>길이가 같은</b> 사각형', 'rect'], ['perp', '두 대각선이 <b>수직으로 만나는</b> 사각형', 'rhom']], [['eq', '두 대각선의 <b>길이가 같은</b> 사각형', 'rect'], ['perp', '두 대각선이 <b>수직으로 만나는</b> 사각형', 'rhom'], ['both', '두 대각선의 길이가 같고 <b>수직으로도</b> 만나는 사각형', 'sq']], [['both', '두 대각선의 길이가 같고 <b>수직으로도</b> 만나는 사각형', 'sq']]));
           const pool = c[0] === 'both' ? ['sq', 'rect', 'rhom', 'para'] : c[0] === 'eq' ? ['rect', 'rhom', 'para'] : ['rhom', 'rect', 'para'];
           const fb = { rect: '직사각형의 두 대각선은 길이는 같지만, 수직으로 만나지는 않아요(정사각형일 때만 빼고).', rhom: '마름모의 두 대각선은 수직으로 만나지만, 길이는 같지 않아요(정사각형일 때만 빼고).', para: '평행사변형의 두 대각선은 길이도 다르고 수직도 아니에요.', sq: '' };
@@ -1665,7 +1666,7 @@ const Voice = (function () {
             solution: `<b>${NM[c[2]]}</b><div class="vis">${pic(c[2])}</div>직사각형: 길이가 같아요 · 마름모: 수직으로 만나요 · 정사각형: 둘 다`
           };
         }
-        const k = R.pick(byLv(lv, ['rect'], ['rect', 'rhom', 'sq'], ['sq', 'sq', 'rhom']));
+        const k = R.pick(byLv(lv, ['rect', 'rhom'], ['rect', 'rhom', 'sq'], ['sq', 'sq', 'rhom']));
         const opts = { rect: ['두 대각선의 길이가 같아요', '두 대각선이 항상 수직으로 만나요'], rhom: ['두 대각선이 수직으로 만나요', '두 대각선의 길이가 항상 같아요'], sq: ['두 대각선의 길이가 같고, 수직으로 만나요', '두 대각선의 길이만 같아요, 수직은 아니에요'] }[k];
         return {
           type, prompt: `<b>${NM[k]}</b>의 두 대각선에 대해 맞는 말은?`, visual: pic(k), shape: k,
@@ -1745,7 +1746,7 @@ const Voice = (function () {
       { title: '선분으로 둘러싸면 다각형', scenes: [0, 1, 2], activity: 0, types: ['isPoly', 'name'],
         sum: '<b>선분으로만 둘러싸인</b> 도형이 <b>다각형</b>이에요. 움푹 들어가도 괜찮아요.',
         why: { q: '점을 이어 다각형을 만들면, 왜 <b>변의 수</b>와 <b>꼭짓점의 수</b>가 언제나 같을까요?',
-          a: ['점과 점 사이마다 변이 하나씩 생기고, 마지막 점에서 처음 점으로 돌아와 닫으니까', '다각형은 원래 두 수를 맞추기로 했으니까', '변과 꼭짓점이 둘 다 뾰족하니까'],
+          a: ['점마다 다음 점과 잇는 변이 하나씩이니까', '선분 하나를 그을 때마다 점이 둘씩 생기니까', '다각형은 변의 길이가 모두 같은 도형이니까'],
           hint: '점 5개를 차례로 이어 처음 점으로 돌아와 닫았을 때, 선분은 몇 개였나요?', say: '점 사이마다 변이 하나씩이라서 수가 같아요.' },
         promise: { what: '다각형은 <b>변의 수</b>에 따라 삼각형, 사각형, <b>오각형</b>, <b>육각형</b>…이라고 불러요.',
           tip: '<b>다</b>각형의 다(多)는 "많다". 각이 많은 도형이에요!<br>이름은 손가락으로 변을 세며 붙여요: 하나, 둘, 셋, 넷, <b>다섯</b> ✋ → 오각형',
@@ -1753,7 +1754,7 @@ const Voice = (function () {
       { title: '변도 각도 모두 같으면 정다각형', scenes: [3], activity: 1, types: ['regPick', 'regular'],
         sum: '<b>변의 길이도, 각의 크기도 모두 같은</b> 다각형이 <b>정다각형</b>이에요. 둘 중 하나만 같으면 정다각형이 아니에요.',
         why: { q: '정사각형은 왜 <b>정다각형</b>일까요?',
-          a: ['네 변의 길이도, 네 각의 크기도 모두 같으니까', '이름에 "정"이 들어 있으니까', '반듯하게 똑바로 놓여 있으니까'],
+          a: ['변의 길이도 각의 크기도 다 같으니까', '이름에 "정"이 들어 있으니까', '네 변의 길이만 모두 같으면 되니까'],
           hint: '변도 각도 모두 같게 만들었을 때, 어떤 사각형이 되었나요?', say: '변도 각도 모두 같으니까 정다각형이에요.' },
         promise: { what: '변의 길이와 각의 크기가 모두 같은 다각형을 <b>정다각형</b>이라고 불러요. 변이 5개면 정오각형, 6개면 정육각형이에요.',
           tip: '정삼각형, 정사각형에서 만난 그 <b>정</b>(正, 바르다)!<br>변도 각도 <b>모두</b> 똑같이 "차렷!" 🧍🧍🧍<br>변만 차렷하고 각이 흐트러지면 정다각형이 아니에요.',
@@ -1761,20 +1762,20 @@ const Voice = (function () {
       { title: '정다각형으로 바닥 메우기', scenes: [4], activity: 2, types: ['tile'],
         sum: '한 점에 모인 각이 딱 <b>360°</b>면 빈틈이 없어요. 정삼각형, 정사각형, 정육각형은 되고 정오각형은 안 돼요.',
         why: { q: '정오각형으로는 왜 바닥을 빈틈없이 메울 수 없을까요?',
-          a: ['한 각이 108°라서, 몇 개를 모아도 딱 360°가 되지 않으니까', '변이 5개, 홀수라서 짝이 맞지 않으니까', '정오각형 조각이 너무 커서 다 들어가지 않으니까'],
+          a: ['108°를 모아서는 딱 360°가 안 되니까', '변이 5개, 홀수라서 짝이 맞지 않으니까', '한 각이 둔각이라서 끝이 맞지 않으니까'],
           hint: '정오각형을 3개, 4개 놓았을 때 모인 각은 몇 도였나요? 한 바퀴는 몇 도였나요?', say: '모인 각이 딱 360°가 되어야 빈틈이 없어요.' } },
       { title: '이웃이 아닌 꼭짓점을 이으면 대각선', scenes: [5, 6, 7, 8], activity: 3, types: ['diagDraw', 'diagCount'],
         why: { q: '한 꼭짓점에서 그을 수 있는 대각선은 왜 <b>꼭짓점 수 − 3</b>개일까요?',
-          a: ['나 자신과 양옆 이웃 2개, 모두 3개와는 대각선을 이을 수 없으니까', '삼각형에는 대각선이 없으니까 3을 빼요', '3은 원래 빼기로 정한 수니까'],
+          a: ['나와 양옆 이웃, 셋과는 이을 수 없으니까', '양옆에 있는 이웃 둘과는 이을 수 없으니까', '꼭짓점 셋이 모여야 삼각형이 되니까'],
           hint: '한 꼭짓점에서 선을 그으려 할 때, 대각선이 안 되는 꼭짓점은 어떤 것들이었나요?', say: '나와 양옆 이웃, 셋을 빼요.' },
         promise: { what: '다각형에서 <b>이웃하지 않은 두 꼭짓점</b>을 이은 선분을 <b>대각선</b>이라고 불러요.',
           tip: '<b>대</b>각선의 대(對)는 "마주 보다"예요.<br>옆자리 친구 말고 <b>건너편</b> 친구와 손잡는 선! 🤝 "안녕, 건너편 친구!"',
-          q: '대각선은 어떤 두 꼭짓점을 이은 선분일까요?', a: ['이웃하지 않은 두 꼭짓점', '이웃한 두 꼭짓점', '아무 두 꼭짓점'], hint: '옆자리 친구일까요, 건너편 친구일까요?' },
+          q: '대각선은 어떤 두 꼭짓점을 이은 선분일까요?', a: ['이웃하지 않은 두 꼭짓점', '서로 이웃한 두 꼭짓점', '가장 멀리 떨어진 두 꼭짓점'], hint: '옆자리 친구일까요, 건너편 친구일까요?' },
         sum: '<b>이웃하지 않은 두 꼭짓점</b>을 이은 선분이 대각선이에요. 한 꼭짓점에서 <b>꼭짓점 수 − 3</b>개, 모두 세면 같은 선을 두 번 세니까 <b>÷ 2</b>.' },
       { title: '사각형의 두 대각선', scenes: [9], activity: 4, types: ['quadBuild', 'quadProp'],
         sum: '<b>직사각형</b>은 두 대각선의 길이가 같고, <b>마름모</b>는 두 대각선이 수직으로 만나요. <b>정사각형</b>은 둘 다!',
         why: { q: '정사각형은 왜 두 대각선의 <b>길이도 같고</b>, <b>수직으로도</b> 만날까요?',
-          a: ['정사각형은 직사각형이면서 마름모이기도 해서, 둘의 성질을 모두 가지니까', '정사각형이 가장 반듯한 모양이라서', '정사각형은 크기가 작아서'],
+          a: ['직사각형이면서 마름모이기도 하니까', '직사각형의 대각선도 수직으로 만나니까', '정사각형은 가장 반듯한 모양이니까'],
           hint: '정사각형은 직사각형의 조건에 맞나요? 마름모의 조건에는요?', say: '직사각형이면서 마름모라서 둘 다예요.' },
         promise: { what: '두 직선이 만나서 <b>직각</b>을 이루면 "<b>서로 수직이다</b>"라고 말해요.',
           tip: '수<b>직</b>의 직은 "<b>직</b>각"의 직! 📐<br>두 선이 십자 ✚ 모양으로 만나 네 귀퉁이가 모두 ㄱ이면 수직이에요.',
@@ -2331,7 +2332,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2343,6 +2344,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2455,7 +2470,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2498,7 +2513,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2546,7 +2561,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

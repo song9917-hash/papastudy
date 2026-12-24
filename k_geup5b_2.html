@@ -710,6 +710,124 @@ const Voice = (function () {
   return api;
 })();
 
+// 급수 한자 5급Ⅱ: 글자 속 조각. 단원 머리말에 lib=parts5b,geup 을 적으면 글자를 만나는 장면과 풀이에서 조각마다 색이 들어온다.
+// 꼴은 parts8.js 와 같다: 글자: [{ at: 자리, c: '日'(조각 글자, 선택), t: '해'(이름), e: '🌞'(그림, 선택), k: '뜻' | '소리'(선택) }]
+//   at: '위' '아래' '왼쪽' '오른쪽' '모두' 또는 [왼, 위, 오른, 아래] % (먹이 묻은 자리 안에서). 여러 네모면 [[…], […]]. 겹치면 앞에 적은 조각이 이긴다.
+// 단원의 외우는 말(memo)에 나온 조각만 적는다. 외우는 말이 '소리 쪽 부품'이라고만 하면 그 조각 이름도 '소리 쪽'이다.
+//   k 는 외우는 말이 "○이 소리 ‘△’를 알려 줘요"처럼 지금 소리가 같다고 말하는 글자에서만 적는다((선 → 세)처럼 소리가 바뀐 글자는 적지 않는다).
+// 빠진 글자(나눌 것이 없거나 외우는 말이 조각을 짚지 않거나 조각을 따로 물들일 수 없는 글자): 己 臣 良 要 以 必
+(function () {
+  const SIL = { c: '糸', t: '실', e: '🧵' }, MAL = { c: '言', t: '말씀', e: '💬' }, SA = { c: '亻', t: '사람', e: '🧍' }, MUL = { c: '氵', t: '물', e: '💧' },
+    MA = { c: '忄', t: '마음', e: '❤️' }, NA = { c: '木', t: '나무', e: '🌳' }, GIL = { c: '辶', t: '걷는 길', e: '🚶' }, JI = { c: '宀', t: '지붕', e: '🏠' },
+    SON = { c: '攵', t: '막대를 든 손', e: '👩‍🏫' }, DON = { c: '貝', t: '조개 돈', e: '🐚' }, DAE = { c: '竹', t: '대나무', e: '🎋' }, GAN = { t: '탁 트인 집', e: '🛖' },
+    SO = { t: '소리 쪽' }, ROOF = [[0, 0, 100, 22], [0, 22, 14, 36], [86, 22, 100, 36]];
+  const L = (o, at, k) => Object.assign({ at }, o, k ? { k } : {});
+  window.HanParts = Object.assign(window.HanParts || {}, {
+    // geup5b_1
+    雨: [{ o: 0, at: [0, 0, 100, 12], t: '하늘' }, { at: [[14, 36, 44, 92], [56, 36, 86, 92]], t: '빗방울', e: '💧' }, { o: 1, at: '모두', c: '冂', t: '구름', e: '☁️' }],
+    雲: [{ at: [0, 0, 100, 52], c: '雨', t: '비', e: '🌧️', k: '뜻' }, { at: [0, 52, 100, 100], c: '云', t: '소리 운', k: '소리' }],
+    陸: [{ at: [0, 0, 32, 100], c: '阝', t: '언덕', e: '⛰️' }, L(SO, [30, 0, 100, 100])],
+    流: [L(MUL, [0, 0, 30, 100])],
+    洗: [L(MUL, [0, 0, 30, 100]), L(SO, [30, 0, 100, 100])],
+    朗: [{ at: [56, 0, 100, 100], c: '月', t: '달', e: '🌙' }, L(SO, [0, 0, 56, 100])],
+    鮮: [{ at: [0, 0, 48, 100], c: '魚', t: '물고기', e: '🐟' }, { at: [48, 0, 100, 100], c: '羊', t: '양', e: '🐑' }],
+    化: [{ at: [0, 0, 40, 100], c: '亻', t: '바로 선 사람', e: '🧍' }, { at: [40, 0, 100, 100], c: '匕', t: '거꾸로 선 사람', e: '🤸' }],
+    變: [{ at: [[0, 0, 30, 56], [70, 0, 100, 56]], c: '糸', t: '실 두 타래', e: '🧶' }, L(MAL, [30, 0, 70, 56]), L(SON, [0, 56, 100, 100])],
+    節: [L(DAE, [0, 0, 100, 30]), L(SO, [0, 30, 100, 100])],
+    週: [{ at: [24, 0, 100, 84], c: '周', t: '소리 주', k: '소리' }, { ...L(GIL, '모두', '뜻'), o: 0 }],
+    歲: [{ at: [0, 0, 100, 30], c: '止', t: '발', e: '🦶' }],
+    // geup5b_2
+    友: [{ at: [36, 36, 100, 100], c: '又', t: '아래쪽 손', e: '🤚' }, { o: 0, at: '모두', c: 'ナ', t: '위쪽 손', e: '✋' }],
+    兒: [{ at: [0, 0, 100, 56], t: '커다란 머리', e: '👶' }, { at: [0, 56, 100, 100], c: '儿', t: '두 다리', e: '🦵' }],
+    獨: [{ at: [0, 0, 32, 100], c: '犭', t: '짐승', e: '🐕' }, L(SO, [32, 0, 100, 100])],
+    元: [{ at: [0, 0, 100, 40], c: '二', t: '머리' }, { o: 0, at: [0, 40, 100, 100], c: '儿', t: '두 다리', e: '🦵' }],
+    首: [{ at: [0, 0, 100, 14], c: '丷', t: '머리카락', e: '💇' }, { at: '모두', t: '얼굴', e: '🙂' }],
+    偉: [L(SA, [0, 0, 30, 100]), L(SO, [30, 0, 100, 100])],
+    士: [{ at: [0, 84, 100, 100], c: '一', t: '하나' }, { o: 0, at: '모두', c: '十', t: '열' }],
+    仙: [L(SA, [0, 0, 36, 100]), { at: [36, 0, 100, 100], c: '山', t: '산', e: '⛰️' }],
+    客: [L(JI, ROOF), L(SO, '모두')],
+    相: [L(NA, [0, 0, 44, 100]), { at: [44, 0, 100, 100], c: '目', t: '눈', e: '👁️' }],
+    參: [{ at: [0, 0, 100, 38], c: '厶', t: '번쩍 든 손 셋', e: '🙋' }],
+    // geup5b_3
+    課: [L(MAL, [0, 0, 40, 100], '뜻'), { at: [40, 0, 100, 100], c: '果', t: '과일', e: '🍎', k: '소리' }],
+    說: [L(MAL, [0, 0, 40, 100]), L(SO, [40, 0, 100, 100])],
+    識: [L(MAL, [0, 0, 36, 100]), L(SO, [36, 0, 100, 100])],
+    見: [{ at: [0, 0, 100, 62], c: '目', t: '눈', e: '👁️' }, { at: [0, 62, 100, 100], c: '儿', t: '두 다리', e: '🦵' }],
+    觀: [{ at: [52, 0, 100, 100], c: '見', t: '볼 견', e: '🔍', k: '뜻' }, { at: [0, 0, 52, 100], c: '雚', t: '소리 관', k: '소리' }],
+    知: [{ at: [0, 0, 56, 100], c: '矢', t: '화살', e: '🏹' }, { at: [56, 0, 100, 100], c: '口', t: '입', e: '👄' }],
+    練: [L(SIL, [0, 0, 36, 100]), L(SO, [36, 0, 100, 100])],
+    筆: [L(DAE, [0, 0, 100, 30]), { at: [0, 30, 100, 100], c: '聿', t: '붓을 쥔 손', e: '✍️' }],
+    典: [{ at: [0, 64, 100, 100], t: '받침대' }, { at: '모두', c: '冊', t: '책', e: '📖' }],
+    史: [{ at: [0, 0, 100, 50], c: '中', t: '가운데 모양' }, { at: '모두', c: '又', t: '받쳐 든 손', e: '🤲' }],
+    能: [{ at: [0, 0, 52, 36], c: '厶', t: '머리' }, { at: [0, 36, 52, 100], c: '月', t: '몸', e: '🐻' }, { at: [52, 0, 100, 100], c: '匕', t: '두 발', e: '🐾' }],
+    效: [L(SON, [52, 0, 100, 100]), L(SO, [0, 0, 52, 100])],
+    // geup5b_4
+    性: [L(MA, [0, 0, 32, 100]), L(SO, [32, 0, 100, 100])],
+    情: [L(MA, [0, 0, 32, 100]), L(SO, [32, 0, 100, 100])],
+    念: [{ at: [0, 62, 100, 100], c: '心', t: '마음', e: '❤️' }, L(SO, [0, 0, 100, 62])],
+    惡: [{ at: [0, 62, 100, 100], c: '心', t: '마음', e: '❤️' }, L(SO, [0, 0, 100, 62])],
+    德: [{ at: [28, 0, 100, 24], c: '十', t: '열' }, { at: [31, 24, 100, 46], c: '罒', t: '눈', e: '👀' }, { at: [31, 46, 100, 60], c: '一', t: '하나' }, { at: [27, 60, 100, 100], c: '心', t: '마음', e: '❤️' }],
+    順: [{ at: [44, 0, 100, 100], c: '頁', t: '머리', e: '🙆' }, L(SO, [0, 0, 44, 100])],
+    福: [{ at: [0, 0, 36, 100], c: '礻', t: '신께 빌기', e: '🙏' }, L(SO, [36, 0, 100, 100])],
+    凶: [{ at: [14, 0, 86, 82], t: '엑스 표시', e: '❌' }, { o: 0, at: '모두', c: '凵', t: '구덩이', e: '🕳️' }],
+    敬: [{ at: [0, 26, 52, 100], c: '句', t: '구부려', e: '🙇' }],
+    奉: [{ at: [0, 58, 100, 100], t: '받쳐 든 두 손', e: '🙌' }, { o: 0, at: '모두', t: '봄 春의 윗부분', e: '🌸' }],
+    仕: [L(SA, [0, 0, 34, 100], '뜻'), { at: [34, 0, 100, 100], c: '士', t: '선비', k: '소리' }],
+    // geup5b_5
+    店: [{ at: [26, 30, 100, 100], c: '占', t: '소리 점', k: '소리' }, { ...L(GAN, '모두', '뜻'), o: 0 }],
+    宅: [L(JI, ROOF), L(SO, '모두')],
+    商: [{ at: [22, 60, 78, 96], c: '口', t: '입', e: '👄' }, { o: 0, at: [0, 0, 100, 24], c: '亠', t: '지붕', e: '🏠' }, { o: 0, at: '모두', c: '冂', t: '가게 문', e: '🚪' }],
+    局: [{ at: [26, 56, 80, 92], c: '口', t: '네모난 판', e: '🎲' }],
+    財: [L(DON, [0, 0, 46, 100], '뜻'), { at: [46, 0, 100, 100], c: '才', t: '소리 재', k: '소리' }],
+    材: [L(NA, [0, 0, 44, 100], '뜻'), { at: [44, 0, 100, 100], c: '才', t: '소리 재', k: '소리' }],
+    價: [L(SA, [0, 0, 28, 100]), L(SO, [28, 0, 100, 100])],
+    質: [{ at: [0, 0, 100, 36], c: '斤', t: '도끼 두 자루', e: '🪓' }, L(DON, [0, 40, 100, 100])],
+    責: [L(DON, [0, 46, 100, 100])],
+    品: [{ at: [0, 0, 100, 48], c: '口', t: '맨 위 상자', e: '📦' }, { at: [0, 48, 50, 100], c: '口', t: '왼쪽 아래 상자', e: '📦' }, { at: [50, 48, 100, 100], c: '口', t: '오른쪽 아래 상자', e: '📦' }],
+    産: [{ at: [26, 44, 100, 100], c: '生', t: '날 생', e: '🌱' }],
+    具: [{ at: [0, 0, 100, 69], c: '目', t: '연장통', e: '🧰' }, { at: [0, 69, 100, 100], c: '八', t: '두 손', e: '🙌' }],
+    充: [{ at: [[0, 0, 100, 50], [72, 0, 100, 62]], t: '育의 윗부분' }, { at: '모두', c: '儿', t: '두 다리', e: '🦵' }],
+    // geup5b_6
+    旅: [{ at: [0, 0, 44, 100], c: '方', t: '깃대', e: '🚩' }, { at: [44, 0, 100, 100], t: '따라가는 사람들', e: '🚶' }],
+    過: [L(SO, [26, 0, 100, 78]), { ...L(GIL, '모두'), o: 0 }],
+    歷: [{ at: [16, 14, 100, 62], c: '禾', t: '벼 두 포기', e: '🌾' }, { at: [16, 62, 100, 100], c: '止', t: '발', e: '🦶' }, { o: 0, at: '모두', c: '厂', t: '언덕', e: '⛰️' }],
+    到: [{ at: [0, 0, 70, 100], c: '至', t: '이를 지', e: '🏁', k: '뜻' }, { at: [70, 0, 100, 100], c: '刂', t: '칼', e: '🔪', k: '소리' }],
+    着: [{ at: [26, 50, 100, 100], c: '目', t: '눈', e: '👁️' }, { o: 0, at: '모두', t: '양 머리', e: '🐑' }],
+    宿: [L(JI, ROOF), L(SA, [0, 30, 36, 100])],
+    州: [{ at: [[0, 25, 20, 62], [34, 25, 57, 65], [64, 25, 90, 65]], t: '솟은 땅', e: '🏝️' }, { o: 0, at: '모두', c: '川', t: '물줄기', e: '🌊' }],
+    廣: [L(SO, [26, 28, 100, 100]), { ...L(GAN, '모두'), o: 0 }],
+    舊: [{ at: [0, 0, 100, 20], c: '艹', t: '풀', e: '🌿' }, { at: [0, 64, 100, 100], c: '臼', t: '둥지', e: '🪺' }, { at: '모두', c: '隹', t: '새', e: '🐦' }],
+    望: [{ at: [0, 62, 100, 100], c: '王', t: '임금', e: '👑' }, { at: [50, 0, 100, 62], c: '月', t: '달', e: '🌙' }],
+    展: [{ at: [22, 64, 100, 100], t: '옷자락', e: '👘' }],
+    傳: [L(SA, [0, 0, 28, 100]), L(SO, [28, 0, 100, 100])],
+    // geup5b_7
+    約: [L(SIL, [0, 0, 40, 100]), L(SO, [40, 0, 100, 100])],
+    結: [L(SIL, [0, 0, 40, 100]), L(SO, [40, 0, 100, 100])],
+    束: [{ at: [10, 20, 90, 62], c: '口', t: '끈', e: '🎀' }, { ...L(NA, '모두'), o: 0 }],
+    團: [L(SO, [12, 10, 88, 87]), { o: 0, at: '모두', c: '囗', t: '둘레', e: '⭕' }],
+    關: [L(SO, [12, 30, 85, 100]), { o: 0, at: '모두', c: '門', t: '문', e: '🚪' }],
+    任: [L(SA, [0, 0, 32, 100], '뜻'), { at: [32, 0, 100, 100], c: '壬', t: '소리 임', k: '소리' }],
+    調: [L(MAL, [0, 0, 40, 100]), L(SO, [40, 0, 100, 100])],
+    決: [L(MUL, [0, 0, 30, 100]), L(SO, [30, 0, 100, 100])],
+    當: [{ at: [0, 56, 100, 100], c: '田', t: '밭', e: '🌾' }, L(SO, [0, 0, 100, 56])],
+    告: [{ at: [0, 60, 100, 100], c: '口', t: '입', e: '👄' }, { o: 0, at: [0, 0, 100, 60], c: '牛', t: '소', e: '🐄' }],
+    的: [{ at: [0, 0, 44, 100], c: '白', t: '흰 과녁', e: '🎯' }, { at: [44, 0, 100, 100], t: '화살', e: '🏹' }],
+    // geup5b_8
+    種: [{ at: [0, 0, 40, 100], c: '禾', t: '벼', e: '🌾' }, L(SO, [40, 0, 100, 100])],
+    養: [{ at: [0, 0, 100, 44], c: '羊', t: '양', e: '🐑', k: '소리' }, { o: 0, at: [0, 44, 100, 100], c: '食', t: '밥', e: '🍚', k: '뜻' }],
+    實: [L(JI, ROOF), { at: '모두', t: '꽉 찬 열매', e: '🍎' }],
+    勞: [{ at: [[14, 58, 90, 100], [0, 75, 14, 100]], c: '力', t: '힘', e: '💪' }],
+    切: [{ at: [50, 0, 100, 100], c: '刀', t: '칼', e: '🔪' }, { at: [0, 0, 50, 100], c: '七', t: '일곱' }],
+    類: [{ at: [0, 0, 52, 50], c: '米', t: '쌀', e: '🍚' }, { at: [0, 50, 52, 100], c: '犬', t: '강아지', e: '🐕' }],
+    兵: [{ at: [0, 82, 100, 100], c: '八', t: '두 손', e: '🙌' }, { o: 0, at: '모두', c: '斤', t: '도끼', e: '🪓' }],
+    卒: [{ at: [0, 0, 100, 20], c: '亠', t: '졸업 모자', e: '🎓' }, { at: [0, 20, 100, 58], c: '人', t: '두 친구', e: '👫' }, { at: [0, 58, 100, 100], c: '十', t: '열' }],
+    害: [L(JI, ROOF), { at: [8, 64, 92, 100], c: '口', t: '입', e: '👄' }],
+    基: [{ at: [[24, 58, 76, 100], [0, 87, 100, 100]], c: '土', t: '흙', e: '🟫', k: '뜻' }, { at: '모두', c: '其', t: '소리 기', k: '소리' }],
+    格: [L(NA, [0, 0, 40, 100]), L(SO, [40, 0, 100, 100])],
+    法: [L(MUL, [0, 0, 30, 100]), { at: [30, 0, 100, 100], c: '去', t: '흘러감', e: '⬇️' }]
+  });
+})();
+
 // 급수 한자 단원(8급 ①~⑥, 7급 ①~⑩, 도전)이 함께 쓰는 코드. 단원 머리말에 lib=geup 을 적으면 빌드가 단원 앞에 넣어 준다.
 // window.GeupLib. 본보기 단원: src/geup8_1.js (이 파일과 그 단원만 보면 새 급수 단원을 만들 수 있다)
 //
@@ -806,6 +924,20 @@ const Voice = (function () {
 .gp-arr{font-size:32px;color:#b9a98f;font-weight:800}
 .gp-box{background:#fff;border:3px solid #eee4d4;border-radius:20px;padding:8px 20px;text-align:center}
 .gp-big{font-size:108px;font-weight:800;line-height:1.1;display:block}
+.gp-box gp-han{width:128px}
+gp-han{display:block;position:relative;width:1em;margin:4px auto}gp-han canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity .25s}
+@keyframes gpink{0%{opacity:0}40%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:none}}
+@keyframes gpoff{to{opacity:0}}
+.gp-parts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.gp-part{display:flex;align-items:center;gap:6px;min-height:46px;padding:4px 14px;background:#fff;border:3px solid var(--pc);border-radius:16px;font:inherit;font-size:18px;font-weight:700;color:#2b2b2b;cursor:pointer;transition:opacity .25s}
+.gp-part b{color:var(--pc);font-size:24px}.gp-part .e{font-size:26px;line-height:1}.gp-part .e:empty{display:none}
+.gp-part small{font-size:14px;font-weight:800;color:var(--pc)}
+gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp-pt.lit{opacity:1;animation:gpink .5s}
+.gp-pq{display:flex;flex-direction:column;align-items:center;gap:8px}.gp-pq gp-han{width:min(56vw,210px);cursor:pointer;touch-action:manipulation}
+.one .gp-part:not(.on),.one gp-han canvas:not(.on){opacity:.2!important}.one gp-han .dk{display:none}
+.gp-side{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}.gp-tap{font-size:16px;font-weight:700;color:#7a6a52;margin:-2px 0 2px}
+@media (min-width:820px){.gp-mt{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:22px;width:100%}.gp-mt .gp-box gp-han{width:150px}.gp-mt .gp-meet{flex-wrap:nowrap}}
+@media (max-width:520px){.gp-mt{gap:5px}.gp-mt .gp-side{gap:5px}.gp-mt .gp-box{padding:4px 16px}.gp-mt .gp-box gp-han{width:106px;margin:2px auto}.gp-mt .gp-part{min-height:44px;padding:2px 11px;font-size:17px}.gp-mt .gp-tap{font-size:15px;margin:-3px 0 0;line-height:1.3}}
 .gp-hn{font-size:24px;font-weight:800;text-align:center}
 .gp-hn b{color:var(--accent)}
 .gp-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -825,14 +957,14 @@ const Voice = (function () {
 .gp-wd{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .gp-wd span{display:flex;flex-direction:column;align-items:center;font-size:64px;font-weight:800;line-height:1.15;min-width:66px}
 .gp-wd small{font-size:17px;color:#776;font-weight:700;min-height:24px}
-.gp-wd .aid{color:#9a8f7f}
+.gp-wd .aid{color:#9a8f7f}.gp-wd .gap{color:var(--accent)}
 .gp-wd.sm span{font-size:44px;min-width:48px}
 .gp-wline{font-size:24px;font-weight:800;text-align:center}
 .gp-wline b{color:var(--accent)}
 .gp-note{background:#fff8dc;border-radius:12px;padding:6px 12px;font-size:17px;max-width:520px;text-align:center}
 .gp-sol{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}
 .gp-sol .gp-pic{font-size:54px;min-width:0}.gp-sol .gp-pic svg{width:84px;height:84px}
-.gp-sol .gp-big{font-size:72px}
+.gp-sol .gp-big{font-size:72px}.gp-sol gp-han{width:78px}
 .gp-sol p{margin:0;max-width:360px;font-size:19px}
 .gp-in{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:14px}
 .gp-in .numin{margin:0;width:min(220px,60vw)}
@@ -895,6 +1027,97 @@ const Voice = (function () {
   .gp-pb{gap:8px 16px}.gp-pi{font-size:19px}.gp-pi.h{font-size:34px}
   .gp-tray button{width:56px;height:64px;font-size:34px}
 }`;
+  // ===== 글자 속 조각에 색 입히기 =====
+  // <gp-han c="春"></gp-han> 은 글자를 그리고 parts 마다 색을 입힌다. anim 이 있으면 조각이 차례로 켜진다.
+  // 글꼴마다 글자 자리가 조금씩 다르다. 그래서 화면 글꼴로 그려 본 뒤 먹이 묻은 자리(ink box) 안의 % 로 자리를 잡고,
+  // 붙어 있는 획은 한 덩어리로 보아 덩어리째 한 조각에 준다(획이 가운데서 잘리지 않는다). 두 조각이 붙어 있는 덩어리만 자리 금을 따라 나눈다.
+  const PARTS = {}, PCOL = ['#1f5fd0', '#b85c00', '#b8338f', '#177a4f'];   // 색을 가리기 어려운 아이도 앞의 세 색은 서로 달라 보인다(파랑·주황·자주). 조각은 셋까지가 거의 모두다
+  // 색이 켜지는 차례: 자료에 적은 순서. o 를 적은 조각은 그 차례로(외우는 말의 순서에 맞춘다. 0 이면 맨 먼저)
+  const rankOf = ps => { const o = ps.map((p, i) => [p.o == null ? i + 1 : p.o, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = []; o.forEach((x, n) => { r[x[1]] = n; }); return r; };
+  const colOf = (ps, i) => PCOL[rankOf(ps)[i] % 4];
+  const AT = { 위: [0, 0, 100, 50], 아래: [0, 50, 100, 100], 왼쪽: [0, 0, 50, 100], 오른쪽: [50, 0, 100, 100], 모두: [0, 0, 100, 100] };
+  const boxes = p => { const r = AT[p.at] || p.at; return Array.isArray(r[0]) ? r : [r]; };
+  const partAt = (ps, x, y) => ps.findIndex(p => boxes(p).some(b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]));   // 겹치면 앞에 적은 조각
+  const INK = {};
+  // 글자를 조각으로 나눈다 → { W, H, A(투명도), L(칸마다 조각 번호, 남는 곳은 -1), cut(두 조각이 붙어 있어 금을 따라 나눈 칸의 비율), own(조각마다 칸 수) }
+  // 굵은 글씨는 획끼리 붙으므로 가는 글씨에서 덩어리를 가르고, 굵은 글씨의 칸은 가장 가까운 가는 획을 따른다.
+  function inkOf(ch, fam, ps) {
+    const key = ch + fam + JSON.stringify(ps.map(p => p.at));
+    if (INK[key]) return INK[key];
+    const F = 240, P = 60, N = F + P * 2, cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
+    cv.width = cv.height = N;
+    const draw = w => { x.clearRect(0, 0, N, N); x.font = `${w} ${F}px ${fam}`; x.fillText(ch, P, P + F * .88); const d = x.getImageData(0, 0, N, N).data, o = new Uint8Array(N * N); for (let k = 0; k < N * N; k++) o[k] = d[k * 4 + 3]; return o; };
+    const B = draw(500), T = draw(300);
+    let x0 = N, y0 = N, x1 = 0, y1 = 0;
+    for (let k = 0; k < N * N; k++) if (B[k] > 60) { const i = k % N, j = (k - i) / N; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+    if (x1 <= x0) return null;
+    const at = k => partAt(ps, (k % N - x0) / (x1 - x0) * 100, (Math.floor(k / N) - y0) / (y1 - y0) * 100);
+    const G = new Int8Array(N * N).fill(-2), near = k => [k - 1, k + 1, k - N, k + N], own = ps.map(() => 0), tot = {};
+    let cut = 0, all = 0, wave = [];
+    const blobs = [];
+    for (let k = 0; k < N * N; k++) {
+      if (T[k] <= 110 || G[k] !== -2) continue;
+      const blob = [k], cnt = {}; G[k] = -1;                       // 이어진 획 한 덩어리
+      for (let n = 0; n < blob.length; n++) {
+        const a = at(blob[n]); cnt[a] = (cnt[a] || 0) + 1; tot[a] = (tot[a] || 0) + 1;
+        for (const r of near(blob[n])) if (T[r] > 110 && G[r] === -2) { G[r] = -1; blob.push(r); }
+      }
+      all += blob.length; blobs.push([blob, cnt]);
+    }
+    // 덩어리는 칸을 가장 많이 가진 조각의 것. 다만 자기 획의 반 넘게 이 덩어리에 있는 조각이 또 있으면(白의 삐침) 자리 금을 따라 나눈다
+    for (const [blob, cnt] of blobs) {
+      const best = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], in_ = Object.keys(cnt).map(Number).filter(a => a === best || (a < 0 ? cnt[a] > blob.length * .2 : cnt[a] >= tot[a] / 2 && cnt[a] > all * .01));
+      if (in_.length > 1) cut += blob.length;
+      for (const q of blob) { const a = at(q); G[q] = in_.includes(a) ? a : best; if (G[q] >= 0) own[G[q]]++; wave.push(q); }
+    }
+    while (wave.length) { const nx = []; for (const q of wave) for (const r of near(q)) if (B[r] && G[r] === -2) { G[r] = G[q]; nx.push(r); } wave = nx; }
+    const M = 3, W = x1 - x0 + 1 + M * 2, H = y1 - y0 + 1 + M * 2, A = new Uint8Array(W * H), L = new Int8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = (j + y0 - M) * N + i + x0 - M; A[j * W + i] = B[k]; L[j * W + i] = G[k]; }
+    return (INK[key] = { W, H, A, L, cut: cut / all, own: own.map(n => n / all) });
+  }
+  function inkLayer(k, part, col, cls, style) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), im = x.createImageData(k.W, k.H), v = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16));
+    c.width = k.W; c.height = k.H;
+    for (let q = 0; q < k.W * k.H; q++) if (k.A[q] && (part === 'all' || k.L[q] === part || (part === -1 && k.L[q] === -2))) { im.data.set(v, q * 4); im.data[q * 4 + 3] = k.A[q]; }
+    x.putImageData(im, 0, 0);
+    if (cls) c.className = cls;
+    if (style) c.style.cssText = style;
+    if (part >= 0) c.dataset.p = part;
+    return c;
+  }
+  if (typeof customElements !== 'undefined' && !customElements.get('gp-han')) customElements.define('gp-han', class extends HTMLElement {
+    connectedCallback() {
+      if (this.firstChild) return;
+      const ch = this.getAttribute('c'), ps = PARTS[ch] || [], anim = this.hasAttribute('anim'), k = inkOf(ch, getComputedStyle(this).fontFamily, ps);
+      this.setAttribute('role', 'img'); this.setAttribute('aria-label', ch);
+      if (!k) { this.textContent = ch; return; }
+      this.k = k;
+      this.style.aspectRatio = `${k.W}/${k.H}`;
+      this.append(inkLayer(k, -1, '#2b2b2b'));
+      if (this.hasAttribute('plain')) this.append(inkLayer(k, 'all', '#2b2b2b', 'al'));   // 문제에서는 글자 전체를 한 장으로 덮는다(조각 사이 틈이 보이면 답의 자리가 비친다)
+      const rk = rankOf(ps);
+      ps.forEach((p, i) => {
+        if (anim) this.append(inkLayer(k, i, '#2b2b2b', 'dk', `animation:gpoff .5s ${partT(rk[i])}s both`));
+        this.append(inkLayer(k, i, colOf(ps, i), 'gp-pt', anim ? `animation:gpink .7s ${partT(rk[i])}s both` : ''));
+      });
+    }
+    // 누른 자리에서 가장 가까운 획의 조각 번호 (글자에서 멀면 -1)
+    hit(e) {
+      const k = this.k, r = this.getBoundingClientRect();
+      if (!k) return -1;
+      const X = Math.round((e.clientX - r.left) / r.width * k.W), Y = Math.round((e.clientY - r.top) / r.height * k.H);
+      let best = -1, bd = 34 * 34;
+      for (let j = Math.max(0, Y - 34); j < Math.min(k.H, Y + 35); j++) for (let i = Math.max(0, X - 34); i < Math.min(k.W, X + 35); i++) {
+        const q = j * k.W + i, d = (i - X) ** 2 + (j - Y) ** 2;
+        if (d < bd && k.A[q] > 128 && k.L[q] >= 0) { bd = d; best = k.L[q]; }
+      }
+      return best;
+    }
+  });
+  const partT = i => 1.5 + i * 1.1;     // 조각이 켜지는 때(초): 그림 → 글자 → 조각 하나씩
+  const partChips = (h, anim) => `<div class="gp-parts">${h.parts.map((p, i) => [rankOf(h.parts)[i], p, i]).sort((a, b) => a[0] - b[0]).map(([n, p, i]) => `<button type="button" class="gp-part" data-p="${i}" style="--pc:${PCOL[n % 4]}${anim ? `;animation:pop .5s ${partT(n)}s both` : ''}">` +
+    `<span class="e">${p.e || ''}</span><span class="t">${p.c ? `<b>${p.c}</b> ` : ''}${p.t}</span>${p.k ? `<small>${p.k === '소리' ? '👂 소리 조각' : '💡 뜻 조각'}</small>` : ''}</button>`).join('')}</div>`;
+
   function addCss(css, id) {
     if (typeof document === 'undefined' || !document || !document.head) return;   // tools/check.js 에서는 화면이 없다
     if (id && document.getElementById(id)) return;
@@ -974,6 +1197,8 @@ const Voice = (function () {
     let GROUPS = [{ title: '', chars: H.map(h => h.ch) }];
 
     const by = c => ALL[c];
+    const HP = window.HanParts || {};                       // 글자 속 조각 자료 (src/lib/parts8.js …, 급수마다 파일 하나)
+    [...KNOWN, ...H].forEach(h => { if (HP[h.ch]) { h.parts = h.parts || HP[h.ch]; PARTS[h.ch] = h.parts; } });
     const full = c => `${by(c).hun} ${by(c).eum}`;
     const eums = h => [h.eum].concat(h.eum2 || []);
     const hunsOf = h => uniq([h.hun].concat(h.huns || []));
@@ -996,7 +1221,7 @@ const Voice = (function () {
     // 풀이 카드 (그림 + 글자 + 훈음 + 연상 + 소리를 건 낱말)
     const card = c => {
       const h = by(c);
-      return `<div class="gp-sol">${h.vis ? picOf(h) : ''}<div><span class="gp-big">${h.ch}</span><div class="gp-hn">${h.hun} <b>${h.eum}</b>${h.eum2 ? `<small> (${h.eum2})</small>` : ''}</div></div>` +
+      return `<div class="gp-sol">${h.vis ? picOf(h) : ''}<div>${h.parts ? `<gp-han c="${h.ch}"></gp-han>` : `<span class="gp-big">${h.ch}</span>`}<div class="gp-hn">${h.hun} <b>${h.eum}</b>${h.eum2 ? `<small> (${h.eum2})</small>` : ''}</div></div>` +
         `<p>${h.memo || ''}${h.hook ? `<br>소리: ‘${hookHtml(h)}’` : ''}</p></div>`;
     };
     // 낱말을 글자마다 세워 놓기. show: 'm' 글자 아래에 뜻, 'r' 읽는 소리, 'aid' 안 배운 글자의 소리만
@@ -1016,12 +1241,19 @@ const Voice = (function () {
       meet(c, check) {
         const h = by(c);
         const s = {
-          vis: `<div class="gp-col"><div class="gp-meet">${picOf(h)}<span class="gp-arr">→</span>` +
-            `<div class="gp-box"><span class="gp-big">${h.ch}</span><div class="gp-hn">${h.hun} <b>${h.eum}</b></div></div></div>` +
+          vis: `<div class="gp-col gp-mt"><div class="gp-meet">${picOf(h)}<span class="gp-arr">→</span>` +
+            `<div class="gp-box"><gp-han c="${h.ch}" anim></gp-han><div class="gp-hn">${h.hun} <b>${h.eum}</b></div></div></div><div class="gp-side">` + (h.parts ? partChips(h, true) + '<div class="gp-tap">👆 조각을 눌러 봐요</div>' : '') +
             `<div class="gp-chips"><span class="gp-chip">뜻 <b>${h.m}</b></span><span class="gp-chip">소리 <b>${h.eum2 ? `${h.eum}(${h.eum2})` : h.eum}</b>${h.hook ? ` · ‘${hookHtml(h)}’` : ''}</span></div>` +
-            `<div class="gp-chips">${h.fact ? '' : '<span class="gp-tag">💡 이렇게 떠올리면 외우기 쉬워요</span>'}${h.seen ? `<span class="gp-tag seen">📗 ${h.seen}에서 만난 글자</span>` : ''}</div></div>`,
+            `<div class="gp-chips">${h.fact ? '' : '<span class="gp-tag">💡 이렇게 떠올리면 외우기 쉬워요</span>'}${h.seen ? `<span class="gp-tag seen">📗 ${h.seen}에서 만난 글자</span>` : ''}</div></div></div>`,
           say: `${h.memo} ${han(h.ch)} <b>${full(c)}</b>.` +
             (h.note ? ' ' + h.note : h.hook ? ` ‘${h.hook.w}’의 ‘${[...h.hook.w][hookAt(h.hook)[0]]}’${iga([...h.hook.w][hookAt(h.hook)[0]])} 이 글자예요.` : '')   // 말은 두세 문장까지만. note 가 있으면 소리 낱말은 그림 아래 칩으로만 보인다
+        };
+        if (h.parts) s.init = el => {      // 조각 단추나 글자 속 조각을 누르면 그 조각만 또렷하게
+          const root = $('.gp-col', el), g = $('gp-han', el);
+          let on = -1;
+          const pick = i => { on = i === on ? -1 : i; root.classList.toggle('one', on >= 0); root.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', +x.dataset.p === on)); };
+          el.querySelectorAll('.gp-part').forEach(b => { b.onclick = () => pick(+b.dataset.p); });
+          g.onclick = e => { const i = g.hit(e); if (i >= 0) pick(i); };
         };
         if (check) s.check = check;
         return s;
@@ -1315,11 +1547,18 @@ const Voice = (function () {
         let cand = poolH(gi).filter(x => sims(x).length);
         if (!cand.length) cand = H.filter(x => sims(x).length);
         if (!cand.length) return B.han(type, gi, lv);
-        const h = R.pick(cand), ss = R.shuffle(sims(h)).slice(0, lv === 1 ? 1 : 3);
+        const h = R.pick(cand);
+        // 3단계: 낱말의 빈칸에 들어갈 글자를 닮은 글자 가운데서 고른다. 소리가 같은 닮은 글자는 보기에서 뺀다. 알맞은 낱말이 없으면 뜻으로 묻는다
+        const ws = lv === 3 ? WORDS.filter(w => [...w.hj].filter(c => c === h.ch).length === 1 && w.hj.length > 1 && !w.chg && readable(w)) : [], w = ws.length ? R.pick(ws) : null;
+        const far = sims(h).filter(o => (w ? !eums(o).some(x => eums(h).includes(x)) : lv < 3 || o.m !== h.m));
+        const gap = w && far.length, ss = R.shuffle(far.length ? far : sims(h)).slice(0, lv === 1 ? 1 : 3);
         const choices = [{ html: `<span class="gp-hc">${h.ch}</span>`, ok: 1 }];
         ss.forEach(o => choices.push({ html: `<span class="gp-hc">${o.ch}</span>`, why: 'sim', msg: `그 글자는 ${isA(o.ch)}. ${o.look || ''} 닮은 글자와 다른 곳을 찾아봐요.` }));
-        return { type, prompt: `닮은 글자 가운데 <b>${lv === 3 ? `뜻이 ‘${h.m}’인 글자` : full(h.ch)}</b>${lv === 3 ? '를' : eul(h.eum)} 찾아요.`, layout: 'row', choices,
-          solution: `<div class="gp-row gp-simrow">${[h, ...ss].map(o => `<div class="gp-mini"><span class="c">${o.ch}</span><div class="gp-hn">${o.hun} <b>${o.eum}</b></div><small>${o.look || ''}</small></div>`).join('')}</div>` };
+        if (gap && choices.length < 4) others(h, gi, 2, 12).filter(o => !ss.includes(o) && !eums(o).some(x => eums(h).includes(x))).slice(0, 4 - choices.length)
+          .forEach(o => choices.push({ html: `<span class="gp-hc">${o.ch}</span>`, why: 'other', msg: `그 글자는 ${isA(o.ch)}. 빈칸에는 소리가 ‘${h.eum}’인 글자가 들어가요.` }));
+        return { type, prompt: gap ? `낱말 <b>${w.r}</b>의 빈칸에 들어갈 글자는 어느 것일까요?` : `닮은 글자 가운데 <b>${lv === 3 ? `뜻이 ‘${h.m}’인 글자` : full(h.ch)}</b>${lv === 3 ? '를' : eul(h.eum)} 찾아요.`, layout: 'row', choices,
+          visual: gap ? `<div class="gp-col"><div class="gp-wd">${[...w.hj].map((c, i) => `<span${c === h.ch ? ' class="gap"' : ''}>${c === h.ch ? '□' : c}<small>${[...w.r].length === w.hj.length ? [...w.r][i] : ''}</small></span>`).join('')}</div><span class="gp-chip">${w.m}${w.e ? ` ${w.e}` : ''}</span></div>` : '',
+          solution: (gap ? wordSol(w) : '') + `<div class="gp-row gp-simrow">${[h, ...ss].map(o => `<div class="gp-mini"><span class="c">${o.ch}</span><div class="gp-hn">${o.hun} <b>${o.eum}</b></div><small>${o.look || ''}</small></div>`).join('')}</div>` };
       },
       opp(type, gi, lv) {
         if (!OPP.length) return null;
@@ -1333,7 +1572,9 @@ const Voice = (function () {
       mean(type, gi, lv) {
         const w = pickW(gi, lv), n = lv === 1 ? 2 : 3;
         const choices = [{ html: w.m, ok: 1 }];
-        uniq([...R.shuffle(poolW(gi)), ...R.shuffle(WORDS)]).forEach(o => { if (choices.length <= n && !choices.some(c => c.html === o.m)) choices.push({ html: o.m, why: 'other',
+        // 3단계는 뜻풀이의 길이가 비슷한 낱말부터 보기로 쓴다 (길이로 답이 보이지 않게)
+        const near = a => (lv === 3 ? a.map(o => [Math.abs(o.m.length - w.m.length) + R.int(0, 3), o]).sort((x, y) => x[0] - y[0]).map(x => x[1]) : a);
+        near(uniq([...R.shuffle(poolW(gi)), ...R.shuffle(WORDS)])).forEach(o => { if (choices.length <= n && !choices.some(c => c.html === o.m)) choices.push({ html: o.m, why: 'other',
           msg: `그건 ${han(o.hj)}(${o.r})의 뜻이에요. 글자를 하나씩 풀어 봐요: ${[...w.hj].map(c => (by(c) ? `${c}${eun(by(c).eum)} ‘${by(c).m}’` : `${c}${aidOf(w, c) ? `${eun(aidOf(w, c).s)} ‘${aidOf(w, c).t}’` : ''}`)).join(', ')}.` }); });
         return { type, prompt: lv === 3 ? '이 낱말의 뜻은 무엇일까요?' : `낱말 <b>${w.r}</b>의 뜻은 무엇일까요?`, visual: wordCols(w, 'aid'), choices, solution: wordSol(w) };
       },
@@ -1413,8 +1654,43 @@ const Voice = (function () {
           } };
       }
     };
+    // 글자 속 조각 누르기: 1 그림과 이름 / 2 이름만 / 3 뜻(소리)을 알려 주는 조각
+    B.piece = (type, gi, lv) => {
+      const ok = h => h.parts && h.parts.length > 1, pool = poolH(gi).filter(ok), cand = pool.length ? pool : H.filter(ok);
+      if (!cand.length) return B.hun(type, gi, lv);
+      const kinds = lv === 3 ? cand.filter(h => h.parts.filter(p => p.k === '소리').length === 1) : [], h = R.pick(kinds.length ? kinds : cand);
+      const i = kinds.length ? h.parts.findIndex(p => p.k === '소리') : R.int(0, h.parts.length - 1), p = h.parts[i];
+      const nm = q => `${q.c ? `${han(q.c)} ` : ''}<b>${q.t}</b>`;
+      return { type,
+        prompt: kinds.length ? `이 글자에서 <b>소리 ‘${h.eum}’</b>을 알려 주는 조각은 어디일까요?<br>글자 위를 눌러요.` : `이 글자에서 <b>‘${p.t}’</b>${lv === 1 && p.e ? ` ${p.e}` : ''} 조각은 어디일까요?<br>글자 위를 눌러요.`,
+        solution: `<div class="gp-col"><div class="gp-box"><gp-han c="${h.ch}"></gp-han><div class="gp-hn">${h.hun} <b>${h.eum}</b></div></div>${partChips(h)}</div>`,
+        custom(el, submit) {
+          let lock = false;
+          el.innerHTML = `<div class="gp-pq"><gp-han c="${h.ch}" plain></gp-han><div class="gp-hn">${h.hun} <b>${h.eum}</b></div></div>`;
+          const g = $('gp-han', el);
+          const showAll = () => {
+            if (!g.isConnected) return;
+            const rk = rankOf(h.parts);
+            g.querySelectorAll('.gp-pt').forEach(c => { if (+c.dataset.p !== i) setTimeout(() => c.classList.add('lit'), rk[+c.dataset.p] * 400); });
+            setTimeout(() => g.classList.add('all'), h.parts.length * 400 + 300);
+            $('.gp-pq', el).insertAdjacentHTML('beforeend', partChips(h));
+            const f = document.getElementById('fb');
+            if (f) f.style.scrollMarginBottom = '96px';                    // 아래에 붙어 있는 '다음' 단추 줄에 가리지 않게
+            if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          };
+          g.onclick = e => {
+            if (lock) return;
+            const n = g.hit(e);
+            if (n < 0) return;                                      // 글자 밖이나 이름 없는 획을 누르면 세지 않는다
+            g.querySelectorAll('.gp-pt').forEach(c => c.classList.toggle('lit', +c.dataset.p === n));
+            if (n === i) setTimeout(() => showAll(), 450);          // 맞히면 나머지 조각도 켜서 외운 말을 한 번 더 떠올린다. 시험에서는 그 전에 다음 문제로 넘어간다
+            submit(n === i, 'part', `거기는 ${nm(h.parts[n])} 조각이에요. ${h.cue ? `이 글자는 ‘${h.cue}’ 그림으로 외웠어요. ` : ''}‘${p.t}’${josa(p.t.replace(/[^가-힣]+$/, '') || p.t, '은', '는')} 어디에 있을까요?`);
+          };
+          return { lock() { lock = true; } };
+        } };
+    };
     const NAMES = { hun: '한자 보고 뜻과 소리 고르기', han: '뜻과 소리 보고 한자 고르기', pic: '연상 그림 보고 글자 찾기', sim: '닮은 글자 가리기', opp: '뜻이 반대인 글자 찾기',
-      mean: '낱말 뜻 풀기', eum: '소리(음)를 한글로 쓰기', read: '낱말 읽는 소리 쓰기(독음)', pair: '한자와 뜻·소리 짝 잇기', build: '소리와 뜻 보고 낱말 만들기' };
+      mean: '낱말 뜻 풀기', eum: '소리(음)를 한글로 쓰기', read: '낱말 읽는 소리 쓰기(독음)', pair: '한자와 뜻·소리 짝 잇기', build: '소리와 뜻 보고 낱말 만들기', piece: '글자 속 뜻·소리 조각 찾기' };
     function make(type, level) {
       const m = String(type).match(/^([a-z]+)(?:_(\d+))?$/);
       if (!m || !B[m[1]]) return null;
@@ -1424,6 +1700,7 @@ const Voice = (function () {
       const out = {};
       Object.keys(NAMES).forEach(k => {
         if (k === 'opp' && !OPP.length) return;
+        if (k === 'piece' && !H.some(h => h.parts)) return;
         out[k] = NAMES[k];
         GROUPS.forEach((g, i) => { out[`${k}_${i}`] = `${NAMES[k]} (${(g.chars || []).length ? g.chars.join(' ') : String(g.title).replace(/<[^>]+>/g, '')})`; });
       });
@@ -1433,10 +1710,10 @@ const Voice = (function () {
     return { H, by, full, word, card, wordSol, wordCols, sc, act, pack, make, typeNames, slotBoard, wordJudge, readJudge, eumJudge, soundHint, cueHint };
   }
 
-  window.GeupLib = { engine, typeBox, slotBoard, han, josa, addCss };
+  window.GeupLib = { PARTS, inkOf, rankOf, engine, typeBox, slotBoard, han, josa, addCss };
 })();
 
-//@ grade=공통 | subject=한자 | order=620 | label=5급Ⅱ ② | sub=우리 반 친구들 | area=급수 한자 5급Ⅱ | lib=geup
+//@ grade=공통 | subject=한자 | order=620 | label=5급Ⅱ ② | sub=우리 반 친구들 | area=급수 한자 5급Ⅱ | lib=parts5b,geup
 // 5급Ⅱ ② 우리 반 친구들: 友 兒 己 獨 客 偉 元 首 士 仙 臣 相 參   (자료 꼴과 함수는 src/lib/geup.js 맨 위 참고)
 // 무대: 새 학기 우리 반. 새 친구 사귀기(友 兒 己 獨) → 반장 뽑기(元 首 偉) → 학예회 연극(士 仙 臣 客) → 모둠 활동(相 參) → 친구 소개 카드 읽기.
 // 사실(fact 1): 友 = 손(ナ) + 손(又), 두 손 / 獨 = 犭(짐승) + 蜀(소리), 설문해자 "양은 무리를 짓고 개는 홀로 다닌다" / 客 = 宀(집) + 各(소리) /
@@ -1931,7 +2208,7 @@ const Voice = (function () {
       types: ['hun_0', 'eum_0'],
       sum: '友 벗 우 · 兒 아이 아 · 己 몸 기 · 獨 홀로 독. 혼자(獨)였던 아이(兒)가 자기(自己)를 소개하고 친구(友)를 사귀어요!',
       why: { q: '왜 友에는 손 모양이 두 개 들어 있을까요?',
-        a: ['두 사람이 손을 맞잡은 사이라서', '손이 많을수록 힘이 세지니까', '친구와 손뼉 치기 놀이를 해서'],
+        a: ['두 사람이 손을 맞잡은 사이라서', '손이 많을수록 힘이 세져서', '친구와 손뼉 치기 놀이를 해서'],
         hint: '친구 손잡기 놀이를 떠올려 봐요. 혼자였던 친구들이 어떻게 友가 되었나요?', say: '손과 손을 맞잡은 사이, 그래서 벗 우!' },
       promise: { what: '兒(아이 아)와 己(몸 기)는 모양만 보고 뜻을 알기 어려워요. 그래서 이야기로 외워요.',
         vis: G.sc.row(['兒', '己']).vis,
@@ -1947,7 +2224,7 @@ const Voice = (function () {
       types: ['han_1', 'eum_1'],
       sum: '元 으뜸 원 · 首 머리 수 · 偉 클 위. 머리는 몸의 맨 위, 그래서 으뜸! 훌륭한 사람은 위인!',
       why: { q: '왜 元은 ‘으뜸’이라는 뜻일까요?',
-        a: ['사람의 맨 위 머리를 그린 글자라서', '숫자 二와 모양이 꼭 닮은 글자라서', '반장이 늘 교실 맨 앞줄에 앉아서'],
+        a: ['사람의 맨 위 머리를 그린 글자라서', '숫자 二와 모양이 꼭 닮은 글자라서', '儿이 ‘원’ 소리를 알려 주어서'],
         hint: '몸 글자 지도에서 元 단추를 눌렀을 때를 떠올려 봐요. 머리는 몸의 어디에 있나요?', say: '머리는 몸의 맨 위! 그래서 으뜸 원.' },
       promise: { what: '首(머리 수)와 頭(머리 두)는 뜻이 같은 ‘머리’예요. 소리로 가려 외워요.',
         vis: G.sc.sim(['首', '頭']).vis,
@@ -1965,7 +2242,7 @@ const Voice = (function () {
       types: ['man', 'eum_2'],
       sum: '士 선비 사 · 仙 신선 선 · 臣 신하 신 · 客 손 객. 연극의 선비, 신선, 신하, 그리고 객석의 손님!',
       why: { q: '왜 仙에는 사람(亻)과 산(山)이 함께 있을까요?',
-        a: ['산속에 사는 사람을 나타내서', '산처럼 키가 아주 큰 사람이라서', '사람 이름에 산이 꼭 들어가서'],
+        a: ['산속에 사는 사람을 나타내서', '산처럼 키가 아주 큰 사람이라서', '亻이 ‘선’ 소리를 알려 주어서'],
         hint: '亻 사람 부품 공장에서 亻 옆에 山을 붙였을 때를 떠올려 봐요.', say: '산에 사는 사람, 그래서 신선 선!' },
       promise: [
         { what: '士(선비 사)와 臣(신하 신)은 모양만 보고 뜻을 알기 어려워요. 그래서 이야기로 외워요.',
@@ -1980,7 +2257,7 @@ const Voice = (function () {
       after: [
         G.sc.word('同參', '<b>同參</b>은 한가지 동(同)과 참여할 참(參). 여럿이 같이, 함께 참여하는 거예요.'),
         G.sc.word('相生', '<b>相生</b>은 서로 상(相)과 날 생(生). 서로 도우며 함께 잘 살아가는 거예요.',
-          { q: '<b>參席</b>의 뜻은 무엇일까요?', a: ['모임에 나가 자리를 함께함', '자리를 비우고 나감', '자리를 서로 바꿈'], hint: '參은 참여하다, 席은 자리예요.' })],
+          { q: '<b>參席</b>의 뜻은 무엇일까요?', a: ['모임 자리에 함께함', '자리를 비우고 나감', '자리를 서로 바꿈'], hint: '參은 참여하다, 席은 자리예요.' })],
       acts: [G.act.match(['相', '參', '士', '仙', '臣', '客'], { title: '모둠 카드 놀이! 두 장씩 뒤집어 <b>한자</b>와 <b>그림·뜻·소리</b>의 짝을 찾아요.' })],
       types: ['hun_3', 'eum_3'],
       sum: '相 서로 상 · 參 참여할 참. 모두 참가(參加)하고, 서로(相) 도와요!',
@@ -2004,7 +2281,7 @@ const Voice = (function () {
       types: ['read_4', 'intro'],
       sum: '學友 학우 · 自己 자기 · 獨立 독립 · 偉人 위인 · 首都 수도 · 仙女 선녀 · 參加 참가. 글자의 뜻을 이으면 낱말의 뜻!',
       why: { q: '왜 學友는 ‘함께 공부하는 벗’이라는 뜻일까요?',
-        a: ['배울 學과 벗 友의 뜻을 이어서', '학교 앞에서 처음 만난 사이라서', '옛날 사람이 그냥 그렇게 불러서'],
+        a: ['배울 學과 벗 友의 뜻을 이어서', '학교 앞에서 처음 만난 사이라서', '배울 學과 오른 右의 뜻을 이어서'],
         hint: '낱말을 만들 때 글자 아래에 적힌 뜻을 차례로 읽어 봐요.', say: '배울 學, 벗 友. 함께 배우는 벗, 학우!' } }
   ];
   const P = G.pack(GROUPS);
@@ -2122,7 +2399,7 @@ const Voice = (function () {
       return type === 'man' ? manQ(type, lv) : type === 'part' ? partQ(type, lv) : type === 'intro' ? introQ(type, lv) : pickQ(type, level);
     },
     // 적용하기: 앞 개념의 글자를 섞어서, 亻 부품 붙이기·뜻 부품 찾기·소개 카드·낱말 같은 새 상황에서 묻는다 (직접 하는 문제 10 / 14)
-    practice: ['hun', 'pair_0', 'eum_1', 'man', 'han', 'part', 'pair_2', 'sim', 'eum', 'intro', 'read_4', 'build_4', 'mean', 'read'],
+    practice: ['hun', 'pair_0', 'eum_1', 'man', 'han', 'part', 'piece', 'sim', 'eum', 'intro', 'read_4', 'build_4', 'mean', 'read'],
     // 확인하기: 시험이 묻는 꼴(훈음, 독음, 뜻풀이)을 고루 (직접 하는 문제 7 / 10)
     test: ['hun', 'eum', 'pair', 'man', 'intro', 'sim', 'read', 'build', 'part', 'mean'],
     typeNames: G.typeNames({ man: '亻 사람 부품 붙여 글자 만들기 (仙 偉 休 信 住)', part: '뜻을 알려 주는 부품 찾기 (獨 客 偉)', intro: '친구 소개 카드 빈칸에 알맞은 낱말 넣기' })
@@ -2668,7 +2945,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2680,6 +2957,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2792,7 +3083,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2835,7 +3126,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2883,7 +3174,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

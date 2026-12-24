@@ -1086,6 +1086,22 @@ if (typeof document !== 'undefined' && window.LESSON) (function () {
   const PRAISE = ['맞았어요!', '잘했어요!', '멋져요!', '좋아요!'];
   // 카드를 소리로: say 가 있으면 그것, 없으면 html 의 글(태그와 그림 글자는 뺀다)
   const spoken = x => x.say || String(x.html || '').replace(/<[^>]*>/g, ' ').replace(/\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/\s+/g, ' ').trim();
+  // 이미 낸 판은 피한다(보기 순서나 틀린 보기만 다른 것도 같은 판으로 본다). 만들 수 있는 판이 그것뿐이면 가장 적게 낸 것을 낸다
+  const seenR = {}, lastR = {};
+  function sigR(r) {
+    const flat = v => JSON.stringify(v), o = {};
+    for (const k in r) o[k] = k === 'choices' && Array.isArray(r[k]) ? r[k].filter(c => c.ok).map(flat) : k !== 'items' && Array.isArray(r[k]) ? r[k].map(flat).sort() : r[k];
+    return flat(o).replace(/\s(id|for)=\\?"[^"]*"|url\(#[^)]*\)/g, '');
+  }
+  function newRound(p, pi) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const r = p.make(K.age), s = pi + sigR(r), n = (seenR[s] || 0) * 2 + (lastR[pi] === s ? 1 : 0);   // 다 본 뒤에는 바로 앞 판만은 피한다
+      if (n < bn) { best = r; bs = s; bn = n; }
+    }
+    seenR[bs] = (seenR[bs] || 0) + 1; lastR[pi] = bs;
+    return best;
+  }
   function showPlay(p, pi) {
     const my = gen, NR = p.rounds || (p.kind === 'custom' ? 1 : 3);
     let r = 0, clean = true;
@@ -1094,7 +1110,7 @@ if (typeof document !== 'undefined' && window.LESSON) (function () {
     const area = stage.querySelector('.k-area'), marks = stage.querySelectorAll('.k-rounds i');
     function round() {
       if (my !== gen) return;
-      const d = p.kind === 'custom' ? null : p.make(K.age);
+      const d = p.kind === 'custom' ? null : newRound(p, pi);
       let wrong = 0, over = false, view = null;
       area.innerHTML = '';
       const end = (ok, words) => {

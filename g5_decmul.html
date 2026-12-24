@@ -1253,11 +1253,14 @@ const Voice = (function () {
         }
         const Pn = A.v * B.v, s = A.s + B.s, a = F(A), b = F(B), la = lead(A), lb = lead(B), estv = F(D(la.v * lb.v, la.s + lb.s));
         const why = `${a}${P(a, '은', '는')} ${F(la)}쯤, ${b}${P(b, '은', '는')} ${F(lb)}쯤이에요. ${F(la)} × ${F(lb)} = ${estv}`;
-        const ch = k => k === s ? { html: raw(Pn, k), ok: 1 } : { html: raw(Pn, k), msg: `${why}. 이 수는 ${estv}보다 <b>${k < s ? '훨씬 커요' : '훨씬 작아요'}</b>.` };
+        const rw = k => (k >= 0 ? raw(Pn, k) : String(Pn * Math.pow(10, -k)));   // k 가 0보다 작으면 0을 붙인 자연수 (소수점을 빼먹고 0까지 붙인 착각)
+        const ch = k => k === s ? { html: rw(k), ok: 1 } : { html: rw(k), msg: `${why}. 이 수는 ${estv}보다 <b>${k < s ? '훨씬 커요' : '훨씬 작아요'}</b>.` };
+        // 정답이 보기 가운데 몇 번째 크기일지 먼저 고르고, 그 앞뒤로 소수점을 한 자리씩 잘못 찍은 수를 놓는다 (정답이 늘 가운데가 되지 않게)
+        const nw = lv === 1 ? 2 : 3, at = R.int(0, nw), ks = []; for (let j = -at; j <= nw - at; j++) if (j) ks.push(s + j);
         return {
           type, data: { av: A.v, as: A.s, bv: B.v, bs: B.s },
           prompt: `어림해서 알맞은 곱을 골라 보세요. <small>(${A.v} × ${B.v} = ${Pn})</small>` + ex(`${a} × ${b}`),
-          choices: [ch(s - 1), ch(s), ch(s + 1)].concat(s >= 2 && lv > 1 ? [ch(s - 2)] : []),
+          choices: [ch(s)].concat(ks.map(ch)),
           solution: `${why}쯤이어야 해요. 숫자 ${Pn}에 소수점을 찍어 ${estv}에 가장 가까운 수는 <b>${raw(Pn, s)}</b>.<br>(소수 ${NW[A.s]} 자리 × 소수 ${NW[B.s]} 자리 → 소수 ${NW[s]} 자리)`
         };
       }
@@ -1332,16 +1335,16 @@ const Voice = (function () {
     levels: true,
     concepts: [
       { title: '0.1이 몇 개?', scenes: [0, 1], activity: 0, types: ['dn'], quiz: 2, sum: '0.3 × 4는 0.1이 3 × 4 = 12개 → <b>1.2</b>. 자연수처럼 곱하고 0.1이 몇 개인지 생각해요.',
-        why: { q: '0.3 × 4는 왜 12가 아니라 1.2일까요?', a: ['0.1이 12개 모인 것이라서', '소수점은 언제나 숫자 사이에 찍는 것이라서', '4가 3보다 큰 수라서'],
+        why: { q: '0.3 × 4는 왜 12가 아니라 1.2일까요?', a: ['0.1이 12개 모인 것이라서', '곱하면 0.3보다 작아져야 해서', '소수점은 언제나 끝자리 앞에 찍어서'],
           hint: '막대를 모았을 때, 작은 칸(0.1)이 12개였어요. 0.1이 10개면 얼마인가요?', say: '0.1이 12개니까 1.2예요.' } },
       { title: '곱했는데 작아져요', scenes: [2], activity: 1, types: ['nd', 'cmp'], quiz: 2, sum: '1보다 <b>작은 수</b>를 곱하면 작아지고, 1보다 <b>큰 수</b>를 곱하면 커져요.',
-        why: { q: '2 × 0.6은 왜 2보다 작을까요?', a: ['2의 일부분(0.6배)만 가져오니까', '소수가 들어간 곱셈은 언제나 작아지니까', '0.6에 0이 들어 있으니까'],
+        why: { q: '2 × 0.6은 왜 2보다 작을까요?', a: ['2의 일부분(0.6배)만 가져오니까', '소수가 들어간 곱셈은 언제나 작아지니까', '0.6이 2보다 작은 수니까'],
           hint: '곱하는 수가 1보다 작을 때, 리본이 다 남았나요, 일부분만 남았나요?', say: '1보다 작은 수를 곱하면 일부분만 남아서 작아져요.' } },
       { title: '모눈으로 소수 × 소수', scenes: [3, 4], activity: 2, types: ['grid', 'dd'], quiz: 2, sum: '작은 칸 하나가 <b>0.01</b>. 0.4 × 0.3은 작은 칸 12개 → <b>0.12</b>',
-        why: { q: '0.4 × 0.3은 왜 1.2가 아니라 0.12일까요?', a: ['0.01짜리 작은 칸이 12개라서', '소수점은 언제나 맨 앞에 찍는 것이라서', '12보다 작게 써야 해서'],
+        why: { q: '0.4 × 0.3은 왜 1.2가 아니라 0.12일까요?', a: ['0.01짜리 작은 칸이 12개라서', '소수점은 언제나 맨 앞에 찍는 것이라서', '12 앞에 0을 붙이기로 정해서'],
           hint: '모눈에서 가로 0.1, 세로 0.1인 작은 칸 하나는 얼마였나요?', say: '0.01이 12개니까 0.12예요.' } },
       { title: '곱의 소수점 자리', scenes: [5, 6], activity: 3, types: ['point', 'est'], quiz: 2, sum: '자연수처럼 곱한 뒤, 두 수의 <b>소수 자릿수를 더한 만큼</b> 소수점을 찍어요. 어림으로 확인!',
-        why: { q: '소수 한 자리 수끼리 곱하면 왜 소수 두 자리 수가 될까요?', a: ['0.1의 0.1배는 0.01이라서', '덧셈처럼 소수점을 맞춰 찍는 것이라서', '소수점 아래 숫자는 많을수록 좋아서'],
+        why: { q: '소수 한 자리 수끼리 곱하면 왜 소수 두 자리 수가 될까요?', a: ['0.1의 0.1배는 0.01이라서', '덧셈처럼 소수점을 맞춰 찍는 것이라서', '두 수의 소수 자릿수를 곱한 것이라서'],
           hint: '모눈에서 0.1 × 0.1인 작은 칸 하나는 얼마였나요?', say: '0.1의 0.1배는 0.01이라서, 소수 자릿수가 더해져요.' },
         promise: { what: '소수점 아래 <b>맨 끝에 붙은 0</b>은 쓰지 않아도 돼요. 0.20 = 0.2',
           tip: '맨 끝의 0은 <b>꼬리</b>예요. 꼬리는 떼어도 크기가 그대로! (0.20 → 0.2)<br>하지만 가운데 0(0.02)은 <b>자리를 지키는 0</b>이라 떼면 안 돼요.',
@@ -1901,7 +1904,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1913,6 +1916,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2025,7 +2042,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2068,7 +2085,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2116,7 +2133,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

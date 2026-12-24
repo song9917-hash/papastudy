@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1094,7 +1097,7 @@ const Voice = (function () {
         };
         await loop(el, 3000, draw, 0);
       },
-      check: { q: '나라의 일을 세 곳이 나눠 맡는 까닭은?', a: ['한 곳이 힘을 마음대로 쓰지 못하게', '일을 빨리 끝내고 다 같이 쉬려고', '멋진 건물을 세 개나 짓고 싶어서'], hint: '한 곳이 다 맡으면 어떤 일이 생길 수 있었나요?' } }
+      check: { q: '나라의 일을 세 곳이 나눠 맡는 까닭은?', a: ['한 곳이 힘을 다 갖지 못하게', '한 곳이 다른 두 곳을 다스리게', '세 곳이 서로 싸워 이기게'], hint: '한 곳이 다 맡으면 어떤 일이 생길 수 있었나요?' } }
   ];
 
   // ===== 활동 ① 누가 정할까? =====
@@ -1318,19 +1321,29 @@ const Voice = (function () {
       { lv: [1, 2], q: '학급 회의에서 바른 태도는?', ok: '친구 말을 끝까지 들어요', w: [['내 의견만 크게 말해요', '모두가 의견을 말하고 들어야 함께 정할 수 있어요.'], ['친구 말을 중간에 끊어요', '말을 끊으면 친구의 생각을 다 알 수 없어요.']] },
       { lv: [2], q: '우리 반 체험 학습 장소를 민주적으로 정하는 방법은?', ok: '모두 의견을 내고 함께 정해요', w: [['가장 힘센 친구가 정해요', '힘이 세다고 혼자 정하면 다른 친구의 마음은 빠져요.'], ['먼저 말한 친구 뜻대로 해요', '먼저 말한 한 사람의 뜻만 들어갔어요.']] },
       { lv: [2, 3], q: '회의에서 의견을 말하는 좋은 방법은?', ok: '까닭을 들어 말해요', w: [['큰 소리로 우겨요', '소리가 크다고 좋은 의견이 되지는 않아요.'], ['다른 의견을 흉봐요', '다른 의견도 존중해야 대화가 이어져요.']] },
-      { lv: [3], q: '놀이터를 모두의 의견을 듣고 정해야 하는 까닭은?', ok: '모두가 함께 쓰는 곳이라서', w: [['그래야 빨리 끝나서', '모두의 의견을 들으면 시간은 오히려 더 걸려요. 그래도 듣는 까닭은?'], ['원래 그렇게 정해져서', '“원래”가 아니라 까닭이 있어요. 사자 혼자 정했을 때를 떠올려요.']] }
+      { lv: [3], q: '놀이터를 모두의 의견을 듣고 정해야 하는 까닭은?', ok: '모두가 함께 쓰는 곳이라서', w: [['그래야 빨리 끝나서', '모두의 의견을 들으면 시간은 오히려 더 걸려요. 그래도 듣는 까닭은?'], ['사람이 많으면 힘이 세서', '수가 많아 힘이 세서가 아니에요. 사자 혼자 정했을 때, 놀이터를 쓰는 동물들은 어땠나요?']] },
+      { lv: [1, 2], q: '옛날 왕이 혼자 나라 일을 정하던 것과 달리, 오늘날 우리나라는?', ok: '국민이 함께 정해요', w: [['대통령이 혼자 정해요', '대통령도 국민이 뽑은 대표예요. 혼자 마음대로 정하지 않아요.'], ['부자들만 정해요', '돈이 많아도 투표는 똑같이 한 사람 한 표예요. 국민 모두가 나라의 주인이에요.']] },
+      { lv: [1, 2], q: '학급 회의에서 말을 잘 못하는 친구가 있어요. 어떻게 할까요?', ok: '의견을 물어봐 줘요', w: [['말 안 하면 빼고 정해요', '조용한 친구도 함께 정하는 사람이에요.'], ['친구 대신 정해 줘요', '친구의 생각은 친구가 말해야 알 수 있어요.']] },
+      { lv: [3], q: '회의에서 내 의견과 다른 의견이 나왔어요. 알맞은 태도는?', ok: '까닭을 듣고 생각해 봐요', w: [['틀렸다고 바로 말해요', '끝까지 들어 보면 좋은 점이 있을 수도 있어요.'], ['못 들은 척 넘어가요', '다른 의견도 존중해야 함께 정할 수 있어요.']] },
+      { lv: [3], q: '반장 혼자 학급 규칙을 정했어요. 무엇이 문제일까요?', ok: '친구들의 뜻이 빠졌어요', w: [['규칙이 너무 적어요', '규칙의 수보다, 누가 정했는지가 문제예요.'], ['반장이 힘이 약해요', '힘의 세기가 아니라, 함께 정하지 않은 것이 문제예요.']] }
     ],
     minor: [
       { lv: [1], q: '더 많은 사람이 찬성하는 쪽으로 정하는 방법은?', ok: '다수결', w: [['제비뽑기', '제비뽑기는 운으로 정해요.'], ['가위바위보', '가위바위보도 운으로 정해요. 수가 많은 쪽으로 정하는 방법은?']] },
       { lv: [1, 2], q: '다수결로 정한 뒤 소수 의견은 어떻게 할까요?', ok: '듣고 좋은 점을 살려요', w: [['진 쪽이니 무시해요', '거북이의 파라솔 생각을 떠올려요. 무시했다면 어땠을까요?'], ['다시는 말하지 못하게 해요', '누구나 의견을 말할 수 있어야 해요.']] },
+      { lv: [1], q: '찬성 7명, 반대 4명이에요. 다수결로 하면?', ok: '찬성 쪽으로 정해요', w: [['반대 쪽으로 정해요', '다수결은 더 많은 사람이 고른 쪽으로 정해요. 7과 4 가운데 어느 쪽이 많나요?'], ['처음부터 다시 해요', '수가 달라서 정할 수 있어요. 더 많은 쪽을 찾아요.']] },
+      { lv: [1, 2], q: '다수결로 소풍 장소를 바다로 정했어요. 산에 가고 싶던 친구는?', ok: '정한 대로 함께 가요', w: [['혼자 산으로 가요', '함께 정한 일은 내 생각과 달라도 따라요.'], ['소풍에 가지 않아요', '정한 일을 따르면서, 다음에 내 의견을 다시 말할 수 있어요.']] },
       { lv: [2], q: '의견이 다를 때 다수결보다 먼저 해 볼 일은?', ok: '대화하고 서로 양보해요', w: [['곧바로 손을 들어 정해요', '손 들기 전에 먼저 해 볼 일이 있어요.'], ['목소리 큰 쪽으로 정해요', '소리가 크다고 옳은 것은 아니에요.']] },
       { lv: [2, 3], q: '다수결로 정한 일을 대하는 바른 태도는?', ok: '내 생각과 달라도 따라요', w: [['내가 진 쪽이면 안 따라요', '함께 정한 방법으로 나온 결과예요. 모두가 따라야 해요.'], ['나중에 몰래 바꿔요', '몰래 바꾸면 함께 정한 의미가 없어져요.']] },
       { lv: [3], q: '다수결에 대한 말로 알맞은 것은?', ok: '다수 의견도 틀릴 수 있어요', w: [['다수 의견은 언제나 옳아요', '많은 사람이 고른 것도 틀릴 수 있어요. 그래서 소수 의견을 들어요.'], ['소수 의견은 언제나 틀려요', '거북이의 소수 의견은 좋은 생각이었어요.']] },
+      { lv: [3], q: '투표하기 전에 충분히 이야기를 나누면 좋은 점은?', ok: '더 나은 생각이 나와요', w: [['시간이 덜 걸려요', '이야기를 나누면 시간은 더 걸려요. 그래도 좋은 점이 있어요.'], ['목소리 큰 쪽이 이겨요', '크게 말하는 쪽이 이기는 것이 아니에요. 서로 까닭을 듣다 보면 무엇이 생길까요?']] },
       { lv: [3], q: '다수결로 정하면 안 되는 일은?', ok: '한 친구만 놀이에서 빼기', w: [['반 소풍 장소 정하기', '장소처럼 모두가 함께 고르는 일은 다수결로 정할 수 있어요.'], ['학급 신문 이름 정하기', '이름 짓기는 다수결로 정해도 괜찮아요. 누군가를 아프게 하는 일은?']] }
     ],
     ruleq: [
       { lv: [1], q: '누구를 뽑았는지 남이 모르게 하는 원칙은?', ok: '비밀 선거', w: [['직접 선거', '직접 선거는 내가 직접 투표한다는 원칙이에요.'], ['평등 선거', '평등 선거는 한 사람이 한 표씩이라는 원칙이에요.']] },
       { lv: [1, 2], q: '한 사람이 한 표씩 똑같이 갖는 원칙은?', ok: '평등 선거', w: [['보통 선거', '보통 선거는 정해진 나이가 되면 누구나 투표한다는 원칙이에요.'], ['비밀 선거', '비밀 선거는 몰래 투표한다는 원칙이에요.']] },
+      { lv: [1], q: '투표는 내가 직접 해야 한다는 원칙은?', ok: '직접 선거', w: [['비밀 선거', '비밀 선거는 누구를 뽑았는지 남이 모르게 하는 원칙이에요.'], ['보통 선거', '보통 선거는 정해진 나이가 되면 누구나 투표한다는 원칙이에요.']] },
+      { lv: [1, 2], q: '투표소의 가림막은 어떤 원칙을 지키려고 있을까요?', ok: '비밀 선거', w: [['평등 선거', '평등 선거는 한 사람이 한 표씩이라는 원칙이에요. 가림막은 무엇을 가려 주나요?'], ['직접 선거', '직접 선거는 내가 직접 투표한다는 원칙이에요. 가림막은 무엇을 가려 주나요?']] },
+      { lv: [2, 3], q: '선거로 뽑힌 대표는 누구를 위해 일해야 할까요?', ok: '국민 모두를 위해', w: [['자기를 뽑은 사람만', '대표는 자기를 뽑지 않은 사람까지, 국민 모두를 대신해 일해요.'], ['대표 자신의 가족만', '대표는 국민을 대신해 나라의 일을 하는 사람이에요.']] },
       { lv: [2], q: '정해진 나이가 되면 누구나 투표하는 원칙은?', ok: '보통 선거', w: [['평등 선거', '평등 선거는 한 사람이 한 표씩이라는 원칙이에요.'], ['직접 선거', '직접 선거는 내가 직접 투표한다는 원칙이에요.']] },
       { lv: [2, 3], q: '할머니 대신 손자가 투표해도 될까요?', ok: '안 돼요, 직접 해야 해요', w: [['돼요, 가족이니까', '가족이어도 남이 대신 넣으면 그 사람 뜻이 들어갈 수 있어요.'], ['돼요, 할머니가 허락하면', '허락해도 대신 할 수 없어요. 곰이 대신 넣었을 때를 떠올려요.']] },
       { lv: [3], q: '나라에서 선거로 대표를 뽑는 까닭은?', ok: '모두 모여 정하기 어려워서', w: [['대표가 국민보다 똑똑해서', '대표는 국민을 대신해 일하는 사람이지, 더 똑똑해서 뽑는 것이 아니에요.'], ['국민은 바빠서 관심이 없어서', '국민이 나라의 주인이라서 투표로 뜻을 나타내요.']] },
@@ -1339,6 +1352,9 @@ const Voice = (function () {
     branchq: [
       { lv: [1], q: '법을 만드는 곳은?', ok: '국회', w: [['법원', '법원은 이름에 “법”이 있지만, 법에 따라 재판하는 곳이에요.'], ['정부', '정부는 만들어진 법에 따라 나라 살림을 해요.']] },
       { lv: [1, 2], q: '법에 따라 재판하는 곳은?', ok: '법원', w: [['국회', '국회는 법을 만드는 곳이에요.'], ['정부', '정부는 법에 따라 나라 살림을 해요.']] },
+      { lv: [1], q: '국회가 하는 일은?', ok: '법을 만들어요', w: [['재판을 해요', '재판은 법원이 해요.'], ['나라 살림을 해요', '나라 살림은 정부가 해요.']] },
+      { lv: [1, 2], q: '정한 법에 따라 학교를 짓고 길을 닦는 곳은?', ok: '정부', w: [['국회', '국회는 법을 만드는 곳이에요. 만든 법에 따라 일을 하는 곳을 떠올려요.'], ['법원', '법원은 법에 따라 재판하는 곳이에요.']] },
+      { lv: [3], q: '세 곳과 하는 일을 알맞게 짝 지은 것은?', ok: '국회 - 법 만들기', w: [['법원 - 법 만들기', '법원은 이름에 “법”이 있지만, 법에 따라 재판하는 곳이에요.'], ['정부 - 재판하기', '재판은 법원이 해요. 정부는 법에 따라 나라 살림을 해요.']] },
       { lv: [2], q: '법에 따라 나라 살림을 하는 곳은?', ok: '정부', w: [['국회', '국회는 법을 만드는 곳이에요.'], ['법원', '법원은 재판하는 곳이에요.']] },
       { lv: [2, 3], q: '나라의 일을 세 곳이 나눠 맡는 까닭은?', ok: '힘을 마음대로 못 쓰게', w: [['일을 빨리 끝내려고', '빠르기보다 더 중요한 까닭이 있어요. 사자 혼자 다 맡았을 때를 떠올려요.'], ['서로 싸우게 하려고', '싸우게 하려는 것이 아니라 서로 살피게 하려는 거예요.']] },
       { lv: [3], q: '국회·정부·법원이 나라의 일을 나눠 맡는 것을 무엇이라고 할까요?', ok: '삼권 분립', w: [['다수결', '다수결은 많은 쪽 의견으로 정하는 방법이에요.'], ['비밀 선거', '비밀 선거는 선거의 원칙이에요.']] },
@@ -1442,7 +1458,7 @@ const Voice = (function () {
     concepts: [
       { title: '모두가 주인이에요', scenes: [0, 1, 2], activity: 0, types: ['demo', 'demoq'], quiz: 2,
         why: { q: '왜 마을의 일은 모두의 의견을 듣고 정할까요?',
-          a: ['모두가 함께 쓰고 따르니까', '그렇게 하면 더 빨리 끝나니까', '원래 그렇게 하기로 해서'],
+          a: ['모두가 함께 쓰고 따르니까', '그렇게 하면 더 빨리 끝나니까', '사람이 많으면 힘이 세니까'],
           hint: '사자가 혼자 놀이터를 정했을 때, 놀이터를 쓰는 동물들의 얼굴은 어땠나요?', say: '마을의 일은 모두가 함께 쓰고 따르니까, 모두의 의견을 듣고 정해요.' },
         promise: { what: '국민이 나라의 주인이 되어 함께 정하는 것을 <b>민주주의</b>라고 해요.',
           tip: '“민주”는 한자로 <b>民(백성 민) + 主(주인 주)</b>예요. 그대로 읽으면 “<b>백성이 주인</b>”! 민주주의의 “민”은 국민, “주”는 주인이라고 떠올려요.',
@@ -1451,7 +1467,7 @@ const Voice = (function () {
         sum: '<b>민주주의</b>는 국민이 나라의 주인이 되어 함께 정하는 거예요. 학급 회의, 가족회의처럼 생활 속에서도 모두 의견을 말하고 끝까지 들어요.' },
       { title: '다수결과 소수 의견', scenes: [3, 4, 5], activity: 1, types: ['vote', 'minor'], quiz: 2,
         why: { q: '왜 다수결로 정한 뒤에도 소수 의견을 들을까요?',
-          a: ['소수 의견에도 좋은 생각이 있어서', '소수가 나중에 화낼까 봐 무서워서', '다수결은 언제나 틀리니까'],
+          a: ['소수 의견에도 좋은 생각이 있어서', '소수가 나중에 화낼까 봐 무서워서', '다수결로 정한 것은 늘 틀려서'],
           hint: '거북이의 파라솔 생각을 들었을 때와 듣지 않았을 때, 소풍이 어땠나요?', say: '적은 사람의 의견에도 좋은 생각이 있을 수 있어서 귀 기울여 들어요.' },
         promise: { what: '더 많은 사람이 찬성하는 쪽으로 정하는 방법을 <b>다수결</b>이라고 해요.',
           tip: '한자로 <b>多(많을 다) 數(셈 수) 決(정할 결)</b>. “<b>많은 수로 결정</b>!” 손을 번쩍 들어 세어 보는 모습을 떠올려요. ✋✋✋',
@@ -1459,7 +1475,7 @@ const Voice = (function () {
         sum: '먼저 <b>대화와 양보(타협)</b>로 맞춰 보고, 그래도 안 되면 <b>다수결</b>로 정해요. 다수결로 정한 뒤에도 <b>소수 의견</b>을 존중해요.' },
       { title: '선거의 네 원칙', scenes: [6, 7, 8], activity: 2, types: ['rule', 'ruleq'], quiz: 2,
         why: { q: '왜 투표할 때 가림막 안에서 몰래 표시할까요?',
-          a: ['눈치 보지 않고 마음대로 고르려고', '투표용지가 바람에 날리지 않게', '가림막 안이 더 조용해서'],
+          a: ['남의 눈치를 보지 않으려고', '누가 이겼는지 모르게 하려고', '틀리게 써도 들키지 않으려고'],
           hint: '가림막이 없을 때 토끼는 왜 마음과 다르게 골랐나요?', say: '누가 볼까 눈치 보지 않고 내 마음대로 고르려고 몰래 투표해요.' },
         promise: { what: '선거의 네 원칙은 <b>보통 선거, 평등 선거, 직접 선거, 비밀 선거</b>예요.',
           tip: '앞글자만 모아서 “<b>보</b>세요, <b>평</b>소처럼 <b>직</b>접 <b>비</b>밀로!” 손으로도 해 봐요: 손 활짝(누구나) → 손가락 하나(한 표) → 나를 가리키기(직접) → 쉿(비밀).',
@@ -1468,7 +1484,7 @@ const Voice = (function () {
         sum: '대표를 뽑는 <b>선거</b>는 <b>보통</b>(누구나), <b>평등</b>(한 사람 한 표), <b>직접</b>(내가 직접), <b>비밀</b>(아무도 모르게)의 네 원칙을 지켜요.' },
       { title: '국회, 정부, 법원', scenes: [9, 10], activity: 3, types: ['branch', 'branchq'], quiz: 2,
         why: { q: '왜 나라의 일을 국회, 정부, 법원이 나눠 맡을까요?',
-          a: ['한 곳이 힘을 마음대로 쓰지 못하게', '건물 하나에 다 들어가지 못해서', '세 곳이 서로 겨루어 이기고 싶어서'],
+          a: ['힘이 한 곳에 몰리지 않게', '법원이 두 곳을 다스리게', '세 곳이 같은 일을 함께 하게'],
           hint: '사자 혼자 규칙을 만들고, 일하고, 재판까지 했을 때 어떻게 되었나요?', say: '한 곳이 힘을 다 가지면 마음대로 쓸 수 있어서, 셋으로 나눠 서로 살펴요.' },
         promise: { what: '법을 만드는 곳은 <b>국회</b>, 법에 따라 나라 살림을 하는 곳은 <b>정부</b>, 법에 따라 재판하는 곳은 <b>법원</b>이에요.',
           tip: '법의 하루로 떠올려요: 법이 🏛️ <b>국회</b>에서 태어나고 → 🏢 <b>정부</b>가 그 법으로 일하고 → ⚖️ <b>법원</b>이 법을 지켰는지 따져요. 조심! “법원”은 이름에 “법”이 있지만 법을 만드는 곳이 아니에요.',
@@ -2025,7 +2041,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2037,6 +2053,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2149,7 +2179,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2192,7 +2222,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2240,7 +2270,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

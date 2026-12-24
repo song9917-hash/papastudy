@@ -1176,10 +1176,14 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
       case 'whole': {   // 그림의 일을 빠짐없이 알려 주는 문장 고르기
         const s = sent(LV !== 1), c = s.cards;
         const opts = [{ html: big(s.text), ok: 1 }];
+        // 빠진 문장에도 꾸미는 말(귀여운, 오늘도)을 붙여, 길이만 보고 고르면 틀리게 한다. 길어도 빠진 것이 있으면 빠짐없는 문장이 아니다.
+        const dS = R.int(0, 2) > 0, dV = LV === 3 ? R.int(0, 1) === 1 : !dS;
+        const wS = R.pick(['귀여운', '작은']), wV = R.pick(['오늘도', '지금', '또']);
+        const S = (dS ? wS + ' ' : '') + c[0].t, V0 = dV ? wV + ' ' : '', long = (d, w) => d ? `‘${w}’${P(w, '을', '를')} 붙여도 ` : '';
         if (LV === 1) {
-          opts.push({ html: big(c[0].t), msg: `‘${c[0].t}’만 있으면 <b>무엇을 하는지</b> 몰라요.` }, { html: big(c[1].t + '.'), msg: `‘${c[1].t}.’만 있으면 <b>누가</b> 하는지 몰라요.` });
+          opts.push({ html: big(S), msg: `‘${S}’… ${long(dS, wS)}<b>무엇을 하는지</b> 몰라요.` }, { html: big(V0 + c[1].t + '.'), msg: `‘${V0}${c[1].t}.’… ${long(dV, wV)}<b>누가</b> 하는지 몰라요.` });
         } else {
-          opts.push({ html: big(c[0].t + ' ' + c[1].t), msg: `‘${c[0].t} ${c[1].t}’… 그래서 <b>어떻게 했는지</b>가 없어요.` }, { html: big(c[1].t + ' ' + c[2].t + '.'), msg: `<b>누가</b> ${VERB[c[2].t][0]} 알 수 없어요.` });
+          opts.push({ html: big(S + ' ' + c[1].t), msg: `‘${S} ${c[1].t}’… ${long(dS, wS)}<b>어떻게 했는지</b>가 없어요.` }, { html: big(V0 + c[1].t + ' ' + c[2].t + '.'), msg: `${long(dV, wV)}<b>누가</b> ${VERB[c[2].t][0]} 알 수 없어요.` });
           if (LV === 3) { const o2 = R.pick(OBJ.filter(o => o[2] !== s.o[2] && o[0] !== s.o[0])); const t2 = `${c[0].t} ${o2[0]}${P(o2[0], '을', '를')} ${o2[2]}.`; opts.push({ html: big(t2), msg: `문장은 다 있지만 <b>그림과 다른 일</b>이에요. 그림 속 ${s.w[0]}${P(s.w[0], '은', '는')} 무엇을 하고 있나요?` }); }
         }
         return { type, layout: LV === 1 ? 'row' : '', prompt: '그림을 보고, 일을 <b>빠짐없이</b> 알려 주는 문장을 골라요.', speak: '그림을 보고, 일을 빠짐없이 알려 주는 문장을 골라요.',
@@ -1281,7 +1285,7 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
     concepts: [
       { title: '낱말 카드를 이으면 문장', scenes: [0, 1, 2], activity: 0, types: ['order'],
         sum: '낱말 카드를 이어 <b>일이나 생각을 알려 주는 말</b>이 <b>문장</b>이에요. 고양이가 + 우유를 + 마셔요 → 고양이가 우유를 마셔요.',
-        why: { q: '‘고양이’ 카드 하나만으로는 왜 무슨 일인지 모를까요?', a: ['고양이가 무엇을 하는지 말이 없어서', '고양이 카드의 글자가 너무 작아서', '카드는 원래 혼자서는 못 읽어서'],
+        why: { q: '‘고양이’ 카드 하나만으로는 왜 무슨 일인지 모를까요?', a: ['무엇을 하는지 말이 없어서', '카드의 글씨가 너무 작아서', '고양이가 너무 긴 낱말이라서'],
           hint: '카드를 한 장만 놓았을 때 그림에 무엇이 나왔나요?', say: '낱말을 이어야 무슨 일인지 알 수 있어요.' } },
       { title: '누가 + 무엇을 + 어찌한다', scenes: [3, 4], activity: 1, types: ['part', 'whole'],
         sum: '문장은 <b>누가</b>(고양이가), <b>무엇을</b>(우유를), <b>어찌한다</b>(마셔요)를 알려 줘요. 하나가 빠지면 모르는 것이 생겨요.',
@@ -1289,7 +1293,7 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
           hint: '카드를 하나 숨겼을 때 그림에 무엇이 나타났나요?', say: '누가, 무엇을, 어찌한다가 다 있으면 잘 알 수 있어요.' } },
       { title: '낱말 사이는 띄어 써요', scenes: [5, 6, 7], activity: 2, types: ['space'],
         sum: '문장을 쓸 때는 카드와 카드 사이를 <b>한 칸</b> 띄어요. ‘가’, ‘를’처럼 붙는 말은 <b>붙여</b> 써요. → 곰이 공을 차요.',
-        why: { q: '‘아기가방에들어가요’처럼 다 붙여 쓰면 왜 곤란할까요?', a: ['두 가지 뜻으로 읽혀 헷갈려서', '글자가 한 줄에 너무 많아 보여서', '종이가 금방 모자라게 되어서'],
+        why: { q: '‘아기가방에들어가요’처럼 다 붙여 쓰면 왜 곤란할까요?', a: ['두 가지 뜻으로 읽혀 헷갈려서', '글자 모양이 다르게 바뀌어서', '띄어 쓸 때보다 글자가 많아서'],
           hint: '아기 문장을 두 가지로 띄었을 때 그림이 어떻게 달라졌나요?', say: '바르게 띄어 써야 뜻이 바로 보여요.' },
         promise: { what: '문장을 쓸 때는 낱말과 낱말 사이를 <b>한 칸 띄어</b> 써요. ‘가’, ‘를’처럼 낱말 뒤에 붙는 말은 <b>붙여</b> 써요.', vis: clapVis,
           tip: '카드와 카드 사이에서 손뼉을 한 번 👏 손뼉 친 자리가 띄어 쓰는 자리예요. 붙는 말 ‘가’, ‘를’은 앞 카드에 딱 붙은 꼬리!',
@@ -1841,7 +1845,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1853,6 +1857,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1965,7 +1983,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2008,7 +2026,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2056,7 +2074,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

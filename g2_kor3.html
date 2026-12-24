@@ -1012,7 +1012,7 @@ const Voice = (function () {
       } },
     { vis: ST + `<div class="k23">${['반짝반짝', '엉금엉금'].map(w => `<div class="k23-col">${stage(byW(w))}<div class="k23-word">${w}</div></div>`).join('')}</div>`,
       say: '별이 반짝반짝, 거북이가 엉금엉금. 이렇게 <b>모양이나 움직임을 흉내 내는 말</b>도 있어요.',
-      check: { q: '‘엉금엉금’은 무엇을 흉내 낸 말일까요?', a: ['거북이가 기어가는 모양', '거북이가 내는 소리'] } },
+      check: { q: '‘엉금엉금’은 무엇을 흉내 낸 말일까요?', a: ['거북이가 기어가는 모양', '거북이가 걸을 때 나는 소리'] } },
     { vis: ST + `<div class="k23"><div class="k23-col"><div class="k23-stage"><span class="k23-e k23-r">🐰</span></div><div class="k23-sent k23-x"></div><div class="k23-t k23-n"></div></div></div>`,
       say: '"토끼가 뛰어요."보다 "토끼가 <b>깡충깡충</b> 뛰어요."가 어떻게 뛰는지 더 잘 보여요.',
       init(el) {
@@ -1225,11 +1225,11 @@ const Voice = (function () {
     concepts: [
       { title: '소리를 흉내 내는 말', scenes: [0, 1], activity: 0, types: ['sound'],
         sum: '귀로 들은 소리를 따라 한 말이 <b>소리를 흉내 내는 말</b>이에요. 멍멍, 야옹, 쾅, 칙칙폭폭!',
-        why: { q: '‘멍멍’은 왜 소리를 흉내 낸 말일까요?', a: ['강아지 짖는 소리를 듣고 따라 한 말이라서', '강아지 생김새를 보고 지어 붙인 이름이라서', '글자 모양이 강아지 얼굴을 닮아서'],
+        why: { q: '‘멍멍’은 왜 소리를 흉내 낸 말일까요?', a: ['강아지 짖는 소리를 듣고 따라 한 말이라서', '강아지 생김새를 보고 지어 붙인 이름이라서', '강아지가 꼬리를 흔드는 모습이라서'],
           hint: '그림 단추를 눌렀을 때 무엇이 나왔나요?', say: '소리를 듣고 따라 한 말이 소리 흉내 말이에요.' } },
       { title: '모양을 흉내 내는 말', scenes: [2, 3], activity: 1, types: ['shape'],
         sum: '눈으로 본 모양이나 움직임을 따라 한 말이 <b>모양을 흉내 내는 말</b>이에요. 깡충깡충, 엉금엉금, 반짝반짝!',
-        why: { q: '‘깡충깡충’은 왜 모양을 흉내 낸 말일까요?', a: ['소리가 아니라 뛰는 모습을 보고 따라 해서', '토끼가 깡충깡충 하고 소리를 내서', '토끼 귀가 길쭉하고 크게 생겨서'],
+        why: { q: '‘깡충깡충’은 왜 모양을 흉내 낸 말일까요?', a: ['뛰는 모습을 보고 따라 한 말이라서', '토끼가 깡충깡충 하고 소리를 내서', '토끼 귀가 길쭉하고 크게 생겨서'],
           hint: '움직임 단추를 눌렀을 때 귀로 들었나요, 눈으로 봤나요?', say: '모양을 보고 따라 한 말이 모양 흉내 말이에요.' } },
       { title: '흉내 내는 말을 넣으면 생생해요', scenes: [4, 5, 6], activity: 2, types: ['fit'],
         sum: '문장에 어울리는 흉내 내는 말을 넣으면 소리가 들리고 모습이 보이는 것처럼 <b>생생</b>해져요.',
@@ -1782,7 +1782,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1794,6 +1794,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1906,7 +1920,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -1949,7 +1963,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -1997,7 +2011,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

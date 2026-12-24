@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -1960,20 +1969,20 @@ const Voice = (function () {
       types: ['join_0', 'pmean_0'], quiz: 2,
       sum: '낱말과 낱말을 붙이면 새 낱말이 돼요. 우리말도(눈 + 사람), 영어도(snow + man) 똑같아요.',
       why: { q: 'snowman은 왜 ‘눈사람’이라는 뜻일까요?',
-        a: ['snow(눈)와 man(사람)을 붙여 만든 낱말이라서', '겨울에만 쓰는 낱말이라서', '글자 수가 많은 낱말이라서'],
+        a: ['snow(눈)와 man(사람)을 붙여서', 'snow가 원래 ‘눈사람’이라는 뜻이라서', '눈 오는 겨울에만 만드는 것이라서'],
         hint: '블록을 붙였을 때, 조각마다 무슨 뜻이 적혀 있었나요?', say: 'snow 눈, man 사람. 붙이면 눈사람!' } },
     { title: '긴 낱말 쪼개기', words: ['toothbrush', 'starfish', 'bathroom', 'basketball', 'rainbow', 'cupcake'], scenes: scenes1,
       acts: [E.act.split(['toothbrush', 'starfish', 'bathroom', 'basketball', 'rainbow', 'cupcake'], { title: '✂️ 가위 방이에요. 긴 낱말의 글자 사이를 눌러, 숨어 있는 <b>두 낱말</b>로 잘라 봐요.' })],
       types: ['split_1', 'mean_1'], quiz: 2,
       sum: '긴 낱말을 만나면 쪼개 봐요. 아는 낱말 조각이 숨어 있어요.',
       why: { q: '긴 낱말을 만나면 왜 쪼개 볼까요?',
-        a: ['아는 낱말 조각이 숨어 있으면 뜻을 알 수 있어서', '짧게 잘라야 글자가 예뻐 보여서', '긴 낱말은 잘못 쓴 낱말이라서'],
+        a: ['숨은 아는 낱말로 뜻을 알 수 있어서', '긴 낱말은 모두 두 낱말을 붙인 말이라서', '앞 조각의 뜻만 알면 다 알 수 있어서'],
         hint: '가위로 바르게 잘랐을 때, 색이 칠해진 조각 아래에 무엇이 나왔나요?', say: '긴 낱말은 쪼개면 아는 낱말이 보여요.' } },
     { title: '뒤 조각이 주인공', words: ['houseboat', 'boathouse', 'sunflower', 'bedroom', 'toothbrush', 'cupcake', 'bathroom'], scenes: scenes2, acts: [actFlip],
       types: ['head'], quiz: 2,
       sum: '합친 낱말에서 <b>뒤 조각</b>이 그것이 무엇인지 알려 줘요. 앞 조각은 어떤 것인지 꾸며 줘요.',
       why: { q: 'houseboat는 배이고 boathouse는 집이에요. 왜 그럴까요?',
-        a: ['뒤에 놓인 조각이 그것이 무엇인지 알려 줘서', '앞에 놓인 조각이 언제나 더 중요해서', '글자 수가 더 많은 조각이 이겨서'],
+        a: ['뒤 조각이 무엇인지 알려 줘서', '앞 조각이 언제나 더 중요해서', '더 긴 조각이 언제나 주인공이라서'],
         hint: '앞뒤를 바꿀 때마다 “이것은 무엇일까요?”의 답이 어느 쪽 조각이었나요?', say: '뒤 조각이 주인공! 앞 조각은 꾸며 주는 말!' } },
     { title: '처음 보는 낱말 짐작하기', scenes: scenes3,
       words: ['moonlight', 'sunlight', 'snowball', 'raincoat', 'doghouse', 'birdhouse', 'goldfish', 'earring', 'handbag', 'seafood', 'bookshelf', 'rainwater', 'starlight', 'bedtime', 'fishbowl', 'butterfly', 'pineapple', 'eggplant'],
@@ -1981,7 +1990,7 @@ const Voice = (function () {
       types: ['guess_3'], quiz: 2,
       sum: '처음 보는 낱말도 쪼개서 조각의 뜻을 이으면 짐작할 수 있어요.',
       why: { q: '처음 보는 낱말 moonlight의 뜻을 어떻게 알 수 있었을까요?',
-        a: ['아는 조각 moon(달)과 light(빛)으로 쪼개어 뜻을 이어서', '글자 수를 세어 보아서', '낱말의 첫 글자만 보고서'],
+        a: ['moon(달)과 light(빛)를 이어서', 'moon(달)의 뜻 하나만 보고 짐작해서', '전에 낱말을 통째로 외워 두어서'],
         hint: '짐작 카드에서 낱말 아래에 무엇이 적혀 있었나요?', say: '쪼개고, 뜻을 잇고, 뒤 조각이 주인공!' },
       promise: { what: '<b>butterfly</b>(나비), <b>pineapple</b>(파인애플), <b>eggplant</b>(가지)는 조각 뜻을 합쳐도 뜻이 나오지 않아요. 이름으로 굳은 말이라 <b>통째로</b> 외워요.',
         vis: `<div class="en-row">${ODD.map(w => E.card(w.en, { mini: 1 })).join('')}</div>`,
@@ -2579,7 +2588,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2591,6 +2600,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2703,7 +2726,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2746,7 +2769,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2794,7 +2817,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

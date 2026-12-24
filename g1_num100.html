@@ -1173,17 +1173,17 @@ const Voice = (function () {
           q: '90을 "열, 스물…"처럼 읽으면?', a: ['아흔', '여든', '일흔'], hint: '아홉 → 아…? 첫 글자가 같았어요.' } },
       { title: '99 다음은 100', scenes: [3], activity: 1, types: ['count', 'parts'],
         sum: '99에 1을 더하면 묶음이 10개 → <b>100</b>(백). ＋10을 하면 묶음만 하나 늘어요.',
-        why: { q: '99보다 1 큰 수는 왜 100일까요?', a: ['낱개 10개가 묶음이 되어 묶음이 10개가 되니까', '9가 두 개라서 다음은 0이 두 개니까', '원래 그렇게 외우는 거라서'],
+        why: { q: '99보다 1 큰 수는 왜 100일까요?', a: ['묶음이 모두 10개가 되니까', '낱개가 10개 더 생기니까', '9 다음 수가 100이니까'],
           hint: '99에 하나를 더했을 때 낱개는 몇 개가 되었고, 묶음은 몇 개가 되었나요?', say: '묶음이 10개면 100이에요.' },
         promise: { what: '10개씩 묶음 10개를 <b>100</b>이라 쓰고 "<b>백</b>"이라고 읽어요.',
           tip: '시험에서 다 맞히면 <b>백 점</b>! 💯 1 뒤에 동그라미 두 개, <b>100 백</b>.', q: '100은 어떻게 읽을까요?', a: ['백', '십십', '열열'], hint: '다 맞히면 몇 점이었죠? 💯' } },
       { title: '수 배열표와 크기', scenes: [4, 5], activity: 2, types: ['between', 'compare'],
         sum: '오른쪽은 1씩, 아래는 10씩 커져요. 크기는 <b>앞자리(묶음)</b>부터, 같으면 <b>뒷자리(낱개)</b>를 견주어요.',
-        why: { q: '67과 76 중에서 왜 76이 더 클까요?', a: ['10개씩 묶음이 7개로 더 많으니까', '6보다 7이 더 길쭉하게 생겨서', '원래 그렇게 외우는 거라서'],
+        why: { q: '67과 76 중에서 왜 76이 더 클까요?', a: ['묶음이 7개로 더 많아서', '7이 6보다 길쭉하게 생겨서', '낱개 6이 낱개 7보다 커서'],
           hint: '수 배열표에서 67과 76은 각각 몇째 줄에 있었나요?', say: '묶음이 많은 수가 더 커요.' } },
       { title: '짝수와 홀수', scenes: [6, 7], activity: 3, types: ['evenodd'],
         sum: '둘씩 짝 지어 남는 것이 없으면 <b>짝수</b>, 하나가 남으면 <b>홀수</b>예요.',
-        why: { q: '7은 왜 홀수일까요?', a: ['둘씩 짝 지으면 하나가 남으니까', '7이 뾰족하게 생겨서', '원래 그렇게 외우는 거라서'],
+        why: { q: '7은 왜 홀수일까요?', a: ['둘씩 짝 지으면 하나가 남아서', '7이 뾰족한 모양이라서', '둘씩 짝 지으면 남는 게 없어서'],
           hint: '펭귄 7마리가 둘씩 손을 잡았을 때 어떻게 되었나요?', say: '둘씩 짝 지어 하나가 남으면 홀수예요.' },
         promise: { what: '둘씩 짝 지어 남는 것이 없는 수는 <b>짝수</b>, 하나가 남는 수는 <b>홀수</b>라고 불러요.',
           tip: '짝이 다 있으면 <b>짝</b>수 👫, 하나가 <b>홀</b>로 남으면 <b>홀</b>수 🧍', q: '하나가 홀로 남는 수는?', a: ['홀수', '짝수'], hint: '"홀로" 남으면…?' } }
@@ -1734,7 +1734,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1746,6 +1746,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1858,7 +1872,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -1901,7 +1915,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -1949,7 +1963,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

@@ -1039,7 +1039,7 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       say: '두 줄을 <b>자리를 맞춰</b> 더하면 여섯 조각을 모두 더한 것이 돼요.<br>123 × 45 = <b>5535</b>' },
     { vis: CSS2 + carryVis(268, 7, 1) + `<div class="notes" style="max-width:430px">${carrySteps(268, 7, 1)}</div>`, init: steps(1700),
       say: '한 줄을 계산할 때 곱이 10을 넘으면 <b>올림</b>을 해요.<br>올림한 수는 <b>작게 적어 두었다가</b>, 다음 자리를 곱한 <b>뒤에 더해요</b>.',
-      check: { q: '6 × 7 = 42에 아래에서 올라온 5는 어떻게 할까요?', a: ['더해서 47', '곱해서 210', '쓰지 않고 버린다'], hint: '올림은 아래 자리에서 10개씩 묶여 올라온 것이에요. 올라온 만큼 더해 줘요.' } },
+      check: { q: '6 × 7 = 42에 아래에서 올라온 5는 어떻게 할까요?', a: ['더해서 47', '곱해서 210', '그대로 42'], hint: '올림은 아래 자리에서 10개씩 묶여 올라온 것이에요. 올라온 만큼 더해 줘요.' } },
     { vis: CSS2 + vert(268, 37) + model(268, 37),
       say: '<b>268 × 37</b>. 둘째 줄도 똑같이 해요. 268 × 3 = 804를 <b>한 칸 왼쪽</b>에 써요 (사실은 268 × 30).<br>1876 + 8040 = <b>9916</b>' },
     { vis: CSS2 + vert(305, 24) + model(305, 24),
@@ -1049,7 +1049,7 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       say: '0을 빼먹으면 305가 <b>35</b>로 변해 버려요. 답이 840과 7320, 완전히 다르죠?<br><b>0도 자리를 지키는 숫자</b>예요.' },
     { vis: CSS2 + `<div class="notes" style="font-size:26px"><p data-s="0">305는 <b>300</b>쯤, 24는 <b>20</b>쯤</p><p data-s="1">300 × 20 = <b>6000</b> ← 어림한 답</p><p data-s="2">실제 답 <b>7320</b> ← 몇천쯤, 크기가 비슷! ⭕</p></div>`, init: steps(1300),
       say: '큰 수일수록 <b>어림</b>이 든든해요. 가까운 몇백, 몇십으로 바꿔 곱해 봐요.<br>답이 840이나 73200처럼 나오면 "어? 자릿수가 이상한데?" 하고 알 수 있어요.',
-      check: { q: '412 × 28은 약 얼마일까요?', a: ['약 12000', '약 1200', '약 120000'], hint: '412는 400쯤, 28은 30쯤이에요. 4 × 3 = 12에서 왼쪽으로 몇 칸 갈까요?' } }
+      check: { q: '412 × 28은 약 얼마일까요?', a: ['약 12000', '약 1200', '약 8000'], hint: '412는 400쯤, 28은 30쯤이에요. 4 × 3 = 12에서 왼쪽으로 몇 칸 갈까요?' } }
   ];
 
   // ---------- ② 만져 보기 ----------
@@ -1435,22 +1435,30 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       }
       case 'estimate': {
         // 어림값에 정답이 오답보다 뚜렷이 가까워야 한다 (예: 134 × 24 는 어림 2000 에 오답 804 가 더 가까워서 뺀다)
-        let a, b, ra, rb, opts;
+        // 오답 짝: 둘째 줄을 안 민 답(작다)·0을 하나 더 붙인 답(크다) / 둘째 줄을 안 민 답·첫째 줄만 쓴 답(둘 다 작다) /
+        // 0을 더 붙인 답·둘째 줄을 두 칸 민 답(둘 다 크다). 정답이 늘 가운데 수가 되지 않게 한다
+        const mode = R.int(0, 2);
+        let a, b, ra, rb, opts, kinds;
         do {
           [a, b] = gen32(); ra = rnd(a); rb = rnd(b);
-          opts = [a * b, a * (b % 10) + a * Math.floor(b / 10), a * b * 10];
+          const bo = b % 10, bt = Math.floor(b / 10);
+          const W = { small: a * bo + a * bt, one: a * bo, big: a * b * 10, two: a * bo + a * bt * 100 };
+          kinds = [['small', 'big'], ['small', 'one'], ['big', 'two']][mode];
+          opts = [a * b, W[kinds[0]], W[kinds[1]]];
         } while (opts.slice(1).some(v => Math.abs(v - ra * rb) < (lv === 1 ? 4 : 2) * Math.abs(a * b - ra * rb))
           || (lv === 3 && (a % 100 < 50 || b % 10 < 5)));      // 1: 정답이 훨씬 뚜렷 / 3: 두 수 모두 올려서 어림
+        const WHY = { small: 'small', one: 'small', big: 'big', two: 'big' };
+        const HOW = { small: '둘째 줄을 밀지 않고 더했을 때', one: '첫째 줄만 쓰고 둘째 줄을 빠뜨렸을 때', big: '끝에 0을 하나 더 붙였을 때', two: '둘째 줄을 두 칸 밀어 더했을 때' };
         return {
           type, layout: 'row',
           prompt: `${BIG(`${a} × ${b}`)}<br>답은 셋 중 하나예요. 계산하지 말고 <b>어림</b>해서 골라 보세요.`,
-          choices: [{ html: opts[0], ok: 1 }, { html: opts[1], why: 'small' }, { html: opts[2], why: 'big' }],
+          choices: [{ html: opts[0], ok: 1 }, { html: opts[1], why: WHY[kinds[0]] }, { html: opts[2], why: WHY[kinds[1]] }],
           feedback: {
             small: `너무 작아요. ${a}은(는) ${ra}쯤, ${b}은(는) ${rb}쯤이에요. ${ra} × ${rb}을 먼저 구해서 견줘 봐요.`,
             big: `너무 커요. ${a}은(는) ${ra}쯤, ${b}은(는) ${rb}쯤이에요. ${ra} × ${rb}을 먼저 구해서 견줘 봐요.`
           },
           solution: `${a}은(는) 약 ${ra}, ${b}은(는) 약 ${rb}. 어림하면 ${ra} × ${rb} = <b>${ra * rb}</b>쯤이에요. 이 수와 가장 가까운 것은 <b>${a * b}</b>.<br>` +
-            `<span class="mini">${opts[1]}은(는) 둘째 줄을 밀지 않고 더했을 때 나오는 답이에요.</span>`
+            `<span class="mini">${opts[1]}은(는) ${HOW[kinds[0]]}, ${opts[2]}은(는) ${HOW[kinds[1]]} 나오는 답이에요.</span>`
         };
       }
       case 'findwrong': {
@@ -1543,13 +1551,13 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       { title: '세 덩어리면 여섯 조각', scenes: [0], activity: 0, types: ['pieces6'],
         sum: '123 × 45: 123은 100, 20, 3 <b>세 덩어리</b>, 45는 두 덩어리라서 조각이 <b>여섯 개</b>예요.',
         why: { q: '123 × 45는 왜 조각이 <b>여섯 개</b>일까요?',
-          a: ['123을 세 덩어리, 45를 두 덩어리로 쪼개서 3 × 2 = 6이니까', '세 자리와 두 자리를 더하면 5니까 하나를 더 붙여서', '123이 큰 수라서 조각도 많아지니까'],
+          a: ['세 덩어리마다 두 조각씩 생기니까', '123에서 1 + 2 + 3 = 6이니까', '곱의 답이 여섯 자리 수가 되니까'],
           hint: '카드를 채울 때 표는 가로로 몇 칸, 세로로 몇 칸이었나요?',
           say: '세 덩어리마다 두 조각씩, 모두 여섯 조각이에요.' } },
       { title: '세로셈 두 줄 = 두 기둥', scenes: [1, 2, 3], activity: 1, types: ['rowmean', 'vfill'],
         sum: '첫째 줄은 × 일의 자리, 둘째 줄은 × <b>몇십</b>이라서 <b>한 칸 왼쪽</b>에 써요. 두 줄을 더하면 여섯 조각을 모두 더한 것!',
         why: { q: '123 × 45의 둘째 줄 492는 왜 <b>한 칸 왼쪽</b>에 쓸까요?',
-          a: ['사실은 123 × 40 = 4920이라서', '492가 615보다 작은 수라서', '두 줄이 겹치면 읽기 어려워서'],
+          a: ['둘째 줄은 사실 123 × 40이라서', '492가 615보다 작은 수라서', '첫째 줄에서 받아올림이 있어서'],
           hint: '세로셈을 채울 때 둘째 줄은 그림의 어느 기둥이었나요? 그 기둥은 123에 얼마를 곱한 것이었나요?',
           say: '둘째 줄은 40을 곱한 거라서 한 칸 왼쪽에 써요.' },
         promise: { what: '세로셈 둘째 줄은 끝자리 <b>0을 보통 쓰지 않고</b>, 그 칸을 비운 채 <b>한 칸 왼쪽부터</b> 써요.',
@@ -1559,7 +1567,7 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       { title: '올림은 적어 두었다가 더해요', scenes: [4, 5], activity: 2, types: ['carry1'],
         sum: '곱이 10을 넘으면 그 자리에는 <b>일의 자리 숫자</b>만 쓰고, 십의 자리 숫자는 <b>올림</b>으로 적어 두었다가 다음 곱에 <b>더해요</b>.',
         why: { q: '올라온 수를 왜 다음 자리에 <b>더할까요</b>?',
-          a: ['10개씩 묶여 한 단계 큰 자리로 올라온 수라서, 그 자리에 보태야 하니까', '올라온 수도 다음 자리 숫자와 한 번 더 곱해야 하니까', '작게 쓴 숫자는 잊지 말라고 적어 둔 꾸밈일 뿐이니까'],
+          a: ['10개씩 묶여 한 자리 위로 올라온 수니까', '올라온 수도 다음 자리 숫자와 곱해야 하니까', '올라온 수는 이미 다음 자리 답에 있으니까'],
           hint: '노란 칸에 적은 수는 어디에서 온 것이었나요? 8 × 7 = 56에서 5는 무엇이 5개라는 뜻일까요?',
           say: '10개 묶음이 올라온 거라서 더해 줘요.' },
         promise: { what: '올림한 수는 <b>바로 왼쪽 자리 위</b>에 <b>작게</b> 적어 두어요.',
@@ -1569,13 +1577,13 @@ table.vp td input.cy{width:34px;height:34px;font-size:22px;background:#fff3b8;bo
       { title: '0도 자리를 지켜요', scenes: [6, 7], activity: 3, types: ['zero'],
         sum: '305의 가운데 <b>0</b>은 십의 자리를 지켜요. 0을 빼먹으면 305가 35로 변해 버려요.',
         why: { q: '305의 가운데 <b>0</b>은 왜 빼면 안 될까요?',
-          a: ['0이 십의 자리를 지켜야 3이 백의 자리에 남으니까', '0이 있으면 답이 더 커지니까', '0은 아무것도 아니지만 쓰라고 해서'],
-          hint: '0 카드를 밖으로 뺐을 때 305가 무엇으로 변했나요? 3은 어느 자리로 내려왔나요?',
+          a: ['0이 없으면 3이 십의 자리로 내려가니까', '0이 없으면 5가 십의 자리로 올라가니까', '0을 곱하면 답이 0이 되어 버리니까'],
+          hint: '0 카드를 밖으로 뺐을 때 305가 무엇으로 변했나요? 3과 5는 각각 어느 자리에 있었나요?',
           say: '0이 자리를 지켜야 3이 백의 자리에 있어요.' } },
       { title: '어림으로 크기 확인', scenes: [8], activity: 4, types: ['estimate'],
         sum: '가까운 몇백, 몇십으로 바꿔 곱하면 답이 <b>얼마쯤</b>인지 알 수 있어요. 자릿수가 이상한 답을 스스로 찾아내요.',
         why: { q: '어림한 답으로 왜 <b>자릿수가 이상한 답</b>을 알아챌 수 있을까요?',
-          a: ['수를 조금만 바꿔 곱해서, 진짜 답은 어림한 답 가까이에 있으니까', '어림한 답이 언제나 정답이니까', '어림하면 0이 많아져서 보기 쉬우니까'],
+          a: ['진짜 답은 어림한 답 가까이에 있으니까', '어림한 답이 언제나 정답과 같으니까', '어림한 답은 늘 진짜 답보다 작으니까'],
           hint: '막대를 밀어 볼 때 어림과 실제는 많이 달랐나요, 조금 달랐나요?',
           say: '진짜 답은 어림한 답 가까이에 있어요.' } }
     ],
@@ -2129,7 +2137,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2141,6 +2149,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2253,7 +2275,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2296,7 +2318,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2344,7 +2366,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

@@ -1472,8 +1472,10 @@ const Voice = (function () {
         const vJ = ok.slice(); R.shuffle(js).slice(0, lv === 3 ? 1 : 2).forEach(i => { vJ[i] = true; });
         const vG = ok.slice(); vG[R.pick(sps)] = false;
         const vS = ok.slice(); if (ins.length) vS[R.pick(ins)] = true;
-        const ch = [{ html: textOf(P, ok) + '.', ok: 1 }, { html: textOf(P, vJ) + '.', why: 'josa' }];
-        if (lv >= 2 && sps.length) ch.push({ html: textOf(P, vG) + '.', why: 'glue' });
+        // 1단계는 ‘조사 앞을 띄운 것’과 ‘낱말끼리 붙인 것’ 가운데 하나와 견준다 (띄운 것만 내면 늘 짧은 쪽이 정답이 된다)
+        const cJ = { html: textOf(P, vJ) + '.', why: 'josa' }, cG = { html: textOf(P, vG) + '.', why: 'glue' };
+        const ch = [{ html: textOf(P, ok) + '.', ok: 1 }, lv === 1 && sps.length && Math.random() < 0.5 ? cG : cJ];
+        if (lv >= 2 && sps.length) ch.push(cG);
         if (lv === 3 && ins.length) ch.push({ html: textOf(P, vS) + '.', why: 'split' });
         const uniq = ch.filter((c, i) => ch.findIndex(x => x.html === c.html) === i);
         return { type, prompt: '<b>바르게</b> 띄어 쓴 문장을 골라요.', choices: uniq,
@@ -1579,7 +1581,7 @@ const Voice = (function () {
     concepts: [
       { title: '낱말과 낱말 사이는 띄어요',
         why: { q: '왜 낱말과 낱말 사이를 띄어 쓸까요?',
-          a: ['어디서 끊는지에 따라 뜻이 바뀌어서', '글씨가 더 크고 멋져 보이게 하려고', '공책 칸을 빈틈없이 다 채우려고'],
+          a: ['어디서 끊는지에 따라 뜻이 바뀌어서', '글자 수를 쉽게 세어 보려고', '공책 칸을 빈틈없이 다 채우려고'],
           hint: '‘아버지가방에’에서 틈을 다르게 눌렀을 때 그림이 어떻게 됐나요?', say: '띄어 써야 뜻이 바르게 전해져요.' },
         promise: { what: '낱말이 끝날 때마다 <b>한 칸</b> 띄어 써요.',
           tip: '👆 받아쓰기 공책에서는 손가락 하나 들어갈 만큼, 칸 공책에서는 한 칸을 비워요.<br>“낱말 끝, 손가락 하나!” 하고 외우며 써요.',
@@ -1588,7 +1590,7 @@ const Voice = (function () {
         sum: '낱말이 끝날 때마다 <b>한 칸</b> 띄어요. 띄우는 곳이 바뀌면 <b>뜻도 바뀌어요</b>(아버지가 방에 / 아버지 가방에).' },
       { title: '조사는 앞말에 착 붙여요',
         why: { q: '왜 ‘이, 을’ 같은 조사는 앞 낱말에 붙여 쓸까요?',
-          a: ['떼어 놓으면 혼자서는 무슨 말인지 몰라서', '한 글자라서 너무 작아 보이니까', '붙이면 공책 칸을 아낄 수 있어서'],
+          a: ['혼자서는 쓰일 수 없어서', '한 글자라서 너무 작아 보이니까', '조사도 낱말의 원래 끝 글자라서'],
           hint: '조사 카드를 혼자 떨어뜨려 놓았을 때 어떤 말이 나왔나요?', say: '조사는 혼자 쓰일 수 없어서 앞말에 붙여요.' },
         promise: { what: '조사(은, 는, 이, 가, 을, 를, 에, 에서, 도, 와, 과…)는 앞 낱말에 <b>붙여</b> 써요.',
           tip: '🧲 조사는 자석이에요! 앞 낱말 꽁무니에 착 달라붙어요.<br>동생<b>이</b> ∨ 공<b>을</b> ∨ 찼어요 — 낱말과 조사는 한 덩어리, 덩어리 사이에만 한 칸.',
@@ -2160,7 +2162,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2172,6 +2174,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2284,7 +2300,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2327,7 +2343,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2375,7 +2391,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

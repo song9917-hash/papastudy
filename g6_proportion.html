@@ -1484,7 +1484,7 @@ const Voice = (function () {
           q: '5 : 8에서 후항은?', a: ['8', '5', '13'], hint: '후반전은 경기의 앞일까요, 뒤일까요?' } },
       { title: '간단한 자연수의 비로', scenes: [2, 3], activity: 1, types: ['simp', 'simpk'], quiz: 2,
         sum: '두 수를 똑같이 나누거나, 소수·분수는 똑같이 곱해서 <b>간단한 자연수의 비</b>로 나타내요. 12 : 18 = 2 : 3',
-        why: { q: '0.4 : 1/2을 4 : 5로 바꿔도 되는 까닭은 무엇일까요?', a: ['두 수에 똑같이 10을 곱했으니까', '소수와 분수는 빼 버려도 되니까', '큰 수로 쓰면 더 정확하니까'],
+        why: { q: '0.4 : 1/2을 4 : 5로 바꿔도 되는 까닭은 무엇일까요?', a: ['두 수에 똑같이 10을 곱했으니까', '앞의 수만 10배 해도 비율은 같으니까', '비는 큰 수로 쓸수록 비율이 커지니까'],
           hint: '기계에서 두 수에 무엇을 했을 때 비율이 그대로였나요?', say: '두 수에 똑같이 10을 곱했으니까 비율은 그대로예요.' } },
       { title: '비례식', scenes: [4, 5], activity: 2, types: ['isprop', 'terms'], quiz: 2,
         sum: '비율이 같은 두 비를 = 로 이은 식이 <b>비례식</b>이에요. 바깥쪽 두 수는 <b>외항</b>, 안쪽 두 수는 <b>내항</b>.',
@@ -1494,7 +1494,7 @@ const Voice = (function () {
           q: '3 : 4 = 9 : 12에서 내항은?', a: ['4와 9', '3과 12', '3과 4'], hint: '내복은 바깥에 입나요, 안에 입나요?' } },
       { title: '외항의 곱 = 내항의 곱', scenes: [6, 7], activity: 3, types: ['prod', 'solve'], quiz: 2,
         sum: '비례식에서 <b>외항의 곱과 내항의 곱은 같아요</b>. 그래서 3 : 4 = □ : 20이면 4 × □ = 3 × 20, □ = 15',
-        why: { q: '2 : 3 = 4 : 6에서 2 × 6과 3 × 4는 왜 같을까요?', a: ['둘 다 2 × 3 조각이 2개라서', '곱셈은 순서를 바꿔도 같아서', '외항과 내항은 원래 같으니까'],
+        why: { q: '2 : 3 = 4 : 6에서 2 × 6과 3 × 4는 왜 같을까요?', a: ['둘 다 2 × 3 조각이 2개라서', '곱셈은 순서를 바꿔도 같아서', '2 + 6과 3 + 4도 같으니까'],
           hint: '직사각형 두 개가 어떤 조각으로 나뉘어 있었나요?', say: '4 : 6은 2 : 3을 2배 한 것이라, 두 곱 모두 2 × 3 조각이 2개예요.' } },
       { title: '비례배분', scenes: [8, 9], activity: 4, types: ['deal', 'frac'], quiz: 2,
         sum: '전체를 주어진 비로 나누는 것이 <b>비례배분</b>. 10을 3 : 2로 → 10 × <b>3/5</b> = 6, 10 × <b>2/5</b> = 4',
@@ -2051,7 +2051,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2063,6 +2063,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2175,7 +2189,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2218,7 +2232,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2266,7 +2280,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

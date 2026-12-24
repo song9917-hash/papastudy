@@ -1502,16 +1502,17 @@ const Voice = (function () {
           if (distinct(L)) break;
         }
         const q = Math.floor(a / b), r = a % b;
+        // 오답은 셋. 작은 쪽 착각(남은 양을 그대로 붙임·꽉 찬 컵만 셈·거꾸로 나눔)만 내면 정답이 늘 가장 커서,
+        // 절반은 큰 쪽 착각(조금 찬 마지막 컵을 한 컵으로 셈)을 넣는다
+        const wr = [{ html: tidy(q * d + r, d), why: 'rest' }, { html: String(q), why: 'drop' }, { html: tidy(b, a), why: 'flip' }];
+        if (R.int(0, 1)) wr[R.int(1, 2)] = { html: String(q + 1), why: 'full' };
         return {
           type, data: { a, d, b },
           prompt: `🧃 주스 ${frac(a, d)} L를 ${frac(b, d)} L 들이 컵에 부었어요. 컵 몇 개만큼일까요?` + ex(`${frac(a, d)} ÷ ${frac(b, d)}`),
           visual: lv < 3 ? pour(d, 0, b, [...Array(q).fill(b), r]) : '',
-          choices: [
-            { html: tidy(a, b), ok: 1 },
-            { html: tidy(q * d + r, d), why: 'rest' },
-            { html: String(q), why: 'drop' },
-            { html: tidy(b, a), why: 'flip' }],
+          choices: [{ html: tidy(a, b), ok: 1 }].concat(wr),
           feedback: {
+            full: `마지막 컵은 꽉 차지 않았어요. 조금 찬 컵을 한 컵으로 세었어요. 마지막 컵은 <b>컵 하나의 얼마만큼</b> 찼나요?`,
             rest: `남은 주스 ${frac(r, d)} L를 그대로 붙였어요. 몫은 "컵 몇 개"예요. 남은 주스는 <b>컵 하나의 얼마만큼</b>일까요?`,
             drop: '꽉 찬 컵만 세었어요. 마지막 컵에 조금 찬 주스도 몫에 들어가요.',
             flip: `몫이 1보다 작아요. 컵을 ${q}개 넘게 채웠는데 1컵도 안 될까요?`
@@ -1730,7 +1731,7 @@ const Voice = (function () {
     concepts: [
       { title: '몇 번 들어갈까요?', scenes: [0, 1, 2], activity: 0, types: ['fit', 'same'], quiz: 2,
         sum: `${frac(6, 7)} ÷ ${frac(2, 7)}${P(2, '은', '는')} ${frac(2, 7)}${P(2, '이', '가')} 몇 번 들어가나. 분모가 같으면 <b>분자끼리</b> 나눠요: 6 ÷ 2 = 3`,
-        why: { q: `${frac(6, 7)} ÷ ${frac(2, 7)}${P(2, '은', '는')} 왜 6 ÷ 2와 같을까요?`, a: ['작은 조각 6개를 2개씩 묶으니까', '분모가 같으면 지워도 되는 규칙이라서', '6과 2가 둘 다 짝수라서'],
+        why: { q: `${frac(6, 7)} ÷ ${frac(2, 7)}${P(2, '은', '는')} 왜 6 ÷ 2와 같을까요?`, a: ['작은 조각 6개를 2개씩 묶으니까', '분모 7은 나눗셈에서 늘 버리는 수라서', '6과 2가 둘 다 짝수라서'],
           hint: `자를 댈 때, 리본은 ${frac(1, 7)} 조각 몇 개였고 자는 몇 개였나요?`, say: `${frac(1, 7)} 조각 6개 안에 2개짜리가 몇 번 들어가는지 세니까 6 ÷ 2예요.` } },
       { title: '남는 양도 몫이 돼요', scenes: [3, 4], activity: 1, types: ['part', 'left'], quiz: 2,
         sum: `${frac(5, 7)} ÷ ${frac(2, 7)} = 5 ÷ 2 = ${mx(2, 1, 2)}. 남은 ${frac(1, 7)}${P(1, '은', '는')} <b>자(컵)로 재서</b> 자의 ${frac(1, 2)}이에요.`,
@@ -1741,11 +1742,11 @@ const Voice = (function () {
           q: `${frac(7, 9)} ÷ ${frac(2, 9)}의 몫을 약속대로 쓴 것은?`, a: [mx(3, 1, 2), frac(7, 2), mx(3, 1, 9)], hint: '꽉 찬 컵은 몇 개, 마지막 컵은 얼마나 찼나요?' } },
       { title: '분모가 다르면 통분해요', scenes: [5, 6], activity: 2, types: ['lcd', 'tong'], quiz: 2,
         sum: `${frac(3, 4)} ÷ ${frac(3, 8)} = ${frac(6, 8)} ÷ ${frac(3, 8)} = 6 ÷ 3 = 2. <b>조각 크기를 같게(통분)</b> 한 뒤 분자끼리 나눠요.`,
-        why: { q: `${frac(3, 4)} ÷ ${frac(3, 8)}${P(3, '을', '를')} 왜 통분해서 계산할까요?`, a: ['조각 크기가 같아야 셀 수 있어서', '분모가 다르면 나누면 안 돼서', '통분하면 몫이 더 커지니까'],
+        why: { q: `${frac(3, 4)} ÷ ${frac(3, 8)}${P(3, '을', '를')} 왜 통분해서 계산할까요?`, a: ['조각 크기가 같아야 셀 수 있어서', '분모가 다르면 나눗셈을 할 수 없어서', '통분하면 몫이 더 커지니까'],
           hint: `${frac(3, 4)}의 조각과 ${frac(3, 8)}의 조각은 크기가 같았나요?`, say: '조각 크기가 같아야 몇 번 들어가는지 셀 수 있어요.' } },
       { title: '뒤집어서 곱해요', scenes: [7, 8, 9], activity: 3, types: ['unit1', 'flip'], quiz: 2,
         sum: `÷ ${frac(2, 3)}${P(2, '은', '는')} ÷ 2 (한 칸) 하고 × 3 (1만큼). 그래서 <b>× ${frac(3, 2)}</b>: 나누는 분수를 뒤집어 곱해요.`,
-        why: { q: `6 ÷ ${frac(2, 3)}${P(2, '은', '는')} 왜 6 × ${frac(3, 2)}${P(3, '과', '와')} 같을까요?`, a: ['한 칸은 ÷ 2, 1분은 한 칸의 3배라서', '분수는 뒤집어도 크기가 같아서', '나누기는 거꾸로 곱하는 약속이라서'],
+        why: { q: `6 ÷ ${frac(2, 3)}${P(2, '은', '는')} 왜 6 × ${frac(3, 2)}${P(3, '과', '와')} 같을까요?`, a: [`${frac(1, 3)}분은 ÷ 2, 1분은 그 3배라서`, '분수는 위아래를 뒤집어도 크기가 같아서', '나누기는 두 수의 순서를 바꿔도 같아서'],
           hint: `${frac(2, 3)}분에 6 L일 때, ${frac(1, 3)}분 동안은 몇 L였고, 1분은 ${frac(1, 3)}분의 몇 배였나요?`, say: `${frac(1, 3)}분 동안은 ÷ 2, 1분 동안은 그 3배라서 × ${frac(3, 2)}이에요.` } }
     ],
     scenes, activities, make,
@@ -2299,7 +2300,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2311,6 +2312,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2423,7 +2438,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2466,7 +2481,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2514,7 +2529,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

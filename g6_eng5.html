@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -1996,7 +2005,7 @@ const Voice = (function () {
       check: { q: '<b>Why</b>는 무엇을 묻는 말일까요?', a: ['까닭 (왜)', '곳 (어디)', '때 (언제)'], hint: '토끼가 대답으로 무엇을 알려 줬나요?' } },
     { vis: `<div class="e65-talk">${bub('🕵️', 'Why are you sad?', '왜 슬퍼요?')}${bub(friend('🐼', RS.sad), 'Yes, I am.', '네, 그래요. 🤔', 1, 1)}${bub(friend('🐼', RS.sad), 'Because I lost my toy.', '장난감을 잃어버렸거든요.', 1)}</div>`,
       say: '<b>Why</b>로 물었는데 “Yes, I am.”(네, 그래요.) 하고 대답하면 이상하죠? 탐정이 알고 싶은 것은 <b>까닭</b>이에요.',
-      check: { q: '“Why are you cold?”에 알맞은 대답은 어느 것일까요?', a: ['Because I don\'t have a coat.', 'Yes, I am.', 'Because I got a gift.'], hint: 'Why는 까닭을 묻는 말이에요. 추운 까닭이 될 수 있는 것을 찾아요.' } }
+      check: { q: '“Why are you cold?”에 알맞은 대답은 어느 것일까요?', a: ['Because I don\'t have a coat.', 'Yes, I am very cold.', 'Because I have a warm coat.'], hint: 'Why는 까닭을 묻는 말이에요. 추운 까닭이 될 수 있는 것을 찾아요.' } }
   ];
   const scenes2 = [
     { vis: `<div class="en-col"><div class="e65-sen"><span class="e65-r">😫 I'm tired<b class="e65-pd">.</b></span><b class="e65-gl">because</b><span class="e65-c">🏃 I ran a lot.</span></div>` +
@@ -2198,7 +2207,7 @@ const Voice = (function () {
     { title: 'Why ~? Because ~. 묻고 답하기', words: ['why', 'because'], scenes: scenes1, acts: [actAsk], types: ['ans', 'qa'], quiz: 2,
       sum: '<b>Why are you tired?</b> 왜 피곤해요? ➡️ <b>Because I ran a lot.</b> 많이 달렸거든요.',
       why: { q: '“Why are you sad?”에는 왜 Yes나 No가 아니라 Because ~ 로 대답할까요?',
-        a: ['Why는 까닭을 묻는 말이라서', 'Yes는 너무 짧은 대답이라서', '영어 대답은 늘 Because로 시작해서'],
+        a: ['Why는 까닭이 무엇인지 묻는 말이라서', 'are로 물으면 Because로 답해서', '대답은 늘 Because로 시작해서'],
         hint: '탐정이 Why로 물었을 때 친구들은 무엇을 알려 줬나요?', say: 'Why로 물으면 까닭으로 대답해요!' },
       promise: { what: '<b>Why</b>는 ‘왜’, <b>Because</b>는 ‘왜냐하면’이에요. 말로 대답할 때는 <b>Because ~.</b>만 말해도 자연스러워요.',
         vis: '<div class="e65-sen"><span>be<b style="color:#b85c00">cause</b></span></div>',
@@ -2207,7 +2216,7 @@ const Voice = (function () {
     { title: 'because로 두 문장 잇기', words: [], scenes: scenes2, acts: [actLink], types: ['link', 'fix'], quiz: 2,
       sum: '<b>결과 because 까닭.</b> I\'m tired <b>because</b> I ran a lot. 한 문장이니 마침표는 맨 끝에 하나!',
       why: { q: '“I\'m tired because I ran a lot.”의 앞뒤를 바꾸면 왜 뜻이 이상해질까요?',
-        a: ['because 뒤의 말이 까닭이라서', '두 문장의 길이가 달라지니까', '영어는 순서를 바꾸면 안 되니까'],
+        a: ['because 뒤의 말이 까닭이라서', 'because가 문장 맨 앞으로 가니까', '영어는 순서를 바꾸면 안 되니까'],
         hint: '문장 잇기 기계에서 앞뒤를 바꿨을 때 우리말 뜻이 어떻게 바뀌었나요?', say: 'because 뒤에는 까닭이 와요!' },
       promise: { what: 'because로 이은 문장은 <b>한 문장</b>이에요. 대문자는 맨 앞에, 마침표는 맨 끝에 하나씩. 뒤 문장의 It, My는 작은 글자로 바꾸지만, ‘나’라는 뜻의 <b>I</b>는 늘 대문자예요.',
         vis: '<div class="e65-sen"><span class="e65-r">I\'m scared<s class="e65-del">.</s></span><b class="e65-gl">because</b><span class="e65-c"><u class="e65-low">i</u>t\'s dark</span>.</div>',
@@ -2994,7 +3003,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -3006,6 +3015,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -3118,7 +3141,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -3161,7 +3184,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -3209,7 +3232,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

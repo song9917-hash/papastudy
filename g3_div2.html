@@ -1290,7 +1290,7 @@ const Voice = (function () {
         film(el, [[500, () => on(el, '[data-n="0"]')], [1700, () => on(el, '[data-n="1"]')], [2000, () => on(el, '[data-n="2"]')]]);
       },
       say: '검산을 하면 틀린 답을 찾을 수 있어요.<br>검산 식이 맞아도 <b>나머지가 나누는 수보다 작은지</b> 꼭 봐요.',
-      check: { q: '157 ÷ 3 = 51 … 4는 왜 틀렸을까요?', a: ['나머지 4가 3보다 커서 한 번 더 나눌 수 있으니까', '3 × 51 + 4가 157이 아니라서', '나머지가 있으면 안 되니까'],
+      check: { q: '157 ÷ 3 = 51 … 4는 왜 틀렸을까요?', a: ['나머지 4가 나누는 수 3보다 크니까', '3 × 51 + 4가 157이 아니니까', '나머지가 있으면 틀린 답이니까'],
         hint: '3 × 51 + 4를 먼저 계산해 봐요. 그다음 나머지 4와 친구 수 3을 견주어 봐요.' } }
   ];
 
@@ -1721,10 +1721,20 @@ const Voice = (function () {
         const desc = x => { const t = String(x).padStart(3, '0'); return `판 ${t[0]}개, 막대 ${t[1]}개, 낱개 ${t[2]}개`; };
         const chk = x => `${d} × ${x}${Rm ? ` + ${Rm}` : ''} = ${d * x + Rm}`;
         return { type, layout: 'row', prompt: `<b>${N} ÷ ${d}</b>의 몫을 바르게 쓴 것은?${Rm ? ` <small>(나머지는 ${Rm}${P(Rm, '이에요', '예요')})</small>` : ''}`, visual: blocksPic(N),
-          choices: [{ html: `${Q}`, ok: 1 },
-            { html: `${drop}`, msg: `검산: ${cmpTxt(N, d, drop, Rm, Q)} 자리마다 몇 개씩 받았는지 차례로 써 봐요. 아무도 못 받은 자리도 그냥 넘어가면 안 돼요.` },
-            { html: `${shift}`, msg: `${shift}${P(shift, '이', '가')}면 한 명이 ${desc(shift)}를 받아요. 검산: ${chk(shift)}. ${J(N, '과', '와')} 견주어 봐요.` },
-            { html: `${give}`, msg: mid ? `막대 ${x2}개를 ${d}명에게 하나씩 줄 수 있나요? 몫의 십의 자리를 다시 봐요.` : `낱개 ${x3}개를 ${d}명에게 하나씩 줄 수 있나요? 몫의 일의 자리를 다시 봐요.` }],
+          // 착각마다 정답보다 작은 쪽(drop·shift·stop)과 큰 쪽(shift·give·rem)이 갈린다. 문제마다 조합을 달리 뽑아 정답의 크기 자리가 고루 오게 한다
+          choices: (() => {
+            const W = {
+              drop: { html: `${drop}`, msg: `검산: ${cmpTxt(N, d, drop, Rm, Q)} 자리마다 몇 개씩 받았는지 차례로 써 봐요. 아무도 못 받은 자리도 그냥 넘어가면 안 돼요.` },
+              shift: { html: `${shift}`, msg: `${shift}${P(shift, '이면', '면')} 한 명이 ${desc(shift)}를 받아요. 검산: ${chk(shift)}. ${J(N, '과', '와')} 견주어 봐요.` },
+              give: { html: `${give}`, msg: mid ? `막대 ${x2}개를 ${d}명에게 하나씩 줄 수 있나요? 몫의 십의 자리를 다시 봐요.` : `낱개 ${x3}개를 ${d}명에게 하나씩 줄 수 있나요? 몫의 일의 자리를 다시 봐요.` },
+              stop: { html: `${a * 10}`, msg: `막대까지만 나누고 낱개는 나누지 않았어요. 검산: ${cmpTxt(N, d, a * 10, Rm, Q)} 남은 낱개까지 나눠 주고 몫의 일의 자리를 써요.` },
+              rem: { html: `${Q + Rm}`, msg: `낱개 ${Rm}개는 ${d}명에게 하나씩 줄 수 없어서 남은 <b>나머지</b>예요. 몫의 일의 자리에는 한 명이 받은 개수를 써요.` }
+            };
+            const sets = mid ? [['drop', 'stop'], ['shift', 'give'], ['drop', 'shift', 'give'], ['drop', 'stop', 'give'], ['drop', 'stop', 'shift']]
+              : Rm >= 2 ? [['drop', 'shift'], ['give', 'rem'], ['drop', 'shift', 'give'], ['drop', 'give', 'rem'], ['shift', 'give', 'rem']]
+                : [['drop', 'shift'], ['drop', 'give'], ['drop', 'shift', 'give']];
+            return [{ html: `${Q}`, ok: 1 }].concat(R.pick(sets).map(k => W[k]));
+          })(),
           solution: solHTML(N, d) };
       }
       case 'checkcalc': {
@@ -1808,26 +1818,26 @@ const Voice = (function () {
     concepts: [
       { title: '두 자리 수 나눗셈, 다시 한 번', scenes: [0, 1], activity: 0, types: ['two'],
         sum: '십 막대부터 나누고, 남은 막대는 <b>낱개 10개로 풀어서</b> 나눠요. 나머지는 나누는 수보다 작아요.',
-        why: { q: '46 ÷ 3에서 왜 <b>십 막대부터</b> 나눌까요?', a: ['큰 것부터 나누고, 남은 것만 풀어서 함께 나누면 되니까', '십 막대가 낱개보다 크니까 먼저 써야 하는 약속이라서', '낱개는 너무 작아서 나눠 줄 수 없으니까'],
+        why: { q: '46 ÷ 3에서 왜 <b>십 막대부터</b> 나눌까요?', a: ['큰 것부터 나누고 남은 것만 풀면 되니까', '막대부터 나누면 나머지가 안 생기니까', '낱개는 너무 작아서 나눠 줄 수 없으니까'],
           hint: '남은 막대를 풀어서 생긴 낱개 10개는, 원래 있던 낱개 6개와 언제 함께 나눠 줬나요?', say: '큰 것부터 나누고, 남은 것만 풀어요.' } },
       { title: '백 판부터 나눠요', scenes: [2, 3, 4], activity: 1, types: ['hfill'],
         sum: '<b>백 → 십 → 일</b> 순서로 나눠요. 남은 판은 막대 10개로, 남은 막대는 낱개 10개로 풀어요.',
-        why: { q: '남은 백 판을 왜 <b>십 막대 10개</b>로 풀까요?', a: ['판 1개는 막대 10개와 같아서, 풀면 더 나눠 줄 수 있으니까', '판을 막대로 바꾸면 수가 더 커져서 많이 줄 수 있으니까', '판은 친구에게 나눠 줄 수 없는 모양이니까'],
-          hint: '536 ÷ 4에서 남은 판 1개를 풀었더니 막대가 몇 개 생겼나요?', say: '판을 풀면 막대 10개, 그것도 나눠 줘요.' } },
+        why: { q: '남은 백 판을 왜 <b>십 막대 10개</b>로 풀까요?', a: ['막대로 풀어야 더 나눠 줄 수 있으니까', '판을 막대로 바꾸면 수가 더 커지니까', '판은 친구에게 줄 수 없는 모양이니까'],
+          hint: '536 ÷ 4에서 남은 판 1개를 풀어 생긴 막대 10개는 어떻게 했나요?', say: '판을 풀면 막대 10개, 그것도 나눠 줘요.' } },
       { title: '몫은 몇 자리일까', scenes: [5, 6], activity: 2, types: ['place'],
         sum: '백의 자리 숫자가 나누는 수보다 작으면, 몫은 <b>십의 자리부터</b> 써요. 몫은 두 자리 수예요.',
-        why: { q: '256 ÷ 4의 몫은 왜 <b>두 자리 수</b>일까요?', a: ['백 판 2개를 4명에게 하나씩 줄 수 없어서, 판을 받은 친구가 없으니까', '256은 300보다 작은 수라서 몫도 작아지니까', '나누는 수 4가 한 자리 수라서 몫이 줄어드니까'],
+        why: { q: '256 ÷ 4의 몫은 왜 <b>두 자리 수</b>일까요?', a: ['백 판 2개를 4명에게 하나씩 줄 수 없으니까', '나머지가 생기면 몫이 한 자리 줄어드니까', '나누는 수 4가 한 자리 수라서 몫이 줄어드니까'],
           hint: '256 ÷ 4에서 판을 받은 친구가 있었나요?', say: '판을 받은 친구가 없으면 몫에 백의 자리가 없어요.' },
         promise: { what: '세로로 나눌 때 몫은 <b>나눈 자리의 바로 위</b>에 써요.',
           tip: '몫은 나눈 숫자의 머리 위에 쓰는 <b>모자</b> 🎩예요. 25를 나눴으면 5 위에 모자를 써요. 나누지 못한 2는 모자가 없어요!',
           q: '256 ÷ 4에서 몫의 첫 숫자 6은 어느 숫자 위에 쓸까요?', a: ['5 위', '2 위', '6 위'], hint: '6은 어떤 수를 나눠서 나왔나요? 그 수의 끝 숫자 위에 모자를 써요.' } },
       { title: '몫 가운데 0', scenes: [7, 8], activity: 3, types: ['zero'],
         sum: '그 자리에서 아무도 못 받았으면 몫에 <b>0</b>을 써요. 618 ÷ 6 = 103',
-        why: { q: '618 ÷ 6의 몫에 왜 <b>0</b>을 꼭 써야 할까요?', a: ['막대를 받은 친구가 없다는 표시라서, 0이 없으면 103이 13이 되니까', '나머지가 0이라서 몫에도 0을 써 주는 거니까', '빈칸으로 두면 보기 좋지 않아서 채워 넣는 거니까'],
-          hint: '0을 빼고 13이라고 쓰면, 한 명이 받은 백 판은 어떻게 될까요?', say: '0이 자리를 지켜 줘야 백 판이 그대로 있어요.' } },
+        why: { q: '618 ÷ 6의 몫에 왜 <b>0</b>을 꼭 써야 할까요?', a: ['0이 없으면 103이 13이 되니까', '나머지가 0이라서 몫에도 0을 쓰니까', '몫은 언제나 세 자리 수여야 하니까'],
+          hint: '막대를 받은 친구가 없는 자리를 비워 두면, 백 판 1개는 어느 자리로 가 버릴까요?', say: '0이 자리를 지켜 줘야 백 판이 그대로 있어요.' } },
       { title: '검산으로 확인해요', scenes: [9, 10], activity: 4, types: ['checkcalc'],
         sum: '<b>나누는 수 × 몫 + 나머지 = 나누어지는 수</b>. 그리고 나머지는 나누는 수보다 작아야 해요.',
-        why: { q: '검산할 때 왜 나머지를 꼭 <b>더할까요</b>?', a: ['나눠 주지 못하고 남은 것도 처음 수에 들어 있으니까', '곱셈 다음에는 언제나 더하기를 하는 약속이라서', '나머지가 있으면 몫이 1만큼 커지니까'],
+        why: { q: '검산할 때 왜 나머지를 꼭 <b>더할까요</b>?', a: ['남은 것도 처음 수에 들어 있으니까', '곱셈 다음에는 언제나 더하기로 했으니까', '나머지가 있으면 몫이 1 커지니까'],
           hint: '다시 모을 때, 남아 있던 낱개 1개는 어디로 갔나요?', say: '남은 것까지 모아야 처음 수가 돼요.' },
         promise: { what: '나눗셈에서 처음 수를 <b>나누어지는 수</b>라고 해요. 157 ÷ 3에서 157이에요.',
           tip: '케이크 🎂가 <b>나누어지고</b>, 친구들 👫이 <b>나눠요</b>. 맨 앞의 케이크가 "나누어지는 수", 친구 수가 "나누는 수"예요.',
@@ -2383,7 +2393,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2395,6 +2405,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2507,7 +2531,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2550,7 +2574,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2598,7 +2622,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

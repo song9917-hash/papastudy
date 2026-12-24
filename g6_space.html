@@ -1650,9 +1650,12 @@ const Voice = (function () {
         }
         if (!(mm.mn < mm.mx)) { H = H9b; mm = minmax(topM(H), front(H), side(H)); }
         const F = front(H), S = side(H), add = F.reduce((a, b) => a + b, 0) + S.reduce((a, b) => a + b, 0), cells = cellsN(H);
-        const wrong = [[mm.mx, 'max'], [add, 'add'], [cells, 'top'], [mm.mn + 1, 'etc'], [mm.mn - 1, 'etc']].filter(([v]) => v > 0 && v !== mm.mn);
-        const pick = [];
-        wrong.forEach(w => { if (pick.length < 2 && !pick.some(p => p[0] === w[0])) pick.push(w); });
+        // 큰 쪽 착각(가장 많이·앞과 옆을 더함)과 작은 쪽 착각(놓인 자리만 셈)을 문제마다 다르게 섞어, 정답이 늘 가장 작은 수가 되지 않게 한다
+        const uniq = a => a.filter((w, i) => a.findIndex(x => x[0] === w[0]) === i);
+        const big = uniq([[mm.mx, 'max'], [add, 'add'], [mm.mn + 1, 'etc']].filter(([v]) => v > mm.mn));
+        const small = uniq([[cells, 'top'], [mm.mn - 1, 'etc']].filter(([v]) => v > 0 && v < mm.mn));
+        const nb = Math.max(2 - small.length, Math.min(R.int(0, 2), big.length));
+        const pick = big.slice(0, nb).concat(small.slice(0, 2 - nb));
         return {
           type, data: { H }, layout: 'row',
           prompt: '위, 앞, 옆에서 본 모양이 이렇게 되도록 쌓기나무를 <b>가장 적게</b> 써서 쌓으려고 해요. 쌓기나무는 몇 개 필요할까요?' + threeViews(H, 22),
@@ -1676,7 +1679,7 @@ const Voice = (function () {
     concepts: [
       { title: '보는 쪽에 따라 달라 보여요', scenes: [0, 1], activity: 0, types: ['dir'], quiz: 2,
         sum: '쌓기나무는 그대로여도 <b>보는 쪽</b>이 바뀌면 보이는 모양이 달라요. 맞은편에서 보면 왼쪽과 오른쪽이 바뀌어요.',
-        why: { q: '같은 쌓기나무인데 왜 사진마다 모양이 다를까요?', a: ['보는 쪽마다 보이는 면이 달라서', '쌓기나무가 사진마다 움직여서', '사진기마다 크기가 달라서'], hint: '돌림판을 돌렸을 때 쌓기나무가 바뀌었나요, 내 앞에 온 쪽이 바뀌었나요?', say: '쌓은 모양은 그대로이고, 보는 쪽이 바뀌면 보이는 면이 달라져요.' } },
+        why: { q: '같은 쌓기나무인데 왜 사진마다 모양이 다를까요?', a: ['보는 쪽마다 보이는 면이 달라서', '쌓기나무가 사진마다 움직여서', '멀리서 찍으면 쌓기나무가 작아 보여서'], hint: '돌림판을 돌렸을 때 쌓기나무가 바뀌었나요, 내 앞에 온 쪽이 바뀌었나요?', say: '쌓은 모양은 그대로이고, 보는 쪽이 바뀌면 보이는 면이 달라져요.' } },
       { title: '숨은 쌓기나무까지 세어요', scenes: [2, 3], activity: 1, types: ['count'], quiz: 2,
         sum: '그림 한 장에는 숨은 쌓기나무가 있을 수 있어요. <b>위에서 본 모양</b>으로 놓인 자리를 모두 찾고, 자리마다 몇 개인지 세어 더해요.',
         why: { q: '그림 한 장만 보고는 왜 쌓기나무의 개수를 정확히 모를 수 있을까요?', a: ['뒤에 가려진 쌓기나무가 있을 수 있어서', '쌓기나무마다 크기가 조금씩 달라서', '그림에는 늘 하나씩 빠져 있어서'], hint: '돌림판을 돌렸을 때 처음에는 안 보이던 쌓기나무가 있었나요?', say: '앞의 쌓기나무에 가려 뒤의 쌓기나무가 안 보일 수 있어요.' } },
@@ -1686,11 +1689,11 @@ const Voice = (function () {
         promise: { what: '위에서 본 모양은 <b>앞쪽이 아래</b>에 오게 그리고, 옆에서 본 모양은 <b>오른쪽</b> 옆에서 본 모양으로 그려요.', tip: '위에서 본 모양을 그린 종이를 책상에 놓고 그 앞에 앉았다고 떠올려요. <b>내 쪽(앞)이 종이의 아래</b>! 그리고 옆은 🙋 <b>오른손</b>을 번쩍 든 쪽에서 봐요.', vis: '<div style="display:flex;align-items:center;justify-content:center;gap:10px"><div style="text-align:center">' + topSvg([[1, 1, 0], [0, 1, 0], [1, 1, 1]], { cs: 30, front: 1 }) + '<div style="font-size:34px;line-height:1">🧒</div><small>내가 앉은 쪽</small></div><div style="text-align:center"><div style="font-size:30px;line-height:1.2">⬅️🙋</div><small style="display:block;line-height:1.4">오른손 쪽에서<br>본 것이 옆</small></div></div>', q: '이 단원에서 옆에서 본 모양은 어느 쪽에서 본 모양일까요?', a: ['오른쪽 옆', '왼쪽 옆', '뒤쪽'], hint: '앞에 서서 어느 손을 들었나요?' } },
       { title: '수로, 층으로 나타내요', scenes: [6, 7], activity: 3, types: ['numtop', 'layer'], quiz: 2,
         sum: '위에서 본 모양의 칸에 <b>쌓인 개수</b>를 쓰거나, <b>1층, 2층, 3층</b>을 따로 그려서 쌓은 모양을 나타내요.',
-        why: { q: '층별로 나타낸 모양에서 2층 쌓기나무는 왜 늘 1층 쌓기나무 바로 위에만 있을까요?', a: ['아래가 비면 받쳐 줄 것이 없어서', '2층이 1층보다 늘 적어야 해서', '층별 그림은 그렇게 그리기로 해서'], hint: '1층이 빈 자리의 2층 칸을 눌렀을 때 어떻게 됐나요?', say: '아래에 쌓기나무가 있어야 그 위에 쌓을 수 있어요.' },
-        promise: { what: '위에서 본 모양의 칸에 그 자리에 쌓인 쌓기나무의 <b>개수</b>를 써서 쌓은 모양을 나타내요.', tip: '🏢 칸마다 "몇 층 건물인지"를 적는다고 떠올려요. 3이면 3층 건물!', vis: '<div style="font-size:44px;text-align:center">🏢 3</div>', q: '위에서 본 모양의 한 칸에 3이 쓰여 있어요. 무슨 뜻일까요?', a: ['그 자리에 3개가 쌓여 있어요', '셋째로 쌓은 자리예요', '앞에서 셋째 줄이에요'], hint: '3층 건물이라고 떠올려 봐요.' } },
+        why: { q: '층별로 나타낸 모양에서 2층 쌓기나무는 왜 늘 1층 쌓기나무 바로 위에만 있을까요?', a: ['아래가 비면 받쳐 줄 것이 없어서', '2층이 1층보다 늘 적어야 해서', '위에서 보면 1층만 보여서'], hint: '1층이 빈 자리의 2층 칸을 눌렀을 때 어떻게 됐나요?', say: '아래에 쌓기나무가 있어야 그 위에 쌓을 수 있어요.' },
+        promise: { what: '위에서 본 모양의 칸에 그 자리에 쌓인 쌓기나무의 <b>개수</b>를 써서 쌓은 모양을 나타내요.', tip: '🏢 칸마다 "몇 층 건물인지"를 적는다고 떠올려요. 3이면 3층 건물!', vis: '<div style="font-size:44px;text-align:center">🏢 3</div>', q: '위에서 본 모양의 한 칸에 3이 쓰여 있어요. 무슨 뜻일까요?', a: ['그 자리에 3개를 쌓았어요', '그 자리를 세 번째로 쌓았어요', '그 자리가 앞에서 셋째 줄이에요'], hint: '3층 건물이라고 떠올려 봐요.' } },
       { title: '본 모양을 보고 쌓아요', scenes: [8, 9], activity: 4, types: ['build', 'match'], quiz: 2,
         sum: '앞과 옆이 모두 높은 칸부터 높이를 정해 쌓아요. 본 모양이 같아도 쌓은 모양은 <b>여러 가지</b>일 수 있어요.',
-        why: { q: '위, 앞, 옆에서 본 모양이 같은데 왜 쌓은 모양이 다를 수 있을까요?', a: ['드러나지 않는 자리는 높이를 바꿔도 돼서', '쌓기나무를 셀 때마다 개수가 달라서', '보는 사람마다 모양을 다르게 봐서'], hint: '모양 3을 쌓을 때, 높이를 바꿔도 세 모양이 그대로인 칸이 있었나요?', say: '본 모양에 드러나지 않는 자리는 높이가 달라도 돼요.' } }
+        why: { q: '위, 앞, 옆에서 본 모양이 같은데 왜 쌓은 모양이 다를 수 있을까요?', a: ['드러나지 않는 자리는 높이를 바꿔도 돼서', '쌓기나무를 셀 때마다 개수가 달라서', '앞과 옆에서 본 모양은 늘 같아서'], hint: '모양 3을 쌓을 때, 높이를 바꿔도 세 모양이 그대로인 칸이 있었나요?', say: '본 모양에 드러나지 않는 자리는 높이가 달라도 돼요.' } }
     ],
     practice: ['dir', 'count', 'view', 'viewpick', 'numtop', 'layer', 'count', 'build', 'match', 'least', 'view', 'layer', 'build'],
     test: ['dir', 'count', 'view', 'viewpick', 'numtop', 'layer', 'build', 'match', 'least', 'count'],
@@ -2240,7 +2243,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2252,6 +2255,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2364,7 +2381,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2407,7 +2424,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2455,7 +2472,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

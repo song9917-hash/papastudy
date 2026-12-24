@@ -1544,7 +1544,9 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
           if (D.length < 3) continue;
           const cand = []; for (let v = 2; v < N; v++) if (N % v && (v % 2 === 0 && N % 2 === 0 || v % 3 === 0 && N % 3 === 0 || D.some(d => v === d + 1))) cand.push(v);
           if (!cand.length) continue;
-          const x = R.pick(cand), ds = R.shuffle(D).slice(0, 3);
+          // 정답이 늘 가장 큰 수가 되지 않게, 정답이 설 자리(크기 순서)를 먼저 뽑고 맞는 조합을 찾는다
+          const want = R.int(0, 3); let x, ds;
+          for (let t = 0; t < 40; t++) { x = R.pick(cand); ds = R.shuffle(D).slice(0, 3); if ([x, ...ds].sort((p, q) => q - p).indexOf(x) === want) break; }
           return {
             type, prompt: CSS + kor(`<b>${N}의 약수가 아닌 것</b>은 어느 것일까요?`), layout: 'row',
             choices: [{ html: String(x), ok: 1 }].concat(ds.map(d => ({ html: String(d), msg: kor(`${N} ÷ ${d} = ${N / d}, 나누어떨어져요. ${d}은(는) ${N}의 약수예요.`) }))),
@@ -1658,8 +1660,9 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
           for (;;) {
             const G = R.pick(lv === 1 ? [6, 8, 9, 10, 12] : [12, 16, 18, 20, 24, 30]), D = divisors(G);
             const nd = []; for (let v = 2; v <= G * 2; v++) if (G % v && (v === G * 2 || D.some(d => d > 1 && v % d === 0))) nd.push(v);
-            const x = R.pick(nd), ds = R.shuffle(D).slice(0, 3);
-            if (ds.length < 3) continue;
+            if (D.length < 3) continue;
+            const want = R.int(0, 3); let x, ds;   // 정답이 늘 가장 큰 수가 되지 않게
+            for (let t = 0; t < 40; t++) { x = R.pick(nd); ds = R.shuffle(D).slice(0, 3); if ([x, ...ds].sort((p, q) => q - p).indexOf(x) === want) break; }
             return {
               type, prompt: CSS + kor(`어떤 두 수의 최대공약수는 <b>${G}</b>이에요(예요). 이 두 수의 <b>공약수가 아닌 것</b>은 어느 것일까요?`), layout: 'row',
               choices: [{ html: String(x), ok: 1 }].concat(ds.map(d => ({ html: String(d), msg: kor(`${G} ÷ ${d} = ${G / d}, ${d}은(는) 최대공약수 ${G}의 약수예요. 최대공약수의 약수는 모두 공약수예요.`) }))),
@@ -1727,7 +1730,7 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
       { title: '약수: 빈칸 없이 나누는 수', scenes: [0, 1], activity: 0, types: ['divs'],
         sum: '어떤 수를 <b>나누어떨어지게 하는 수</b>가 그 수의 약수예요. 12의 약수: 1, 2, 3, 4, 6, 12',
         why: { q: '왜 <b>5는 12의 약수가 아닐까요?</b>',
-          a: ['12를 5줄로 놓으면 빈칸이 생겨서 나누어떨어지지 않으니까', '5는 홀수라서 짝수인 12와 어울리지 않으니까', '5는 12보다 훨씬 작아서 12에 닿지 못하니까'],
+          a: ['12를 5줄로 놓으면 빈칸이 생기니까', '5는 홀수라서 짝수 12를 못 나누니까', '5는 12보다 훨씬 작아서 닿지 못하니까'],
           hint: '타일을 5줄로 세웠을 때 어떻게 되었나요? 3도 홀수이고 12보다 작은데, 3줄은 어땠나요?',
           say: '나누어떨어져야 약수예요.' },
         promise: { what: '어떤 수를 나누어떨어지게 하는 수를 그 수의 <b>약수</b>라고 불러요.',
@@ -1747,7 +1750,7 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
       { title: '곱셈식으로 보는 약수와 배수', scenes: [4, 5], activity: 2, types: ['relFill'],
         sum: '3 × 4 = 12이면 <b>3과 4는 12의 약수</b>, <b>12는 3과 4의 배수</b>예요.',
         why: { q: '3 × 4 = 12이면 왜 <b>3은 12의 약수</b>일까요?',
-          a: ['12를 3씩 묶으면 4묶음으로 딱 떨어지니까', '3이 12보다 작은 수라서 그 안에 있으니까', '3과 4를 더한 7이 12보다 작으니까'],
+          a: ['12를 3씩 묶으면 4묶음으로 딱 떨어지니까', '3이 12보다 작은 수라서 그 안에 있으니까', '곱셈식에서 3이 4보다 작은 수니까'],
           hint: '5도 12보다 작지만 약수가 아니었어요. 짝꿍 활동에서 3을 눌렀을 때 무엇과 이어졌나요?',
           say: '곱해서 그 수가 되면 약수예요.' },
         promise: { what: '약수와 배수는 "<b>12는 3의 배수</b>", "<b>3은 12의 약수</b>"처럼 "○는 △의 약수(배수)"라고 두 수를 함께 말해요.',
@@ -1757,7 +1760,7 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
       { title: '공약수와 최대공약수', scenes: [6, 7, 8, 9], activity: 3, types: ['cd', 'gcd'],
         sum: '두 수의 공통인 약수가 <b>공약수</b>, 가장 큰 공약수가 <b>최대공약수</b>예요. 공약수는 최대공약수의 약수예요.',
         why: { q: '가로 18, 세로 12인 종이를 남김없이 자르는 정사각형의 한 변은 왜 <b>18과 12의 공약수</b>일까요?',
-          a: ['가로 18도 세로 12도 그 길이로 나누어떨어져야 남는 부분이 없으니까', '정사각형은 네 변이 같아서 아무 길이나 되니까', '짧은 쪽 12만 나누어떨어지면 되니까'],
+          a: ['가로 18도 세로 12도 딱 나누어떨어져야 하니까', '정사각형은 네 변이 같아서 아무 길이나 되니까', '짧은 쪽 12만 나누어떨어지면 남지 않으니까'],
           hint: '활동에서 한 변 4로 잘랐을 때, 세로 12는 딱 맞았는데 왜 남는 부분이 생겼나요?',
           say: '가로도 세로도 나누어떨어져야 해요.' },
         promise: { what: '두 수의 공통인 약수를 <b>공약수</b>, 그중 가장 큰 수를 <b>최대공약수</b>라고 불러요.',
@@ -1767,7 +1770,7 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
       { title: '공배수와 최소공배수', scenes: [10, 11, 12], activity: 4, types: ['cm', 'lcm'],
         sum: '두 수의 공통인 배수가 <b>공배수</b>, 가장 작은 공배수가 <b>최소공배수</b>예요. 공배수는 최소공배수의 배수예요.',
         why: { q: '4와 6의 공배수는 왜 모두 <b>12의 배수</b>일까요?',
-          a: ['두 개구리는 12에서 처음 만난 뒤, 12칸마다 다시 만나니까', '4와 6을 더하면 10이고 12에 가까워서', '공배수는 원래 12부터 시작하기로 정해서'],
+          a: ['두 개구리가 12칸마다 다시 만나니까', '4와 6을 곱한 24가 첫 공배수니까', '큰 수 6을 두 배 하면 12가 되니까'],
           hint: '두 개구리가 처음 만난 곳에서 다시 만나는 곳까지는 몇 칸이었나요?',
           say: '처음 만난 뒤에는 그만큼마다 다시 만나요.' },
         promise: { what: '두 수의 공통인 배수를 <b>공배수</b>, 그중 가장 작은 수를 <b>최소공배수</b>라고 불러요.',
@@ -2325,7 +2328,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2337,6 +2340,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2449,7 +2466,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2492,7 +2509,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2540,7 +2557,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

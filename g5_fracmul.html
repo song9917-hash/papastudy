@@ -1377,11 +1377,14 @@ const Voice = (function () {
         const sol = `자연수끼리(${w1 * w2})와 분수끼리(${frac(n1 * n2, D)})만 더하면 밭의 두 조각이 빠져요.<br>가분수로 바꿔서: ${frac(A, d1)} × ${frac(B, d2)} = ${frac(A * B, D)} = <b>${tidy(A * B, D)}</b>${pic}`;
         if (lv === 3) {
           const third = (w1 * w2 + 1) * D + n1 * n2 === A * B ? [(w1 + w2) * D + n1 * d2 + n2 * d1, D] : [(w1 * w2 + 1) * D + n1 * n2, D];
-          if (third[0] === A * B || third[0] === bad) return make(type, level);
+          if (third[0] === A * B || third[0] === bad || d1 + d2 === D) return make(type, level);
+          // 정답이 늘 가장 큰 수가 되지 않게, 더 큰 값이 나오는 착각(분모끼리 더하기, 분모 하나만 쓰기)도 섞어 넣는다
+          const cs = [{ html: tidy(A * B, D), ok: 1 }].concat(R.shuffle([{ html: tidy(bad, D), why: 'parts' }, { html: tidy(third[0], third[1]), why: 'guess' }, { html: tidy(A * B, d1 + d2), why: 'addD' }, { html: tidy(A * B, d1), why: 'oneD' }]).slice(0, 3));
+          if (new Set(cs.map(c => c.html)).size < cs.length) return make(type, level);
           return {
             type, data: { w1, n1, d1, w2, n2, d2 }, prompt: '바르게 계산한 것은 어느 것일까요?' + ex(`${lh} × ${rh}`),
-            choices: [{ html: tidy(A * B, D), ok: 1 }, { html: tidy(bad, D), why: 'parts' }, { html: tidy(third[0], third[1]), why: 'guess' }],
-            feedback: { parts: '자연수끼리, 분수끼리만 곱한 값이에요. 그러면 밭의 <b>두 조각을 빠뜨려요</b>. 두 수를 가분수로 바꿔서 곱해 봐요.', guess: '두 수를 <b>가분수</b>로 바꾼 다음, 분자끼리 분모끼리 곱해서 확인해 봐요.' },
+            choices: cs,
+            feedback: { oneD: '분모를 <b>하나만</b> 썼어요. 분자끼리 곱했으면 분모끼리도 곱해야 해요.', addD: '분모끼리 <b>더했어요</b>. 분수의 곱셈에서는 분모끼리 곱해요. 밭이 모두 몇 칸으로 나뉘는지 떠올려 봐요.', parts: '자연수끼리, 분수끼리만 곱한 값이에요. 그러면 밭의 <b>두 조각을 빠뜨려요</b>. 두 수를 가분수로 바꿔서 곱해 봐요.', guess: '두 수를 <b>가분수</b>로 바꾼 다음, 분자끼리 분모끼리 곱해서 확인해 봐요.' },
             solution: sol
           };
         }
@@ -1392,6 +1395,7 @@ const Voice = (function () {
           choices: [
             { html: '자연수끼리, 분수끼리만 곱했어요', ok: 1 },
             { html: '분모끼리 곱하면 안 되는데 곱했어요', msg:'분수끼리 곱할 때 분모끼리 곱하는 것은 맞아요. 밭 그림을 봐요. 아직 <b>값을 모르는 조각</b>이 있나요?' },
+            { html: '자연수끼리 곱한 값이 틀렸어요', msg: `${w1} × ${w2} = ${w1 * w2}, 자연수끼리 곱한 값은 맞아요. 밭 그림에서 아직 <b>값을 모르는 조각</b>을 봐요.` },
             { html: '잘못된 곳 없이 바르게 계산했어요', msg:`밭 그림에서 색칠되지 않은 조각을 봐요. 친구는 ${w1 * w2}${P(w1 * w2, '과', '와')} ${frac(n1 * n2, D)}, 두 조각만 더했어요.` }],
           solution: sol
         };
@@ -1491,25 +1495,25 @@ const Voice = (function () {
     levels: true,
     concepts: [
       { title: '같은 분수를 여러 번', scenes: [0, 1], activity: 0, types: ['jump', 'fn'], quiz: 2, sum: `조각의 크기(분모)는 그대로, <b>조각 수(분자)만</b> 곱해요. ${frac(3, 4)} × 3 = ${frac(9, 4)} = ${mx(2, 1, 4)}`,
-        why: { q: `${frac(3, 4)} × 3에서 왜 분모 4는 그대로일까요?`, a: ['조각 수만 늘고 조각 크기는 그대로니까', '분모는 원래 계산하지 않는 수니까', '4가 3보다 커서 바꿀 수 없으니까'],
+        why: { q: `${frac(3, 4)} × 3에서 왜 분모 4는 그대로일까요?`, a: ['조각 수만 늘고 크기는 그대로니까', '분모는 곱셈에서 언제나 그대로니까', '분모를 바꾸면 분수가 아니니까'],
           hint: '막대를 여러 번 놓을 때, 조각 하나의 크기가 바뀌었나요?', say: '조각의 크기는 그대로이고 조각 수만 늘어나요.' },
         promise: { what: `곱셈의 답도 <b>더 약분할 수 없는 분수</b>로, 1보다 크면 <b>대분수</b>로 써요. ${frac(9, 4)}보다 ${mx(2, 1, 4)}${P(1, '이', '가')} "2보다 조금 크다"를 <b>한눈에</b> 보여 줘서 그렇게 쓰기로 약속했어요.`,
           tip: `가분수는 조각이 한 상자에 뒤죽박죽! 🍕 꽉 찬 판은 앞으로 꺼내 세우면 몇 판인지 바로 보여요.<br>${frac(9, 4)} → 4조각짜리 판 <b>2판</b>과 <b>1조각</b> → ${mx(2, 1, 4)}`,
           q: `${frac(7, 3)}${P(7, '을', '를')} 약속대로 쓴 것은?`, a: [mx(2, 1, 3), frac(7, 3), mx(1, 4, 3)], hint: '3조각이 모이면 한 판이에요. 꽉 찬 판을 앞으로 꺼내고 남은 조각은 몇 개인지 봐요.' } },
       { title: '전체의 몇 분의 몇', scenes: [2, 3], activity: 1, types: ['of', 'nf'], quiz: 2, sum: `6 × ${frac(2, 3)}${P(2, '은', '는')} "6의 ${frac(2, 3)}". 일부분만 가져오니까 6보다 <b>작아져요</b>.`,
-        why: { q: `6 × ${frac(2, 3)}${P(2, '은', '는')} 왜 6보다 작을까요?`, a: ['6을 3묶음으로 나눈 것 중 2묶음만 가져오니까', '분수가 들어간 곱셈은 언제나 작아지니까', '3이 2보다 큰 수니까'],
+        why: { q: `6 × ${frac(2, 3)}${P(2, '은', '는')} 왜 6보다 작을까요?`, a: ['3묶음 중 2묶음만 가져오니까', '분수를 곱하면 언제나 작아지니까', '6을 2로 나누는 셈이니까'],
           hint: '쿠키 6개 가운데 접시에 담은 것은 전부였나요, 일부분이었나요?', say: '전체의 일부분만 가져오니까 처음 수보다 작아져요.' },
         promise: { what: `"<b>6의 ${frac(2, 3)}</b>"${P(2, '을', '를')} 곱셈식으로 <b>6 × ${frac(2, 3)}</b>라고 써요. "~의"가 곱하기예요.`,
           tip: `"3<b>의</b> 2배"를 3 × 2라고 쓰는 것처럼, "6<b>의</b> ${frac(2, 3)}"도 6 × ${frac(2, 3)}!<br>"의"가 보이면 × 를 떠올려요.`,
           q: `"12의 ${frac(3, 4)}"${P(3, '을', '를')} 식으로 쓰면?`, a: [`12 × ${frac(3, 4)}`, `12 + ${frac(3, 4)}`, `12 − ${frac(3, 4)}`], hint: '"3의 2배"를 식으로 어떻게 썼는지 떠올려 봐요.' } },
       { title: '넓이로 곱하기', scenes: [4, 5], activity: 2, types: ['paint', 'ff'], quiz: 2, sum: '분모끼리 곱하면 <b>전체 칸 수</b>, 분자끼리 곱하면 <b>겹친 칸 수</b>예요.',
-        why: { q: `${frac(2, 3)} × ${frac(3, 4)}에서 왜 분모끼리 곱할까요?`, a: ['밭 전체가 3 × 4 = 12칸으로 나뉘니까', '분모가 분자보다 아래에 있으니까', '분모가 더 큰 수라서 곱해야 하니까'],
+        why: { q: `${frac(2, 3)} × ${frac(3, 4)}에서 왜 분모끼리 곱할까요?`, a: ['밭 전체가 3 × 4칸으로 나뉘니까', '분모가 분자보다 아래에 있으니까', '분자끼리 곱하니 분모도 곱하니까'],
           hint: '밭을 세로 3칸, 가로 4줄로 나누면 작은 칸은 모두 몇 개였나요?', say: '분모끼리 곱하면 전체 칸 수, 분자끼리 곱하면 겹친 칸 수예요.' } },
       { title: '대분수의 곱셈', scenes: [6, 7], activity: 3, types: ['mwrong', 'mixed'], quiz: 2, sum: '대분수는 <b>가분수로 바꿔서</b> 곱해요. 자연수끼리, 분수끼리만 곱하면 두 조각을 빠뜨려요.',
-        why: { q: '대분수끼리 곱할 때 왜 자연수끼리, 분수끼리만 곱하면 안 될까요?', a: ['밭의 두 조각을 빠뜨리게 되니까', '자연수는 곱할 수 없는 수니까', '분수가 너무 작아서 안 보이니까'],
+        why: { q: '대분수끼리 곱할 때 왜 자연수끼리, 분수끼리만 곱하면 안 될까요?', a: ['밭의 두 조각을 빠뜨리게 되니까', '자연수끼리 곱하면 너무 커지니까', '분수끼리는 더해야 하는 수니까'],
           hint: '🟦 조각과 🟩 조각만 열었을 때 밭이 다 덮였나요?', say: '자연수끼리, 분수끼리만 곱하면 두 조각이 빠져요. 그래서 가분수로 바꿔요.' } },
       { title: '곱하면 커질까, 작아질까?', scenes: [8], activity: 4, types: ['cmp', 'sort'], quiz: 2, sum: '1보다 <b>작은 수</b>를 곱하면 작아지고, 1보다 <b>큰 수</b>를 곱하면 커져요.',
-        why: { q: '1보다 작은 수를 곱하면 왜 처음 수보다 작아질까요?', a: ['전체가 아니라 그 일부분만 가져오는 것이니까', '곱셈은 원래 수가 작아지는 계산이니까', '분수는 언제나 자연수보다 작은 수니까'],
+        why: { q: '1보다 작은 수를 곱하면 왜 처음 수보다 작아질까요?', a: ['전체 중에서 일부분만 가져오니까', '곱셈은 언제나 작아지는 계산이니까', '분수는 언제나 자연수보다 작으니까'],
           hint: `막대에 ${frac(1, 2)}${P(1, '을', '를')} 곱했을 때 막대가 다 남았나요, 절반만 남았나요?`, say: '1보다 작은 수를 곱하면 일부분만 남아서 작아져요.' } }
     ],
     scenes, activities, make,
@@ -2063,7 +2067,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2075,6 +2079,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2187,7 +2205,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2230,7 +2248,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2278,7 +2296,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

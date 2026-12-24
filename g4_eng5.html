@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -2160,7 +2169,7 @@ const Voice = (function () {
     { title: '날씨 낱말은 낱말 + y', words: [...WN, ...BASE], pieces: ['y'], scenes: scenes0, acts: [actY], types: ['join_0', 'mean_0'], quiz: 2,
       sum: 'sun + y → <b>sunny</b> 해가 쨍쨍한 · rain + y → <b>rainy</b> 비가 오는 · cloud + y → <b>cloudy</b> 구름이 낀 · snow + y → <b>snowy</b> 눈이 오는 · wind + y → <b>windy</b> 바람이 부는',
       why: { q: '왜 sunny, rainy, cloudy, snowy, windy는 모두 끝이 y일까요?',
-        a: ['해·비 같은 낱말에 y를 붙여 만들어서', '날씨 낱말은 다섯 글자로 정해서', '영어 낱말은 대부분 y로 끝나서'],
+        a: ['해·비 같은 낱말에 y를 붙여서', '날씨 낱말은 다섯 글자로 정해서', '영어 낱말은 대부분 y로 끝나서'],
         hint: '+ y를 눌렀다 뗐다 했을 때, y를 떼면 무엇이 남았나요?', say: '해·비·구름·눈·바람에 y를 붙이면 날씨 낱말!' },
       promise: { what: '<b>sun</b>에 y를 붙일 때는 끝 글자 <b>n을 한 번 더</b> 써서 <b>sunny</b>로 쓰기로 약속했어요. rainy, cloudy, snowy, windy는 그대로 y만 붙여요.',
         vis: `<div class="e45-eq"><span>sun</span><span class="en-op">→</span><span>sun<span class="to">n</span>y</span><span style="font-size:40px">😎</span></div>`,
@@ -2854,7 +2863,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2866,6 +2875,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2978,7 +3001,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -3021,7 +3044,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -3069,7 +3092,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

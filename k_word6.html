@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -1863,8 +1872,8 @@ const Voice = (function () {
     ['earphones', '귀에 꽂고 소리를 듣는 기계', '👂🎵', ['ear', { p: 'phone', as: 'phones' }], { new: 1, chg: SS, same: ['headphones'], trap: { ko: '멀리 있는 소리를 듣는 기계', msg: '‘멀리’는 tele예요. 이 낱말의 앞 조각은 <b>ear</b>(귀)예요.' } }],
     ['megaphone', '소리를 크게 키워 주는 나팔', '📣', ['mega', 'phone'], { new: 1, same: ['microphone'], trap: { ko: '아주 작은 소리를 내는 나팔', msg: '‘작은’은 micro예요. <b>mega</b>는 그 반대, ‘큰’이에요.' } }],
     ['xylophone', '나무 막대를 쳐서 소리를 내는 악기', '🎶', ['xylo', 'phone'], { new: 1, trap: { ko: '나무를 크게 보는 도구', msg: '‘보는 도구’는 scope예요. 이 낱말의 뒤 조각은 <b>phone</b>(소리)이에요.' } }],
-    ['automobile', '스스로 움직이는 탈것 (자동차)', '🚗', ['auto', 'mobile'], { new: 1, trap: { ko: '멀리까지 움직이는 탈것', msg: '‘멀리’는 tele예요. 이 낱말의 앞 조각은 <b>auto</b>(스스로)예요.' } }],
-    ['microchip', '아주 작은 전자 조각', '🔲', ['micro', 'chip'], { new: 1, trap: { ko: '아주 큰 조각', msg: '<b>micro</b>는 ‘작은’이에요. ‘큰’은 mega예요.' } }]
+    ['automobile', '스스로 움직이는 탈것', '🚗', ['auto', 'mobile'], { new: 1, trap: { ko: '멀리까지 움직이는 탈것', msg: '‘멀리’는 tele예요. 이 낱말의 앞 조각은 <b>auto</b>(스스로)예요.' } }],
+    ['microchip', '아주 작은 전자 조각', '🔲', ['micro', 'chip'], { new: 1, trap: { ko: '아주 큰 전자 조각', msg: '<b>micro</b>는 ‘작은’이에요. ‘큰’은 mega예요.' } }]
   ].map(a => Object.assign({ en: a[0], ko: a[1], e: a[2] }, a[3] ? { parts: a[3] } : {}, a[4] || {}));
   const FAKE = [
     { en: 'grape', ko: '포도', why: 'graph와 글자가 닮았지만 끝 글자가 달라요(grap<b>e</b>). 쓰거나 그리는 것과도 상관이 없어요. 통째로 한 낱말이에요.' },
@@ -2043,7 +2052,7 @@ const Voice = (function () {
       types: ['pmean_0', 'root_0'], quiz: 2,
       sum: '<b>tele</b>는 ‘멀리’라는 뜻의 뿌리예요. telephone, television, telescope 모두 멀리 있는 것과 이어 줘요.',
       why: { q: 'telephone, television, telescope에는 왜 모두 tele가 들어 있을까요?',
-        a: ['세 가지 모두 멀리 있는 것을 듣거나 보게 해 주는 물건이라서', '세 가지 모두 전기를 쓰는 물건이라서', '세 가지 모두 이름이 긴 물건이라서'],
+        a: ['세 가지 모두 멀리 있는 것과 이어 줘서', '세 가지 모두 전기를 쓰는 물건이라서', '세 가지 모두 화면이 달린 물건이라서'],
         hint: '달, 할머니, 먼 나라의 경기. 세 가지는 모두 어디에 있었나요?', say: 'tele는 멀리! 멀리 있는 것과 이어 줘요.' } },
     { title: 'phone : 소리', words: ['telephone', 'headphones', 'smartphone'], pieces: ['phone'], scenes: scenes1,
       acts: [E.act.join(['telephone', 'headphones', 'smartphone'], { title: '🔩 조립대예요. 조각 타일을 눌러 붙여 <b>phone</b>(소리)이 든 발명품을 만들어 봐요.',
@@ -2051,7 +2060,7 @@ const Voice = (function () {
       types: ['join_1', 'def_1'], quiz: 2,
       sum: '<b>phone</b>은 ‘소리’라는 뜻의 뿌리예요. 소리를 보내거나 듣는 물건의 이름에 들어 있어요.',
       why: { q: '전화기, 헤드폰, 스마트폰의 이름에는 왜 모두 phone이 들어 있을까요?',
-        a: ['세 가지 모두 소리를 보내거나 듣는 물건이라서', '세 가지 모두 주머니에 들어가는 물건이라서', '세 가지 모두 같은 사람이 만든 물건이라서'],
+        a: ['세 가지 모두 소리를 보내거나 듣는 물건이라서', '세 가지 모두 주머니에 쏙 들어가는 물건이라서', '세 가지 모두 같은 사람이 만든 물건이라서'],
         hint: '조립대에서 만든 세 발명품은 모두 무엇을 듣거나 보내는 데 쓰나요?', say: 'phone은 소리! 소리와 상관있는 물건이에요.' },
       promise: { what: '<b>ph</b> 두 글자는 함께 <b>f</b>와 같은 소리를 내요. <b>ph</b>one, <b>ph</b>oto, gra<b>ph</b>',
         vis: `<div class="en-row"><div class="en-card mini"><span class="en-w">ph = f</span><div class="ko">${spk('phone')} phone &nbsp; ${spk('photo')} photo</div></div></div>`,
@@ -2063,20 +2072,20 @@ const Voice = (function () {
       types: ['pmean_2', 'split_2'], quiz: 2,
       sum: '<b>micro</b>는 ‘작은’이라는 뜻의 뿌리예요. microphone은 작은 소리를, microscope는 작은 것을 다뤄요.',
       why: { q: 'microphone(마이크)의 이름에는 왜 micro가 들어 있을까요?',
-        a: ['작은 소리도 잡아서 크게 들려주는 기계라서', '마이크가 손에 쥘 만큼 가벼워서', '노래를 부를 때만 쓰는 기계라서'],
+        a: ['작은 소리도 잡아 내는 기계라서', '마이크가 손에 쥘 만큼 가벼워서', '노래를 부를 때만 쓰는 기계라서'],
         hint: '이름표를 잘랐을 때 micro 아래에 무슨 뜻이 적혀 있었나요? 그 뒤의 phone 은요?', say: 'micro는 작은! 작은 소리를 잡는 microphone!' } },
     { title: 'scope : 보는 도구', words: ['telescope', 'microscope', 'telephone', 'microphone'], pieces: ['scope'], scenes: scenes3, acts: [actInvent],
       types: ['join_3', 'def_3'], quiz: 2,
       sum: '<b>scope</b>는 ‘보다’라는 뜻의 뿌리예요. 뿌리 둘을 맞물리면 낱말이 돼요. tele + scope = 멀리 + 보다 = 망원경.',
       why: { q: 'telescope와 microscope는 둘 다 보는 도구인데, 왜 이름의 앞이 다를까요?',
-        a: ['먼 것을 보는지, 작은 것을 보는지 달라서', '두 도구를 만든 나라가 서로 달라서', '하나는 크고 하나는 작은 도구라서'],
+        a: ['먼 것을 보는지 작은 것을 보는지 달라서', '두 도구를 처음 만든 나라가 서로 달라서', '하나는 크고 하나는 작은 도구라서'],
         hint: '발명 기계에서 뒤 뿌리 scope는 그대로 두고 앞 뿌리만 바꿨을 때, 무엇이 달라졌나요?', say: '멀리 보면 telescope, 작은 것을 보면 microscope!' } },
     { title: 'graph : 쓰다·그리다', words: ['photograph', 'autograph', 'graph', 'earphones', 'megaphone', 'xylophone', 'automobile', 'microchip'], pieces: ['graph', 'photo', 'auto'], scenes: scenes4,
       acts: [actSign, E.act.guess(['earphones', 'megaphone', 'xylophone', 'automobile', 'microchip'], { title: '🕵️ 처음 보는 발명품 이름이에요. 뿌리의 뜻을 이어 <b>먼저 말해 본 다음</b>, 뒤집어서 확인해요.' })],
       types: ['pmean_4', 'guess_4'], quiz: 2,
       sum: '<b>graph</b>는 ‘쓰다·그리다’라는 뜻의 뿌리예요. 뿌리의 뜻을 알면 처음 보는 낱말도 짐작할 수 있어요.',
       why: { q: 'photograph(사진)와 autograph(사인)에는 왜 둘 다 graph가 들어 있을까요?',
-        a: ['둘 다 그리거나 써서 남긴 것이라서', '둘 다 종이로 만든 것이라서', '둘 다 유명한 사람만 가질 수 있어서'],
+        a: ['둘 다 그리거나 써서 남긴 것이라서', '둘 다 카메라로 찍어서 남긴 것이라서', '둘 다 유명한 사람만 가질 수 있어서'],
         hint: '사인은 손으로 무엇을 한 것이었나요? 사진은 빛으로 무엇을 한 것이었나요?', say: 'graph는 쓰다, 그리다! 빛으로 그리면 photograph!' } }
   ];
   const P = E.pack(GROUPS);
@@ -2678,7 +2687,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2690,6 +2699,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2802,7 +2825,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2845,7 +2868,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2893,7 +2916,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

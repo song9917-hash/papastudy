@@ -1420,8 +1420,12 @@ const Voice = (function () {
       }
       case 'pickOver': {
         const { d, a, b } = gOver(...OVER[lv]), s = a + b, e = s - d;
-        const ch = [{ html: mx(1, e, d), ok: 1 }, { html: frac(s, 2 * d), why: 'den' }, { html: frac(e, d), why: 'lost' }];
-        if (e !== 1) ch.push({ html: mx(e, 1, d), why: 'swap' });
+        // 착각 보기: 작은 쪽(분모도 더함, 한 판을 잃음, 남은 조각을 버림)과 큰 쪽(판을 만들고도 조각을 다 씀, 판과 조각을 바꿈, 분모를 버리고 분자만 씀)을 섞는다.
+        // '판을 둘로 셈'(2와 남은 조각)은 '조각을 다 씀'과 값이 같아서 넣지 않는다. 작은 쪽 수(k)를 고루 뽑아 정답이 가장 작은·가운데·가장 큰 수에 고루 오게 한다
+        const small = [[frac(s, 2 * d), 'den'], [frac(e, d), 'lost'], ['1', 'whole']], big = [[mx(1, s, d), 'double'], [String(s), 'nod']];
+        if (e !== 1) big.push([mx(e, 1, d), 'swap']);
+        const k = R.int(3 - big.length, 3);
+        const ch = [{ html: mx(1, e, d), ok: 1 }].concat([...R.shuffle(small).slice(0, k), ...R.shuffle(big).slice(0, 3 - k)].map(([html, why]) => ({ html, why })));
         return {
           type, layout: 'row',
           prompt: `${frac(a, d)} + ${frac(b, d)}의 값을 <b>대분수</b>로 바르게 나타낸 것은?`,
@@ -1430,7 +1434,10 @@ const Voice = (function () {
           feedback: {
             den: `분모끼리도 더했어요. 조각을 모아도 조각의 크기(분모 ${d})는 그대로예요.`,
             lost: `남은 조각만 썼어요. ${d}조각을 모아 만든 <b>한 판</b>은 어디 갔을까요?`,
-            swap: '판의 수와 남은 조각의 수가 바뀌었어요. 판의 수는 <b>앞</b>에, 남은 조각은 <b>분자</b>에 써요.'
+            swap: '판의 수와 남은 조각의 수가 바뀌었어요. 판의 수는 <b>앞</b>에, 남은 조각은 <b>분자</b>에 써요.',
+            double: `${d}조각으로 한 판을 만들었으면, 그 조각들은 판 안에 들어갔어요. 판을 만들고 <b>남은</b> 조각만 분자에 써요.`,
+            whole: `${d}조각으로 한 판을 만들고 <b>${e}조각이 남았어요</b>. 남은 조각을 버리지 말고 분수로 써요.`,
+            nod: `${J(s, '은', '는')} 모은 <b>조각의 수</b>예요. 분모를 버리면 판이 ${s}개라는 뜻이 돼요. ${d}조각씩 묶어 몇 판 몇 조각인지 써 봐요.`
           },
           solution: `조각 ${a} + ${b} = ${s}개. ${d}조각으로 한 판을 만들고 ${e}조각이 남아요 → ${mx(1, e, d)}${row(platesOf(sumCols(a, b), d, 90))}`
         };
@@ -1673,17 +1680,17 @@ const Voice = (function () {
       { title: '조각 개수만 더해요', scenes: [0, 1], activity: 0, types: ['addPic', 'add'],
         sum: `분모가 같은 분수의 덧셈은 <b>분모는 그대로, 분자끼리</b> 더해요. ${frac(2, 5)} + ${frac(1, 5)} = ${frac(3, 5)}`,
         why: { q: '분수를 더할 때 왜 <b>분모는 그대로</b> 두고 분자끼리만 더할까요?',
-          a: ['모아도 조각 하나의 크기는 그대로이고, 조각 개수만 늘어나니까', '분모는 아래에 있어서 더하지 않기로 정해져 있으니까', '분모까지 더하면 숫자가 너무 커져서 계산이 힘드니까'],
+          a: ['조각 크기는 그대로, 개수만 늘어나니까', '분모는 아래에 있어서 더하지 않으니까', '분모까지 더하면 계산이 너무 힘드니까'],
           hint: '두 접시의 조각을 한 접시로 끌어 모았을 때, 조각 하나의 크기가 바뀌었나요? 바뀐 것은 무엇이었나요?', say: '모아도 조각 크기는 그대로, 조각 개수만 늘어요.' } },
       { title: '빼기는 조각 덜어 내기', scenes: [2], activity: 1, types: ['sub'],
         sum: `빼기도 똑같아요. <b>분모는 그대로, 분자끼리</b> 빼요. ${frac(5, 6)} − ${frac(2, 6)} = ${frac(3, 6)}`,
         why: { q: `${frac(7, 8)} − ${frac(3, 8)}에서 분모까지 빼면 왜 안 될까요?`,
-          a: ['조각을 먹어도 남은 조각은 여전히 8조각짜리 판의 조각이니까', '분모에는 0을 쓰기 싫어서', '빼기는 원래 위에 있는 수만 하는 거라서'],
+          a: ['남은 조각도 여전히 8조각짜리니까', '조각을 먹으면 남은 조각이 커지니까', '빼기는 언제나 위의 수끼리만 하니까'],
           hint: '피자 조각을 눌러 먹었을 때, 남은 조각의 크기가 달라졌나요?', say: '먹어도 남은 조각의 크기는 그대로예요.' } },
       { title: '한 판이 넘치면 대분수로', scenes: [3], activity: [2, 3], types: ['paintSum', 'addOver'],
         sum: `조각이 분모만큼 모이면 <b>한 판(1)</b>! 분자가 분모보다 큰 합은 대분수로 나타낼 수 있어요. ${frac(7, 5)} = ${mx(1, 2, 5)}`,
         why: { q: `${frac(7, 5)}를 왜 ${mx(1, 2, 5)}로도 나타낼 수 있을까요?`,
-          a: ['조각 5개가 모이면 한 판이 꽉 차서, 한 판과 조각 2개가 되니까', `${frac(7, 5)}는 틀린 분수라서 꼭 고쳐야 하니까`, '7에서 5를 빼면 2라서 숫자만 옮겨 적은 거라서'],
+          a: ['조각 5개가 모이면 한 판이 되니까', `${frac(7, 5)}는 틀린 분수라서 고쳐야 하니까`, '분자가 분모보다 크면 1이 되니까'],
           hint: '조각을 모으다 한 판이 꽉 찼을 때 무엇이 생겼나요? 그리고 조각은 몇 개 남았나요?', say: '조각이 분모만큼 모이면 한 판이 돼요.' },
         promise: { what: `한 판(자연수)과 조각(진분수)을 나란히 쓴 수를 <b>대분수</b>라고 해요. ${mx(1, 2, 5)}는 "<b>1과 5분의 2</b>"라고 읽어요.`,
           tip: '대분수의 "대"는 <b>허리띠</b>를 뜻하는 한자(帶)예요.<br>👖 자연수가 분수를 허리띠처럼 옆구리에 차고 있다고 떠올려요. 부를 때도 자연수 먼저, "와(과)"로 이어서 분수!',
@@ -1691,12 +1698,12 @@ const Voice = (function () {
       { title: '판은 판끼리, 조각은 조각끼리', scenes: [4, 5], activity: 4, types: ['mixAdd', 'mixAddC'],
         sum: '대분수끼리는 <b>판(자연수)은 판끼리, 조각(분수)은 조각끼리</b> 계산해요. 조각이 분모만큼 모이면 판 하나로 올려요.',
         why: { q: '대분수끼리 더할 때 왜 <b>판은 판끼리, 조각은 조각끼리</b> 더할까요?',
-          a: ['한 판과 한 조각은 크기가 달라서, 같은 것끼리 세어야 몇 개인지 알 수 있으니까', '앞에 있는 수가 크니까 먼저 더해야 해서', '판과 조각을 섞으면 보기 지저분해서'],
+          a: ['판과 조각은 크기가 서로 다르니까', '앞에 있는 수를 먼저 더해야 하니까', '판과 조각을 섞으면 분모가 바뀌니까'],
           hint: '판 1개와 조각 1개를 합쳐서 "2개"라고 하면 맞을까요? 크기가 같았나요?', say: '크기가 같은 것끼리 더해요.' } },
       { title: '모자라면 한 판을 쪼개요', scenes: [6, 7, 8], activity: 5, types: ['cutTake', 'oneSub'],
         sum: `조각이 모자라면 판 하나를 <b>분모만큼</b> 쪼개요. 1 = ${frac(5, 5)}. 쪼갠 만큼 <b>판은 하나 줄어요</b>.`,
         why: { q: '한 판을 쪼갤 때 왜 10조각이 아니라 <b>분모만큼</b> 쪼갤까요?',
-          a: ['덜어 낼 조각과 크기가 같은 조각이 되어야 바로 덜어 낼 수 있으니까', '10조각으로 쪼개는 게 언제나 편하니까', '조각을 많이 만들수록 많이 먹을 수 있어서'],
+          a: ['덜어 낼 조각과 크기가 같아야 하니까', '10조각으로 쪼개는 게 늘 편하니까', '많이 쪼갤수록 많이 덜어 낼 수 있으니까'],
           hint: '✂로 판 하나를 쪼갔을 때, 새로 생긴 조각은 원래 있던 조각과 크기가 같았나요?', say: '빼려는 조각과 같은 크기로 쪼개요.' } }
     ],
     scenes, activities, make,
@@ -2251,7 +2258,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2263,6 +2270,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2375,7 +2396,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2418,7 +2439,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2466,7 +2487,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

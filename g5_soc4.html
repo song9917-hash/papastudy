@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1285,7 +1288,7 @@ const Voice = (function () {
         });
       } },
     { say: '땅에서는 농민, 선비, 스님 같은 보통 사람들이 스스로 <b>의병</b>이 되어 마을을 지켰어요. 나라를 지킨 것은 장군만이 아니라 힘을 모은 <b>백성 모두</b>였어요.',
-      check: { q: '나라를 지키려고 스스로 일어난 백성의 군대를 무엇이라고 할까요?', a: ['의병', '관광객', '사신'], hint: '옳은 일(義)을 하려고 스스로 일어난 군대예요.' },
+      check: { q: '나라를 지키려고 스스로 일어난 백성의 군대를 무엇이라고 할까요?', a: ['의병', '관군', '수군'], hint: '옳은 일(義)을 하려고 스스로 일어난 군대예요.' },
       vis: '<div style="font-size:46px;text-align:center">🧑‍🌾 👨‍🎓 🧘 🧑‍🌾 ➜ 🤝 🏘️</div>' }
   ];
 
@@ -1293,27 +1296,34 @@ const Voice = (function () {
   const BANK = {
     goryeoq: [
       { lv: [1], q: '고려를 세운 사람은?', ok: '왕건', w: [['이성계', '이성계는 고려 다음 나라인 조선을 세웠어요.'], ['주몽', '주몽은 고구려를 세웠다고 전해져요.']] },
-      { lv: [1, 2], q: '고려 사람들이 팔만대장경을 새긴 까닭은?', ok: '부처의 힘으로 나라를 지키려고', w: [['나무판을 팔아 돈을 벌려고', '몽골이 쳐들어왔을 때 사람들이 무엇을 바랐나요?'], ['아이들 글씨 연습에 쓰려고', '8만 장이 넘는 판에 무엇을 새겼는지 떠올려요.']] },
+      { lv: [1, 2], q: '고려 사람들이 팔만대장경을 새긴 까닭은?', ok: '부처의 힘으로 나라를 지키려고', w: [['나무판을 팔아 돈을 벌려고', '몽골이 쳐들어왔을 때 사람들이 무엇을 바랐나요?'], ['몽골에 선물로 보내려고', '몽골은 쳐들어온 나라였어요. 그때 사람들은 무엇을 바랐나요?']] },
       { lv: [2], q: '청자에 무늬를 파고 다른 색 흙을 메워 넣는 방법은?', ok: '상감', w: [['조각', '조각은 깎아서 모양을 만드는 일이에요. 흙을 메워 넣는 방법은?'], ['인쇄', '인쇄는 글을 찍어 내는 일이에요.']] },
       { lv: [2, 3], q: '『직지』는 어떻게 만든 책일까요?', ok: '금속 활자로 찍었어요', w: [['나무판을 통째로 새겨 찍었어요', '팔만대장경이 나무판이었어요. 직지는 글자를 하나씩 무엇으로 만들었나요?'], ['붓으로 한 자씩 베껴 썼어요', '직지는 찍어 낸 책이에요.']] },
       { lv: [3], q: '‘코리아(Korea)’라는 이름은 어느 나라 이름에서 왔다고 알려져 있나요?', ok: '고려', w: [['고조선', '고조선은 훨씬 오래된 나라예요. 소리가 “코리아”와 닮은 나라는?'], ['조선', '“조선”보다 소리가 “코리아”와 닮은 나라를 떠올려요.']] },
-      { lv: [3], q: '팔만대장경 판이 지금 보관된 절은?', ok: '해인사', w: [['불국사', '불국사는 신라 때 지은 절이에요.'], ['경복궁', '경복궁은 절이 아니라 조선의 궁궐이에요.']] }
+      { lv: [3], q: '팔만대장경 판이 지금 보관된 절은?', ok: '해인사', w: [['불국사', '불국사는 신라 때 지은 절이에요.'], ['경복궁', '경복궁은 절이 아니라 조선의 궁궐이에요.']] },
+      { lv: [1, 2], q: '고려 사람들이 만든, 푸른빛이 도는 그릇은?', ok: '고려청자', w: [['빗살무늬 토기', '빗살무늬 토기는 신석기 사람들이 만든 흙 그릇이에요.'], ['청동 거울', '청동 거울은 그릇이 아니라 청동기 시대의 물건이에요.']] },
+      { lv: [1], q: '팔만대장경은 무엇에 새긴 것일까요?', ok: '나무판', w: [['금속 활자', '금속 활자로 찍은 책은 『직지』예요.'], ['청자 그릇', '청자는 그릇이에요. 8만 장이 넘게 쌓인 판은?']] },
+      { lv: [3], q: '나무판에 책을 통째로 새겨 찍던 곳에서 다른 책을 찍으려면?', ok: '판을 새로 새겨야 했어요', w: [['옛 판의 글자를 떼어 썼어요', '나무판은 글자가 통째로 새겨져 있어 떼어 쓸 수 없어요.'], ['그대로 찍으면 됐어요', '그 판에는 이미 다른 책의 글이 새겨져 있어요.']] }
     ],
     joseonq: [
       { lv: [1], q: '조선을 세운 사람은?', ok: '이성계', w: [['왕건', '왕건은 고려를 세웠어요.'], ['세종 대왕', '세종 대왕은 조선의 넷째 임금이에요. 처음 세운 사람은?']] },
       { lv: [1, 2], q: '조선의 도읍 한양은 지금의 어디일까요?', ok: '서울', w: [['부산', '부산은 남쪽 바닷가예요. 한양은 나라 가운데에 있었어요.'], ['경주', '경주는 신라의 도읍이었어요.']] },
-      { lv: [2], q: '조선의 임금이 나랏일을 보던 궁궐은?', ok: '경복궁', w: [['첨성대', '첨성대는 신라 때 하늘을 살피던 곳으로 알려져 있어요.'], ['해인사', '해인사는 팔만대장경이 있는 절이에요.']] },
+      { lv: [1, 2], q: '조선의 임금이 나랏일을 보던 궁궐은?', ok: '경복궁', w: [['첨성대', '첨성대는 신라 때 하늘을 살피던 곳으로 알려져 있어요.'], ['해인사', '해인사는 팔만대장경이 있는 절이에요.']] },
       { lv: [2, 3], q: '한양 둘레를 산이 둘러싸서 좋았던 점은?', ok: '나라를 지키기 좋았어요', w: [['논밭이 아주 넓었어요', '산은 논밭으로 쓰기 어려워요. 활동에서 산에 붙은 ✅는 무엇이었나요?'], ['바다가 가까웠어요', '산과 바다는 다른 이야기예요. 산이 막아 주면?']] },
       { lv: [3], q: '한강이 한양에 흘러서 좋았던 점은?', ok: '배로 물건을 나르기 좋았어요', w: [['적이 강을 건너오기 쉬웠어요', '그건 좋은 점이 아니에요. 강에서 배는 무엇을 날랐나요?'], ['강물로 소금을 만들었어요', '소금은 바닷물로 만들어요. 강으로 무엇을 날랐나요?']] },
-      { lv: [3], q: '조선이 세워진 해는?', ok: '1392년', w: [['918년', '918년에는 고려가 세워졌어요.'], ['1592년', '1592년은 임진왜란이 일어난 해예요.']] }
+      { lv: [3], q: '조선이 세워진 해는?', ok: '1392년', w: [['918년', '918년에는 고려가 세워졌어요.'], ['1592년', '1592년은 임진왜란이 일어난 해예요.']] },
+      { lv: [1, 2], q: '조선 바로 앞의 나라는?', ok: '고려', w: [['고구려', '고구려는 삼국 시대의 나라예요. 이성계가 조선을 세우기 바로 전 나라는?'], ['신라', '신라는 훨씬 앞의 나라예요. 박물관 차례를 떠올려요.']] },
+      { lv: [3], q: '한양이 나라 가운데에 있어서 좋았던 점은?', ok: '여러 지방과 오가기 좋았어요', w: [['적이 찾아오기 어려웠어요', '가운데에 있다고 적이 못 찾는 것은 아니에요. 지키기 좋은 것은 산 덕분이었어요.'], ['날씨가 가장 따뜻했어요', '가운데라서 따뜻한 것이 아니에요. 어느 지방에서든 거리가 어땠나요?']] }
     ],
     sejongq: [
       { lv: [1], q: '훈민정음을 만든 임금은?', ok: '세종 대왕', w: [['이성계', '이성계는 조선을 세운 사람이에요.'], ['왕건', '왕건은 고려를 세운 사람이에요.']] },
       { lv: [1, 2], q: '‘훈민정음’은 무슨 뜻일까요?', ok: '백성을 가르치는 바른 소리', w: [['임금을 높이 받드는 노래', '훈민정음은 노래가 아니라 글자의 이름이에요. 누구를 위해 만든 글자였나요?'], ['나라를 지키는 군대의 이름', '글자의 이름이에요. 누구를 가르치는 소리일까요?']] },
-      { lv: [2], q: '측우기는 무엇을 재는 도구일까요?', ok: '비의 양', w: [['바람의 세기', '측우기의 ‘우(雨)’는 하늘에서 내리는 것을 뜻하는 글자예요.'], ['하루의 시간', '시간을 알려 준 것은 해시계·물시계예요.']] },
+      { lv: [1, 2], q: '측우기는 무엇을 재는 도구일까요?', ok: '비의 양', w: [['바람의 세기', '측우기의 ‘우(雨)’는 하늘에서 내리는 것을 뜻하는 글자예요.'], ['하루의 시간', '시간을 알려 준 것은 해시계·물시계예요.']] },
       { lv: [2, 3], q: '10월 9일 한글날은 무엇을 기념하는 날일까요?', ok: '훈민정음을 펴낸 것', w: [['한양을 도읍으로 정한 것', '한글날은 글자와 관련된 날이에요.'], ['조선을 세운 것', '조선은 1392년에 세워졌어요. 한글날의 ‘한글’을 떠올려요.']] },
       { lv: [3], q: '세종 대왕이 훈민정음을 만든 까닭은?', ok: '백성이 쉽게 글을 익히게 하려고', w: [['다른 나라 글자를 다 없애려고', '그때 쓰던 한자가 어려워서 백성들은 어땠나요?'], ['임금만 쓰는 글자를 가지려고', '훈민정음은 누구를 가르치려는 글자였나요?']] },
-      { lv: [3], q: '물시계 자격루를 만드는 데 힘쓴 사람은?', ok: '장영실', w: [['이순신', '이순신은 임진왜란 때 바다를 지킨 장군이에요.'], ['정약용', '정약용은 조선 뒤쪽 시대에 거중기를 만든 학자예요.']] }
+      { lv: [3], q: '물시계 자격루를 만드는 데 힘쓴 사람은?', ok: '장영실', w: [['이순신', '이순신은 임진왜란 때 바다를 지킨 장군이에요.'], ['정약용', '정약용은 조선 뒤쪽 시대에 거중기를 만든 학자예요.']] },
+      { lv: [1, 2], q: '해마다 10월 9일은 무슨 날일까요?', ok: '한글날', w: [['개천절', '개천절은 10월 3일, 고조선을 세운 것을 기념하는 날이에요.'], ['광복절', '광복절은 8월 15일, 나라를 되찾은 날이에요.']] },
+      { lv: [3], q: 'ㄴ에 획을 하나 더해 만든 글자는?', ok: 'ㄷ', w: [['ㅁ', 'ㅁ은 입 모양을 본뜬 기본 글자예요. ㄴ에 획을 더하면?'], ['ㅅ', 'ㅅ은 이 모양을 본뜬 기본 글자예요. ㄴ에 획을 더하면?']] }
     ],
     imjinq: [
       { lv: [1], q: '임진왜란 때 거북선을 이끌고 바다를 지킨 장군은?', ok: '이순신', w: [['장영실', '장영실은 물시계를 만드는 데 힘쓴 사람이에요.'], ['세종 대왕', '세종 대왕은 훈민정음을 만든 임금이에요.']] },
@@ -1321,7 +1331,10 @@ const Voice = (function () {
       { lv: [2], q: '임진왜란이 일어난 해는?', ok: '1592년', w: [['1392년', '1392년은 조선이 세워진 해예요.'], ['1446년', '1446년은 훈민정음을 펴낸 해예요.']] },
       { lv: [2, 3], q: '거북선 등에 덮개를 씌우고 쇠못을 꽂은 까닭은?', ok: '적이 배에 올라타지 못하게', w: [['배를 더 가볍게 하려고', '덮개와 쇠못을 달면 더 무거워져요. 활동에서 무엇을 막았나요?'], ['비가 새지 않게 하려고', '쇠못까지 꽂은 까닭을 떠올려요.']] },
       { lv: [3], q: '이순신 장군이 전쟁 동안 쓴 일기는?', ok: '난중일기', w: [['직지', '직지는 고려 때 금속 활자로 찍은 책이에요.'], ['훈민정음', '훈민정음은 세종 대왕이 만든 글자예요.']] },
-      { lv: [3], q: '이순신이 배를 학의 날개처럼 펼쳐 크게 이긴 싸움은?', ok: '한산도 대첩', w: [['살수 대첩', '살수 대첩은 고구려 을지문덕의 싸움이에요.'], ['귀주 대첩', '귀주 대첩은 고려 강감찬의 싸움이에요.']] }
+      { lv: [3], q: '이순신이 배를 학의 날개처럼 펼쳐 크게 이긴 싸움은?', ok: '한산도 대첩', w: [['살수 대첩', '살수 대첩은 고구려 을지문덕의 싸움이에요.'], ['귀주 대첩', '귀주 대첩은 고려 강감찬의 싸움이에요.']] },
+      { lv: [1, 2], q: '이순신 장군이 이끈, 등에 덮개를 씌우고 쇠못을 꽂은 배는?', ok: '거북선', w: [['뗏목', '뗏목은 나무를 엮어 만든 작은 배예요. 덮개와 쇠못을 단 배는?'], ['고깃배', '고깃배는 고기잡이배예요. 싸움에 쓴 배를 떠올려요.']] },
+      { lv: [1], q: '1592년 일본이 쳐들어와 일어난 전쟁은?', ok: '임진왜란', w: [['6·25 전쟁', '6·25 전쟁은 훨씬 뒤인 1950년에 일어났어요.'], ['살수 대첩', '살수 대첩은 고구려 때의 싸움이에요.']] },
+      { lv: [3], q: '임진왜란 때 나라를 지킨 사람들을 바르게 말한 것은?', ok: '장군도 백성도 지켰어요', w: [['장군 혼자 다 지켰어요', '땅에서는 농민·선비·스님도 의병이 되었어요.'], ['임금 혼자 다 지켰어요', '임금 혼자 싸울 수는 없어요. 장면에서 누가 나섰나요?']] }
     ]
   };
   const SOL = {
@@ -1344,8 +1357,9 @@ const Voice = (function () {
   }
   // 도읍 찾기
   function capitalQ(lv) {
-    const cs = lv === 1 ? ['north', 'hanyang', 'south'] : lv === 2 ? ['north', 'east', 'hanyang', 'south'] : ['yalu', 'north', 'east', 'hanyang', 'south'];
-    const cands = CAND.filter(c => cs.includes(c.k));
+    // 한양 말고 다른 후보는 1단계 2곳, 2단계 3곳, 3단계 3~4곳을 고른다. 글자는 지도에 나온 차례대로 가, 나, 다…
+    const others = R.shuffle(CAND.filter(c => c.k !== 'hanyang').map(c => c.k)).slice(0, lv === 1 ? 2 : lv === 2 ? 3 : R.int(3, 4));
+    const cands = CAND.filter(c => c.k === 'hanyang' || others.includes(c.k)).map((c, i) => Object.assign({}, c, { l: '가나다라마'[i] }));
     const prompt = lv === 1 ? '조선의 도읍 <b>한양</b>을 지도에서 눌러 보세요. 나라 <b>가운데</b>, 큰 강 <b>한강</b> 옆, <b>산</b>으로 둘러싸인 곳이에요.'
       : lv === 2 ? '조선이 도읍으로 정한 <b>한양</b>(지금의 서울)은 어디일까요? 지도에서 눌러 보세요.'
       : '나라 <b>가운데</b>에 있고, 배로 물건을 <b>나르기</b> 좋고, <b>지키기</b>도 좋은 곳은 어디일까요? 지도에서 눌러 보세요.';
@@ -1356,8 +1370,11 @@ const Voice = (function () {
   // 획을 더한 글자 집안
   const FAM = { g: ['ㄱ', ['ㅋ']], n: ['ㄴ', ['ㄷ', 'ㅌ']], m: ['ㅁ', ['ㅂ', 'ㅍ']], s: ['ㅅ', ['ㅈ', 'ㅊ']] };
   function famQ(lv) {
-    const fs = R.shuffle(Object.keys(FAM)).slice(0, lv === 1 ? 2 : lv === 2 ? 3 : 4);
-    const items = fs.flatMap(f => FAM[f][1].map(ch => ({ key: f + ch, name: `“${{ 'ㅋ': '카', 'ㄷ': '다', 'ㅌ': '타', 'ㅂ': '바', 'ㅍ': '파', 'ㅈ': '자', 'ㅊ': '차' }[ch]}” 소리`, emo: `<b style="font-size:30px">${ch}</b>`, bin: f,
+    // 칸 차례는 언제나 ㄱ ㄴ ㅁ ㅅ. 3단계는 네 칸 모두, 카드는 집안마다 한두 장(모두 5장 넘게)
+    const got = R.shuffle(Object.keys(FAM)).slice(0, lv === 1 ? 2 : lv === 2 ? 3 : 4), fs = Object.keys(FAM).filter(f => got.includes(f));
+    let use;
+    do { use = fs.map(f => FAM[f][1].length > 1 && lv === 3 && Math.random() < 0.5 ? [R.pick(FAM[f][1])] : FAM[f][1]); } while (lv === 3 && use.flat().length < 5);
+    const items = fs.flatMap((f, i) => use[i].map(ch => ({ key: f + ch, name: `“${{ 'ㅋ': '카', 'ㄷ': '다', 'ㅌ': '타', 'ㅂ': '바', 'ㅍ': '파', 'ㅈ': '자', 'ㅊ': '차' }[ch]}” 소리`, emo: `<b style="font-size:30px">${ch}</b>`, bin: f,
       msg: `“<b>${ch}</b>”에서 더한 획을 하나씩 빼 보면 어느 기본 글자가 남을까요?` })));
     return sortQ('family', '기본 글자에 <b>획을 더해</b> 만든 글자예요. 어느 기본 글자에서 나왔는지 알맞은 칸에 넣어 보세요.', R.shuffle(items),
       fs.map(f => ({ key: f, html: `<b style="font-size:26px">${FAM[f][0]}</b>에 획을 더한 글자` })),
@@ -1370,10 +1387,16 @@ const Voice = (function () {
     { key: 'd', y: '1446년', t: '훈민정음을 펴내요', e: '📜' }, { key: 'e', y: '1592년', t: '임진왜란이 일어나요', e: '🐢' }
   ];
   function timeQ(lv) {
-    const keys = lv === 1 ? R.pick([['a', 'c', 'e'], ['a', 'd', 'e'], ['a', 'c', 'd']]) : lv === 2 ? R.pick([['a', 'c', 'd', 'e'], ['a', 'b', 'c', 'd']]) : ['a', 'b', 'f', 'c', 'd', 'e'];
+    // 1단계: 해가 적힌 일 가운데 3장 / 2단계: 4장(고려의 두 보물 b·f 는 함께 내지 않음) / 3단계: b·f 를 함께 넣어 5~6장
+    const ORD = EV.map(v => v.key), dated = ['a', 'f', 'c', 'd', 'e'];
+    let keys;
+    if (lv === 1) keys = R.shuffle(dated).slice(0, 3);
+    else if (lv === 2) do { keys = R.shuffle(ORD).slice(0, 4); } while (keys.includes('b') && keys.includes('f'));
+    else keys = ['b', 'f'].concat(R.shuffle(['a', 'c', 'd', 'e']).slice(0, R.int(3, 4)));
+    keys = ORD.filter(k => keys.includes(k));
     const items = EV.filter(v => keys.includes(v.key)).map(v => ({ key: v.key, html: `${v.e} ${v.t}${lv === 1 ? ` <span class="em">(${v.y})</span>` : ''}` }));
     return orderQ('timeline', `<b>먼저 있었던 일부터</b> 차례대로 눌러 보세요. (${keys.length}장)`, items, keys,
-      seq => seq[0] !== keys[0] ? '맨 처음 카드가 가장 먼저 있었던 일일까요? 고려가 먼저, 조선이 나중이에요.' : '첫 카드는 맞았어요. 고려 → 조선 세움 → 세종 대왕 → 임진왜란 차례를 떠올려요.',
+      seq => seq[0] !== keys[0] ? `맨 처음 카드가 가장 먼저 있었던 일일까요? ${lv === 1 ? '적힌 해의 수가 작을수록 먼저 있었던 일이에요.' : '고려가 먼저, 조선이 나중이에요.'}` : '첫 카드는 맞았어요. 고려 → 조선 세움 → 세종 대왕 → 임진왜란 차례를 떠올려요.',
       '차례는 <b>고려 세움(918) → 팔만대장경 → 『직지』(1377) → 조선 세움(1392) → 훈민정음 펴냄(1446) → 임진왜란(1592)</b>이에요.');
   }
 
@@ -1395,7 +1418,7 @@ const Voice = (function () {
     concepts: [
       { title: '고려 사람들이 남긴 보물', scenes: [0, 1, 2, 3], activity: 0, types: ['heri', 'goryeoq'], quiz: 2,
         why: { q: '왜 금속 활자로는 여러 가지 책을 쉽게 찍을 수 있을까요?',
-          a: ['글자를 다시 짜 맞춰 또 쓸 수 있어서', '금속이 나무보다 반짝이고 예뻐서', '활자 하나에 책 한 권이 다 들어 있어서'],
+          a: ['글자를 다시 짜 맞춰 써서', '책마다 판을 새로 새겨서', '글자가 크고 또렷하게 찍혀서'],
           hint: '두 번째 책을 찍을 때, 목판과 활자는 새로 새긴 글자 수가 어떻게 달랐나요?', say: '활자는 글자를 하나씩 만들어 두어서, 다시 짜 맞추면 다른 책도 찍을 수 있어요.' },
         promise: { kind: 'fact', what: '<b>고려</b>는 <b>918년</b>에 <b>왕건</b>이 세웠어요. 서양에 ‘코리아(Korea)’라는 이름이 알려진 것도 고려 때부터라고 알려져 있어요.',
           tip: '“구! 일! 팔!” 박수 세 번 치며 “왕건, 고려!” 고려 → 코리아는 소리가 닮았어요.',
@@ -1419,7 +1442,7 @@ const Voice = (function () {
         sum: '<b>세종 대왕</b>은 백성이 쉽게 글을 익히도록 <b>훈민정음</b>을 만들었어요(1446년 펴냄). 입·혀 모양을 본뜬 기본 글자에 <b>획을 더해</b> 다른 글자를 만들어 익히기 쉬워요. 측우기·해시계·물시계도 이때 만들었어요.' },
       { title: '임진왜란과 나라를 지킨 사람들', scenes: [9, 10, 11], activity: 3, types: ['timeline', 'imjinq'], quiz: 2,
         why: { q: '왜 거북선 등에 덮개를 씌우고 쇠못을 꽂았을까요?',
-          a: ['적이 배에 올라타지 못하게 하려고', '배가 더 빨리 달리게 하려고', '보기에 거북처럼 멋지게 하려고'],
+          a: ['적이 올라타지 못하게 하려고', '배가 더 빨리 달리게 하려고', '비가 배 안에 새지 않게 하려고'],
           hint: '덮개와 쇠못이 없을 때, 다가온 적 배의 사람들은 어떻게 했나요?', say: '덮개와 쇠못이 있으면 적이 배에 올라탈 수 없어서 우리 배를 지킬 수 있었어요.' },
         promise: { kind: 'fact', what: '<b>1592년</b>에 일본이 쳐들어와 <b>임진왜란</b>이 일어났어요. 7년 동안 이어졌고, 이순신 장군과 의병, 백성들이 힘을 모아 나라를 지켰어요.',
           tip: '조선이 세워진 13<b>92</b>년에서 꼭 <b>200년</b> 뒤가 15<b>92</b>년! 끝의 92는 같아요.',
@@ -1975,7 +1998,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1987,6 +2010,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2099,7 +2136,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2142,7 +2179,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2190,7 +2227,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

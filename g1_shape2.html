@@ -897,7 +897,8 @@ const Voice = (function () {
     : `<svg width="${w}" height="${w}" viewBox="0 0 100 100" aria-hidden="true"><polygon points="18,24 50,42 50,94 18,76" fill="#a66ad9" stroke="#7a4fb0" stroke-width="3" stroke-linejoin="round"/><polygon points="50,42 82,24 82,76 50,94" fill="#8b55c2" stroke="#7a4fb0" stroke-width="3" stroke-linejoin="round"/><polygon points="18,24 50,6 82,24 50,42" fill="none" stroke="none"/><polygon points="18,24 82,24 50,42" fill="#d9bcf5" stroke="#7a4fb0" stroke-width="3" stroke-linejoin="round"/></svg>`;
   // 찍기 도장: [이름, 그림 HTML, 찍히는 모양]
   const STAMP = [['상자', '<span style="font-size:64px;line-height:1">📦</span>', 'quad'], ['통조림', '<span style="font-size:64px;line-height:1">🥫</span>', 'circ'],
-    ['세운 삼각 블록', prismSvg(80, false), 'tri'], ['눕힌 삼각 블록', prismSvg(80, true), 'quad'], ['주사위', '<span style="font-size:60px;line-height:1">🎲</span>', 'quad'], ['두루마리 휴지', '<span style="font-size:60px;line-height:1">🧻</span>', 'circ']];
+    ['세운 삼각 블록', prismSvg(80, false), 'tri'], ['눕힌 삼각 블록', prismSvg(80, true), 'quad'], ['주사위', '<span style="font-size:60px;line-height:1">🎲</span>', 'quad'], ['두루마리 휴지', '<span style="font-size:60px;line-height:1">🧻</span>', 'circ'],
+    ['주스 팩', '<span style="font-size:60px;line-height:1">🧃</span>', 'quad'], ['우유 컵', '<span style="font-size:60px;line-height:1">🥛</span>', 'circ'], ['책', '<span style="font-size:60px;line-height:1">📕</span>', 'quad']];
 
   // 고무줄판: 5×5 못. 못 번호 i → (x, y)
   const G = 5, GS = 56, GO = 26;
@@ -1086,7 +1087,7 @@ const Voice = (function () {
     const LV = level === 1 || level === 3 ? level : 2;
     switch (type) {
       case 'stamp': {
-        const pool = LV === 1 ? [0, 1, 2] : LV === 2 ? [0, 1, 2, 4, 5] : [2, 3, 3, 5, 4];
+        const pool = LV === 1 ? [0, 1, 2, 6, 7] : LV === 2 ? [0, 1, 2, 4, 5, 6, 7, 8] : [2, 3, 3, 5, 4, 8];
         const i = R.pick(pool), [nm, pic, k] = STAMP[i];
         return symQ(type, `<b>${nm}</b> 바닥을 꾹 찍으면 어떤 모양이 나올까요?`, `${nm} 바닥을 꾹 찍으면 어떤 모양이 나올까요?`,
           ST + `<div class="s2 s2-q"><div class="s2-col">${pic}<div class="s2-word" style="font-size:17px">👇 바닥을 찍어요</div></div></div>`, k,
@@ -1128,10 +1129,13 @@ const Voice = (function () {
             feedback: { quad: '그 말은 네모 모양의 이야기예요. 뾰족한 곳을 손가락으로 하나씩 세어 봐요.', tri: '그 말은 세모 모양의 이야기예요. 뾰족한 곳을 손가락으로 하나씩 세어 봐요.', circ: '그 말은 동그라미 모양의 이야기예요. 테두리에 뾰족한 곳이 있는지 봐요.' },
             solution: `이 모양은 <b>${FULL(k)}</b>이에요. ${DESC[k]}` };
         }
-        const ans = k;
-        return symQ(type, `"${DESC[k]}" 어떤 모양일까요?`, `${DESC[k]} 어떤 모양일까요?`, '', ans,
+        const ans = k, SAY = {   // 같은 모양을 여러 말로 (뾰족한 곳의 수, 곧은 선의 수, 둥근 선)
+          quad: [DESC.quad, '곧은 선 4개로 둘러싸여 있어요.', '뾰족한 곳을 손가락으로 세어 보니 4개예요.'],
+          tri: [DESC.tri, '곧은 선 3개로 둘러싸여 있어요.', '뾰족한 곳을 손가락으로 세어 보니 3개예요.'],
+          circ: [DESC.circ, '곧은 선이 하나도 없고, 둥근 선뿐이에요.', '테두리를 따라가도 뾰족한 곳이 하나도 없어요.'] }, d = R.pick(SAY[k]);
+        return symQ(type, `"${d}" 어떤 모양일까요?`, `${d} 어떤 모양일까요?`, '', ans,
           w => [w, `${featMsg[w]} 문제의 말을 다시 들어 봐요. 뾰족한 곳이 몇 개라고 했는지, 선은 어떻다고 했는지 떠올려 봐요.`],
-          `${DESC[k]} → <b>${FULL(k)}</b>`);
+          `${d} → <b>${FULL(k)}</b>`);
       }
       case 'count': {
         const want = R.pick(['quad', 'tri', 'circ']);
@@ -1168,7 +1172,7 @@ const Voice = (function () {
     concepts: [
       { title: '바닥을 찍으면 모양이 나와요', scenes: [0, 1], activity: 0, types: ['stamp'],
         sum: '물건 바닥을 찍으면 <b>바닥 모양</b>이 나와요. 상자 → □, 통조림 → ○, 세운 삼각 블록 → △.',
-        why: { q: '통조림 바닥을 찍으면 왜 동그라미 모양이 나올까요?', a: ['통조림 바닥이 동그랗기 때문에', '통조림이 무겁고 단단해서', '물감이 빨간색이기 때문에'],
+        why: { q: '통조림 바닥을 찍으면 왜 동그라미 모양이 나올까요?', a: ['통조림 바닥이 동그래서', '통조림이 무겁고 단단해서', '물감을 동그랗게 칠해서'],
           hint: '찍기 놀이에서 찍힌 모양은 물건의 어디와 똑같았나요?', say: '바닥 모양이 그대로 찍혀요.' },
         promise: { what: '이 모양들을 <b>□ 네모 모양, △ 세모 모양, ○ 동그라미 모양</b>이라고 부르고, 그림 기호 □ △ ○로 나타내요.',
           vis: ST + `<div class="s2">${['quad', 'tri', 'circ'].map((k, i) => `<div class="s2-col">${shapeSvg(BASE[k](COL[i * 2]), 60)}<b style="font-size:30px">${SYM[k]}</b></div>`).join('')}</div>`,
@@ -1176,12 +1180,12 @@ const Voice = (function () {
           q: '꺾지 않고 빙글 한 바퀴 돌려 그린 모양은 무엇일까요?', a: ['○ 동그라미 모양', '△ 세모 모양', '□ 네모 모양'], hint: '손가락으로 꺾지 않고 빙글 그려 봐요.' } },
       { title: '뾰족한 곳과 곧은 선으로 가려요', scenes: [2, 3], activity: 1, types: ['find', 'feature'],
         sum: '□는 뾰족한 곳 <b>4</b>개, △는 <b>3</b>개, 둘 다 <b>곧은 선</b>. ○는 뾰족한 곳 없이 <b>둥근 선</b>. 길쭉해도 기울어도 같아요.',
-        why: { q: '고무줄판에서 고무줄로 동그라미를 만들 수 없는 까닭은 무엇일까요?', a: ['못과 못 사이가 곧게 이어지니까', '고무줄이 빨간색이기 때문에', '못이 너무 작고 짧아 보여서'],
+        why: { q: '고무줄판에서 고무줄로 동그라미를 만들 수 없는 까닭은 무엇일까요?', a: ['못과 못 사이 선이 곧아서', '고무줄이 너무 짧아서', '못이 너무 작아 보여서'],
           hint: '고무줄을 못에 걸었을 때 못과 못 사이의 선은 어떤 선이었나요?', say: '고무줄은 곧은 선만 만들어요. 동그라미는 둥근 선이에요.' } },
       { title: '모양 조각으로 꾸미고 세요', scenes: [4], activity: 2, types: ['count'],
         sum: '꾸민 그림에서 <b>같은 모양끼리</b> 하나씩 짚으며 세요. 색과 크기는 달라도 같은 모양이에요.',
-        why: { q: '빨간 큰 세모와 파란 작은 세모는 왜 둘 다 세모 모양일까요?', a: ['뾰족한 곳이 3개인 것이 같으니까', '둘 다 예쁜 색으로 칠해서', '둘 다 크기가 커 보이니까'],
-          hint: '모양을 가를 때 무엇을 세었나요? 색이었나요, 뾰족한 곳이었나요?', say: '색과 크기가 달라도 뾰족한 곳이 3개면 세모예요.' } }
+        why: { q: '빨간 큰 세모와 파란 작은 세모는 왜 둘 다 세모 모양일까요?', a: ['둘 다 뾰족한 곳이 3개라서', '둘 다 같은 색으로 칠해서', '둘 다 크기가 같아 보여서'],
+          hint: '모양을 가를 때 무엇을 세어 보았나요?', say: '색과 크기가 달라도 뾰족한 곳이 3개면 세모예요.' } }
     ],
     scenes, activities, make,
     practice: ['stamp', 'find', 'feature', 'count', 'stamp', 'find', 'count', 'feature', 'find', 'count'],
@@ -1729,7 +1733,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1741,6 +1745,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1853,7 +1871,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -1896,7 +1914,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -1944,7 +1962,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

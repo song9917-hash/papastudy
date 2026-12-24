@@ -1298,7 +1298,7 @@ const Voice = (function () {
         }
       } },
     { say: '쓰지 않는 아랫부분을 <b>물결선(≈)</b>으로 줄였어요. 그만큼 눈금 한 칸을 <b>1 cm</b>로 크게 그릴 수 있어서 변화가 잘 보여요.',
-      check: { q: '물결선(≈) 아래에 줄인 부분은 무슨 뜻일까요?', a: ['0부터 130까지의 눈금을 줄여서 생략했어요', '그 부분의 키는 0 cm예요', '그때는 키를 재지 않았어요'],
+      check: { q: '물결선(≈) 아래에 줄인 부분은 무슨 뜻일까요?', a: ['0부터 130까지의 눈금을 줄였어요', '그 부분은 키가 0 cm라는 뜻이에요', '그 사이에는 키를 재지 않았어요'],
         hint: '물결선 아래에는 원래 0, 10, 20, … 130 눈금이 있었어요. 그 눈금은 어디로 갔을까요?' },
       init: async el => {
         const box = stage(el);
@@ -1698,8 +1698,11 @@ const Voice = (function () {
         const add = (x, why) => { if (x > 0 && !ch.some(c => c.html === x + u)) ch.push({ html: x + u, why }); };
         if (sc.step > 1) add((v - sc.min) / sc.step, 'cell');
         add(vs[i + 1 < n ? i + 1 : i - 1], 'col');
-        add(v + sc.step, 'off'); add(v - sc.step, 'off');
-        for (let k = 2; ch.length < 4; k++) add(v + k * sc.step, 'off');
+        // 어긋나게 읽은 값은 위로만, 아래로만, 위아래로 고루 낸다 (정답이 늘 가운데 수가 되지 않게)
+        // 그래프 눈금 맨 위보다 큰 값은 읽지 않고도 지울 수 있어서 내지 않는다
+        const top = sc.min + sc.cells * sc.step, off = x => x <= top && add(x, 'off');
+        R.pick([[1, -1], [1, 2], [-1, -2]]).forEach(k => off(v + k * sc.step));
+        for (let k = 1; ch.length < 4 && k < 40; k++) { off(v + k * sc.step); if (ch.length < 4) off(v - k * sc.step); }
         return {
           type, layout: 'row',
           prompt: `${xs[i]}에 ${jo(C.short, '은', '는')} 얼마였을까요?`,
@@ -1707,7 +1710,7 @@ const Voice = (function () {
           choices: ch.slice(0, 4),
           feedback: { cell: `칸 수를 센 것을 그대로 썼어요. ${scaleHint(sc)}`,
             col: `가로 눈금에서 <b>${xs[i]}</b>${hasB(xs[i]) ? '을' : '를'} 먼저 찾아요. 그 바로 위에 있는 점을 봐요.`,
-            off: '점에서 왼쪽 세로 눈금까지 <b>가로로 곧게</b> 따라가 봐요. 한 칸 위나 아래로 어긋나지 않았나요?' },
+            off: '점에서 왼쪽 세로 눈금까지 <b>가로로 곧게</b> 따라가 봐요. 한두 칸 위나 아래로 어긋나지 않았나요?' },
           solution: `${xs[i]} 위의 점에서 왼쪽으로 곧게 가요.` + (sc.step > 1 ? ` 세로 눈금 한 칸은 <b>${sc.step}${u}</b>${hasB(u) ? '이에요' : '예요'}.` : '') +
             ` → <b>${v}${u}</b><div class="vis">${graphSvg(Object.assign({}, o, { over: guide(i, v, v + u) }), 0.85)}</div>`
         };
@@ -1860,8 +1863,10 @@ const Voice = (function () {
         const add = (x, why) => { if (x > 0 && !ch.some(c => c.html === x + u)) ch.push({ html: x + u, why }); };
         add((v - sc.min) / sc.step, 'zero');
         if (sc.step > 1) add(sc.min + (v - sc.min) / sc.step, 'one');
-        add(v + sc.step, 'off'); add(v - sc.step, 'off');
-        for (let k = 2; ch.length < 4; k++) add(v + k * sc.step, 'off');
+        // 어긋나게 읽은 값은 위로만, 아래로만, 위아래로 고루 낸다. 물결선 아래 값은 내지 않는다
+        const top = sc.min + sc.cells * sc.step, off = x => x >= sc.min && x <= top && add(x, 'off');
+        R.pick([[1, -1], [1, 2], [-1, -2]]).forEach(k => off(v + k * sc.step));
+        for (let k = 1; ch.length < 4 && k < 40; k++) { off(v + k * sc.step); if (ch.length < 4) off(v - k * sc.step); }
         return {
           type, layout: 'row',
           prompt: `물결선이 있는 꺾은선그래프예요.<br>${xs[i]}에 ${jo(C.short, '은', '는')} 얼마였을까요?`,
@@ -1869,7 +1874,7 @@ const Voice = (function () {
           choices: ch.slice(0, 4),
           feedback: { zero: `물결선 위 첫 줄을 0으로 보고 칸을 셌어요. 물결선 아래는 0부터 ${sc.min}까지를 <b>줄인</b> 부분이에요. 첫 줄의 눈금 숫자를 봐요.`,
             one: `한 칸을 1로 세었어요. ${scaleHint(sc)}`,
-            off: '점에서 왼쪽 세로 눈금까지 <b>가로로 곧게</b> 따라가 봐요. 한 칸 위나 아래로 어긋나지 않았나요?' },
+            off: '점에서 왼쪽 세로 눈금까지 <b>가로로 곧게</b> 따라가 봐요. 한두 칸 위나 아래로 어긋나지 않았나요?' },
           solution: `물결선 위 첫 줄이 <b>${sc.min}</b>, 한 칸은 <b>${sc.step}${u}</b>${hasB(u) ? '이에요' : '예요'}. ${xs[i]} 위의 점에서 왼쪽으로 가면 → <b>${v}${u}</b>` +
             `<div class="vis">${graphSvg(Object.assign({}, o, { over: guide(i, v, v + u) }), 0.85)}</div>`
         };
@@ -2027,7 +2032,7 @@ const Voice = (function () {
       { title: '점을 찍고 선으로 이어요', scenes: [0, 1, 2], activity: 0, types: ['plot', 'read'],
         sum: '잰 값을 <b>점</b>으로 찍고 <b>선</b>으로 이으면 꺾은선그래프. 가로는 <b>때</b>, 세로는 <b>값</b>이에요.',
         why: { q: '왜 점과 점을 <b>선으로</b> 이을까요?',
-          a: ['선을 따라가면 변하는 모습이 한눈에 보이니까', '점만 있으면 그래프가 심심해 보이니까', '선을 그어야 점의 값이 정해지니까'],
+          a: ['선이 오르내려서 늘고 준 것이 보이니까', '선을 이어야 점의 값을 읽을 수 있으니까', '선이 길수록 잰 값이 크다는 뜻이니까'],
           hint: '활동에서 점을 앞날보다 낮게 놓았을 때 선이 어떻게 되었나요?', say: '선을 따라가면 어떻게 변했는지 한눈에 보여요.' },
         promise: { what: '때에 따라 잰 값을 점으로 찍고 선으로 이은 그래프를 <b>꺾은선그래프</b>라고 불러요.',
           tip: '팔꿈치를 꺾어 봐요 💪 선이 점마다 <b>꺾이니까</b> "꺾은 + 선 + 그래프"!',
@@ -2035,12 +2040,12 @@ const Voice = (function () {
       { title: '가파를수록 많이 변했어요', scenes: [3, 4, 5], activity: 1, types: ['updown', 'steep'],
         sum: '선이 올라가면 늘고, 내려가면 줄고, 평평하면 그대로예요. <b>높이가 아니라 가파른 정도</b>가 변한 양이에요.',
         why: { q: '선이 <b>가파를수록</b> 왜 많이 변한 것일까요?',
-          a: ['옆으로 똑같이 한 칸 가는 동안 위아래로 더 많은 칸을 움직였으니까', '그 선이 그래프에서 더 높은 곳에 그려져 있으니까', '가파른 선은 원래 더 큰 수를 나타내는 선이니까'],
+          a: ['옆으로 한 칸 갈 때 위아래로 더 많이 가니까', '그 선이 그래프의 더 높은 곳에 있으니까', '가파른 선은 더 긴 시간 동안 그은 선이니까'],
           hint: '활동에서 선 위의 수(변한 양)는 언제 커졌나요? 높은 곳에서 평평한 선의 수는 얼마였나요?', say: '옆으로 한 칸 가는 동안 많이 올라가면 많이 변한 거예요.' } },
       { title: '물결선으로 아랫부분을 줄여요', scenes: [6, 7], activity: 2, types: ['zoom', 'waveRead'],
         sum: '쓰지 않는 아랫부분은 <b>물결선(≈)</b>으로 줄여요. 그러면 한 칸을 작은 값으로 잡아 변화가 크게 보여요.',
         why: { q: '물결선을 넣으면 왜 변화가 더 잘 보일까요?',
-          a: ['아랫부분을 줄인 만큼 한 칸을 작은 값으로 크게 그릴 수 있으니까', '물결선을 넣으면 키의 값이 더 크게 바뀌니까', '물결 모양 때문에 선이 더 많이 흔들려 보이니까'],
+          a: ['눈금 한 칸을 더 작은 값으로 잡으니까', '물결선을 넣으면 키의 값이 더 커지니까', '물결선 아래의 키는 모두 0으로 보니까'],
           hint: '물결선을 넣기 전과 넣은 뒤에 눈금 한 칸은 각각 몇 cm였나요?', say: '아랫부분을 줄이면 한 칸을 작게 잡아 변화가 크게 보여요.' },
         promise: { what: '세로 눈금의 아랫부분을 줄였다는 표시로 <b>물결선(≈)</b>을 그려요.',
           tip: '바닷물결 🌊 아래는 안 보이죠? 물결 아래는 <b>잠깐 숨긴 눈금</b>이에요. 값이 0이라는 뜻이 아니에요!',
@@ -2048,12 +2053,12 @@ const Voice = (function () {
       { title: '재지 않은 때를 짐작해요', scenes: [8], activity: 3, types: ['mid'],
         sum: '재지 않은 때의 값은 그때 위로 올라가 <b>선과 만나는 곳</b>을 읽어 짐작해요. "<b>약</b> ○○"이라고 말해요.',
         why: { q: '재지 않은 10시의 기온을 왜 짐작할 수 있을까요?',
-          a: ['9시에서 11시까지 기온이 조금씩 이어서 변했을 테니까', '10시의 기온은 9시와 11시 기온을 더한 값이니까', '그래프 아래 눈금에 10시라고 쓰여 있으니까'],
+          a: ['그 사이에도 기온이 조금씩 이어서 변하니까', '10시의 기온은 9시와 11시 기온을 더한 값이니까', '그래프 아래 눈금에 10시라고 쓰여 있으니까'],
           hint: '활동에서 재지 않은 때의 노란 점은 언제나 어디에 있었나요?', say: '그 사이에 조금씩 변하니까 선 위의 값쯤이었을 거예요.' } },
       { title: '꺾은선그래프와 막대그래프', scenes: [9, 10], activity: 4, types: ['which'],
         sum: '<b>시간에 따라 변하는 모습</b>은 꺾은선그래프, <b>여러 가지를 서로 견줄 때</b>는 막대그래프가 알맞아요.',
         why: { q: '하루 동안의 기온은 왜 꺾은선그래프로 나타내면 좋을까요?',
-          a: ['기온은 시간 따라 이어서 변해서, 선으로 그 모습이 보이니까', '꺾은선그래프가 막대그래프보다 늘 그리기 쉬우니까', '막대그래프로는 기온을 아예 나타낼 수 없으니까'],
+          a: ['기온은 시간에 따라 이어서 변하니까', '꺾은선그래프가 값을 더 정확히 나타내니까', '막대그래프로는 기온 값을 읽을 수 없으니까'],
           hint: '과일 사이를 선으로 이었을 때와 시각 사이를 선으로 이었을 때, 어느 쪽에 뜻이 있었나요?', say: '시간에 따라 이어서 변하니까 선으로 보면 좋아요.' } }
     ],
     scenes, activities, make,
@@ -2606,7 +2611,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2618,6 +2623,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2730,7 +2749,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2773,7 +2792,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2821,7 +2840,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

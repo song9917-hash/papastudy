@@ -1683,8 +1683,10 @@ table.ld tr.cur td.lab{color:var(--accent)}
           `${d} × ${Q} = ${N}이니까 ${N} ÷ ${d} = <b>${Q}</b>. 나눗셈은 곱셈을 거꾸로 한 거예요.<div class="vis">${beads(N, d, [{ from: 0, to: Q, color: TEN, label: `${Q}상자` }])}</div>`);
       }
       case 'range': {
-        const [N, d] = gen(R.pick(lv === 1 ? ['one', 'two'] : lv === 3 ? ['near'] : ['one', 'two', 'two', 'zero']), lv), { Q } = dq(N, d), t = Math.floor(Q / 10);
-        const labels = ['한 자리 수 (1 ~ 9)', '10 ~ 19', '20 ~ 29', '30 ~ 39'];
+        // 단계 1: 나누는 수는 작게(12~19) 두고, 몫이 네 칸 어디에나 고루 오게 한다 (늘 앞의 두 칸만 답이면 어림하지 않고도 고른다)
+        const lv1 = () => { for (;;) { const t0 = R.int(0, 3), q = t0 ? t0 * 10 + R.int(1, 9) : R.int(5, 9), dd = R.int(12, 19), n = dd * q + R.int(0, dd - 1); if (n >= 100) return [n, dd]; } };
+        const [N, d] = lv === 1 ? lv1() : gen(R.pick(lv === 3 ? ['near'] : ['one', 'two', 'two', 'zero']), lv), { Q } = dq(N, d), t = Math.floor(Q / 10);
+        const labels = ['1 ~ 9', '10 ~ 19', '20 ~ 29', '30 ~ 39'];
         return {
           type, noShuffle: true, layout: 'row',
           prompt: CSS + `${BIG(`${N} ÷ ${d}`)}계산하지 말고 <b>어림</b>해 보세요. 몫은 어디쯤일까요?`,
@@ -1794,7 +1796,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       { title: '○개씩 몇 번 덜어 내나', scenes: [0, 1], activity: 0, types: ['inv'],
         sum: '<b>나눗셈</b>은 ○개씩 몇 번 덜어 낼 수 있는지 세는 거예요. 곱셈을 거꾸로 하면 돼요: 23 × 4 = 92 → 92 ÷ 23 = 4',
         why: { q: '92 ÷ 23의 답을 왜 <b>23 × 4 = 92</b>로 알 수 있을까요?',
-          a: ['23개씩 담은 4상자를 다시 모으면 23 × 4 = 92개가 되니까', '92, 23, 4가 같이 나오는 식이라서', '÷와 ×는 모양이 비슷해서'],
+          a: ['23개씩 4상자를 모으면 92개가 되니까', '나눗셈을 거꾸로 하면 덧셈이 되니까', '23 × 4와 92 ÷ 23은 답이 같으니까'],
           hint: '구슬을 모두 담고 나서, 상자 4개에 든 구슬을 다시 모으면 몇 개일까요?',
           say: '덜어 낸 상자를 다시 모으면 곱셈이 돼요.' },
         promise: { what: '92 ÷ 23 = 4에서 92는 <b>나누어지는 수</b>, 23은 <b>나누는 수</b>, 답 4는 <b>몫</b>이라고 불러요.',
@@ -1804,19 +1806,19 @@ table.ld tr.cur td.lab{color:var(--accent)}
       { title: '10상자씩 한꺼번에', scenes: [2, 3, 4], activity: 1, types: ['tens'],
         sum: '수가 크면 <b>10상자(몇십 상자)</b>를 한꺼번에 덜어 내고, 남은 것에서 또 덜어 내요.',
         why: { q: '왜 <b>10상자를 한꺼번에</b> 덜어 내도 될까요?',
-          a: ['23 × 10 = 230개라서, 한 상자씩 10번 덜어 낸 것과 똑같으니까', '10은 깔끔한 수라서 아무 때나 써도 되니까', '빨리 하면 답이 조금 달라져도 괜찮으니까'],
+          a: ['한 상자씩 10번 덜어 낸 것과 같으니까', '10상자씩 덜면 나머지가 안 생기니까', '10상자씩 덜면 몫이 언제나 10이니까'],
           hint: '10상자 버튼을 한 번 누를 때와 1상자 버튼을 열 번 누를 때, 구슬은 똑같이 줄었나요?',
           say: '10상자 한 번은 한 상자씩 열 번과 같아요.' } },
       { title: '몫 어림하고 고치기', scenes: [5], activity: 2, types: ['range'],
         sum: '× 10, × 20을 대 보면 몫이 어디쯤인지 알아요. 어림한 몫이 <b>넘치면 하나 줄여요</b>.',
         why: { q: '어림한 몫이 넘치면 왜 <b>하나 줄여야</b> 할까요?',
-          a: ['막대가 빨간 선을 넘으면 그만큼 담을 구슬이 모자라니까', '몫은 언제나 작을수록 좋으니까', '처음 어림은 늘 틀리게 되어 있어서'],
+          a: ['막대가 넘치면 담을 구슬이 모자라니까', '몫이 넘치면 나머지가 너무 커지니까', '하나 줄여야 나머지가 꼭 0이 되니까'],
           hint: '막대를 대 보았을 때 빨간 선을 넘쳤다는 것은 무슨 뜻이었나요?',
           say: '넘치면 구슬이 모자라니까 한 상자 줄여요.' } },
       { title: '남은 것은 나머지', scenes: [6, 7], activity: 4, types: ['calc', 'verify'],
         sum: '더 덜어 낼 수 없이 남은 것이 <b>나머지</b>예요. 나머지는 나누는 수보다 작아요. 검산: 나누는 수 × 몫 + 나머지 = 나누어지는 수',
         why: { q: '검산할 때 왜 <b>나누는 수 × 몫 + 나머지</b>를 할까요?',
-          a: ['상자에 담은 구슬과 남은 구슬을 다시 모으면 처음 구슬이 되니까', '곱하고 더하면 수가 커져서 좋으니까', '검산은 나눗셈을 한 번 더 하는 거라서'],
+          a: ['담은 것과 남은 것을 모으면 처음 수니까', '나머지를 몫에 더하면 처음 수가 되니까', '나누는 수와 몫을 더하면 처음 수니까'],
           hint: '저울에서 두 막대가 똑같아졌을 때, 한쪽 막대는 무엇과 무엇을 이어 붙인 것이었나요?',
           say: '담은 것과 남은 것을 모으면 처음 수가 돼요.' },
         promise: { what: '남은 것은 <b>나머지</b>라고 하고, 284 ÷ 23 = 12 … 8처럼 몫 뒤에 <b>점 세 개(…)</b>를 찍고 써요.',
@@ -1826,7 +1828,7 @@ table.ld tr.cur td.lab{color:var(--accent)}
       { title: '세로셈으로 쓰기', scenes: [8, 9], activity: 3, types: ['ld2', 'ldzero'],
         sum: '세로셈은 덜어 낸 일을 차례로 적은 거예요. 몫의 자리를 맞추고, 못 덜어 낸 자리에는 <b>0</b>을 써요.',
         why: { q: '645 ÷ 21의 몫에서 일의 자리 <b>0</b>은 왜 꼭 써야 할까요?',
-          a: ['0이 일의 자리를 지켜야 3이 십의 자리에 남아 30상자가 되니까', '몫은 언제나 두 자리로 써야 하니까', '0을 쓰면 세로셈이 더 길어 보여서'],
+          a: ['0이 없으면 몫이 3상자가 되니까', '몫은 언제나 두 자리로 써야 하니까', '0을 써야 나머지가 생기지 않으니까'],
           hint: '0을 빼먹으면 몫이 몇 상자가 되었나요? 21 × 3은 645와 가까운가요?',
           say: '0이 자리를 지켜야 30상자가 돼요.' },
         promise: { what: '나눗셈 세로셈은 <b>나누는 수를 왼쪽</b>, <b>나누어지는 수를 지붕 아래</b>, <b>몫을 지붕 위</b>에 써요.',
@@ -2384,7 +2386,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2396,6 +2398,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2508,7 +2524,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2551,7 +2567,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2599,7 +2615,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

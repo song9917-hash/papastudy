@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1106,7 +1109,7 @@ const Voice = (function () {
       vis: row([['📦', '물건을 사고팔아요'], ['✈️', '여행하고 공부해요'], ['🎵🍜', '문화를 함께 즐겨요']]) },
     { say: '함께 풀어야 할 일도 있어요. 봄이면 몽골과 중국의 메마른 땅에서 모래 먼지가 바람을 타고 날아오는데, 이것을 <b>황사</b>라고 해요. 바다 쓰레기, 나라를 넘어 날아다니는 철새를 지키는 일도 이웃 나라가 <b>함께</b> 해야 해요.',
       vis: row([['🌪️🟤', '황사'], ['🌊🗑️', '바다 쓰레기'], ['🕊️', '철새 지키기']]),
-      check: { q: '황사는 어디에서 날아올까요?', a: ['몽골과 중국의 메마른 땅', '우리나라의 높은 산', '일본의 화산'], hint: '황사는 모래 먼지예요. 모래가 많은 곳을 떠올려요.' } },
+      check: { q: '황사는 어디에서 날아올까요?', a: ['몽골과 중국의 메마른 땅', '우리나라의 높은 산', '태평양의 넓은 바다'], hint: '황사는 모래 먼지예요. 모래가 많은 곳을 떠올려요.' } },
     { say: '가까운 이웃이라서 생각이 다를 때도 있어요. 그럴 때는 서로의 말을 듣고 <b>대화</b>로 풀어 가요. 그리고 한 나라 사람들을 “모두 이렇다”고 한 가지 모습으로 묶어 말하지 않아요. 사람마다 다 달라요.',
       vis: row([['👂', '서로의 말 듣기'], ['💬', '대화로 풀기'], ['🤝', '존중하기']]),
       check: { q: '이웃 나라와 생각이 다를 때 바른 태도는?', a: ['대화로 서로의 생각을 들어요', '그 나라 사람을 모두 탓해요', '아무것도 주고받지 않아요'], hint: '친구와 생각이 다를 때 어떻게 풀었나요?' } }
@@ -1360,7 +1363,9 @@ const Voice = (function () {
     placeq: [
       { lv: [1], q: '우리나라의 서쪽에 있는 이웃 나라는?', ok: '중국', w: [['일본', '일본은 동쪽 바다 건너에 있어요.'], ['러시아', '러시아는 북쪽에 있어요.']] },
       { lv: [1, 2], q: '우리나라의 북쪽에 있는, 세계에서 가장 넓은 나라는?', ok: '러시아', w: [['중국', '중국도 넓지만 가장 넓은 나라는 아니에요. 지도 맨 위를 떠올려요.'], ['일본', '일본은 바다 건너 섬나라예요.']] },
-      { lv: [2], q: '우리나라 동쪽 바다 건너에 있는 섬나라는?', ok: '일본', w: [['중국', '중국은 서쪽에 있고, 땅으로도 이어져 있어요.'], ['러시아', '러시아는 북쪽에 있고, 땅으로도 맞닿아 있어요.']] },
+      { lv: [1, 2], q: '중국은 우리나라에서 어느 쪽에 있을까요?', ok: '서쪽', w: [['동쪽', '동쪽 바다 건너에는 섬나라 일본이 있어요.'], ['남쪽', '중국은 서해 건너, 해가 지는 쪽에 있어요.']] },
+      { lv: [3], q: '러시아의 동쪽 끝은 우리나라와 가깝지만, 수도 모스크바는 아주 멀어요. 까닭은?', ok: '나라가 동서로 아주 넓어서', w: [['러시아가 섬나라라서', '러시아는 대륙에 있는 나라예요.'], ['모스크바가 바다 건너라서', '모스크바는 같은 땅 위에 있어요. 나라의 크기를 떠올려요.']] },
+      { lv: [1, 2], q: '우리나라 동쪽 바다 건너에 있는 섬나라는?', ok: '일본', w: [['중국', '중국은 서쪽에 있고, 땅으로도 이어져 있어요.'], ['러시아', '러시아는 북쪽에 있고, 땅으로도 맞닿아 있어요.']] },
       { lv: [2, 3], q: '아시아와 유럽에 걸쳐 있는 나라는?', ok: '러시아', w: [['일본', '일본은 아시아의 섬나라예요.'], ['중국', '중국은 아시아에 있어요. 유럽까지 이어진 북쪽 나라를 떠올려요.']] },
       { lv: [3], q: '한반도와 땅으로 맞닿은 나라끼리 묶은 것은?', ok: '중국과 러시아', w: [['일본과 러시아', '일본은 바다 건너에 있어요.'], ['중국과 일본', '일본은 바다 건너에 있어요.']] },
       { lv: [3], q: '모스크바와 블라디보스토크를 잇는 아주 긴 철도가 있는 나라는?', ok: '러시아', w: [['중국', '그 철도는 가장 넓은 나라를 서쪽에서 동쪽까지 가로질러요.'], ['일본', '일본은 섬나라예요. 넓은 땅을 가로지르는 철도를 떠올려요.']] }
@@ -1368,6 +1373,9 @@ const Voice = (function () {
     chinaq: [
       { lv: [1], q: '중국 땅에서 높은 산과 고원이 많은 쪽은?', ok: '서쪽', w: [['동쪽', '동쪽에는 넓은 평야가 있어요.'], ['바닷가', '바닷가는 땅이 낮아요.']] },
       { lv: [1, 2], q: '중국의 큰 강은 대체로 어느 쪽으로 흐를까요?', ok: '서쪽에서 동쪽으로', w: [['동쪽에서 서쪽으로', '물은 높은 곳에서 낮은 곳으로 흘러요. 어느 쪽이 높았나요?'], ['남쪽에서 북쪽으로', '빗물을 내렸을 때 강은 어디서 시작해 어디로 갔나요?']] },
+      { lv: [1], q: '중국의 서쪽에 많은 것은?', ok: '높은 산과 고원', w: [['넓은 평야', '넓은 평야는 동쪽에 많아요.'], ['큰 바닷가 도시', '바닷가는 동쪽에 있어요.']] },
+      { lv: [1], q: '물은 어디에서 어디로 흐를까요?', ok: '높은 곳에서 낮은 곳으로', w: [['낮은 곳에서 높은 곳으로', '빗물을 내렸을 때 물이 어느 쪽으로 갔나요?'], ['어느 쪽으로든 똑같이', '물은 땅의 높낮이를 따라 흘러요.']] },
+      { lv: [2, 3], q: '중국 서쪽 고원에서 농사짓기 어려운 까닭은?', ok: '높고 험하며 메말라서', w: [['바다와 너무 가까워서', '서쪽은 바다에서 아주 멀어요.'], ['사람이 너무 많아서', '서쪽에는 오히려 사람이 적게 살아요.']] },
       { lv: [2], q: '중국에서 사람이 많이 모여 사는 곳은?', ok: '동쪽의 평야와 바닷가', w: [['서쪽의 높은 고원', '높고 험해서 농사짓기 어려운 곳이에요.'], ['비가 적은 메마른 땅', '물이 모자라 농사짓기 어려운 곳이에요.']] },
       { lv: [2, 3], q: '우리나라와 땅의 높낮이를 견주면 중국은?', ok: '거꾸로 서쪽이 높아요', w: [['똑같이 동쪽이 높아요', '우리나라는 동쪽이 높았지만 중국은 달라요.'], ['모든 땅이 평평해요', '중국에는 아주 높은 산과 고원도 있어요.']] },
       { lv: [3], q: '중국 동쪽에 큰 도시가 많은 까닭은?', ok: '평야·강·바다가 있어서', w: [['해가 동쪽에서 먼저 떠서', '해 뜨는 시간은 마을을 고르는 까닭이 아니에요. 땅과 물을 떠올려요.'], ['서쪽에는 땅이 아주 좁아서', '서쪽에도 넓은 땅이 있어요. 높고 메말랐을 뿐이에요.']] },
@@ -1376,6 +1384,10 @@ const Voice = (function () {
     japanq: [
       { lv: [1], q: '일본은 어떤 나라일까요?', ok: '여러 섬으로 된 섬나라', w: [['대륙 한가운데의 나라', '일본 둘레는 바다예요.'], ['사막이 넓은 나라', '일본에는 넓은 사막이 없어요. 둘레가 바다인 섬들이에요.']] },
       { lv: [1, 2], q: '일본에 많은 것은?', ok: '화산과 온천', w: [['넓은 사막', '일본에는 넓은 사막이 없어요.'], ['끝없는 초원', '일본은 산이 많은 섬나라예요.']] },
+      { lv: [1], q: '땅이 흔들리는 자연재해는?', ok: '지진', w: [['황사', '황사는 바람에 날려 오는 모래 먼지예요.'], ['태풍', '태풍은 아주 센 비바람이에요. 땅이 흔들리는 것은?']] },
+      { lv: [1], q: '일본처럼 둘레가 모두 바다인 나라를 무엇이라 할까요?', ok: '섬나라', w: [['반도', '반도는 우리나라처럼 세 면이 바다이고 한 면은 대륙에 붙은 땅이에요.'], ['고원', '고원은 높고 평평한 땅이에요.']] },
+      { lv: [2], q: '일본 남쪽 섬은 따뜻하고, 북쪽 섬은 눈이 많이 와요. 이것을 보면 일본 땅은?', ok: '남북으로 길어요', w: [['동서로 길어요', '동서로 길면 남북의 날씨 차이가 크지 않아요.'], ['아주 작고 둥글어요', '작고 둥글면 남쪽과 북쪽 날씨가 비슷해요.']] },
+      { lv: [2, 3], q: '지진이 났을 때 바로 해야 할 일로 알맞은 것은?', ok: '탁자 밑에 몸을 숨겨요', w: [['엘리베이터로 내려가요', '지진 때 엘리베이터는 멈출 수 있어 위험해요. 계단을 써요.'], ['창가에 서서 밖을 봐요', '창문 유리가 깨질 수 있어 위험해요.']] },
       { lv: [2], q: '일본에서 지진 대피 훈련을 자주 하는 까닭은?', ok: '지진이 자주 일어나서', w: [['눈이 많이 와서', '눈은 북쪽에 많지만, 대피 훈련은 땅이 흔들리는 일에 대비하는 거예요.'], ['여름이 아주 더워서', '더위가 아니라 땅이 흔들리는 일을 떠올려요.']] },
       { lv: [2, 3], q: '일본의 북쪽과 남쪽 날씨가 많이 다른 까닭은?', ok: '남북으로 길쭉해서', w: [['섬이 여러 개라서', '섬의 수보다 남북으로 얼마나 긴지가 날씨를 가르는 까닭이에요.'], ['화산이 많아서', '화산은 날씨를 남북으로 가르지 않아요. 땅 모양이 어땠나요?']] },
       { lv: [3], q: '지진에 견디도록 건물을 짓는 것은?', ok: '내진 설계', w: [['고상 가옥', '고상 가옥은 바닥을 땅에서 띄운 집이에요.'], ['온돌', '온돌은 방바닥을 데우는 방법이에요.']] },
@@ -1384,10 +1396,13 @@ const Voice = (function () {
     swapq: [
       { lv: [1], q: '나라와 나라가 물건·사람·문화를 주고받는 것은?', ok: '교류', w: [['갈등', '갈등은 생각이 서로 부딪히는 거예요.'], ['선거', '선거는 대표를 뽑는 일이에요.']] },
       { lv: [1, 2], q: '황사는 무엇을 타고 이웃 나라까지 올까요?', ok: '바람', w: [['강물', '강물은 바다로 흘러요. 모래 먼지는 하늘로 날아와요.'], ['배', '사람이 실어 나르는 게 아니에요.']] },
+      { lv: [1, 2], q: '이웃 나라와 물건을 사고파는 것을 무엇이라 할까요?', ok: '무역', w: [['선거', '선거는 대표를 뽑는 일이에요.'], ['갈등', '갈등은 생각이 서로 부딪치는 거예요.']] },
+      { lv: [1], q: '봄에 하늘이 누렇게 되고 모래 먼지가 많아지는 것은?', ok: '황사', w: [['안개', '안개는 작은 물방울이 떠 있는 거예요. 모래 먼지를 떠올려요.'], ['태풍', '태풍은 아주 센 비바람이에요.']] },
+      { lv: [3], q: '이웃 나라와 교류하면 좋은 점은?', ok: '서로 필요한 것을 나눠요', w: [['모든 나라가 똑같아져요', '교류해도 나라마다 고유한 문화는 그대로 이어져요.'], ['다툴 일이 전혀 없어요', '교류해도 생각이 다를 때가 있어요. 그때는 대화로 풀어요.']] },
       { lv: [2], q: '황사를 줄이려고 여러 나라가 함께 하는 일은?', ok: '메마른 땅에 나무 심기', w: [['창문 닫고 모른 척하기', '창문을 닫으면 내 몸은 지킬 수 있지만 황사가 줄지는 않아요.'], ['메마른 땅에 길 내기', '길을 내도 모래가 날리는 것은 막지 못해요.']] },
       { lv: [2, 3], q: '이웃 나라 노래를 함께 즐기는 것은 어떤 교류일까요?', ok: '문화 교류', w: [['무역', '무역은 물건을 사고파는 거예요.'], ['선거', '선거는 대표를 뽑는 일이에요.']] },
       { lv: [3], q: '이웃 나라와 생각이 다를 때 바른 태도는?', ok: '대화로 서로의 생각을 들어요', w: [['그 나라 사람을 모두 탓해요', '한 가지 일로 그 나라 사람 모두를 탓하면 안 돼요.'], ['아무것도 주고받지 않아요', '교류를 끊으면 서로 필요한 것을 나누지 못해요.']] },
-      { lv: [3], q: '황사를 한 나라 혼자 막기 어려운 까닭은?', ok: '바람을 타고 나라를 넘어 와서', w: [['한 나라는 나무를 못 심어서', '어느 나라든 나무는 심을 수 있어요. 먼지가 어디서 어디로 갔나요?'], ['황사가 바다에서 생겨서', '황사는 메마른 땅의 모래 먼지예요.']] }
+      { lv: [3], q: '황사를 한 나라 혼자 막기 어려운 까닭은?', ok: '바람을 타고 나라를 넘어 와서', w: [['막을 방법이 전혀 없어서', '메마른 땅에 나무를 심어 줄일 수 있어요. 먼지가 어디서 어디로 갔나요?'], ['황사가 바다에서 생겨서', '황사는 메마른 땅의 모래 먼지예요.']] }
     ]
   };
   const SOL = {
@@ -1400,7 +1415,7 @@ const Voice = (function () {
   // 지도에서 나라 찾기
   let lastPlace = '';
   const PLACE_Q = {
-    1: [['china', '<b>중국</b>'], ['japan', '<b>일본</b>'], ['russia', '<b>러시아</b>']],
+    1: [['china', '<b>중국</b>'], ['japan', '<b>일본</b>'], ['russia', '<b>러시아</b>'], ['korea', '<b>우리나라</b>'], ['china', '이웃 나라 <b>중국</b>'], ['japan', '바다 건너 섬나라 <b>일본</b>'], ['russia', '가장 넓은 나라 <b>러시아</b>']],
     2: [['china', '우리나라 <b>서쪽</b>의 이웃 나라'], ['japan', '<b>동쪽</b> 바다 건너 섬나라'], ['russia', '<b>북쪽</b>의 가장 넓은 나라'], ['korea', '<b>우리나라</b>']],
     3: [['russia', '<b>아시아와 유럽에 걸쳐</b> 있는 나라'], ['japan', '<b>화산과 지진</b>이 많은 섬나라'], ['china', '<b>서쪽이 높고 동쪽이 낮은</b> 나라'], ['russia', '<b>시베리아 횡단 철도</b>가 지나는 나라'], ['china', '<b>한자</b>가 처음 만들어진 곳']]
   };
@@ -1420,26 +1435,28 @@ const Voice = (function () {
 
   // 중국의 서쪽과 동쪽
   const CW = {
-    w: [['높은 산과 고원이 많아요', '⛰️', 1], ['비가 적은 메마른 땅이 많아요', '🏜️', 1], ['큰 강이 시작돼요', '💧', 2], ['사는 사람이 적어요', '🛖', 3]],
-    e: [['넓은 평야가 있어요', '🌾', 1], ['큰 도시가 많아요', '🏙️', 1], ['큰 강이 바다와 만나요', '⚓', 2], ['사람이 많이 모여 살아요', '🏘️', 3]]
+    w: [['높은 산과 고원이 많아요', '⛰️', 1], ['비가 적은 메마른 땅이 많아요', '🏜️', 1], ['바다에서 아주 멀어요', '🧭', 1], ['큰 강이 시작돼요', '💧', 2], ['농사짓기 어려운 땅이 많아요', '🥀', 2], ['사는 사람이 적어요', '🛖', 3]],
+    e: [['넓은 평야가 있어요', '🌾', 1], ['큰 도시가 많아요', '🏙️', 1], ['바다와 맞닿아 있어요', '🌊', 1], ['큰 강이 바다와 만나요', '⚓', 2], ['농사짓기 좋은 땅이 많아요', '🚜', 2], ['사람이 많이 모여 살아요', '🏘️', 3]]
   };
   function chinaQ(lv) {
     const per = lv === 1 ? 2 : lv === 2 ? 3 : 4;
-    const items = ['w', 'e'].flatMap(b => R.shuffle(CW[b].filter(x => x[2] <= lv)).slice(0, per).map(([n, e], j) => ({ key: b + j, name: n, emo: e, bin: b,
+    // key 는 카드마다 고정(섞은 차례가 data 에 들어가지 않게)
+    const items = ['w', 'e'].flatMap(b => R.shuffle(CW[b].filter(x => x[2] <= lv)).slice(0, per).map(x => [x[0], x[1], CW[b].indexOf(x)]).map(([n, e, j]) => ({ key: b + j, name: n, emo: e, bin: b,
       msg: `“<b>${n}</b>”: 중국 땅은 서쪽이 높을까요, 동쪽이 높을까요? 높은 쪽과 낮은 쪽을 떠올려요.` })));
     return sortQ('china', '중국의 서쪽과 동쪽에 알맞게 나눠 보세요.', R.shuffle(items), [{ key: 'w', html: '⛰️ 서쪽' }, { key: 'e', html: '🌾 동쪽' }],
-      '중국 땅은 <b>서쪽이 높고 동쪽이 낮아요</b>. 서쪽: 높은 산과 고원, 메마른 땅, 강이 시작되는 곳, 사는 사람이 적어요. 동쪽: 넓은 평야, 강이 바다와 만나는 곳, 큰 도시와 많은 사람.');
+      '중국 땅은 <b>서쪽이 높고 동쪽이 낮아요</b>. 서쪽: 높은 산과 고원, 메마른 땅, 바다에서 먼 곳, 강이 시작되는 곳이라 농사짓기 어렵고 사는 사람이 적어요. 동쪽: 넓은 평야, 바닷가, 강이 바다와 만나는 곳이라 농사짓기 좋고 큰 도시와 많은 사람.');
   }
 
   // 지진에 대비하는 일 고르기
   const QK = {
-    good: [['흔들려도 버티게 건물 짓기', '🏢'], ['지진 대피 훈련하기', '🧑‍🏫'], ['비상 가방 챙겨 두기', '🎒'], ['지진 알림을 받아 바로 피하기', '📱']],
-    bad: [['무거운 물건을 높은 선반에 두기', '📦', '흔들리면 떨어져서 다칠 수 있어요.'], ['기둥 없이 높이만 쌓기', '🧱', '기둥과 버팀대가 없으면 흔들릴 때 쉽게 무너져요.'], ['흔들릴 때 창가에 서 있기', '🪟', '창문 유리가 깨질 수 있어요. 튼튼한 책상 아래로 가요.']]
+    good: [['흔들려도 버티게 건물 짓기', '🏢'], ['지진 대피 훈련하기', '🧑‍🏫'], ['비상 가방 챙겨 두기', '🎒'], ['지진 알림을 받아 바로 피하기', '📱'], ['흔들리면 튼튼한 탁자 밑에 숨기', '🪑']],
+    bad: [['무거운 물건을 높은 선반에 두기', '📦', '흔들리면 떨어져서 다칠 수 있어요.'], ['기둥 없이 높이만 쌓기', '🧱', '기둥과 버팀대가 없으면 흔들릴 때 쉽게 무너져요.'], ['흔들릴 때 창가에 서 있기', '🪟', '창문 유리가 깨질 수 있어 위험해요.'], ['흔들릴 때 엘리베이터 타기', '🛗', '지진 때 엘리베이터는 멈출 수 있어 위험해요. 계단을 써요.']]
   };
   function quakeQ(lv) {
     const ng = lv === 1 ? 2 : 3, nb = lv === 1 ? 1 : lv === 2 ? 2 : 3;
-    const good = R.shuffle(QK.good).slice(0, ng).map(([n, e], i) => ({ key: 'g' + i, name: n, emo: e }));
-    const bad = R.shuffle(QK.bad).slice(0, nb).map(([n, e, m], i) => ({ key: 'b' + i, name: n, emo: e, m }));
+    // key 는 카드마다 고정(섞은 차례가 data 에 들어가지 않게)
+    const good = R.shuffle(QK.good).slice(0, ng).map(x => ({ key: 'g' + QK.good.indexOf(x), name: x[0], emo: x[1] }));
+    const bad = R.shuffle(QK.bad).slice(0, nb).map(x => ({ key: 'b' + QK.bad.indexOf(x), name: x[0], emo: x[1], m: x[2] }));
     const items = R.shuffle(good.concat(bad));
     const want = good.map(x => x.key);
     const why = sel => {
@@ -1448,7 +1465,7 @@ const Voice = (function () {
       return '지진에 대비하는 일이 더 있어요. 미리 준비하는 일을 모두 골라요.';
     };
     return pickQ('quake', '지진이 잦은 곳에서 <b>지진에 대비하는 일</b>을 모두 골라 보세요.', items, want, why,
-      '지진에 대비하려면 <b>흔들려도 버티게 건물을 짓고</b>, 대피 훈련을 하고, 비상 가방을 챙기고, 지진 알림이 오면 바로 피해요. 무거운 물건은 낮은 곳에 두고, 흔들릴 때는 창가를 피해요.');
+      '지진에 대비하려면 <b>흔들려도 버티게 건물을 짓고</b>, 대피 훈련을 하고, 비상 가방을 챙기고, 지진 알림이 오면 바로 피해요. 무거운 물건은 낮은 곳에 두고, 흔들릴 때는 창가를 피해 튼튼한 탁자 밑에 숨어요. 엘리베이터 대신 계단을 써요.');
   }
 
   // 교류와 함께 풀 일 나누기
@@ -1462,7 +1479,7 @@ const Voice = (function () {
   function swapQ(lv) {
     const keys = lv === 1 ? R.shuffle(['thing', 'culture', 'together']) : Object.keys(SW);
     const per = lv === 3 ? 2 : 1;
-    let items = keys.flatMap(b => R.shuffle(SW[b].c).slice(0, per).map(([n, e], j) => ({ key: b + j, name: n, emo: e, bin: b, msg: `“<b>${n}</b>”: ${SWM[b]} 어느 칸일까요?` })));
+    let items = keys.flatMap(b => R.shuffle(SW[b].c).slice(0, per).map(x => [x[0], x[1], SW[b].c.indexOf(x)]).map(([n, e, j]) => ({ key: b + j, name: n, emo: e, bin: b, msg: `“<b>${n}</b>”: ${SWM[b]} 어느 칸일까요?` })));
     if (lv === 2) items = items.concat(R.shuffle(SW.together.c).slice(0, 1).map(([n, e]) => ({ key: 'together9', name: n, emo: e, bin: 'together', msg: `“<b>${n}</b>”: ${SWM.together} 어느 칸일까요?` }))).filter((x, i, a) => a.findIndex(y => y.name === x.name) === i);
     return sortQ('swap', '이웃 나라와 주고받는 일과 함께 풀 일을 나눠 보세요.', R.shuffle(items), keys.map(k => ({ key: k, html: SW[k].h })),
       '물건을 사고파는 것은 <b>무역</b>, 여행·공부로 오가는 것은 <b>사람</b>의 교류, 노래·음식·드라마는 <b>문화</b> 교류예요. 황사, 바다 쓰레기, 철새처럼 나라를 넘는 일은 <b>함께</b> 풀어요.');
@@ -1470,16 +1487,20 @@ const Voice = (function () {
 
   // 이웃 세 나라의 특징 나누기 (적용)
   const NF = {
-    china: [['서쪽이 높고 동쪽이 낮아요', '⛰️', 1], ['황허강과 창장강이 흘러요', '💧', 2], ['한자가 처음 만들어진 곳이에요', '🀄', 3]],
-    japan: [['여러 섬으로 된 섬나라예요', '🏝️', 1], ['화산과 온천이 많아요', '🌋', 2], ['남북으로 길쭉한 섬나라예요', '🗾', 3]],
-    russia: [['세계에서 가장 넓은 나라예요', '🌐', 1], ['아시아와 유럽에 걸쳐 있어요', '🧭', 2], ['아주 긴 시베리아 횡단 철도가 있어요', '🚂', 3]]
+    china: [['서쪽이 높고 동쪽이 낮아요', '⛰️', 1], ['우리나라 서쪽에 있어요', '⬅️', 1], ['황허강과 창장강이 흘러요', '💧', 2], ['사람이 아주 많이 사는 나라 가운데 하나예요', '👥', 2], ['한자가 처음 만들어진 곳이에요', '🀄', 3], ['큰 도시가 동쪽 바닷가에 많아요', '🏙️', 3]],
+    japan: [['여러 섬으로 된 섬나라예요', '🏝️', 1], ['우리나라 동쪽 바다 건너에 있어요', '➡️', 1], ['화산과 온천이 많아요', '🌋', 2], ['지진 대피 훈련을 자주 해요', '🧑‍🏫', 2], ['남북으로 길쭉한 섬나라예요', '🗾', 3], ['흔들려도 버티게 건물을 지어요', '🏢', 3]],
+    russia: [['세계에서 가장 넓은 나라예요', '🌐', 1], ['우리나라 북쪽에 있어요', '⬆️', 1], ['아시아와 유럽에 걸쳐 있어요', '🧭', 2], ['겨울이 아주 길고 추운 곳이 많아요', '❄️', 2], ['아주 긴 시베리아 횡단 철도가 있어요', '🚂', 3]]
   };
   function nationQ(lv) {
     const per = lv === 1 ? 1 : lv === 2 ? 2 : 3;
-    const items = Object.keys(NF).flatMap(b => R.shuffle(NF[b]).filter(x => x[2] <= lv).slice(0, per).map(([n, e], j) => ({ key: b + j, name: n, emo: e, bin: b,
-      msg: `“<b>${n}</b>”: 서쪽의 넓은 나라, 동쪽의 섬나라, 북쪽의 가장 넓은 나라 가운데 어디일까요?` })));
+    // 2·3단계는 그 단계의 특징을 하나 꼭 넣는다. key 는 카드마다 고정(섞은 차례가 data 에 들어가지 않게)
+    const items = Object.keys(NF).flatMap(b => {
+      const pool = NF[b].filter(x => x[2] <= lv), must = lv > 1 ? [R.pick(pool.filter(x => x[2] === lv))] : [];
+      return must.concat(R.shuffle(pool.filter(x => !must.includes(x))).slice(0, per - must.length)).map(x => ({ key: b + NF[b].indexOf(x), name: x[0], emo: x[1], bin: b,
+        msg: `“<b>${x[0]}</b>”: 서쪽의 넓은 나라, 동쪽의 섬나라, 북쪽의 가장 넓은 나라 가운데 어디일까요?` }));
+    });
     return sortQ('nation', '이웃 세 나라의 특징을 알맞게 나눠 보세요.', R.shuffle(items), ['china', 'japan', 'russia'].map(k => ({ key: k, html: `${{ china: '🐼', japan: '🗾', russia: '🌲' }[k]} ${NAT[k].n}` })),
-      '<b>중국</b>: 서쪽이 높고 동쪽이 낮아 황허강·창장강이 동쪽으로 흘러요. 한자가 처음 만들어진 곳이에요. <b>일본</b>: 남북으로 길쭉한 섬나라, 화산·온천·지진이 많아요. <b>러시아</b>: 가장 넓은 나라, 아시아와 유럽에 걸쳐 있고 시베리아 횡단 철도가 있어요.');
+      '<b>중국</b>(우리나라 서쪽): 서쪽이 높고 동쪽이 낮아 황허강·창장강이 동쪽으로 흘러요. 사람이 아주 많고 큰 도시는 동쪽 바닷가에 많아요. 한자가 처음 만들어진 곳이에요. <b>일본</b>(동쪽 바다 건너): 남북으로 길쭉한 섬나라, 화산·온천·지진이 많아 흔들려도 버티게 짓고 대피 훈련을 해요. <b>러시아</b>(북쪽): 가장 넓은 나라, 겨울이 길고 추운 곳이 많아요. 아시아와 유럽에 걸쳐 있고 시베리아 횡단 철도가 있어요.');
   }
 
   function make(type, level) {
@@ -1514,7 +1535,7 @@ const Voice = (function () {
         sum: '중국 땅은 <b>서쪽이 높고 동쪽이 낮아요</b>. 큰 강은 동쪽 바다로 흐르고, 사람들은 평평하고 물이 있는 <b>동쪽 평야와 바닷가</b>에 많이 모여 살아요.' },
       { title: '화산과 지진이 많은 섬나라 일본', scenes: [6, 7, 8], activity: 2, types: ['quake', 'japanq'], quiz: 2,
         why: { q: '왜 일본에서는 건물을 흔들림에 견디게 지을까요?',
-          a: ['지진이 자주 일어나는 곳이라서', '바닷바람이 아주 세게 불어서', '건물을 높아 보이게 하려고'],
+          a: ['지진이 자주 일어나서', '땅이 넓고 평평해서', '산이 많아 땅이 높아서'],
           hint: '흔들기를 해 볼 때 버팀대 없는 집은 어떻게 되었나요? 일본은 무엇이 많은 나라였나요?', say: '일본은 지진이 자주 일어나서, 흔들려도 버티게 건물을 지어요.' },
         promise: { what: '지진의 흔들림에 견디도록 건물을 짓는 것을 <b>내진 설계</b>라고 해요.',
           tip: '‘내’는 견딜 내(耐), ‘진’은 지진(地震)의 진(震)이에요. “지진을 견디는 설계”! 두 손으로 기둥을 꽉 잡고 몸을 흔들며 “내진, 버텨!” 해 봐요.',
@@ -1522,7 +1543,7 @@ const Voice = (function () {
         sum: '일본은 여러 섬으로 된 <b>섬나라</b>이고 <b>화산과 지진</b>이 많아요. 그래서 흔들려도 버티게 건물을 짓고(<b>내진 설계</b>) 대피 훈련을 자주 해요.' },
       { title: '주고받고, 함께 풀어요', scenes: [9, 10, 11], activity: 3, types: ['swap', 'swapq'], quiz: 2,
         why: { q: '왜 황사 같은 문제는 이웃 나라가 함께 풀어야 할까요?',
-          a: ['바람을 타고 나라를 넘어 와서', '한 나라는 나무를 심을 수 없어서', '황사는 우리나라에서만 생겨서'],
+          a: ['바람을 타고 나라를 넘어 와서', '황사는 막을 방법이 전혀 없어서','황사는 우리나라에서만 생겨서'],
           hint: '봄바람을 불었을 때 모래 먼지는 어디에서 어디까지 갔나요?', say: '황사는 바람을 타고 나라를 넘어오니까, 이웃 나라가 함께 풀어야 해요.' },
         promise: { what: '나라와 나라가 물건, 사람, 문화를 서로 주고받는 것을 <b>교류</b>라고 해요.',
           tip: '交(사귈 교) + 流(흐를 류): 서로 <b>사귀며</b> 물처럼 <b>흘러</b> 오가는 것이에요. 두 손을 맞잡았다가 물결처럼 흔들어 봐요. 🤝🌊',
@@ -2078,7 +2099,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2090,6 +2111,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2202,7 +2237,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2245,7 +2280,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2293,7 +2328,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

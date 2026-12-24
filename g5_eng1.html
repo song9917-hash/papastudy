@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -1897,14 +1906,14 @@ const Voice = (function () {
       say: '🐿️ 다람쥐의 <b>꼬리 가게</b>예요. 영어 낱말은 끝에 작은 <b>꼬리</b>가 붙으면 뜻이 조금 달라져요. 어떤 꼬리가 있는지 구경해요!' },
     { vis: `<div class="en-row">${pcard('🍎', 1, 'apple')}${pcard('🍎', 3, 'apple', 's')}</div>`,
       say: '사과가 하나면 <b>apple</b>, 여러 개면 <b>apples</b>. 끝에 꼬리 <b>s</b>가 붙었어요.',
-      check: { q: '꼬리 s는 언제 붙었나요?', a: ['여러 개일 때', '하나일 때', '빨간색일 때'], hint: '두 카드의 사과 개수를 세어 봐요.' } },
+      check: { q: '꼬리 s는 언제 붙었나요?', a: ['여러 개일 때', '하나일 때', '두 번째일 때'], hint: '두 카드의 사과 개수를 세어 봐요.' } },
     E.sc.build('dogs', '개가 여러 마리면 <b>dogs</b>. 우리말은 “개 세 마리”처럼 꼬리 없이 말해도 되지만, 영어는 둘부터 꼭 꼬리 s를 달아요.')
   ];
   const scenes1 = [
     E.sc.build('boxes', '상자가 여러 개면? boxs가 아니라 <b>boxes</b>! s 앞에 e가 끼어들었어요. 🔊로 들으면 끝이 ‘이즈’처럼 들려요.'),
     { vis: `<div class="en-row">${['bus', 'dish', 'watch'].map(en => { const a = NES.find(z => z[0] === en); return `<div class="en-card mini"><span class="en-pic">${x3(a[2])}</span><span class="en-w">${en.slice(0, -a[4].length)}<u style="text-decoration:none;color:#b85c00">${a[4]}</u><i class="en-p k-suf">es</i></span>${spk(en + 'es')}<div class="ko">${a[1]} 여러 ${a[3]}</div></div>`; }).join('')}</div>`,
       say: '<b>bus</b> → buses, <b>dish</b> → dishes, <b>watch</b> → watches. 주황색 끝 글자를 잘 봐요. 끝소리가 ‘스, 쉬, 치’예요.',
-      check: { q: 'bus, dish, watch의 끝소리는 어떤가요?', a: ['s와 닮은 ‘스, 쉬, 치’ 소리로 끝나요', '모두 ‘아’ 소리로 끝나요'], hint: '🔊를 눌러 낱말의 끝을 잘 들어 봐요.' } }
+      check: { q: 'bus, dish, watch의 끝소리는 어떤가요?', a: ['‘스, 쉬, 치’ 하는 소리로 끝나요', '‘크, 트, 프’ 하는 소리로 끝나요'], hint: '🔊를 눌러 낱말의 끝을 잘 들어 봐요.' } }
   ];
   const scenes2 = [
     { vis: `<div class="t1-two"><div class="en-build">${morph(IRR[0])}</div><div class="en-build">${morph(IRR[1])}</div></div>`,
@@ -2059,11 +2068,11 @@ const Voice = (function () {
   const GROUPS = [
     { title: '여럿이면 꼬리 -s', words: SW, sents: [0, 1], scenes: scenes0, acts: [actCount], types: ['tail', 'join_0'], quiz: 2,
       sum: '하나면 apple, 둘부터는 <b>apples</b>. 꼬리 <b>-s</b>는 여럿이라는 표시예요.',
-      why: { q: '왜 two apples에는 s가 붙고 one apple에는 안 붙을까요?', a: ['사과가 둘이면 여럿이라서 (s는 여럿이라는 표시)', '사과가 빨간색이라서', 'two가 one보다 뒤에 배우는 낱말이라서'],
+      why: { q: '왜 two apples에는 s가 붙고 one apple에는 안 붙을까요?', a: ['사과가 둘이면 여럿이라서', '두 번째 사과라는 표시라서', 'apple이 a로 시작해서'],
         hint: '개수 놀이에서 사과가 몇 개일 때부터 꼬리가 생겼나요?', say: '꼬리 s는 여럿이라는 표시!' } },
     { title: 's · x · sh · ch 뒤에는 -es', words: ESW, sents: [2, 3], scenes: scenes1, acts: [actSort], types: ['tail2', 'join_1'], quiz: 2,
       sum: 'bus, box, dish, watch처럼 <b>s · x · sh · ch</b>로 끝나면 <b>-es</b>를 붙여요: boxes.',
-      why: { q: '왜 box에는 -s가 아니라 -es를 붙일까요?', a: ['끝소리가 s와 닮아서, 바로 s를 붙이면 소리 내기 어려워서', '상자가 큰 물건이라서', '글자 수가 세 개뿐이라서'],
+      why: { q: '왜 box에는 -s가 아니라 -es를 붙일까요?', a: ['s를 바로 붙이면 말하기 힘들어서', '글자 수가 세 개뿐인 낱말이라서', 'x는 소리가 나지 않는 글자라서'],
         hint: '“박스스” 하고 소리 내 봐요. 🔊 boxes는 끝이 어떻게 들렸나요?', say: 's, x, sh, ch 뒤에는 es! 박시즈!' } },
     { title: '모양이 바뀌는 낱말', words: IRR.map(x => x.b), sents: [4, 5], scenes: scenes2,
       acts: [E.act.match(IRR.map(x => x.b), { title: '카드를 뒤집어 <b>모양이 바뀐 낱말</b>과 그림의 짝을 찾아요. men, feet, children, teeth!' })], types: ['irr', 'spell_2'], quiz: 2,
@@ -2722,7 +2731,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2734,6 +2743,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2846,7 +2869,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2889,7 +2912,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2937,7 +2960,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

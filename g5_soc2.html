@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1224,7 +1227,7 @@ const Voice = (function () {
       check: { q: '인권은 언제부터 가질까요?', a: ['태어날 때부터', '어른이 되면', '학교에 들어가면'], hint: '아기에게도 인권이 있을까요?' },
       vis: row(RIGHTS.map(r => [r[1], r[2]])) },
     { say: '나이, 생김새, 몸, 태어난 나라가 달라도 인권은 <b>똑같이</b> 있어요. 인권은 누가 주는 것이 아니라서 <b>누구도 빼앗을 수 없어요</b>.',
-      check: { q: '인권을 바르게 말한 것은?', a: ['누구도 빼앗을 수 없어요', '힘센 사람이 나눠 줘요', '돈을 내면 생겨요'], hint: '인권은 언제부터 가진다고 했나요?' },
+      check: { q: '인권을 바르게 말한 것은?', a: ['누구도 빼앗을 수 없어요', '힘센 사람이 나눠 줘요', '돈을 내면 살 수 있어요'], hint: '인권은 언제부터 가진다고 했나요?' },
       init: el => { const b = stage(el); loop(el, 2600, k => { const n = Math.min(PEOPLE.length, Math.floor(k * 6)); b.innerHTML = row(PEOPLE.map((p, i) => [p[1], i < n ? '✅ 인권' : p[2]])); }); } },
     { say: '옛날에는 인권을 존중받지 못한 사람이 많았어요. 조선 시대에는 <b>신분</b>에 따라 양반과 노비처럼 사람을 나누고 다르게 대했어요.',
       vis: `<div style="font-size:48px;text-align:center">🎩 ⬆️ &nbsp; ⛓️ ⬇️</div><p style="text-align:center;font-weight:800;color:#776">태어난 신분으로 차별했어요</p>` },
@@ -1232,12 +1235,12 @@ const Voice = (function () {
       check: { q: '어린이를 소중히 여기자고 앞장서서 어린이날을 만드는 데 힘쓴 사람은?', a: ['방정환', '세종 대왕', '이순신'], hint: '잡지 「어린이」를 펴낸 사람이에요.' },
       vis: `<div style="font-size:48px;text-align:center">📖 🧒👧 🎈</div>` },
     { say: '오늘날에도 인권을 지키려고 노력해요. 휠체어가 다닐 <b>경사로</b>, 발로 느끼는 <b>점자 블록</b>, 바닥이 낮은 <b>저상 버스</b>처럼 누구나 함께 쓰게 만들어요. 인권을 지키는 일을 하는 나라 기관도 있어요.',
-      check: { q: '휠체어를 탄 사람이 건물에 들어갈 수 있게 만든 것은?', a: ['경사로', '높은 계단', '회전문'], hint: '바퀴는 계단을 오를 수 없어요.' },
+      check: { q: '휠체어를 탄 사람이 건물에 들어갈 수 있게 만든 것은?', a: ['경사로', '점자 블록', '회전문'], hint: '바퀴는 계단을 오를 수 없어요.' },
       vis: `<div style="font-size:46px;text-align:center">↗️🧑‍🦽 &nbsp; 🟨🧑‍🦯 &nbsp; 🚌👵</div>` },
     { say: '숲속 놀이터에 그네가 하나 있어요. 그런데 <b>규칙이 없어요</b>. 힘센 곰이 먼저 차지하고, 친구들은 서로 밀치며 다퉈요.',
       init: el => { const b = stage(el); loop(el, 2400, k => { b.innerHTML = swingFight(k); }, 200); } },
     { say: '여럿이 함께 살려면 규칙이 필요해요. 나라가 정해서 <b>모든 사람이 꼭 지켜야 하는 규칙</b>을 <b>법</b>이라고 해요. 법을 어기면 벌을 받거나 책임을 져야 해요. 도덕은 스스로 양심에 따라 지켜요.',
-      check: { q: '법을 어기면 어떻게 될까요?', a: ['벌을 받거나 책임을 져요', '아무 일도 없어요', '칭찬을 받아요'], hint: '법은 모두가 꼭 지켜야 하는 규칙이에요.' },
+      check: { q: '법을 어기면 어떻게 될까요?', a: ['벌을 받거나 책임을 져요', '들키지 않으면 괜찮아요', '사과만 하면 다 끝나요'], hint: '법은 모두가 꼭 지켜야 하는 규칙이에요.' },
       vis: `<div style="font-size:48px;text-align:center">⚖️ 📜</div>` },
     { say: '법은 우리 생활 곳곳에 있어요. 횡단보도 <b>신호</b>, 자동차 <b>안전띠</b>, 초등학교와 중학교에 다니는 <b>의무 교육</b>, 남의 그림과 글을 지켜 주는 <b>저작권</b>도 법으로 정했어요. 법은 우리를 지켜 줘요.',
       check: { q: '법으로 정한 것은?', a: ['자동차에서 안전띠 매기', '우리 집 저녁 8시 숙제', '우리 반 자리 바꾸기'], hint: '모든 사람이 꼭 지켜야 하는 것을 찾아요.' },
@@ -1259,22 +1262,33 @@ const Voice = (function () {
       { lv: [1, 2], q: '인권은 언제부터 가질까요?', ok: '태어날 때부터', w: [['어른이 되면', '아기에게도 권리 카드가 맞았어요.'], ['학교에 들어가면', '학교에 가기 전 아기는 어땠나요?']] },
       { lv: [2], q: '인권을 바르게 말한 것은?', ok: '누구도 빼앗을 수 없어요', w: [['돈을 내면 살 수 있어요', '인권은 사고파는 것이 아니에요. 언제부터 가진다고 했나요?'], ['힘센 사람이 나눠 줘요', '인권은 누가 주는 것이 아니에요.']] },
       { lv: [2, 3], q: '다른 나라에서 온 이웃에게도 인권이 있을까요?', ok: '네, 사람이면 누구나 있어요', w: [['아니요, 이 나라 사람만 있어요', '활동에서 다른 나라에서 온 이웃에게도 카드가 맞았나요?'], ['우리말을 잘하면 생겨요', '인권은 말을 잘해서 생기는 것이 아니에요.']] },
-      { lv: [3], q: '잘못을 해서 벌을 받는 사람도 인권이 있을까요?', ok: '네, 사람답게 대우받아야 해요', w: [['아니요, 잘못하면 사라져요', '벌은 받지만, 사람이라는 것은 바뀌지 않아요. 인권은 누구에게 있었나요?'], ['착한 일을 하면 다시 생겨요', '인권은 없어졌다 생겼다 하지 않아요.']] }
+      { lv: [3], q: '잘못을 해서 벌을 받는 사람도 인권이 있을까요?', ok: '네, 사람답게 대우받아야 해요', w: [['아니요, 잘못하면 사라져요', '벌은 받지만, 사람이라는 것은 바뀌지 않아요. 인권은 누구에게 있었나요?'], ['착한 일을 하면 다시 생겨요', '인권은 없어졌다 생겼다 하지 않아요.']] },
+      { lv: [1, 2], q: '휠체어를 타는 친구에게도 인권이 있을까요?', ok: '네, 누구나 똑같이 있어요', w: [['아니요, 몸이 불편하면 없어요', '몸이 달라도 인권은 똑같이 있어요. 권리 카드 활동을 떠올려요.'], ['걸을 수 있게 되면 생겨요', '인권은 무엇을 할 수 있어야 생기는 것이 아니에요.']] },
+      { lv: [1], q: '“인권”은 어떤 권리일까요?', ok: '사람답게 살 권리', w: [['돈을 많이 벌 권리', '돈 버는 것만이 아니에요. 배우고, 쉬고, 안전하게 사는 것을 떠올려요.'], ['반장이 될 권리', '반장은 몇 사람만 돼요. 인권은 누구에게나 있어요.']] },
+      { lv: [3], q: '친구가 발표하려는데 다른 친구가 “넌 말하지 마!” 하고 막았어요. 무엇을 해친 걸까요?', ok: '생각을 말할 권리', w: [['안전하게 살 권리', '몸을 다치게 한 것은 아니에요. 친구가 무엇을 못 하게 되었나요?'], ['쉴 권리', '쉬는 것을 막은 것이 아니에요. 친구가 무엇을 하려고 했나요?']] },
+      { lv: [3], q: '일하는 사람에게 쉬는 시간도 없이 하루 종일 일만 시키면?', ok: '쉴 권리를 해쳐요', w: [['돈을 주면 괜찮아요', '돈을 주어도 쉴 권리는 빼앗을 수 없어요.'], ['어른이라 괜찮아요', '어른에게도 인권이 있어요. 하루 종일 쉬지 못하면 어떨까요?']] }
     ],
     effortq: [
       { lv: [1], q: '시각 장애인이 길을 찾도록 바닥에 깐 것은?', ok: '점자 블록', w: [['흰색 페인트 선', '눈으로 보는 선이 아니라 발로 느끼는 것이어야 해요.'], ['빨간 벽돌', '울퉁불퉁 발로 느낄 수 있는 노란 블록을 떠올려요.']] },
       { lv: [1, 2], q: '바닥이 낮은 저상 버스를 만든 까닭은?', ok: '누구나 쉽게 타고 내리려고', w: [['버스가 더 빨리 달리려고', '바닥이 낮으면 누가 편해질까요?'], ['짐을 더 많이 실으려고', '활동에서 할머니가 버스를 탈 때를 떠올려요.']] },
       { lv: [2], q: '잡지 「어린이」를 펴내고 어린이날을 만드는 데 힘쓴 사람은?', ok: '방정환', w: [['세종 대왕', '세종 대왕은 훈민정음을 만든 임금이에요.'], ['이순신', '이순신은 바다에서 나라를 지킨 장군이에요.']] },
       { lv: [2, 3], q: '차별은 무엇일까요?', ok: '까닭 없이 불리하게 대하는 것', w: [['서로 다른 점을 알아보는 것', '다른 점을 아는 것은 차별이 아니에요. 그 다름 때문에 불리하게 대하면?'], ['모두에게 똑같이 나눠 주는 것', '똑같이 나누는 것은 차별이 아니에요.']] },
-      { lv: [3], q: '조선 시대에 사람을 신분으로 나눈 것을 오늘날 눈으로 보면?', ok: '태어난 신분으로 차별한 것', w: [['모두를 똑같이 대한 것', '양반과 노비는 똑같이 대우받았나요?'], ['오늘날과 똑같은 모습', '오늘날에는 신분을 나누지 않아요.']] }
+      { lv: [3], q: '조선 시대에 사람을 신분으로 나눈 것을 오늘날 눈으로 보면?', ok: '태어난 신분으로 차별한 것', w: [['모두를 똑같이 대한 것', '양반과 노비는 똑같이 대우받았나요?'], ['오늘날과 똑같은 모습', '오늘날에는 신분을 나누지 않아요.']] },
+      { lv: [1, 2], q: '휠체어를 탄 사람이 계단 대신 오르내리도록 만든 비탈길은?', ok: '경사로', w: [['점자 블록', '점자 블록은 눈이 불편한 사람이 발로 느끼는 길이에요.'], ['횡단보도', '횡단보도는 길을 건너는 곳이에요. 계단 대신 오르는 길은?']] },
+      { lv: [1], q: '엘리베이터 버튼 옆에 오톨도톨한 점을 새겨 둔 것은 누구를 위한 걸까요?', ok: '눈이 불편한 사람', w: [['귀가 불편한 사람', '귀가 불편한 사람에게는 글자나 불빛 안내가 도움이 돼요. 손끝으로 읽는 점은?'], ['휠체어 탄 사람', '휠체어를 탄 사람에게는 낮은 버튼이 도움이 돼요. 손끝으로 읽는 점은?']] },
+      { lv: [3], q: '“나이가 많으면 컴퓨터를 배울 수 없어.” 이 말은 무엇일까요?', ok: '나이로 차별하는 말', w: [['나이 든 분을 아끼는 말', '배울 기회를 막는 것은 아끼는 것이 아니에요.'], ['모두에게 공평한 말', '나이 때문에 배울 수 없게 하면 공평할까요?']] },
+      { lv: [3], q: '도서관이 새로 문을 열어요. 누구나 쓰기 좋게 하려면?', ok: '입구에 경사로를 만들어요', w: [['입구에 높은 계단만 둬요', '휠체어나 유모차는 계단을 오를 수 없어요.'], ['안내를 글자로만 적어요', '눈이 불편한 사람은 글자를 읽기 어려워요.']] }
     ],
     lawq: [
       { lv: [1], q: '규칙 없이 그네를 탔을 때 어떤 일이 생겼나요?', ok: '힘센 친구만 많이 탔어요', w: [['모두 똑같이 탔어요', '활동에서 규칙 없이 놀았을 때 막대를 떠올려요.'], ['아무도 타지 않았어요', '그네는 누가 많이 탔나요?']] },
-      { lv: [1, 2], q: '법을 어기면 어떻게 될까요?', ok: '벌을 받거나 책임을 져요', w: [['아무 일도 생기지 않아요', '법은 모두가 꼭 지켜야 하는 규칙이에요.'], ['칭찬을 받아요', '법을 지킬 때와 어길 때를 견줘 봐요.']] },
+      { lv: [1, 2], q: '법을 어기면 어떻게 될까요?', ok: '벌을 받거나 책임을 져요', w: [['들키지 않으면 괜찮아요', '들키든 안 들키든 법은 모두가 꼭 지켜야 하는 규칙이에요.'], ['사과만 하면 다 끝나요', '사과는 좋은 일이지만, 법을 어기면 그것으로 끝나지 않아요.']] },
       { lv: [2], q: '법과 도덕은 무엇이 다를까요?', ok: '법은 어기면 벌을 받아요', w: [['도덕은 안 지켜도 돼요', '도덕도 지켜야 해요. 다만 어기면 누가 벌을 주나요?'], ['법은 어른만 지켜요', '법은 모든 사람이 지켜요.']] },
       { lv: [2, 3], q: '자동차에서 안전띠를 매는 것은?', ok: '법으로 정한 일이에요', w: [['우리 집만의 약속이에요', '모든 사람이 꼭 지켜야 하는 것이었나요?'], ['하고 싶을 때만 해요', '안전띠는 생명을 지키려고 모두 매요.']] },
       { lv: [3], q: '법이 우리를 지켜 주는 예는?', ok: '내 그림을 남이 베껴 팔 수 없어요', w: [['누구나 남의 물건을 가져가요', '법이 없다면 그렇겠지요. 법은 무엇을 막아 주나요?'], ['힘센 사람만 법의 보호를 받아요', '법은 모두를 똑같이 지켜요.']] },
-      { lv: [3], q: '초등학교와 중학교에 다니는 것은?', ok: '권리이자 의무예요', w: [['권리이기만 해요', '부모님은 자녀를 학교에 보내야 해요. 그것은 무엇일까요?'], ['다니고 싶은 사람만 다녀요', '초등학교와 중학교는 법으로 정한 의무 교육이에요.']] }
+      { lv: [3], q: '초등학교와 중학교에 다니는 것은?', ok: '권리이자 의무예요', w: [['권리이기만 해요', '부모님은 자녀를 학교에 보내야 해요. 그것은 무엇일까요?'], ['다니고 싶은 사람만 다녀요', '초등학교와 중학교는 법으로 정한 의무 교육이에요.']] },
+      { lv: [1, 2], q: '친구의 그림을 허락 없이 베껴 내 이름으로 팔면?', ok: '법을 어기는 거예요', w: [['친구끼리는 괜찮아요', '저작권은 친구 사이에도 지켜야 해요.'], ['조금 바꾸면 괜찮아요', '조금 바꿔도 남의 그림을 허락 없이 쓴 거예요.']] },
+      { lv: [1], q: '나라가 정해서 모든 사람이 꼭 지켜야 하는 규칙은?', ok: '법', w: [['도덕', '도덕은 스스로 양심에 따라 지켜요. 나라가 정한 규칙은?'], ['반 규칙', '반 규칙은 우리 반에서만 지켜요. 모든 사람이 지키는 것은?']] },
+      { lv: [3], q: '어린이 보호 구역에서 자동차가 천천히 달리게 법으로 정한 까닭은?', ok: '어린이의 안전을 지키려고', w: [['자동차 기름을 아끼려고', '기름을 아끼려는 것이 아니에요. 그 길은 누가 많이 다니나요?'], ['벌금을 많이 걷으려고', '벌금을 걷는 것이 목적이 아니에요. 법은 누구를 지켜 주나요?']] }
     ],
     constq: [
       { lv: [1], q: '나라의 가장 기본이 되는 법은?', ok: '헌법', w: [['도로교통법', '도로교통법은 길에서 지킬 것을 정한 법이에요. 나무의 줄기는?'], ['저작권법', '저작권법은 글과 그림을 지키는 법이에요. 나무의 줄기는?']] },
@@ -1283,7 +1297,9 @@ const Voice = (function () {
       { lv: [2, 3], q: '학교에서 배울 수 있는 권리는 어느 기본권일까요?', ok: '사회권', w: [['참정권', '나라 일에 참여하는 것이 아니에요.'], ['청구권', '무엇을 바로잡아 달라고 하는 것이 아니에요. 사람답게 살도록 보장받는 것이에요.']] },
       { lv: [3], q: '다른 법이 헌법에 어긋나면?', ok: '그 법을 고치거나 없애요', w: [['헌법을 그 법에 맞춰 바꿔요', '헌법이 가장 기본이 되는 법이에요. 줄기와 가지 가운데 무엇을 맞출까요?'], ['둘 다 그대로 지켜요', '다른 법은 헌법에 어긋나면 안 돼요.']] },
       { lv: [3], q: '헌법을 처음 만든 것을 기념하는 날은?', ok: '제헌절', w: [['광복절', '광복절은 빼앗긴 나라를 되찾은 날이에요.'], ['개천절', '개천절은 고조선을 세운 것을 기념하는 날이에요.']] },
-      { lv: [3], q: '헌법을 고치려면 꼭 거쳐야 하는 것은?', ok: '국민 투표', w: [['법원의 판결', '헌법은 나라의 주인인 국민이 함께 정해요.'], ['마을 회의', '헌법은 나라 전체의 법이에요.']] }
+      { lv: [3], q: '헌법을 고치려면 꼭 거쳐야 하는 것은?', ok: '국민 투표', w: [['법원의 판결', '헌법은 나라의 주인인 국민이 함께 정해요.'], ['마을 회의', '헌법은 나라 전체의 법이에요.']] },
+      { lv: [1, 2], q: '나라를 지키는 국민의 의무는?', ok: '국방의 의무', w: [['납세의 의무', '납세는 세금을 내는 의무예요.'], ['근로의 의무', '근로는 일하는 의무예요.']] },
+      { lv: [1], q: '가고 싶은 곳에 가고, 생각을 자유롭게 말할 수 있는 권리는?', ok: '자유권', w: [['참정권', '참정권은 나라 일에 참여하는 권리예요.'], ['청구권', '청구권은 바로잡아 달라고 하는 권리예요.']] }
     ]
   };
   const SOL = {
@@ -1330,9 +1346,9 @@ const Voice = (function () {
   function barrierQ(lv) {
     const t = R.pick(SPOTS);
     if (lv === 3) {
-      const FIX = [['ramp', '↗️', '경사로'], ['block', '🟨', '점자 블록'], ['low', '🚌', '저상 버스'], ['more', '🪜', '계단 한 칸 더'], ['door', '🚪', '회전문'], ['paint', '🎨', '벽에 예쁜 그림']];
+      const FIX = [['ramp', '↗️', '경사로'], ['block', '🟨', '점자 블록'], ['low', '🚌', '저상 버스'], ['more', '🪜', '계단 한 칸 더'], ['door', '🚪', '회전문'], ['park', '🅿️', '넓은 주차장']];
       const want = { stairs: 'ramp', gap: 'block', bus: 'low' }[t.key];
-      const items = R.shuffle([FIX.find(f => f[0] === want)].concat(R.shuffle(FIX.filter(f => f[0] !== want)).slice(0, 2))).map(([k, e, n]) => ({ key: k, emo: e, name: n, msg: k === 'more' || k === 'door' ? '그것이 생기면 더 다니기 쉬워질까요, 어려워질까요?' : k === 'paint' ? '보기 좋아지지만, 막힌 것이 풀릴까요?' : '그것은 다른 사람을 돕는 것이에요. 이 사람에게 막힌 곳은 어디였나요?' }));
+      const items = R.shuffle([FIX.find(f => f[0] === want)].concat(R.shuffle(FIX.filter(f => f[0] !== want)).slice(0, 2))).map(([k, e, n]) => ({ key: k, emo: e, name: n, msg: k === 'more' || k === 'door' ? '그것이 생기면 더 다니기 쉬워질까요, 어려워질까요?' : k === 'park' ? '자동차 세울 곳은 넓어지지만, 이 사람이 막힌 곳이 풀릴까요?' : '그것은 다른 사람을 돕는 것이에요. 이 사람에게 막힌 곳은 어디였나요?' }));
       return oneQ('barrier', `${iga(t.who)} ${t.want}. 무엇을 만들면 누구나 다닐 수 있을까요?`, items, want, `${t.who}에게는 <b>${t.fix}</b>가 필요해요. 누구나 함께 쓰게 만들면 모두의 인권을 지킬 수 있어요.`);
     }
     const spots = SPOTS.map(s => ({ key: s.key, x: s.x, y: s.y, r: s.r, msg: SPMSG[s.key] }));
@@ -1377,21 +1393,21 @@ const Voice = (function () {
     concepts: [
       { title: '사람이면 누구나, 인권', scenes: [0, 1, 2], activity: 0, types: ['rightfit', 'rightq'], quiz: 2,
         why: { q: '왜 아기에게도 인권이 있을까요?',
-          a: ['사람이면 태어날 때부터 가져서', '아기는 작고 귀여운 사람이니까', '부모님이 아기에게 나눠 주어서'],
+          a: ['사람이면 누구나 가지니까', '부모님이 아기에게 주니까', '언젠가 어른이 될 거니까'],
           hint: '권리 카드를 줄 때, 맞지 않는 사람이 있었나요?', say: '인권은 사람이라면 누구나 태어날 때부터 가지는 권리라서 아기에게도 있어요.' },
         promise: { what: '사람답게 살 권리를 <b>인권</b>이라고 불러요. 인(人)은 “사람”, 권(權)은 “권리”예요.',
           tip: '<b>인</b>(人)은 사람이 두 다리로 서 있는 모양을 닮았어요. 두 손가락을 사람 다리처럼 세워 “인!” 하고, 가슴을 펴며 “권리!”',
           vis: '<div style="text-align:center;font-size:54px;font-weight:900;color:#a8661f">人 + 權</div>',
-          q: '“인권”의 “인”은 무슨 뜻일까요?', a: ['사람', '나라', '돈'], hint: '人은 두 다리로 서 있는 모양을 닮았다고 했어요. 두 다리로 서서 걷는 것은 누구일까요?' },
+          q: '“인권”의 “인”은 무슨 뜻일까요?', a: ['사람', '나라', '마음'], hint: '人은 두 다리로 서 있는 모양을 닮았다고 했어요. 두 다리로 서서 걷는 것은 누구일까요?' },
         sum: '<b>인권</b>은 사람이라면 누구나 <b>태어날 때부터</b> 가지는 사람답게 살 권리예요. 나이·생김새·몸·나라가 달라도 똑같이 있고, 누구도 빼앗을 수 없어요.' },
       { title: '인권을 지키는 노력', scenes: [3, 4, 5], activity: 1, types: ['barrier', 'effortq'], quiz: 2,
         why: { q: '왜 도서관 입구에 경사로를 만들까요?',
-          a: ['계단만 있으면 휠체어가 못 들어가서', '건물을 더 멋있고 크게 꾸미려고', '계단보다 만들기가 훨씬 쉬워서'],
+          a: ['휠체어는 계단을 못 올라서', '입구가 넓어 보이게 하려고', '계단보다 만들기가 쉬워서'],
           hint: '활동에서 고치기 전에 휠체어를 탄 이웃은 어디에서 멈췄나요?', say: '계단만 있으면 휠체어를 탄 사람이 들어갈 수 없어서, 누구나 쓰게 경사로를 만들어요.' },
         sum: '옛날에는 신분이나 어린이라는 까닭으로 차별했어요. 방정환은 어린이를 존중하자고 앞장섰어요. 오늘날에는 <b>경사로·점자 블록·저상 버스</b>처럼 누구나 함께 쓰게 만들어 인권을 지켜요.' },
       { title: '법은 왜 필요할까', scenes: [6, 7, 8], activity: 2, types: ['lawsort', 'lawq'], quiz: 2,
         why: { q: '왜 함께 사는 데 법이 필요할까요?',
-          a: ['없으면 다투고 약한 사람이 손해라서', '어른이 아이를 혼내기 좋으려고', '나라가 벌금으로 돈을 벌려고'],
+          a: ['없으면 약한 사람이 손해라서', '나라가 벌금을 걷어야 해서', '사람마다 생각이 다 같아서'],
           hint: '규칙 없이 그네를 탔을 때 막대와 💢는 어땠나요?', say: '규칙이 없으면 다툼이 생기고 약한 사람이 손해를 봐서, 모두를 지키는 법이 필요해요.' },
         sum: '<b>법</b>은 나라가 정해 모든 사람이 꼭 지켜야 하는 규칙이에요. 어기면 벌을 받거나 책임을 져요. 신호, 안전띠, 의무 교육, 저작권처럼 법은 생활 곳곳에서 우리를 지켜 줘요.' },
       { title: '헌법과 기본권·의무', scenes: [9, 10, 11], activity: 3, types: ['kibon', 'constq'], quiz: 2,
@@ -1955,7 +1971,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1967,6 +1983,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2079,7 +2109,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2122,7 +2152,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2170,7 +2200,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

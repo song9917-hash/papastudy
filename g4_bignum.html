@@ -1491,21 +1491,24 @@ const Voice = (function () {
   // 단계(lv): 1 그 개념만 묻는 가장 쉬운 것 · 2 보통(검수한 범위) · 3 생각이 한 번 더 필요한 것
   const byLv = (lv, a, b, c) => lv === 1 ? a : lv === 3 ? c : b;
   const UNIT = [
-    { q: '10000이 <b>10개</b>이면?', ok: '10만', w: [['1억', 'skip'], ['100만', 'size'], ['1000만', 'size']] },
-    { q: '10000이 <b>10000개</b>이면?', ok: '1억', w: [['10만', 'skip'], ['1000만', 'skip'], ['1조', 'over']] },
-    { q: '1000만의 <b>10배</b>는?', ok: '1억', w: [['1조', 'over'], ['100만', 'size'], ['10만', 'size']] },
-    { q: '만의 자리 <b>바로 왼쪽</b> 자리는?', ok: '십만의 자리', w: [['억의 자리', 'skip'], ['백만의 자리', 'size'], ['천의 자리', 'size']] },
-    { q: '1억이 <b>10000개</b>이면?', ok: '1조', w: [['10억', 'skip'], ['1000억', 'skip'], ['100조', 'over']] },
-    { q: '1000억의 <b>10배</b>는?', ok: '1조', w: [['100조', 'over'], ['100억', 'size'], ['10조', 'over']] },
+    // w 는 착각 보기 모음. 문제마다 셋을 뽑아, 정답이 늘 가장 작은(큰) 보기가 되지 않게 한다
+    { q: '10000이 <b>10개</b>이면?', ok: '10만', w: [['1억', 'skip'], ['100만', 'size'], ['1000만', 'size'], ['1만', 'same']] },
+    { q: '10000이 <b>10000개</b>이면?', ok: '1억', w: [['10만', 'skip'], ['1000만', 'size'], ['1조', 'over'], ['10억', 'size'], ['100만', 'size']] },
+    { q: '1000만의 <b>10배</b>는?', ok: '1억', w: [['1조', 'over'], ['100만', 'size'], ['10만', 'size'], ['10억', 'size']] },
+    { q: '만의 자리 <b>바로 왼쪽</b> 자리는?', ok: '십만의 자리', w: [['억의 자리', 'skip'], ['백만의 자리', 'size'], ['천의 자리', 'right'], ['천만의 자리', 'size']] },
+    { q: '1억이 <b>10000개</b>이면?', ok: '1조', w: [['10억', 'skip'], ['1000억', 'size'], ['100조', 'over'], ['10조', 'size']] },
+    { q: '1000억의 <b>10배</b>는?', ok: '1조', w: [['100조', 'over'], ['100억', 'size'], ['10조', 'size'], ['1000조', 'over']] },
     { q: '1억은 1000만이 <b>몇 개</b>인 수일까요?', ok: '10개', w: [['10000개', 'skip'], ['100개', 'size'], ['1000개', 'size']] },
-    { q: '1조는 1억이 <b>몇 개</b>인 수일까요?', ok: '10000개', w: [['10개', 'skip'], ['100개', 'size'], ['1000개', 'skip']] },
-    { q: '10억의 <b>1000배</b>는?', ok: '1조', w: [['1000억', 'skip'], ['10조', 'over'], ['100억', 'size']] }
+    { q: '1조는 1억이 <b>몇 개</b>인 수일까요?', ok: '10000개', w: [['10개', 'skip'], ['100개', 'size'], ['1000개', 'size'], ['100000개', 'size']] },
+    { q: '10억의 <b>1000배</b>는?', ok: '1조', w: [['1000억', 'size'], ['10조', 'size'], ['100억', 'size'], ['100조', 'over']] }
   ];
   const UNIT_LV = { 1: [0, 2, 3], 2: [0, 1, 2, 3, 4, 5, 6], 3: [1, 4, 5, 6, 7, 8] };
   const UNITFB = {
     skip: '새 이름은 <b>네 자리마다</b> 나와요. 만 → 십만 → 백만 → 천만 → <b>억</b>, 억 → 십억 → 백억 → 천억 → <b>조</b>. 10배를 <b>네 번</b>(만 배) 해야 다음 이름이 돼요. 한 번 10배 하면 한 자리만 올라가요.',
     over: '너무 커요. 새 이름(만·억·조)은 <b>네 자리마다</b> 한 번씩 나와요. 한 자리씩 왼쪽으로 가며 자리 이름을 차례로 불러 봐요.',
-    size: '자리 이름을 하나씩 짚어 봐요. 10배 하면 <b>한 자리</b> 왼쪽이에요. 일, 십, 백, 천, 만, 십만, 백만, 천만, 억 …'
+    size: '자리 이름을 하나씩 짚어 봐요. 10배 하면 <b>한 자리</b> 왼쪽이에요. 일, 십, 백, 천, 만, 십만, 백만, 천만, 억 …',
+    same: '10000이 10개 모이면 10000보다 <b>커져요</b>. 10개가 모이면 1이 <b>한 자리</b> 왼쪽으로 옮겨 가요.',
+    right: '천의 자리는 만의 자리 바로 <b>오른쪽</b>이에요. 왼쪽으로 갈수록 자리가 커져요. 만 다음으로 큰 자리는 무엇일까요?'
   };
   const THOU = [
     { q: '1000이 <b>□개</b>이면 10000이에요.', a: '10', why: { '100': '1000이 100개면 100000(십만)이에요. 천, 이천, 삼천 … 하고 1000씩 몇 번 세면 만이 되는지 세어 봐요.' } },
@@ -1562,6 +1565,11 @@ const Voice = (function () {
       while (sm.size < 2) sm.add(String(R.int(7, 9)) + rndNum(L - 1, .2).slice(1));
       return [big, ...sm];
     }
+    if (kind === 'lenS') {   // 가장 작은 수 묻기: 자릿수가 적은 수의 맨 앞 숫자가 더 크다
+      const L = R.int(lo + 1, hi), small = String(R.int(7, 9)) + rndNum(L - 1, .2).slice(1), bg = new Set();
+      while (bg.size < 2) bg.add(String(R.int(1, 3)) + rndNum(L, .2).slice(1));
+      return [small, ...bg];
+    }
     const L = R.int(Math.max(lo, kind === 'deep' ? 6 : lo), hi), k = kind === 'deep' ? R.int(3, L - 2) : R.int(1, Math.min(3, L - 2));
     const pre = rndNum(k, .25), ds = R.shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).sort((x, y) => y - x);
     return ds.map(d => pre + d + rndNum(L - k, .2).slice(1));
@@ -1617,7 +1625,7 @@ const Voice = (function () {
         const u = UNIT[R.pick(UNIT_LV[lv])];
         return {
           type, layout: 'row', prompt: u.q,
-          choices: [{ html: u.ok, ok: 1 }].concat(u.w.map(([html, why]) => ({ html, why }))),
+          choices: [{ html: u.ok, ok: 1 }].concat(R.shuffle(u.w.slice()).slice(0, 3).map(([html, why]) => ({ html, why }))),
           feedback: UNITFB,
           solution: `정답은 <b>${u.ok}</b>${hasJong(u.ok) ? '이에요' : '예요'}.<div class="vis">${pv(pow10(12), { groups: 4 })}</div>` +
             '자리 이름: 일, 십, 백, 천 · <span class="bn-r1">만, 십만, 백만, 천만</span> · <span class="bn-r2">억, 십억, 백억, 천억</span> · <span class="bn-r3">조</span>. 10배 하면 한 자리, 만 배 하면 네 자리 왼쪽이에요.'
@@ -1654,18 +1662,29 @@ const Voice = (function () {
         };
       }
       case 'read': {
-        const s = rndNum(byLv(lv, R.int(5, 7), R.int(6, 12), R.int(10, 12)), byLv(lv, .2, .35, .45));
-        const opts = [{ html: readKo(s), ok: 1 }];
-        const add = (x, why) => { const t = readKo(x); if (!opts.some(o => o.html === t)) opts.push({ html: t, why }); };
-        add(s + '0', 'shift');
-        if (s.endsWith('0')) add(s.slice(0, -1), 'shift'); else add(s + '00', 'shift');
-        if (s.endsWith('0000') && s.length > 8) add(s.slice(0, -4), 'unit'); else add(s + '0000', 'unit');
+        let s = rndNum(byLv(lv, R.int(5, 7), R.int(6, 12), R.int(10, 12)), byLv(lv, .2, .35, .45));
+        // 끝이 0인 수(4500000 처럼)도 섞어, 자리를 내려 읽는(작게 읽는) 착각도 보기로 낼 수 있게 한다
+        if (!s.endsWith('0') && Math.random() < .6) s = s.slice(0, -R.int(1, Math.min(4, s.length - 3))).padEnd(s.length, '0');
+        const opts = [{ html: readKo(s), ok: 1 }], big = [], small = [];
+        // 크게 읽는 착각: 한두 칸 밀림, 묶음 이름 하나 올림 / 작게 읽는 착각: 끝의 0을 덜 셈, 가운데 0을 빠뜨림, 묶음 이름 하나 내림
+        big.push([s + '0', 'shift'], [s + '00', 'shift'], [s + '0000', 'unit']);
+        if (s.endsWith('0') && s.length > 4) small.push([s.slice(0, -1), 'shift']);
+        if (s.endsWith('00') && s.length > 5) small.push([s.slice(0, -2), 'shift']);
+        if (s.endsWith('0000') && s.length > 8) small.push([s.slice(0, -4), 'unit']);
+        const z = s.search(/0+[1-9]/);
+        if (z > 0) small.push([s.slice(0, z) + s.slice(z + 1), 'zero']);
+        const nSmall = Math.min(R.shuffle(small).length, R.int(0, 3));
+        for (const [x, why] of [...small.slice(0, nSmall), ...R.shuffle(big)]) {
+          const t = readKo(x);
+          if (opts.length < 4 && !opts.some(o => o.html === t)) opts.push({ html: t, why });
+        }
         return {
           type, prompt: `<span class="bn-num">${fmt(s)}</span><br>이 수를 바르게 읽은 것은?`, num: s,
           choices: opts,
           feedback: {
             shift: '숫자들이 자리에서 한두 칸 밀렸어요. 쉼표는 세 자리마다라서 헷갈리기 쉬워요. 쉼표 말고 <b>오른쪽 끝부터 네 자리씩</b> 끊어 읽어 봐요.',
-            unit: '묶음 이름이 어긋났어요. 오른쪽 끝부터 네 자리씩 끊으면 첫 묶음은 그냥 읽고, 다음 묶음은 <b>만</b>, 그다음은 <b>억</b>, 그다음은 <b>조</b>예요.'
+            unit: '묶음 이름이 어긋났어요. 오른쪽 끝부터 네 자리씩 끊으면 첫 묶음은 그냥 읽고, 다음 묶음은 <b>만</b>, 그다음은 <b>억</b>, 그다음은 <b>조</b>예요.',
+            zero: '가운데 <b>0</b>이 있는 자리를 빠뜨리고 세었어요. 0은 소리 내어 읽지 않지만 <b>자리는 지켜요</b>. 오른쪽 끝부터 네 자리씩 끊어 다시 세어 봐요.'
           },
           solution: `오른쪽 끝부터 네 자리씩 끊어요.${cutHTML(s, { lines: rightLines(s), groups: true })}<div class="bn-read">${readHTML(s)}</div>`
         };
@@ -1787,15 +1806,19 @@ const Voice = (function () {
             solution: `${ha} = ${fmt(a)} (8자리), ${fmt(c)} (8자리), ${fmt(b)} (9자리) → 자릿수가 많은 <b>${fmt(b)}</b>${iga(b)} 가장 커요.<div class="vis">${pvRows([b, a, c], { names: ['', '', ''] })}</div>`
           };
         }
-        const ns = cmp3(kind, lv), big = ns[0], rest = ns.slice(1).sort(bigFirst), second = rest[0];
-        const p = decide(big, second);
+        // 가장 큰 수만 물으면 "가장 큰 보기"를 고르는 버릇이 생기니, 가장 작은 수를 묻는 문제도 섞는다
+        const small = Math.random() < .4;
+        const ns = cmp3(small && kind === 'len' ? 'lenS' : kind, lv), srt = ns.slice().sort(bigFirst);
+        const ans = small ? srt[2] : srt[0], rest = small ? [srt[1], srt[0]] : [srt[1], srt[2]], second = rest[0];
+        const p = decide(ans, second), word = small ? '작은' : '큰', end = small ? '작아요' : '커요';
+        if (small) fb.len = '맨 앞 숫자만 보면 안 돼요. 먼저 <b>자릿수</b>를 세어 봐요. 자릿수가 적은 수가 더 작아요.';
         return {
-          type, layout: 'row', prompt: '세 수 중 <b>가장 큰 수</b>를 골라요.', nums: ns,
-          choices: [{ html: fmt(big), ok: 1 }].concat(rest.map(x => ({ html: fmt(x), why: x.length !== big.length ? 'len' : 'place' }))),
+          type, layout: 'row', prompt: `세 수 중 <b>가장 ${word} 수</b>를 골라요.`, nums: ns,
+          choices: [{ html: fmt(ans), ok: 1 }].concat(rest.map(x => ({ html: fmt(x), why: x.length !== ans.length ? 'len' : 'place' }))),
           feedback: fb,
-          solution: (big.length !== second.length ? `${fmt(big)}${eun(big)} ${big.length}자리, 나머지는 ${second.length}자리 → 자릿수가 많은 쪽이 커요.`
-            : `높은 자리부터 견주면 <b>${placeName(p)}의 자리</b>에서 처음으로 달라요: ${big[big.length - 1 - p]} &gt; ${second[second.length - 1 - p]}`) +
-            `<div class="vis">${pvRows([big, ...rest], { hi: [p] })}</div><b>${fmt(big)}</b>${iga(big)} 가장 커요.`
+          solution: (ans.length !== second.length ? `${fmt(ans)}${eun(ans)} ${ans.length}자리, 나머지는 ${second.length}자리 → 자릿수가 ${small ? '적은 쪽이 작아요' : '많은 쪽이 커요'}.`
+            : `높은 자리부터 견주면 <b>${placeName(p)}의 자리</b>에서 처음으로 달라요: ${ans[ans.length - 1 - p]} ${small ? '&lt;' : '&gt;'} ${second[second.length - 1 - p]}`) +
+            `<div class="vis">${pvRows([ans, ...rest], { hi: [p] })}</div><b>${fmt(ans)}</b>${iga(ans)} 가장 ${end}.`
         };
       }
       case 'oops': {
@@ -1842,12 +1865,12 @@ const Voice = (function () {
       { title: '1000이 10개면 만', scenes: [0], activity: 0, types: ['thou'],
         sum: '1000이 10개면 <b>10000</b>, <b>만</b>이라고 읽어요. 9999보다 1 큰 수도 10000이에요.',
         why: { q: '9999에 1을 더하면 왜 <b>다섯 자리</b> 수가 될까요?',
-          a: ['네 자리가 모두 꽉 차서 새 자리(만)가 생기니까', '1을 더하면 언제나 한 자리가 늘어나니까', '9999에는 숫자 9가 너무 많이 있어서'],
+          a: ['네 자리가 꽉 차서 새 자리가 생기니까', '1을 더하면 언제나 한 자리가 늘어나니까', '1을 맨 앞에 붙여 쓰기로 정했으니까'],
           hint: '계수기에서 9999에 1을 더했을 때, 9들은 어떻게 되었나요? 맨 왼쪽에는 무엇이 생겼나요?', say: '네 자리가 꽉 차면 넘어가서 만의 자리가 생겨요.' } },
       { title: '10배씩 올라가면 만, 억, 조', scenes: [1, 2, 3], activity: 1, types: ['times', 'unit'],
         sum: '10배 하면 1이 <b>한 자리</b> 왼쪽으로 가요. 만에서 10배를 <b>네 번</b> 하면 <b>억</b>, 억에서 네 번 더 하면 <b>조</b>예요.',
         why: { q: '× 10을 누르면 왜 1이 <b>한 자리 왼쪽</b>으로 옮겨 갈까요?',
-          a: ['한 자리에 10개가 모이면 바로 왼쪽 자리 1개로 바뀌니까', '뒤에 붙은 0이 1을 밀어내서', '수가 커지면 원래 왼쪽으로 가니까'],
+          a: ['10개가 모이면 왼쪽 자리 1개가 되니까', '뒤에 붙은 0이 1을 밀어내니까', '× 10은 숫자를 10칸 옮기는 거니까'],
           hint: '일이 10개면 무엇 1개였나요? 천 블록 10개를 모았을 때는 무엇이 되었나요?', say: '10개가 모이면 왼쪽 자리 1개가 돼요.' },
         promise: { what: '네 자리마다 새 이름이 붙어요. 그 순서는 <b>만 → 억 → 조</b>예요.',
           tip: '🦪 "<b>만</b>나자마자 <b>억</b>울한 <b>조</b>개"<br>만나자마자 억울하다고 입을 꼭 다문 조개를 떠올려요. 만, 억, 조!<br>이름과 이름 사이는 손가락 네 개(일·십·백·천)만큼 떨어져 있어요.',
@@ -1855,7 +1878,7 @@ const Voice = (function () {
       { title: '네 자리씩 끊어 읽어요', scenes: [4, 5], activity: 2, types: ['cut', 'say'],
         sum: '큰 수는 <b>오른쪽 끝부터 네 자리씩</b> 끊고, 묶음마다 <b>만·억·조</b>를 붙여 읽어요. 쉼표는 세 자리마다 찍는 쓰기 약속이에요.',
         why: { q: '네 자리씩 끊을 때, 왜 <b>오른쪽 끝</b>부터 세어야 할까요?',
-          a: ['일의 자리가 오른쪽 끝에 있어서, 거기서부터 일·십·백·천을 세어야 묶음이 맞으니까', '글은 오른쪽부터 읽으니까', '왼쪽 숫자가 더 커서 나중에 봐야 하니까'],
+          a: ['일의 자리가 오른쪽 끝에 있으니까', '가장 큰 자리가 오른쪽 끝에 있으니까', '큰 수는 오른쪽부터 읽어 나가니까'],
           hint: '선을 그을 때, 일의 자리는 어느 끝에 있었나요? 일·십·백·천은 어디서부터 시작했나요?', say: '일의 자리가 오른쪽 끝이라서 거기서부터 네 자리씩 끊어요.' },
         promise: { what: '큰 수는 <b>네 자리씩</b> 끊어 읽어요. 쉼표(,)는 <b>세 자리</b>마다 찍어요. 둘은 따로 정한 약속이에요.',
           tip: '🚃 숫자 기차는 한 칸에 <b>네 명</b>(일·십·백·천 가족)이 타요. 맨 뒤 칸(오른쪽 끝)부터 태우고, 칸 이름은 그냥 칸 → 만 칸 → 억 칸 → 조 칸.<br>쉼표는 기차 칸이 아니라 "쉬어 가는 점"이라 세 자리마다 찍어요.',
@@ -1863,12 +1886,12 @@ const Voice = (function () {
       { title: '빈 자리는 0으로 지켜요', scenes: [6, 7, 8, 9], activity: 3, types: ['board', 'write'],
         sum: '숫자는 <b>놓인 자리</b>에 따라 값이 달라요. 읽지 않는 빈 자리에는 <b>0</b>을 써서 자리를 지켜요.',
         why: { q: '30405에서 <b>0</b>을 왜 빼면 안 될까요? 읽을 때는 그 자리를 읽지도 않는데요.',
-          a: ['0이 빠지면 3이 한 자리 내려앉아 삼천이 되어, 다른 수가 되니까', '0도 소리 내어 읽어야 하니까', '숫자가 다섯 개여야 보기 좋으니까'],
+          a: ['0이 빠지면 3이 삼천이 되어 버리니까', '0도 소리 내어 "영"이라고 읽으니까', '0을 빼면 수가 조금 더 커지니까'],
           hint: '자리 판에서 0 카드를 빼면 3은 어느 자리로 내려가나요?', say: '0이 자리를 지켜야 숫자들이 제자리에 있어요.' } },
       { title: '자릿수부터 견주어요', scenes: [10], activity: 4, types: ['cmp'],
         sum: '자릿수가 <b>많은</b> 수가 커요. 자릿수가 같으면 <b>가장 높은 자리부터</b> 차례로 견주어요.',
         why: { q: '맨 앞 숫자는 9가 1보다 큰데, 왜 120000이 98000보다 클까요?',
-          a: ['120000에는 십만의 자리가 있고, 십만 하나만으로도 98000보다 크니까', '120000에 0이 더 많으니까', '1이 9보다 앞에 오는 숫자라서'],
+          a: ['120000에는 십만의 자리가 있으니까', '0이 많을수록 언제나 큰 수니까', '둘째 자리 숫자끼리 견주면 되니까'],
           hint: '두 수를 자리 판에 나란히 놓았을 때, 98000에는 어느 자리가 비어 있었나요?', say: '자리가 하나 더 높으면 그것만으로 더 커요.' } }
     ],
     scenes, activities, make,
@@ -2422,7 +2445,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2434,6 +2457,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2546,7 +2583,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2589,7 +2626,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2637,7 +2674,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

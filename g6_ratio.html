@@ -1133,11 +1133,15 @@ const Voice = (function () {
         }
         const K = R.int(6, 9);
         if (new Set([a / b, (a - b) * K, a / b * K]).size < 3) return make(type, level);
+        // 큰 쪽 착각(뺄셈·모둠 수를 곱함)만 내면 정답이 늘 가장 작아서, 절반은 작은 쪽 착각(거꾸로 나눔)을 넣는다
+        const wr = [{ html: `${(a - b) * K}배`, why: 'sub' }, { html: `${a / b * K}배`, why: 'k' }];
+        if (R.int(0, 1)) wr[R.int(0, 1)] = { html: `${frac(1, a / b)}배`, why: 'flip' };
         return {
           type, data: { a, b, K },
           prompt: `모둠마다 ${A} ${a}명, ${B} ${b}개가 있어요. 모둠이 <b>${K}개</b>일 때, ${A} 수는 ${B} 수의 몇 배일까요?`,
-          choices: [{ html: `${a / b}배`, ok: 1 }, { html: `${(a - b) * K}배`, why: 'sub' }, { html: `${a / b * K}배`, why: 'k' }],
+          choices: [{ html: `${a / b}배`, ok: 1 }].concat(wr),
           feedback: {
+            flip: `${B} 수가 ${A} 수의 몇 배인지를 구했어요. 물음은 <b>${A} 수</b>가 ${B} 수의 몇 배인지예요. ${A} 수 ÷ ${B} 수를 해 봐요.`,
             sub: `${(a - b) * K}${P((a - b) * K, '은', '는')} 뺄셈으로 비교한 값이에요. "몇 배"는 <b>나눗셈</b>으로 비교해요.`,
             k: `모둠 수를 곱했어요. ${A} 수도 ${B} 수도 똑같이 ${K}배가 되니까, 둘의 관계(몇 배)는 <b>그대로</b>예요.`
           },
@@ -1379,7 +1383,7 @@ const Voice = (function () {
     concepts: [
       { title: '뺄셈으로? 나눗셈으로?', scenes: [0, 1], activity: 0, types: ['grow', 'cmp2'], quiz: 2,
         sum: '두 양의 관계는 <b>나눗셈</b>으로 비교하면 늘 같아요. "어린이 수는 공 수의 2배"',
-        why: { q: '모둠 수가 늘어도 왜 나눗셈으로 비교한 값은 그대로일까요?', a: ['두 수가 똑같이 몇 배씩 늘어나서', '나눗셈의 답은 언제나 2라서', '모둠 수는 나눗셈에 안 들어가서'],
+        why: { q: '모둠 수가 늘어도 왜 나눗셈으로 비교한 값은 그대로일까요?', a: ['두 수가 똑같이 몇 배씩 늘어나서', '나눗셈은 뺄셈보다 수가 작게 나와서', '모둠 수는 나눗셈에 안 들어가서'],
           hint: '모둠이 1개에서 3개가 되면 어린이 수와 공 수는 각각 몇 배가 되나요?', say: '두 수가 똑같이 몇 배씩 늘어나니까 나눈 값은 그대로예요.' } },
       { title: '비로 나타내요', scenes: [2, 3], activity: 1, types: ['write', 'read'], quiz: 2,
         sum: '3 : 2는 "3 대 2", "2에 대한 3의 비". <b>"~에 대한"</b> 수가 기준량이고 : 의 <b>뒤</b>에 써요.',
@@ -1389,7 +1393,7 @@ const Voice = (function () {
           q: '"7에 대한 3의 비"는?', a: ['3 : 7', '7 : 3', '3 : 10'], hint: '"~에 대한"이 붙은 수가 등받이, 뒤에 와요.' } },
       { title: '비율', scenes: [4, 5], activity: 2, types: ['rate', 'bar'], quiz: 2,
         sum: '비율 = 비교하는 양 ÷ 기준량. 3 : 5의 비율은 3 ÷ 5 = ' + frac(3, 5) + ' = 0.6. 기준량을 1로 볼 때의 크기예요.',
-        why: { q: `3 : 5의 비율 ${frac(3, 5)}에서 왜 기준량 5가 분모일까요?`, a: ['3을 기준량 5로 나눈 값이라서', '큰 수는 언제나 분모에 쓰니까', '뒤에 있는 수는 아래로 내려가니까'],
+        why: { q: `3 : 5의 비율 ${frac(3, 5)}에서 왜 기준량 5가 분모일까요?`, a: ['3을 기준량 5로 나눈 값이라서', '큰 수는 언제나 분모에 쓰니까', '비교하는 양이 언제나 더 작은 수라서'],
           hint: '비율은 비교하는 양 ÷ 기준량이에요. 3 ÷ 5를 분수로 쓰면 어떻게 되었나요?', say: '기준량으로 나누니까, 나누는 수인 기준량이 분모가 돼요.' },
         promise: { what: `비율을 분수로 쓸 때는 <b>더 약분할 수 없는 분수</b>로 써요. ${frac(6, 10)}보다 ${frac(3, 5)}가 크기를 한눈에 보여 줘서 그렇게 쓰기로 약속했어요.`,
           tip: `🧳 여행 가방 싸기: 분자와 분모를 같은 수로 꾹꾹 눌러, 더 줄어들지 않을 때까지 줄여요.<br>${frac(6, 10)} → ${frac(3, 5)}`,
@@ -1954,7 +1958,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1966,6 +1970,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2078,7 +2096,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2121,7 +2139,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2169,7 +2187,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

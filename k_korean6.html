@@ -1518,8 +1518,11 @@ const Voice = (function () {
         // 1: 흉내 말 있는 문장 / 없는 문장 / 2: + 다른 꾸미는 말로 길게만 한 문장 / 3: + 어울리지 않는 흉내 말을 넣은 문장
         const x = R.pick(W), vivid = x.s.replace('{}', x.w), plain = x.s.replace('{} ', ''), long = x.s.replace('{}', x.x);
         const ow = x.no.find(w => WD[w].k === x.k), odd = x.s.replace('{}', ow);
-        const ch = [{ html: vivid, ok: 1 }, { html: plain, msg: '그 문장에는 소리나 모양을 흉내 낸 말이 없어요. 어떻게 하는지 눈앞에 그려지나요?' }];
-        if (lv >= 2) ch.push({ html: long, msg: `${Q(x.x, '을/를')} 넣어 길어졌지만, 소리나 모양을 그대로 흉내 낸 말은 아니에요. 길다고 더 생생한 건 아니에요.` });
+        // 1단계도 흉내 말 자리에 다른 꾸미는 말을 넣은 문장과 견준다 (흉내 말을 뺀 문장만 견주면 긴 것이 늘 정답이 된다)
+        const pl = { html: plain, msg: '그 문장에는 소리나 모양을 흉내 낸 말이 없어요. 어떻게 하는지 눈앞에 그려지나요?' };
+        const lg = { html: long, msg: `${Q(x.x, '은/는')} 소리나 모양을 그대로 흉내 낸 말이 아니에요. 꾸미는 말이 있다고 다 생생한 건 아니에요.` };
+        const ch = [{ html: vivid, ok: 1 }, lv === 1 ? lg : pl];
+        if (lv >= 2) ch.push(lg);
         if (lv === 3) { ch.splice(1, 1); ch.push({ html: odd, msg: `흉내 내는 말이 들어 있지만 ${Q(ow, '은/는')} ${WD[ow].n} 쓰는 말이에요. 그림 속 모습과 맞나요?` }); }
         return { type, prompt: lv === 3 ? '그림 속 장면을 가장 <b>생생하고 알맞게</b> 나타낸 문장은?' : '흉내 내는 말을 넣어 장면이 더 <b>생생하게</b> 그려지는 문장은?',
           visual: `<div class="k6row">${tile(x, { nolab: 1, anim: x.k === 'm' ? x.a : '', bub: x.k === 's' ? '🔊' : '' })}</div>`,
@@ -1540,22 +1543,22 @@ const Voice = (function () {
     concepts: [
       { title: '소리를 흉내 내는 말', scenes: [0, 1], activity: 0, types: ['sound'],
         why: { q: '왜 ‘멍멍’을 소리를 흉내 내는 말이라고 할까요?',
-          a: ['짖는 소리를 귀로 듣고 글자로 옮긴 말이니까', '강아지의 이름이 ‘멍멍’이라서', '같은 글자를 두 번 되풀이한 말이니까'],
+          a: ['짖는 소리를 듣고 옮겨 쓴 말이니까', '강아지를 부르는 이름이 ‘멍멍’이라서', '같은 글자를 두 번 되풀이한 말이니까'],
           hint: '강아지 그림을 눌렀을 때 무엇이 들렸나요?', say: '귀로 들은 소리를 글자로 옮긴 말이 소리를 흉내 내는 말이에요.' },
         sum: '귀로 들은 소리를 따라 쓴 말이 <b>소리를 흉내 내는 말</b>이에요. 멍멍, 쨍그랑, 똑똑, 째깍째깍!' },
       { title: '모양을 흉내 내는 말', scenes: [2, 3], activity: 1, types: ['motion'],
         why: { q: '왜 ‘데굴데굴’이라는 말만 들어도 공이 구르는 모습이 떠오를까요?',
-          a: ['공이 구르는 모양을 흉내 내어 만든 말이라서', '공이 구를 때 데굴데굴 소리가 나서', '공이 동그랗게 생겨서 잘 구르니까'],
+          a: ['구르는 모양을 흉내 낸 말이라서', '공이 구를 때 데굴데굴 소리가 나서', '공이 동그랗게 생겨서 잘 구르니까'],
           hint: '공 그림을 눌렀을 때 소리가 났나요, 움직임이 보였나요?', say: '모양이나 움직임을 흉내 낸 말을 들으면 그 모습이 떠올라요.' },
         sum: '눈에 보이는 모양이나 움직임을 따라 쓴 말이 <b>모양을 흉내 내는 말</b>이에요. 엉금엉금, 반짝반짝, 데굴데굴!' },
       { title: '소리일까, 모양일까?', scenes: [4, 5], activity: 2, types: ['sort'],
         why: { q: '왜 ‘째깍째깍’은 소리를 흉내 낸 말일까요?',
-          a: ['눈을 감아도 들리는 시계 소리를 따라 쓴 말이니까', '시곗바늘이 돌아가는 모양을 보고 만든 말이니까', '두 번 되풀이하는 말은 모두 소리를 흉내 내니까'],
+          a: ['귀로 들리는 시계 소리를 따라 썼으니까', '시곗바늘이 도는 모양을 보고 만들었으니까', '되풀이하는 말은 모두 소리 흉내니까'],
           hint: '눈을 감고 카드를 눌렀을 때 무엇을 알 수 있었나요?', say: '눈을 감아도 알 수 있으면 소리, 눈으로 봐야 알면 모양이에요.' },
         sum: '“<b>눈을 감아도 알 수 있나?</b>” 알 수 있으면 소리, 눈으로 봐야 알 수 있으면 모양을 흉내 내는 말이에요.' },
       { title: '작은 느낌, 큰 느낌', scenes: [6, 7], activity: 3, types: ['size', 'bigsmall'],
         why: { q: '왜 같은 물소리를 ‘졸졸’, ‘줄줄’, ‘콸콸’로 다르게 쓸까요?',
-          a: ['물의 양과 세기에 맞는 느낌을 나타내려고', '아무 말이나 골라 써도 괜찮으니까', '‘콸콸’이 더 어렵고 멋진 말이라서'],
+          a: ['물의 양과 세기를 나타내려고', '물의 온도가 저마다 다르니까', '‘콸콸’이 더 어렵고 멋진 말이라서'],
           hint: '막대를 밀어 물줄기를 굵게 했을 때 무엇이 함께 바뀌었나요?', say: '크기와 세기에 따라 흉내 말의 느낌이 달라져요.' },
         promise: { what: '모음만 바뀐 짝 말에서 <b>ㅏ·ㅗ</b>가 들어간 말은 작고 가벼운 느낌, <b>ㅓ·ㅜ</b>가 들어간 말은 크고 무거운 느낌이에요.',
           tip: '🍼 <b>아</b>기(ㅏ)·<b>꼬</b>마(ㅗ)는 작아요 → 퐁당, 졸졸, 반짝, 동동<br>🌌 <b>어</b>른(ㅓ)·<b>우</b>주(ㅜ)는 커요 → 풍덩, 줄줄, 번쩍, 둥둥',
@@ -2110,7 +2113,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2122,6 +2125,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2234,7 +2251,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2277,7 +2294,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2325,7 +2342,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

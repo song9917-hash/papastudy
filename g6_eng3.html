@@ -1705,7 +1705,10 @@ const Voice = (function () {
         const hint = `조각을 하나씩 풀어 봐요: ${w._p.map(p => `<b>${p.as}</b>${p.as !== p.p ? `(${p.p})` : ''} → ${p.ko}`).join(', ')}.`;
         const sib = x => x !== w && hasParts(x) && x._p.some(p => w._p.some(q => q.p === p.p));
         if (lv > 1 && w.trap && norm(w.trap.ko) !== norm(w.ko)) choices.push({ html: w.trap.ko, why: 'trap', msg: w.trap.msg || hint });
-        const seq = uniq([...(lv > 1 ? R.shuffle(scopeW(gi).filter(sib)) : []), ...R.shuffle(scopeW(gi)), ...R.shuffle(W)]);
+        // 처음 보는 낱말의 뜻은 풀어 쓴 말이라 길고, 배운 낱말의 뜻은 짧은 이름이 많다. 길이가 비슷한 뜻을 먼저 보기로 써서, 긴 보기가 정답으로 보이지 않게 한다
+        const lw = strip(w.ko).length, close = o => Math.abs(strip(o.ko).length - lw) <= Math.max(3, lw * 0.3);
+        const sc = R.shuffle(scopeW(gi)), wa = R.shuffle(W), sb = lv > 1 ? sc.filter(sib) : [];
+        const seq = uniq([...sb.filter(close), ...sc.filter(close), ...wa.filter(close), ...sb, ...sc, ...wa]);
         seq.forEach(o => { if (choices.length <= n && !clash(w, o) && !choices.some(c => norm(c.html) === norm(o.ko))) choices.push({ html: o.ko, why: sib(o) ? 'half' : 'other',
           msg: sib(o) ? `조각 하나만 봤어요. 그건 <b>${o.en}</b>의 뜻이에요. 조각을 <b>하나도 빼놓지 말고</b> 풀어 봐요.` : hint }); });
         return { type, prompt: '처음 보는 낱말이에요. 조각을 보고 <b>뜻</b>을 짐작해 봐요.', choices,
@@ -1717,8 +1720,14 @@ const Voice = (function () {
         if (!fs.length) return null;
         const f = R.pick(fs), n = lv === 1 ? 2 : 3;
         const has = x => hasParts(x) && (!f.not || x._p.some(p => p.p === f.not));
-        const real = [];
-        uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).forEach(x => { if (real.length < n && norm(x.ko) !== norm(f.ko) && !real.some(y => clash(x, y))) real.push(x); });
+        // 조각 낱말은 조각 + 낱말이라 대개 가짜보다 길어서, "가장 짧은 것이 가짜"가 된다. 가짜보다 짧은 진짜 낱말이 있으면
+        // 그 가운데 하나를 꼭 넣는다(짧은 가짜는 어쩔 수 없으니, 긴 가짜 쪽에서 맞춘다. 단원은 FAKE 에 긴 가짜도 둔다).
+        const real = [], fl = (en, ko) => en.length + (lv < 3 ? ko.length : 0), lf = fl(f.en, f.ko);
+        const pool = uniq([...R.shuffle(scopeW(gi).filter(has)), ...R.shuffle(W.filter(has))]).filter(x => norm(x.ko) !== norm(f.ko));
+        const add = x => { if (real.length < n && !real.some(y => clash(x, y))) real.push(x); };
+        const shorter = pool.find(x => fl(x.en, x.ko) < lf);
+        if (shorter) add(shorter);
+        pool.forEach(add);
         if (!real.length) return null;
         const face = (en, ko) => `<span class="en-cc"><span class="en-cw">${en}</span>${lv < 3 ? `<small>${ko}</small>` : ''}</span>`;
         const choices = [{ html: face(f.en, f.ko), ok: 1 }];
@@ -2012,18 +2021,20 @@ const Voice = (function () {
     hv(SYB['sore throat'], '나는 목이 아파요.'), hv(SYB.stomachache, '나는 배가 아파요.'), hv(SYB.toothache, '나는 이가 아파요.'), hv(SYB.earache, '나는 귀가 아파요.')
   ];
   // should · shouldn't 뒤 빈칸: 처음 모양만 맞는다
-  const bareMsg = (v, sv, iv) => ({ [sv]: `should 뒤 자리에는 꼬리 <b>-s</b>를 붙이지 않아요. ${sv}의 처음 모양을 떠올려요.`,
+  const bareMsg = (v, sv, iv, pv) => ({ [sv]: `should 뒤 자리에는 꼬리 <b>-s</b>를 붙이지 않아요. ${sv}의 처음 모양을 떠올려요.`,
     ['to ' + v]: 'should 뒤에는 <b>to</b>가 오지 않아요. should가 바로 움직임 낱말을 데려와요.',
-    [iv]: `should 뒤에는 <b>-ing</b> 꼴이 오지 않아요. ${iv}의 처음 모양을 떠올려요.` });
-  const shs = (m, v, o, ko, sv, iv) => ({ en: `You ${m} ${v}${o ? ' ' + o : ''}.`, ko, blocks: ['You', m, v, ...(o ? [o] : [])],
-    blank: { at: 2, x: [sv, 'to ' + v, iv], msg: bareMsg(v, sv, iv), hint: 'should 뒤 자리는 낱말의 처음 모양이 들어가는 자리예요.' } });
+    [iv]: `should 뒤에는 <b>-ing</b> 꼴이 오지 않아요. ${iv}의 처음 모양을 떠올려요.`,
+    [pv]: `지난 일 모양(<b>${pv}</b>)은 should 뒤 자리에 오지 않아요. 처음 모양을 떠올려요.` });
+  // 오답: -s 꼴, to + 처음 모양, -ing 꼴, 지난 일 모양(5학년에서 배운 played·went). 2·3단계는 넷 가운데 셋이 나온다
+  const shs = (m, v, o, ko, sv, iv, pv) => ({ en: `You ${m} ${v}${o ? ' ' + o : ''}.`, ko, blocks: ['You', m, v, ...(o ? [o] : [])],
+    blank: { at: 2, x: [sv, 'to ' + v, iv, pv], msg: bareMsg(v, sv, iv, pv), hint: 'should 뒤 자리는 낱말의 처음 모양이 들어가는 자리예요.' } });
   SENT.push(
-    shs('should', 'get', 'some rest', '푹 쉬는 게 좋아요.', 'gets', 'getting'),
-    shs('should', 'drink', 'warm water', '따뜻한 물을 마시는 게 좋아요.', 'drinks', 'drinking'),
-    shs('should', 'go', 'to bed early', '일찍 자는 게 좋아요.', 'goes', 'going'),
-    shs('shouldn\'t', 'eat', 'too much', '너무 많이 먹으면 안 돼요.', 'eats', 'eating'),
-    shs('shouldn\'t', 'shout', '', '소리를 지르면 안 돼요.', 'shouts', 'shouting'),
-    shs('shouldn\'t', 'stay', 'up late', '밤늦게까지 깨어 있으면 안 돼요.', 'stays', 'staying'));
+    shs('should', 'get', 'some rest', '푹 쉬는 게 좋아요.', 'gets', 'getting', 'got'),
+    shs('should', 'drink', 'warm water', '따뜻한 물을 마시는 게 좋아요.', 'drinks', 'drinking', 'drank'),
+    shs('should', 'go', 'to bed early', '일찍 자는 게 좋아요.', 'goes', 'going', 'went'),
+    shs('shouldn\'t', 'eat', 'too much', '너무 많이 먹으면 안 돼요.', 'eats', 'eating', 'ate'),
+    shs('shouldn\'t', 'shout', '', '소리를 지르면 안 돼요.', 'shouts', 'shouting', 'shouted'),
+    shs('shouldn\'t', 'stay', 'up late', '밤늦게까지 깨어 있으면 안 돼요.', 'stays', 'staying', 'stayed'));
   const E = EL.engine({ W, PARTS, SENT });
 
   // ===== 작은 도구 =====
@@ -2100,7 +2111,7 @@ const Voice = (function () {
   const scenes1 = [
     { vis: `<div class="e63-room">${ptHtml(SYB.headache)}<div class="e63-talk">${bub('🦉', 'What\'s wrong?', '어디가 아파요?')}${bub('🐻', 'I have a headache.', '머리가 아파요.', 1)}</div></div>`,
       say: '부엉이 선생님은 손님에게 먼저 이렇게 물어요. <b>What\'s wrong?</b> 어디가 아파요? 곰 손님이 대답해요. <b>I have a headache.</b>',
-      check: { q: 'What\'s wrong? 은 언제 묻는 말일까요?', a: ['어디가 아픈지 물을 때', '이름을 물을 때', '나이를 물을 때'], hint: '곰 손님이 무엇이라고 대답했나요?' } },
+      check: { q: 'What\'s wrong? 은 언제 묻는 말일까요?', a: ['어디가 아픈지 물을 때', '무엇을 좋아하는지 물을 때', '어디에 사는지 물을 때'], hint: '곰 손님이 무엇이라고 대답했나요?' } },
     E.sc.row(['cold', 'fever', 'runny nose', 'sore throat'], '~ache 말고도 아플 때 쓰는 말이 있어요. <b>a cold</b> 감기, <b>a fever</b> 열, <b>a runny nose</b> 콧물, <b>a sore throat</b> 목 아픔. I have 뒤에서는 이 말들 앞에 <b>a</b>를 붙여요(earache 앞에는 <b>an</b>).',
       { q: 'a runny nose는 무엇일까요?', a: ['콧물이 나는 것', '열이 나는 것', '목이 아픈 것'], hint: '여우 그림의 코를 봐요. 무엇이 흘러내리나요?' }),
     { vis: `<div class="en-col">${ptHtml(SYB.fever, { sm: 1 })}<div class="e63-line"><span>I</span><span class="hole">?</span><span>a fever.</span></div><div class="e63-sw"><span class="en-chip">am</span><span class="en-chip">have</span></div></div>`,
@@ -2312,7 +2323,7 @@ const Voice = (function () {
   const GROUPS = [
     { title: '몸 낱말 + ache = 아픈 곳', words: ACHE.map(p => p + 'ache'), scenes: scenes0, acts: [actAche], types: ['where', 'join_0'], quiz: 2,
       sum: '<b>head</b>(머리) + <b>ache</b>(아픔) = <b>headache</b>. 앞 조각만 바꾸면: stomachache 배 · toothache 이 · earache 귀 · backache 등',
-      why: { q: '왜 stomachache는 ‘배가 아픈 것’일까요?', a: ['앞 조각 stomach가 ‘배’라서', 'ache가 ‘배’라는 뜻이라서', '원래 그렇게 외우는 낱말이라서'],
+      why: { q: '왜 stomachache는 ‘배가 아픈 것’일까요?', a: ['앞 조각 stomach가 ‘배’라서', 'ache가 ‘배’라는 뜻이라서', 'stomach가 ‘아프다’라는 뜻이라서'],
         hint: '반창고를 머리에 붙였을 때와 배에 붙였을 때, 낱말의 어느 조각이 바뀌었나요?', say: '앞 조각이 아픈 곳, ache는 아픔!' },
       promise: { what: '<b>ache</b>는 ‘에이크’라고 읽어요. 여기서 <b>ch</b>는 ‘ㅊ’이 아니라 ‘ㅋ’ 소리예요.',
         vis: `<div class="en-col"><span class="en-w">a<b style="color:#e2574c">ch</b>e</span>${spk('ache', { slow: 1 })}<span class="en-chip">에이<b>크</b></span></div>`,
@@ -2320,7 +2331,7 @@ const Voice = (function () {
         q: 'ache는 어떻게 읽을까요?', a: ['에이크', '에이치', '아체'], hint: '아파서 소리칠 때 끝소리가 ‘크’였어요.' } },
     { title: 'What\'s wrong? — I have a ~.', words: ['cold', 'fever', 'runny nose', 'sore throat'], sents: [0, 1, 2, 3, 4, 5, 6, 7], scenes: scenes1, acts: [actHave], types: ['have', 'order_1'], quiz: 2,
       sum: '<b>What\'s wrong?</b> 어디가 아파요? → <b>I have</b> a headache · a cold · a fever · a runny nose · a sore throat.',
-      why: { q: '왜 ‘I am a fever.’라고 하면 이상할까요?', a: ['‘나는 열이에요’라는 뜻이 되니까', 'fever가 어려운 낱말이라서', 'I 다음에는 언제나 have가 와서'],
+      why: { q: '왜 ‘I am a fever.’라고 하면 이상할까요?', a: ['‘나는 열이에요’라는 뜻이 되니까', 'fever 앞에 a가 붙어 있으니까', 'I 다음에는 언제나 have가 오니까'],
         hint: '진료실에서 am을 넣었을 때 그림이 어떻게 바뀌었나요?', say: 'I am은 ‘나는 ~이에요’, 아플 때는 I have!' },
       promise: { what: '아픈 친구에게 “어디가 아파요?”라고 물을 때는 <b>What\'s wrong?</b>이라고 해요. What\'s는 What is를 줄인 말이에요.',
         vis: `<div class="en-col"><span class="e63-sign">What's <b>wrong</b>? ${spk('What\'s wrong?')}</span><span class="en-chip">wrong = 잘못된 ✗</span></div>`,
@@ -2336,7 +2347,7 @@ const Voice = (function () {
         q: 'dentist는 누구일까요?', a: ['치과 의사', '피아노 치는 사람', '동물 의사'], hint: '앞 조각 dent는 ‘이’예요.' } },
     { title: 'You shouldn\'t ~. 그리고 should 뒤는 처음 모양', words: [], sents: [8, 9, 10, 11, 12, 13], scenes: scenes3, acts: [actOrNot], types: ['sort', 'blank_3'], quiz: 2,
       sum: '<b>You shouldn\'t ~.</b> ~하면 안 돼요. should · shouldn\'t 뒤에는 낱말을 처음 모양 그대로: You should <b>drink</b> warm water. You shouldn\'t <b>eat</b> too much.',
-      why: { q: '왜 배가 아픈 돼지에게 “You shouldn\'t eat too much.”라고 할까요?', a: ['먹을수록 배가 더 아파지니까', '돼지는 원래 많이 먹으니까', '음식을 아껴 먹어야 해서'],
+      why: { q: '왜 배가 아픈 돼지에게 “You shouldn\'t eat too much.”라고 할까요?', a: ['먹을수록 배가 더 아파지니까', '많이 먹을수록 배가 나으니까', '돼지가 먹는 것을 싫어하니까'],
         hint: '활동에서 아픔을 키우는 일을 should로 말했더니 손님이 어떻게 됐나요?', say: '아픔을 키우는 일은 shouldn\'t!' },
       promise: { what: '<b>should</b>와 <b>shouldn\'t</b>(= should not) 뒤에는 움직임 낱말을 <b>처음 모양 그대로</b> 써요. You should <b>drink</b> (drinks ✗, to drink ✗).',
         vis: '<div class="e63-bare"><span>should</span><span class="slot">👣 drink</span></div>',
@@ -3036,7 +3047,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -3048,6 +3059,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -3160,7 +3185,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -3203,7 +3228,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -3251,7 +3276,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

@@ -1407,11 +1407,17 @@ const Voice = (function () {
         const d = lv === 1 ? R.int(3, 4) : lv === 3 ? R.int(6, 10) : R.int(3, 8), n = R.int(1, d - 2);
         return { type, layout: 'row', prompt: '빨간 점이 가리키는 분수는?',
           visual: numline(d, n),
-          choices: [{ html: frac(n, d), ok: 1 }, { html: frac(n + 1, d), why: 'tick' }, { html: frac(n, d + 1), why: 'den' }, { html: frac(d, n), why: 'swap' }],
+          // 착각 여섯 가지 중 셋을 뽑는다. 늘 같은 셋이면 "분자도 분모도 가장 많이 나온 것"이나 "숫자가 가장 작은 것"을 고르면 맞으니까
+          choices: [{ html: frac(n, d), ok: 1 }].concat(R.shuffle([
+            { html: frac(n + 1, d), why: 'tick', v: (n + 1) / (d) }, { html: frac(n, d + 1), why: 'den', v: (n) / (d + 1) }, { html: frac(n, d - 1), why: 'inner', v: (n) / (d - 1) }, { html: frac(n + 1, d + 1), why: 'both', v: (n + 1) / (d + 1) }, { html: frac(d, n), why: 'swap', v: (d) / (n) }
+          ].concat(d - n !== n && d - n !== n + 1 ? [{ html: frac(d - n, d), why: 'rev', v: (d - n) / d }] : [])).filter((c, i, A) => A.findIndex(x => x.v === c.v) === i).slice(0, 3)),
           feedback: {
             tick: '0에서 출발해서 <b>몇 칸</b> 갔는지 세어 봐요. 0이 있는 눈금은 세지 않아요.',
             den: '분모는 눈금의 개수가 아니라 0과 1 사이의 <b>칸 수</b>예요. 칸을 세어 봐요.',
-            swap: '위와 아래가 바뀌었어요. 아래(분모)는 전체 칸 수, 위(분자)는 0에서 간 칸 수예요.'
+            inner: '0과 1 사이의 <b>눈금</b>을 세었어요. 분모는 눈금이 아니라 <b>칸 수</b>예요. 칸은 사이 눈금보다 하나 많아요.',
+            both: '눈금을 세었어요. 분모는 0과 1 사이의 <b>칸 수</b>, 분자는 0에서 간 <b>칸 수</b>예요. 0이 있는 눈금은 세지 않아요.',
+            swap: '위와 아래가 바뀌었어요. 아래(분모)는 전체 칸 수, 위(분자)는 0에서 간 칸 수예요.',
+            rev: '1에서부터 거꾸로 세었어요. 분수는 <b>0에서 출발</b>해서 오른쪽으로 세어요.'
           },
           solution: `0과 1 사이가 <b>${d}칸</b> → 분모 ${d}. 0에서 <b>${n}칸</b> 갔으니 분자 ${n}.<div class="vis" style="min-height:0">${numline(d, n, true)}</div>` };
       }
@@ -1437,13 +1443,19 @@ const Voice = (function () {
           } };
       }
       case 'between': {
-        const d = lv === 1 ? R.int(5, 7) : lv === 3 ? R.int(8, 12) : R.int(6, 9);
-        const a = R.int(1, d - 4), b = a + (lv === 1 ? 2 : R.int(2, 3)), m = a + 1;
+        // 정답이 보기 가운데에만 오지 않게: 두 끝(a, b)과 그 바깥(a − 1, b + 1) 가운데 둘을 뽑는다
+        const at = R.pick(['mid', 'low', 'high']);
+        const d = Math.max(at === 'high' ? 6 : 0, lv === 1 ? R.int(5, 7) : lv === 3 ? R.int(8, 12) : R.int(6, 9));
+        const a = R.int(at === 'high' ? 2 : 1, d - 4), b = a + (lv === 1 ? 2 : R.int(2, 3)), m = a + 1;
+        const W = { a: { html: frac(a, d), why: 'a' }, bb: { html: frac(b, d), why: 'bb' }, b: { html: frac(b + 1, d), why: 'b' }, a0: { html: frac(a - 1, d), why: 'a0' } };
+        const pickW = at === 'low' ? ['bb', 'b'] : at === 'high' ? ['a', 'a0'] : R.pick([['a', 'b'], ['a', 'bb'], a > 1 ? ['bb', 'a0'] : ['a', 'b']]);
         return { type, layout: 'row', prompt: `${frac(a, d)}보다 크고 ${frac(b, d)}보다 작은 분수는?`,
-          choices: [{ html: frac(m, d), ok: 1 }, { html: frac(b + 1, d), why: 'b' }, { html: frac(a, d), why: 'a' }],
+          choices: [{ html: frac(m, d), ok: 1 }].concat(pickW.map(k => W[k])),
           feedback: {
             b: `${frac(b + 1, d)}${P(b + 1, '은', '는')} ${frac(b, d)}보다 <b>커요</b>. 분자가 ${a}보다 크고 ${b}보다 작은 것을 찾아요.`,
-            a: `${frac(a, d)}${P(a, '은', '는')} 자기 자신이라 "더 큰" 분수가 아니에요. 분자가 ${a}보다 커야 해요.`
+            bb: `${frac(b, d)}${P(b, '은', '는')} 자기 자신이라 "더 작은" 분수가 아니에요. 분자가 ${b}보다 작아야 해요.`,
+            a: `${frac(a, d)}${P(a, '은', '는')} 자기 자신이라 "더 큰" 분수가 아니에요. 분자가 ${a}보다 커야 해요.`,
+            a0: `${frac(a - 1, d)}${P(a - 1, '은', '는')} ${frac(a, d)}보다 <b>작아요</b>. 분자가 ${a}보다 크고 ${b}보다 작은 것을 찾아요.`
           },
           solution: `분모가 모두 ${d}이니 분자만 봐요. ${a}보다 크고 ${b}보다 작은 수 → ` + (b - a > 2 ? `${Array.from({ length: b - a - 1 }, (_, i) => a + 1 + i).join(', ')}. 답이 될 수 있는 수가 여럿이에요. 보기에 있는 것은 <b>${m}</b>` : `<b>${m}</b>`) };
       }
@@ -1503,19 +1515,19 @@ const Voice = (function () {
     concepts: [
       { title: '조각 크기가 같으면 개수만 세요', scenes: [0, 1], activity: 0, types: ['shade'],
         sum: '조각 크기가 같으면(<b>분모가 같으면</b>) 조각이 많은 쪽, 즉 <b>분자가 큰 쪽</b>이 더 커요.',
-        why: { q: `분모가 같을 때 왜 분자가 큰 쪽이 더 클까요?`, a: [`조각 크기가 같으니 조각을 더 많이 가진 쪽이 더 많으니까`, `분자는 위에 있어서 더 중요하니까`, `숫자가 크면 무엇이든 언제나 크니까`], hint: `두 막대를 끌어 볼 때 조각 한 칸의 길이는 서로 같았나요?`, say: `조각 크기가 같으면 조각이 많은 쪽이 커요.` } },
+        why: { q: `분모가 같을 때 왜 분자가 큰 쪽이 더 클까요?`, a: [`조각 크기가 같아서 개수만 견주면 되니까`, `분자는 위에 있어서 더 중요하니까`, `숫자가 크면 무엇이든 언제나 크니까`], hint: `두 막대를 끌어 볼 때 조각 한 칸의 길이는 서로 같았나요?`, say: `조각 크기가 같으면 조각이 많은 쪽이 커요.` } },
       { title: '악어 입은 큰 쪽을 먹어요', scenes: [2], activity: 1, types: ['sym'],
         sum: '&gt; 와 &lt; 는 악어 입! <b>벌어진 쪽에 큰 수</b>가 와요.',
         promise: { what: `&gt; 와 &lt; 는 <b>벌어진 쪽에 큰 수</b>, 뾰족한 쪽에 작은 수를 둬요.`, tip: `두 손바닥을 붙였다가 쫙 벌려 악어 입을 만들어요. 🐊 큰 쪽을 향해 "앙!" 하고 물고, 뾰족한 턱은 작은 쪽을 콕! 두 수가 같으면 입을 꾹 다문 <b>=</b>!`, q: `${frac(2, 7)} ○ ${frac(5, 7)}에 알맞은 것은?`, a: [`&lt;`, `&gt;`], hint: `악어 입이 어느 쪽을 물어야 할까요? 더 큰 쪽은?` } },
       { title: '한 조각씩이면 적게 나눈 쪽이 커요', scenes: [3], activity: 2, types: ['unitMake'],
         sum: '분자가 1로 같으면 <b>분모가 작은 쪽</b>(적게 나눈 쪽)이 커요. 많이 나눌수록 한 조각은 작아져요.',
-        why: { q: `왜 ${frac(1, 3)}이 ${frac(1, 6)}보다 클까요?`, a: [`같은 것을 적게 나눌수록 한 조각이 커지니까`, `3이 6보다 먼저 나오는 수니까`, `원래 그렇게 정했으니까`], hint: `막대를 3조각, 6조각으로 나눠 봤을 때 한 조각의 길이는 어땠나요?`, say: `적게 나눌수록 한 조각이 커요.` } },
+        why: { q: `왜 ${frac(1, 3)}이 ${frac(1, 6)}보다 클까요?`, a: [`적게 나눌수록 한 조각이 커지니까`, `3이 6보다 먼저 나오는 수니까`, `${frac(1, 3)}은 색칠한 조각이 더 많으니까`], hint: `막대를 3조각, 6조각으로 나눠 봤을 때 한 조각의 길이는 어땠나요?`, say: `적게 나눌수록 한 조각이 커요.` } },
       { title: '조각을 모두 모으면 1', scenes: [4], activity: 3, types: ['fill1'],
         sum: '분자와 분모가 같으면 <b>전체, 1</b>이에요.',
-        why: { q: `왜 ${frac(5, 5)}는 1과 같을까요?`, a: [`5조각으로 나눈 것을 5조각 다 모으면 처음 한 개가 되니까`, `분자와 분모가 같은 수라서 짝이 맞으니까`, `5가 두 번 나와서`], hint: `조각을 틀에 하나씩 넣었더니 마지막에 어떻게 됐나요?`, say: `조각을 모두 모으면 다시 한 개, 1이에요.` } },
+        why: { q: `왜 ${frac(5, 5)}는 1과 같을까요?`, a: [`5조각을 다 모으면 한 개가 되니까`, `분모가 같으면 언제나 1이 되니까`, `5조각 중 1조각을 칠한 것이니까`], hint: `조각을 틀에 하나씩 넣었더니 마지막에 어떻게 됐나요?`, say: `조각을 모두 모으면 다시 한 개, 1이에요.` } },
       { title: '수직선은 0에서 몇 칸 갔나', scenes: [5], activity: 4, types: ['place'],
         sum: '0과 1 사이의 <b>칸 수가 분모</b>, 0에서 <b>간 칸 수가 분자</b>예요.',
-        why: { q: `수직선에서 왜 눈금이 아니라 칸을 셀까요?`, a: [`수직선에서는 칸 하나가 똑같이 나눈 조각 하나니까`, `눈금은 너무 많아서 세기 어려우니까`, `0이 있는 눈금도 하나로 세야 하니까`], hint: `위의 막대 한 조각은 아래 수직선의 무엇과 같았나요?`, say: `수직선의 한 칸이 막대 한 조각이에요.` } }
+        why: { q: `수직선에서 왜 눈금이 아니라 칸을 셀까요?`, a: [`칸 하나가 똑같이 나눈 조각 하나니까`, `눈금은 너무 많아서 세기 어려우니까`, `칸이 눈금보다 넓어서 더 잘 보이니까`], hint: `위의 막대 한 조각은 아래 수직선의 무엇과 같았나요?`, say: `수직선의 한 칸이 막대 한 조각이에요.` } }
     ],
     scenes, activities, make,
     practice: ['story', 'shade', 'sym', 'unitMake', 'judge', 'mix', 'fill1', 'line', 'place', 'between'],
@@ -2069,7 +2081,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2081,6 +2093,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2193,7 +2219,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2236,7 +2262,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2284,7 +2310,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

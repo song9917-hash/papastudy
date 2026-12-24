@@ -877,22 +877,25 @@ const Voice = (function () {
     el.querySelectorAll('.bs-bin').forEach(d => { d.onclick = () => { if (locked || !cur) return; map[cur] = d.dataset.b; $('.bs-in', d).appendChild(cards[cur]); pick(null); }; });
     return { get map() { return Object.assign({}, map); }, get left() { return items.length - Object.keys(map).length; }, lock() { locked = true; } };
   }
+  // 공통 틀은 q.data 로 같은 문제를 알아본다. 카드의 key 는 섞은 차례로 매긴 번호일 때가 많아, 화면에 보이는 이름으로 적는다
+  const nameOf = it => it.name || it.html;
+  const namesOf = (items, keys) => keys.map(k => { const it = items.find(x => x.key === k); return it ? nameOf(it) : k; });
   // 나눠 넣기 문제. items: [{ key, name, emo, bin, msg }] (msg: 이 카드를 잘못 넣었을 때의 도움말. 정답은 말하지 않는다)
   function sortQ(type, prompt, items, bins, solution) {
     const judge = map => { const bad = items.find(it => map[it.key] !== it.bin); return bad ? { ok: false, msg: bad.msg } : { ok: true }; };
-    return { type, prompt, solution, judge, data: { items, bins },
+    return { type, prompt, solution, judge, data: { items: items.map(it => `${nameOf(it)}→${it.bin}`), bins: bins.map(b => b.html) },
       custom: (el, submit) => withBtn(el, w => binSort(w, items, bins), b => { if (b.left) return '카드를 모두 칸에 넣어요.'; const r = judge(b.map); submit(r.ok, type, r.msg); }) };
   }
   // 순서 문제. want: 맞는 순서의 key 들, why(seq): 틀렸을 때의 도움말
   function orderQ(type, prompt, items, want, why, solution) {
     const judge = seq => seq.join() === want.join() ? { ok: true } : { ok: false, msg: why(seq) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want).join('→'), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => orderPick(w, items), b => { if (b.seq.length < want.length) return `카드를 순서대로 눌러요. (${want.length}장)`; const r = judge(b.seq); submit(r.ok, type, r.msg); }) };
   }
   // 여러 개 고르기 문제. want: 골라야 할 key 들, why(sel): 틀렸을 때의 도움말
   function pickQ(type, prompt, items, want, why, solution) {
     const judge = sel => sel.slice().sort().join() === want.slice().sort().join() ? { ok: true } : { ok: false, msg: why(sel) };
-    return { type, prompt, solution, judge, data: { want, items },
+    return { type, prompt, solution, judge, data: { want: namesOf(items, want), items: items.map(nameOf) },
       custom: (el, submit) => withBtn(el, w => tapPick(w, items), b => { if (!b.sel.length) return '카드를 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, type, r.msg); }) };
   }
   // 글로 묻는 문제 묶음에서 하나. B: { lv: [단계…], q, ok, w: [[오답, 도움말]…], v: 그림(선택) }
@@ -1321,7 +1324,7 @@ const Voice = (function () {
     { say: '옛사람들이 남긴 것 가운데 소중해서 물려줄 만한 것을 <b>문화유산</b>이라고 해요. 고구려의 무덤 벽화, 백제의 금동 대향로, 신라의 금관과 첨성대가 있어요.',
       vis: `<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:15px;font-weight:800;color:#5a3f1e">${HERI.filter((h, i) => [0, 2, 4, 5].includes(i)).map(h => `<span style="display:flex;flex-direction:column;align-items:center;background:#f6ead6;border-radius:16px;padding:8px 12px;min-width:110px"><span style="font-size:48px;line-height:1.2">${h.e.replace('width="40" height="40"', 'width="60" height="60"')}</span>${h.n}</span>`).join('')}</div>` },
     { say: '문화유산은 옛사람의 생활을 알려 줘요. 고구려 벽화를 보면 <b>말을 타고 사냥</b>했다는 것을, 첨성대를 보면 <b>하늘과 별을 살폈다</b>는 것을, 금관을 보면 <b>금을 다루는 솜씨</b>가 뛰어났다는 것을 알 수 있어요.',
-      check: { q: '고구려 무덤 벽화의 사냥 그림으로 알 수 있는 것은?', a: ['말을 타고 활을 쏘며 사냥했어요', '배를 타고 고기를 잡았어요', '금으로 관을 만들었어요'], hint: '그림 속 사람들이 무엇을 타고 있었나요?' },
+      check: { q: '고구려 무덤 벽화의 사냥 그림으로 알 수 있는 것은?', a: ['말을 타고 사냥했어요', '배를 타고 고기를 잡았어요', '금으로 관을 만들었어요'], hint: '그림 속 사람들이 무엇을 타고 있었나요?' },
       vis: `<div style="font-size:46px;text-align:center">🏹🐎 → 🔍 사냥 / 🌟 → 🔍 하늘</div>` }
   ];
 
@@ -1330,34 +1333,43 @@ const Voice = (function () {
     stoneq: [
       { lv: [1], q: '돌을 깨뜨리거나 떼어 내어 만든 도구는?', ok: '뗀석기', w: [['간석기', '간석기는 갈아서 만든 도구예요.'], ['토기', '토기는 흙으로 빚어 구운 그릇이에요.']] },
       { lv: [1, 2], q: '신석기 사람들이 흙으로 빚어 구운 그릇은?', ok: '빗살무늬 토기', w: [['청동 거울', '청동은 금속이에요. 흙으로 빚은 것은?'], ['주먹도끼', '주먹도끼는 돌을 깨뜨려 만들었어요.']] },
-      { lv: [2], q: '글자로 기록을 남기기 전의 먼 옛날을 무엇이라고 하나요?', ok: '선사 시대', w: [['조선 시대', '조선은 글로 기록을 많이 남긴 나라예요.'], ['삼국 시대', '삼국 시대에는 글로 남긴 기록이 있어요.']] },
+      { lv: [1, 2], q: '글자로 기록을 남기기 전의 먼 옛날을 무엇이라고 하나요?', ok: '선사 시대', w: [['조선 시대', '조선은 글로 기록을 많이 남긴 나라예요.'], ['삼국 시대', '삼국 시대에는 글로 남긴 기록이 있어요.']] },
       { lv: [2, 3], q: '간석기가 뗀석기보다 좋은 점은?', ok: '쓰임에 맞게 모양을 다듬어요', w: [['만들 때 힘이 하나도 안 들어요', '갈려면 오래 문질러야 했어요. 활동을 떠올려요.'], ['돌이 아니라 쇠로 만들어요', '간석기도 돌로 만들어요.']] },
       { lv: [3], q: '경기도 연천 전곡리에서 나온 구석기 시대 도구는?', ok: '주먹도끼', w: [['갈돌과 갈판', '갈돌과 갈판은 갈아서 만든 신석기 도구예요.'], ['청동 거울', '청동 거울은 청동기 시대의 물건이에요.']] },
-      { lv: [3], q: '갈돌과 갈판은 무엇에 썼을까요?', ok: '곡식이나 열매를 갈려고', w: [['물고기를 잡으려고', '납작한 돌 위에 다른 돌을 굴려요. 무엇을 할까요?'], ['큰 나무를 쓰러뜨리려고', '나무를 베는 것은 돌도끼예요.']] }
+      { lv: [3], q: '갈돌과 갈판은 무엇에 썼을까요?', ok: '곡식이나 열매를 갈려고', w: [['물고기를 잡으려고', '납작한 돌 위에 다른 돌을 굴려요. 무엇을 할까요?'], ['큰 나무를 쓰러뜨리려고', '나무를 베는 것은 돌도끼예요.']] },
+      { lv: [1, 2], q: '박물관 안내판에 “이때 사람들은 돌을 깨뜨려 만든 울퉁불퉁한 도구만 썼어요.”라고 적혀 있어요. 어느 시대일까요?', ok: '구석기 시대', w: [['신석기 시대', '신석기 사람들은 돌을 갈아 매끈한 도구도 만들었어요. 깨뜨린 도구<b>만</b> 쓰던 때는?'], ['청동기 시대', '청동기 시대에는 금속(청동)으로도 도구를 만들었어요. 돌을 깨뜨려 쓰던 더 먼 옛날은?']] },
+      { lv: [3], q: '신석기 사람들이 흙으로 토기를 빚어 쓴 까닭은?', ok: '곡식을 담아 두려고', w: [['돌보다 단단해서', '흙 그릇은 떨어뜨리면 깨져요. 거둔 곡식을 어디에 두었을까요?'], ['사냥할 때 던지려고', '그릇은 무엇을 담는 물건이에요. 농사지어 거둔 것을 떠올려요.']] }
     ],
     lifeq: [
       { lv: [1], q: '구석기 사람들은 먹을 것을 어떻게 얻었나요?', ok: '사냥하고 열매를 따서', w: [['논에서 벼를 길러서', '아직 농사를 짓지 않았어요.'], ['시장에서 돈을 주고 사서', '아주 먼 옛날이라 시장이 없었어요.']] },
-      { lv: [1, 2], q: '신석기 사람들이 지은 집은?', ok: '움집', w: [['기와집', '기와집은 훨씬 뒤에 지은 집이에요.'], ['아파트', '아파트는 오늘날의 집이에요.']] },
-      { lv: [2], q: '구석기 사람들이 자주 옮겨 다닌 까닭은?', ok: '먹을 것이 떨어져서', w: [['구경 다니기를 좋아해서', '활동에서 사냥감과 열매가 줄었을 때 어떻게 했나요?'], ['농사지을 땅을 찾아서', '구석기에는 아직 농사를 짓지 않았어요.']] },
-      { lv: [2, 3], q: '신석기 사람들이 강가나 바닷가에 산 까닭은?', ok: '물과 물고기를 얻기 쉬워서', w: [['산꼭대기보다 더 높은 곳이라서', '강가는 낮은 곳이에요.'], ['바닷물로 농사지으려고', '바닷물은 짜서 농사에 쓰기 어려워요.']] },
-      { lv: [3], q: '빗살무늬 토기의 바닥이 뾰족한 까닭으로 여겨지는 것은?', ok: '모래땅에 꽂아 세우려고', w: [['보기에 예쁘라고', '쓸모를 떠올려 봐요. 강가의 땅은 어땠나요?'], ['물이 빨리 새게 하려고', '그릇은 물이 새면 안 돼요.']] },
-      { lv: [3], q: '가락바퀴는 무엇을 하는 도구일까요?', ok: '실을 뽑아요', w: [['불을 피워요', '가락바퀴를 돌리며 무엇을 꼬았을까요?'], ['곡식을 베요', '곡식을 베는 도구는 따로 있어요.']] }
+      { lv: [1, 2], q: '구석기 사람들이 살던 곳은?', ok: '동굴이나 막집', w: [['강가의 움집', '움집은 농사를 짓고 머물러 살던 신석기 사람들의 집이에요.'], ['궁궐과 기와집', '궁궐과 기와집은 나라가 생기고 한참 뒤에 지었어요.']] },
+      { lv: [1, 2], q: '한곳에 머물러 살기 시작한 것은 어느 시대일까요?', ok: '신석기 시대', w: [['구석기 시대', '구석기 사람들은 먹을 것을 찾아 옮겨 다녔어요.'], ['청동기 시대', '청동기 시대에도 머물러 살았지만, 처음 시작한 때는 그보다 앞이에요.']] },
+      { lv: [1, 2], q: '신석기 사람들이 지은 집은?', ok: '움집', w: [['기와집', '기와집은 훨씬 뒤에 지은 집이에요.'], ['막집', '막집은 옮겨 다니던 구석기 사람들이 잠깐 머물려고 지은 집이에요.']] },
+      { lv: [2], q: '구석기 사람들이 자주 옮겨 다닌 까닭은?', ok: '먹을 것이 떨어져서', w: [['집 짓는 법을 몰라서', '구석기 사람들도 막집을 지었어요. 활동에서 사냥감과 열매가 줄었을 때 어떻게 했나요?'], ['농사지을 땅을 찾아서', '구석기에는 아직 농사를 짓지 않았어요.']] },
+      { lv: [2, 3], q: '신석기 사람들이 강가나 바닷가에 산 까닭은?', ok: '물과 물고기를 얻기 쉬워서', w: [['땅이 높아 홍수가 없어서', '강가는 낮은 곳이라 물이 넘치기도 해요. 강과 바다에서 무엇을 얻었을까요?'], ['바닷물로 농사지으려고', '바닷물은 짜서 농사에 쓰기 어려워요.']] },
+      { lv: [3], q: '빗살무늬 토기의 바닥이 뾰족한 까닭으로 여겨지는 것은?', ok: '모래땅에 꽂아 세우려고', w: [['굴려서 쉽게 옮기려고', '뾰족한 그릇은 굴리기 어려워요. 강가의 땅은 어땠나요?'], ['여러 개 쌓아 두려고', '바닥이 뾰족하면 쌓기 어려워요. 어디에 세웠을까요?']] },
+      { lv: [3], q: '가락바퀴는 무엇을 하는 도구일까요?', ok: '실을 뽑아요', w: [['불을 피워요', '가락바퀴를 돌리며 무엇을 꼬았을까요?'], ['곡식을 베요', '곡식을 베는 도구는 따로 있어요.']] },
+      { lv: [3], q: '그물이 물에 가라앉도록 매다는 돌(그물추)이 신석기 강가 마을에서 나왔어요. 무엇을 알 수 있나요?', ok: '물고기를 잡았어요', w: [['농사만 지었어요', '그물추는 고기잡이에 쓰는 돌이에요. 농사 말고 무엇도 했을까요?'], ['배로 장사를 했어요', '그물추는 그물을 물에 가라앉히는 돌이에요. 그물로 무엇을 잡을까요?']] }
     ],
     gojoq: [
       { lv: [1], q: '우리 역사에서 처음 세워진 나라는?', ok: '고조선', w: [['고구려', '고구려는 고조선보다 훨씬 뒤에 생겼어요.'], ['조선', '조선은 아주 뒤의 나라예요. “옛” 조선은?']] },
       { lv: [1, 2], q: '고조선을 세웠다고 전해지는 사람은?', ok: '단군왕검', w: [['주몽', '주몽은 고구려를 세웠다고 전해져요.'], ['세종 대왕', '세종 대왕은 조선의 임금이에요.']] },
-      { lv: [2], q: '청동기 지배자의 무덤으로 알려진 큰 돌무덤은?', ok: '고인돌', w: [['첨성대', '첨성대는 신라 때 세운 것이에요.'], ['움집', '움집은 사람이 살던 집이에요.']] },
-      { lv: [2, 3], q: '청동으로 만든 물건은 주로 누가 썼을까요?', ok: '힘 있는 지배자', w: [['모든 사람이 똑같이', '청동은 구하기 어렵고 귀했어요.'], ['어린이들만', '청동 칼과 거울은 힘을 보여 주는 물건이었어요.']] },
+      { lv: [1, 2], q: '청동기 지배자의 무덤으로 알려진 큰 돌무덤은?', ok: '고인돌', w: [['첨성대', '첨성대는 신라 때 세운 것이에요.'], ['움집', '움집은 사람이 살던 집이에요.']] },
+      { lv: [2, 3], q: '청동으로 만든 물건은 주로 누가 썼을까요?', ok: '힘 있는 지배자', w: [['모든 사람이 똑같이', '청동은 구하기 어렵고 귀했어요.'], ['농사짓는 사람들', '청동은 귀해서 농기구로는 널리 쓰지 못했어요. 칼과 거울은 누가 가졌을까요?']] },
       { lv: [3], q: '8조법의 “도둑질하면 노비로 삼는다”로 알 수 있는 것은?', ok: '재산이 있고 신분이 나뉘었어요', w: [['모두의 재산이 똑같았어요', '훔칠 물건이 있었다는 것은 무엇을 뜻할까요?'], ['도둑이 하나도 없었어요', '도둑을 벌하는 법이 있었어요.']] },
-      { lv: [3], q: '8조법 가운데 지금 전해지는 조항은 몇 개일까요?', ok: '3개', w: [['8개', '8조법이지만 전해지는 것은 일부예요.'], ['1개', '목숨을 빼앗으면, 다치게 하면, 도둑질하면… 세어 봐요.']] }
+      { lv: [3], q: '8조법 가운데 지금 전해지는 조항은 몇 개일까요?', ok: '3개', w: [['8개', '8조법이지만 전해지는 것은 일부예요.'], ['1개', '목숨을 빼앗으면, 다치게 하면, 도둑질하면… 세어 봐요.']] },
+      { lv: [1, 2], q: '청동 칼과 청동 거울은 무엇을 섞어 만들었을까요?', ok: '구리와 주석', w: [['흙과 모래', '흙을 빚어 구운 것은 토기예요. 청동은 금속이에요.'], ['돌과 나무', '돌을 깨뜨리거나 간 것은 석기예요. 청동은 금속이에요.']] },
+      { lv: [3], q: '고인돌의 무거운 덮개돌은 많은 사람이 힘을 모아야 옮길 수 있었어요. 무엇을 알 수 있나요?', ok: '지배자가 사람을 모았어요', w: [['모두 힘이 똑같았어요', '많은 사람이 저절로 모였을까요? 여럿을 모아 일을 시킬 수 있었던 사람을 떠올려요.'], ['사람마다 따로 살았어요', '여럿이 함께 일했어요. 그 많은 사람을 누가 모았을까요?']] }
     ],
     heriq: [
-      { lv: [1], q: '옛사람이 남긴 것 가운데 소중해서 물려줄 만한 것은?', ok: '문화유산', w: [['새로 산 물건', '오래되어 옛사람과 이어진 것을 떠올려요.'], ['오늘의 날씨', '날씨는 물려줄 수 있는 것이 아니에요.']] },
+      { lv: [1], q: '옛사람이 남긴 것 가운데 소중해서 물려줄 만한 것은?', ok: '문화유산', w: [['특산물', '특산물은 그 고장에서 많이 나는 물건이에요. 옛사람이 남긴 것은?'], ['기념품', '기념품은 여행지에서 사는 물건이에요. 옛사람이 남긴 것은?']] },
       { lv: [1, 2], q: '말 타고 활 쏘는 사냥 그림이 있는 무덤 벽화는 어느 나라 것일까요?', ok: '고구려', w: [['백제', '진열장 활동에서 사냥 그림을 어디에 넣었나요?'], ['신라', '북쪽에 있던 나라를 떠올려요.']] },
-      { lv: [2], q: '신라의 첨성대로 알 수 있는 것은?', ok: '하늘과 별을 살폈어요', w: [['바다에서 고기를 잡았어요', '첨성대는 하늘을 향해 높이 쌓았어요.'], ['말 타고 사냥했어요', '그것은 고구려 벽화가 알려 줘요.']] },
+      { lv: [1, 2], q: '신라의 첨성대로 알 수 있는 것은?', ok: '하늘과 별을 살폈어요', w: [['바다에서 고기를 잡았어요', '첨성대는 하늘을 향해 높이 쌓았어요.'], ['말 타고 사냥했어요', '그것은 고구려 벽화가 알려 줘요.']] },
       { lv: [2, 3], q: '신라의 금관으로 알 수 있는 것은?', ok: '금 다루는 솜씨가 좋았어요', w: [['누구나 금관을 쓰고 다녔어요', '금관은 아주 귀했어요. 누가 썼을까요?'], ['금이 돌보다 흔한 물건이었어요', '금은 귀한 것이었어요.']] },
       { lv: [3], q: '백제의 금동 대향로를 보고 알 수 있는 것은?', ok: '솜씨가 섬세하고 뛰어났어요', w: [['백제에는 금속이 없었어요', '금동은 구리에 금을 입힌 금속이에요.'], ['백제는 북쪽에 있었어요', '백제는 서남쪽에 있었어요.']] },
-      { lv: [3], q: '왜 문화유산을 잘 지켜야 할까요?', ok: '옛 생활을 알려 주는 단서라서', w: [['비싸게 팔 수 있는 물건이라서', '팔려고 지키는 것이 아니에요.'], ['새것으로 쉽게 바꿀 수 있어서', '문화유산은 한번 사라지면 되살리기 어려워요.']] }
+      { lv: [3], q: '왜 문화유산을 잘 지켜야 할까요?', ok: '옛 생활을 알려 주는 단서라서', w: [['비싸게 팔 수 있는 물건이라서', '팔려고 지키는 것이 아니에요.'], ['새것으로 쉽게 바꿀 수 있어서', '문화유산은 한번 사라지면 되살리기 어려워요.']] },
+      { lv: [1, 2], q: '삼국 가운데 첨성대와 금관을 남긴 나라는?', ok: '신라', w: [['고구려', '고구려는 북쪽 나라로, 말 타고 사냥하는 벽화를 남겼어요.'], ['백제', '백제는 금동 대향로를 남겼어요. 진열장 활동을 떠올려요.']] },
+      { lv: [3], q: '고구려 무덤 벽화에는 여럿이 줄지어 춤추는 그림도 있어요. 무엇을 알 수 있나요?', ok: '춤을 즐겨 추었어요', w: [['춤을 법으로 막았어요', '막았다면 무덤에 춤 그림을 그렸을까요?'], ['모두 농사만 지었어요', '그림 속 사람들은 무엇을 하고 있나요?']] }
     ]
   };
   const SOL = {
@@ -1392,23 +1404,28 @@ const Voice = (function () {
       bins.map(b => `${LNAME[b]}: ${{ old: '사냥·채집, 옮겨 다니기, 동굴·막집, 뗀석기', new: '농사 시작, 강가 움집에 머물러 살기, 토기, 가락바퀴', bro: '청동 칼·거울, 고인돌, 반달 돌칼' }[b]}`).join('<br>'));
   }
   // 연표 차례
-  const TLINE = [
-    { key: 'a', html: `${toolIcon('fist')} 주먹도끼로 사냥` }, { key: 'b', html: `${toolIcon('comb')} 토기와 움집, 농사` },
-    { key: 'c', html: `${toolIcon('mirror')} 청동 거울과 고인돌` }, { key: 'd', html: '🏯 고조선을 세움' }, { key: 'e', html: '👑 고구려·백제·신라' }
-  ];
+  // 시대마다 그 시대를 알려 주는 카드 몇 가지 (모두 장면·활동에서 배운 것). 한 문제에는 시대마다 한 장씩
+  const TLINE = {
+    a: [`${toolIcon('fist')} 주먹도끼로 사냥`, `${toolIcon('chop')} 찍개와 긁개(뗀석기)`, '⛺ 동굴·막집에 살며 옮겨 다님'],
+    b: [`${toolIcon('comb')} 토기와 움집, 농사`, `${toolIcon('quern')} 갈돌과 갈판으로 곡식 갈기`, '🛖 강가 움집에 머물러 살기'],
+    c: [`${toolIcon('mirror')} 청동 거울과 고인돌`, `${toolIcon('sword')} 청동 칼을 가진 지배자`, `${toolIcon('dolmen')} 고인돌을 만듦`],
+    d: ['🏯 고조선을 세움', `${toolIcon('stele')} 단군왕검과 8조법`, '📜 첫 나라 고조선의 8조법'],
+    e: ['👑 고구려·백제·신라', `${toolIcon('tower')} 신라가 첨성대를 쌓음`, '🏹🐎 고구려 무덤 벽화']
+  };
   function timeQ(lv) {
     const n = lv === 1 ? 3 : lv === 2 ? 4 : 5;
     const pick = lv === 1 ? R.pick([['a', 'b', 'c'], ['b', 'c', 'd'], ['a', 'c', 'd']]) : lv === 2 ? R.pick([['a', 'b', 'c', 'd'], ['b', 'c', 'd', 'e']]) : ['a', 'b', 'c', 'd', 'e'];
-    const items = TLINE.filter(t => pick.includes(t.key));
+    const items = pick.map(k => ({ key: k, html: R.pick(TLINE[k]) }));
     return orderQ('timeline', `<b>먼 옛날부터</b> 차례대로 눌러 보세요. (${n}장)`, items, pick,
       seq => seq[0] !== pick[0] ? '맨 처음 카드가 가장 먼 옛날일까요? 돌만 쓰던 때일수록 먼 옛날이에요.' : '첫 카드는 맞았어요. 돌 → 흙 그릇과 농사 → 금속(청동) → 나라 차례를 떠올려요.',
       '차례는 <b>뗀석기(구석기) → 토기·움집·농사(신석기) → 청동 거울·고인돌(청동기) → 고조선 → 삼국</b>이에요.');
   }
   // 문화유산 진열장
   function heriQ(lv) {
-    const per = lv === 3 ? 2 : 1;
+    // 3단계: 세 진열장에 4~6장 (나라마다 한 장 넘게, 어느 나라는 두 장)
     const bins = lv === 1 ? R.shuffle(KD).slice(0, 2).map(d => d[0]) : KD.map(d => d[0]);
-    const items = bins.flatMap(b => R.shuffle(HERI.filter(h => h.k === b)).slice(0, per).map((h, j) => ({ key: b + j, name: h.n, emo: h.e, bin: b, msg: `“<b>${h.n}</b>”: 활동에서 이 유산을 어느 나라 진열장에 넣었는지 떠올려요.` })));
+    const per = lv === 3 ? R.shuffle(bins.map((b, i) => i < R.int(1, 3) ? 2 : 1)) : bins.map(() => 1);
+    const items = bins.flatMap((b, i) => R.shuffle(HERI.filter(h => h.k === b)).slice(0, per[i]).map(h => ({ key: 'h' + HERI.indexOf(h), name: h.n, emo: h.e, bin: b, msg: `“<b>${h.n}</b>”: 활동에서 이 유산을 어느 나라 진열장에 넣었는지 떠올려요.` })));
     return sortQ('heritage', '어느 나라의 문화유산일까요? 알맞은 진열장에 넣어 보세요.', R.shuffle(items), kdBins().filter(b => bins.includes(b.key)),
       KD.filter(d => bins.includes(d[0])).map(d => `<b>${d[1]}</b>: ${HERI.filter(h => h.k === d[0]).map(h => h.n).join(', ')}`).join('<br>'));
   }
@@ -1431,7 +1448,7 @@ const Voice = (function () {
     concepts: [
       { title: '돌을 깨뜨려, 돌을 갈아', scenes: [0, 1, 2], activity: 0, types: ['stone', 'stoneq'], quiz: 2,
         why: { q: '왜 간석기는 쓰임에 꼭 맞게 만들 수 있었을까요?',
-          a: ['갈면서 모양을 조금씩 다듬어서', '돌이 저절로 알맞게 깨져서', '신석기 돌은 말랑말랑해서'],
+          a: ['갈면서 조금씩 다듬어서', '돌을 세게 쳐서 깨뜨려서', '말랑한 돌을 골라 써서'],
           hint: '활동에서 깨뜨릴 때와 문지를 때, 모양이 바뀌는 모습이 어떻게 달랐나요?', say: '돌을 갈면 문지른 곳만 조금씩 바뀌어서, 원하는 모양으로 다듬을 수 있어요.' },
         promise: [
           { what: '글자로 기록을 남기기 <b>전</b>의 먼 옛날을 <b>선사 시대</b>, 기록을 남긴 뒤를 <b>역사 시대</b>라고 해요.',
@@ -1445,12 +1462,12 @@ const Voice = (function () {
         sum: '글로 기록하기 전을 <b>선사 시대</b>라고 해요. 구석기 사람들은 돌을 깨뜨려 <b>뗀석기</b>를, 신석기 사람들은 돌을 갈아 <b>간석기</b>를 만들고 흙을 구워 <b>토기</b>를 만들었어요.' },
       { title: '옮겨 살다가 머물러 살게 되었어요', scenes: [3, 4, 5], activity: 1, types: ['life', 'lifeq'], quiz: 2,
         why: { q: '왜 신석기 사람들은 한곳에 머물러 살게 되었을까요?',
-          a: ['곡식을 거둘 때까지 기다려야 해서', '옮겨 다니는 일이 싫증이 나서', '사냥할 동물이 갑자기 사라져서'],
+          a: ['곡식이 익기를 기다려야 해서', '돌을 갈아 쓸 줄 알게 돼서', '사냥할 동물이 다 사라져서'],
           hint: '활동에서 농사를 지을 때, 여름에 밭을 두고 떠날 수 있었나요?', say: '농사를 지으면 곡식을 거둘 때까지 기다려야 해서 한곳에 머물러 살았어요.' },
         sum: '구석기 사람들은 사냥·채집하며 먹을 것을 찾아 <b>옮겨 다녔어요</b>. 신석기 시대에 <b>농사</b>를 시작하면서 강가·바닷가의 <b>움집</b>에 <b>머물러 살았고</b>, 곡식을 토기에 담아 두었어요.' },
       { title: '첫 나라, 고조선', scenes: [6, 7, 8], activity: 2, types: ['timeline', 'gojoq'], quiz: 2,
         why: { q: '왜 고조선에는 8조법 같은 법이 생겼을까요?',
-          a: ['많은 사람이 모여 살며 다툼이 생겨서', '청동에 글을 새겨 보고 싶어서', '다른 나라의 법을 그대로 따라 해서'],
+          a: ['사람이 늘며 다툼도 늘어서', '지배자가 벌주기를 좋아해서', '다른 나라 법을 따라 해서'],
           hint: '연표를 채울 때 마을 사람의 수는 어떻게 달라졌나요?', say: '많은 사람이 모여 살면서 다툼이 생기니, 모두가 지킬 법이 필요했어요.' },
         promise: { kind: 'fact', what: '고조선은 <b>단군왕검</b>이 <b>기원전 2333년</b>에 세웠다고 옛 기록(『삼국유사』 등)에 전해져요.',
           tip: '“<b>2</b>(이)제 <b>3·3·3</b>, 셋씩 셋씩 셋씩 모여 나라를 세우자!” 2 다음에 3이 세 번이에요.',
@@ -1458,7 +1475,7 @@ const Voice = (function () {
         sum: '청동기 시대에 <b>지배자</b>가 나타났어요(청동 칼·거울, 고인돌). 우리 역사의 첫 나라 <b>고조선</b>은 <b>단군왕검</b>이 세웠다고 전해지고, <b>8조법</b>으로 생명과 재산을 소중히 여겼어요.' },
       { title: '삼국이 남긴 문화유산', scenes: [9, 10, 11], activity: 3, types: ['heritage', 'heriq'], quiz: 2,
         why: { q: '왜 문화유산을 보면 옛사람의 생활을 알 수 있을까요?',
-          a: ['그때 사람들이 만들고 쓴 것이라서', '유물이 스스로 말을 해 줘서', '옛사람들이 일부러 숨겨 두어서'],
+          a: ['그때 사람이 만들고 써서', '오래되어 값이 비싸서', '박물관에 모아 두어서'],
           hint: '진열장 활동에서 사냥 그림과 금관이 각각 무엇을 알려 주었나요?', say: '문화유산은 그때 사람들이 직접 만들고 쓴 것이라서 생활을 알려 줘요.' },
         promise: { kind: 'fact', what: '삼국 가운데 <b>고구려</b>는 북쪽, <b>백제</b>는 서남쪽, <b>신라</b>는 동남쪽에 있었어요. 북쪽을 위에 그린 지도에서는 위, 왼쪽 아래, 오른쪽 아래예요.',
           tip: '지도 맨 위에서 시작해 <b>시계 반대 방향</b>으로 돌며 “고·백·신!” 손가락으로 위 → 왼쪽 아래 → 오른쪽 아래를 짚어요.',
@@ -2015,7 +2032,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2027,6 +2044,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2139,7 +2170,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2182,7 +2213,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2230,7 +2261,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

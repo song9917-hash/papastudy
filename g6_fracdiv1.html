@@ -1404,10 +1404,11 @@ const Voice = (function () {
           if (whole[0] * d === good[0] * whole[1] || whole[0] * bad[1] === bad[0] * whole[1]) return make(type, level);
           return {
             type, data: { w, n, d, k }, prompt: '바르게 계산한 것은 어느 것일까요?' + ex(`${mx(w, n, d)} ÷ ${k}`),
-            choices: [{ html: tidy(...good), ok: 1 }, { html: tidy(...bad), why: 'part' }, { html: tidy(...whole), why: 'whole' }],
+            choices: [{ html: tidy(...good), ok: 1 }, ...R.shuffle([{ html: tidy(...bad), why: 'part' }, { html: tidy(...whole), why: 'whole' }, { html: tidy(w * d, d * k), why: 'conv' }]).slice(0, 2)],   // 정답이 늘 가장 작은 수가 되지 않게 착각 셋 가운데 둘
             feedback: {
               part: `분수 부분만 나누고 자연수 ${w}${P(w, '은', '는')} 그대로 두었어요. 먼저 <b>가분수</b>로 바꿔 봐요.`,
-              whole: `자연수 부분만 나누고 분수 부분은 그대로 두었어요. 먼저 <b>가분수</b>로 바꿔 봐요.`
+              whole: `자연수 부분만 나누고 분수 부분은 그대로 두었어요. 먼저 <b>가분수</b>로 바꿔 봐요.`,
+              conv: `자연수 ${w}만 나누고 분수 부분 ${frac(n, d)}${P(n, '은', '는')} 빠뜨렸어요. 가분수로 바꿀 때 분자에 ${n}${P(n, '을', '를')} 더했는지 봐요.`
             },
             solution: sol
           };
@@ -1492,11 +1493,11 @@ const Voice = (function () {
           q: `7 ÷ 3의 몫을 약속대로 쓴 것은?`, a: [mx(2, 1, 3), frac(7, 3), frac(3, 7)], hint: '3조각이 모이면 한 상자예요. 7조각이면 몇 상자와 몇 조각인가요?' } },
       { title: '조각 수를 나눠요', scenes: [3], activity: 1, types: ['give', 'fd'], quiz: 2,
         sum: `${frac(4, 5)} ÷ 2 = ${frac('4 ÷ 2', 5)} = ${frac(2, 5)}. 조각 크기(분모)는 그대로, <b>조각 수(분자)만</b> 나눠요.`,
-        why: { q: `${frac(4, 5)} ÷ 2에서 왜 분모 5는 그대로일까요?`, a: ['조각 크기는 그대로, 조각 수만 나누니까', '분모는 나눗셈을 하지 않는 수니까', '5는 2로 나누어떨어지지 않으니까'],
+        why: { q: `${frac(4, 5)} ÷ 2에서 왜 분모 5는 그대로일까요?`, a: ['조각 크기는 그대로 두고 수만 나누니까', '분모는 나눗셈을 하지 않는 수니까', '5는 2로 나누어떨어지지 않으니까'],
           hint: '초콜릿을 친구에게 나눠 줄 때, 조각 하나의 크기가 바뀌었나요?', say: '조각 크기는 그대로이고 조각 수만 나눠요.' } },
       { title: '더 잘게 잘라서 나눠요', scenes: [4, 5], activity: 2, types: ['cut', 'fdn'], quiz: 2,
         sum: `÷ 2는 × ${frac(1, 2)}${P(1, '과', '와')} 같아요. ${frac(3, 5)} ÷ 2 = ${frac(3, 5)} × ${frac(1, 2)} = ${frac(3, 10)}. 가로로 잘라 <b>분모가 커져요</b>.`,
-        why: { q: `${frac(3, 5)} ÷ 2 = ${frac(3, 10)}에서 왜 분모가 5 × 2가 될까요?`, a: ['조각을 둘씩 잘라 10조각이 되니까', '나누는 수는 분모에 더하는 거라서', '분모가 분자보다 커야 하니까'],
+        why: { q: `${frac(3, 5)} ÷ 2 = ${frac(3, 10)}에서 왜 분모가 5 × 2가 될까요?`, a: ['조각을 둘씩 잘라 10조각이 되니까', '나누는 수 2를 분모에 더하는 거라서', '분모가 분자보다 커야 하니까'],
           hint: '색종이를 가로로 2줄로 잘랐을 때, 색종이 전체는 몇 칸이 되었나요?', say: '조각을 더 잘게 자르니까 분모가 커져요.' } },
       { title: '대분수를 나눠요', scenes: [6, 7], activity: 3, types: ['mixed', 'mwrong'], quiz: 2,
         sum: '대분수는 먼저 <b>가분수로 바꿔서</b> 나눠요. 통 피자까지 모두 조각으로 잘라 두는 거예요.',
@@ -2054,7 +2055,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2066,6 +2067,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2178,7 +2193,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2221,7 +2236,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2269,7 +2284,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

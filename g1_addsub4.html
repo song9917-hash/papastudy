@@ -1192,15 +1192,15 @@ const Voice = (function () {
     concepts: [
       { title: '갈라서 10을 만들어 더해요', scenes: [0, 1], activity: 0, types: ['carry', 'split'],
         sum: '8 + 5는 5를 2와 3으로 갈라 <b>8 + 2 = 10</b>, 10 + 3 = <b>13</b>.',
-        why: { q: '8 + 5에서 5를 왜 2와 3으로 가를까요?', a: ['8에 2를 더하면 10이 꽉 차니까', '5보다 2와 3이 계산하기 쉬워서', '원래 그렇게 외우는 거라서'],
+        why: { q: '8 + 5에서 5를 왜 2와 3으로 가를까요?', a: ['8에 2를 더하면 10이라서', '2와 3이 5보다 작은 수라서', '8에 3을 더하면 10이라서'],
           hint: '8개가 든 위 상자에 빈칸은 몇 개였나요?', say: '10을 만들려고 갈라요.' } },
       { title: '십 막대를 풀어서 빼요', scenes: [2, 3], activity: 1, types: ['borrow'],
         sum: '14 − 6은 14를 10과 4로 갈라 <b>10 − 6 = 4</b>, 4 + 4 = <b>8</b>.',
-        why: { q: '14 − 6에서 왜 십 막대를 풀까요?', a: ['낱개 4개로는 6개를 못 빼니까', '십 막대가 너무 무거워서', '원래 그렇게 외우는 거라서'],
+        why: { q: '14 − 6에서 왜 십 막대를 풀까요?', a: ['낱개 4개로는 6개를 못 빼서', '막대는 빼기에 쓰면 안 돼서', '10에서는 뺄 수가 없어서'],
           hint: '낱개는 몇 개 있었나요? 빼야 할 것은 몇 개였나요?', say: '낱개가 모자라면 10을 풀어서 빼요.' } },
       { title: '여러 방법으로 해 봐요', scenes: [4, 5], activity: 2, types: ['ways'],
         sum: '7 + 6은 위를 채워도 아래를 채워도 <b>13</b>. <b>편한 방법</b>을 골라요.',
-        why: { q: '7 + 6을 두 방법으로 해도 왜 답이 같을까요?', a: ['옮기기만 해서 공의 수는 그대로라서', '두 방법이 우연히 같은 답이 나와서', '원래 그렇게 외우는 거라서'],
+        why: { q: '7 + 6을 두 방법으로 해도 왜 답이 같을까요?', a: ['옮겨도 공의 수는 그대로라서', '우연히 같은 답이 나와서', '7과 6이 가까운 수라서'],
           hint: '공을 옮겼을 때 공이 늘거나 줄었나요?', say: '옮기기만 했으니 모두 몇 개인지는 그대로예요.' } }
     ],
     scenes, activities, make,
@@ -1749,7 +1749,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -1761,6 +1761,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -1873,7 +1887,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -1916,7 +1930,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -1964,7 +1978,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

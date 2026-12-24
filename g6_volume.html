@@ -1405,8 +1405,9 @@ const Voice = (function () {
         if (LV === 1) {
           const k = R.int(1, 5), M = 1000000;
           return { type, layout: 'row', prompt: `<b>${k} m³</b>는 몇 cm³일까요?`, visual: meterSvg(1, 1, 1, { w: 300, h: 230 }),
-            choices: [{ html: `${k * M} cm³`, ok: 1 }, { html: `${k * 100} cm³`, msg: '1 m = 100 cm이니까 100만 곱했어요. 부피는 가로, 세로, 높이 <b>세 방향</b>이 모두 100배예요.' },
-              { html: `${k * 10000} cm³`, msg: '100을 두 번 곱했어요. 그것은 넓이(m²와 cm²)의 관계예요. 부피는 <b>세 방향</b>이에요.' }, { html: `${k * 1000} cm³`, msg: '0을 3개 붙였어요. 1 m³ = 100 × 100 × 100 cm³ 예요. 0의 개수를 세어 봐요.' }],
+            choices: [{ html: `${k * M} cm³`, ok: 1 }].concat(((w, many) => R.shuffle(w.slice(0, 3)).slice(0, many ? 2 : 3).concat(many ? [w[3]] : []))([{ html: `${k * 100} cm³`, msg: '1 m = 100 cm이니까 100만 곱했어요. 부피는 가로, 세로, 높이 <b>세 방향</b>이 모두 100배예요.' },
+              { html: `${k * 10000} cm³`, msg: '100을 두 번 곱했어요. 그것은 넓이(m²와 cm²)의 관계예요. 부피는 <b>세 방향</b>이에요.' }, { html: `${k * 1000} cm³`, msg: '0을 3개 붙였어요. 1 m³ = 100 × 100 × 100 cm³ 예요. 0의 개수를 세어 봐요.' },
+              { html: `${k * 1000000000} cm³`, msg: '1 m를 1000 cm로 잘못 알았어요(1 m = 1000 mm, 1 km = 1000 m와 헷갈림). 1 m = 100 cm이니 100 × 100 × 100이에요.' }], R.int(0, 2) > 0)),      // 정답이 늘 가장 큰 수(또는 둘째)·가장 긴 수가 되지 않게, 1 m를 1000 cm로 안 보기를 셋에 둘꼴로 넣는다
             solution: `1 m³ = 100 × 100 × 100 = 1000000 cm³ (0이 6개)<br>${k} m³ = <b>${k * M} cm³</b>` };
         }
         const k = R.int(2, 9), M = 1000000;
@@ -1491,9 +1492,10 @@ const Voice = (function () {
         do { a = R.int(3, 9); b = R.int(2, 8); c = R.int(2, 7); } while (a === b || b === c || a === c || 2 * a * b === c * (a + b));
         const alt = LV === 3;
         const right = alt ? `${a} × ${b} × 2 + (${a} + ${b}) × 2 × ${c}` : `(${a} × ${b} + ${b} × ${c} + ${a} × ${c}) × 2`;
-        const W = alt ? [[`${a} × ${b} + (${a} + ${b}) × 2 × ${c}`, '밑면을 <b>하나만</b> 더했어요. 밑면은 위와 아래에 2개 있어요.'], [`${a} × ${b} × 2 + (${a} + ${b}) × ${c}`, '옆면의 가로는 밑면의 <b>둘레</b>예요. (가로 + 세로)를 2배 해야 둘레가 돼요.'], [`${a} × ${b} × ${c}`, '그것은 <b>부피</b>를 구하는 식이에요.'], [`(${a} + ${b} + ${c}) × 4`, '그것은 <b>모든 모서리의 길이</b>를 더하는 식이에요.']]
-          : [[`${a} × ${b} + ${b} × ${c} + ${a} × ${c}`, '<b>세 면</b>의 넓이만 더했어요. 마주 보는 면도 있으니 2배 해야 해요.'], [`(${a} × ${b} + ${b} × ${c}) × 2`, '마주 보는 면은 <b>세 쌍</b>이에요. 한 쌍을 빠뜨렸어요.'], [`${a} × ${b} × ${c}`, '그것은 <b>부피</b>를 구하는 식이에요. 겉넓이는 면의 넓이를 더해요.'], [`(${a} + ${b} + ${c}) × 4`, '그것은 <b>모든 모서리의 길이</b>를 더하는 식이에요.'], [`${a} × ${b} × 6`, '여섯 면의 넓이가 모두 같지는 않아요. 넓이가 같은 면은 <b>두 개씩</b>이에요.']];
-        const picks = R.shuffle(W.filter((w, i) => W.findIndex(x => x[0] === w[0]) === i && w[0] !== right)).slice(0, LV === 1 ? 2 : 3);
+        const W = alt ? [[`${a} × ${b} × 2 + (${a} + ${b}) × 2 + ${c}`, '옆면의 넓이는 밑면의 둘레에 높이를 <b>곱해야</b> 해요. 더하면 넓이가 되지 않아요.', 1], [`${a} × ${c} × 2 + (${a} + ${b}) × 2 × ${c}`, '밑면은 가로와 세로로 된 면이에요. 위아래 면의 넓이는 <b>가로 × 세로</b>예요.', 1], [`${a} × ${b} + (${a} + ${b}) × 2 × ${c}`, '밑면을 <b>하나만</b> 더했어요. 밑면은 위와 아래에 2개 있어요.'], [`${a} × ${b} × 2 + (${a} + ${b}) × ${c}`, '옆면의 가로는 밑면의 <b>둘레</b>예요. (가로 + 세로)를 2배 해야 둘레가 돼요.'], [`${a} × ${b} × ${c}`, '그것은 <b>부피</b>를 구하는 식이에요.'], [`(${a} + ${b} + ${c}) × 4`, '그것은 <b>모든 모서리의 길이</b>를 더하는 식이에요.']]
+          : [[`${a} × ${b} × 2 + ${b} × ${c} × 2 + ${a} × ${c}`, '마주 보는 면은 세 쌍 모두 <b>2개씩</b>이에요. 마지막 면도 2배 해야 해요.', 1], [`(${a} × ${b} + ${b} × ${c} + ${a} × ${c}) × 6`, '세 면을 더한 것이 벌써 여섯 면의 <b>절반</b>이에요. 마주 보는 면끼리 짝이니 <b>2배</b>만 해요.', 1], [`${a} × ${b} + ${b} × ${c} + ${a} × ${c}`, '<b>세 면</b>의 넓이만 더했어요. 마주 보는 면도 있으니 2배 해야 해요.'], [`(${a} × ${b} + ${b} × ${c}) × 2`, '마주 보는 면은 <b>세 쌍</b>이에요. 한 쌍을 빠뜨렸어요.'], [`${a} × ${b} × ${c}`, '그것은 <b>부피</b>를 구하는 식이에요. 겉넓이는 면의 넓이를 더해요.'], [`(${a} + ${b} + ${c}) × 4`, '그것은 <b>모든 모서리의 길이</b>를 더하는 식이에요.'], [`${a} × ${b} × 6`, '여섯 면의 넓이가 모두 같지는 않아요. 넓이가 같은 면은 <b>두 개씩</b>이에요.']];
+        const uniq = W.filter((w, i) => W.findIndex(x => x[0] === w[0]) === i && w[0] !== right), long = R.shuffle(uniq.filter(w => w[2]));
+        const picks = R.shuffle([long[0]].concat(R.shuffle(uniq.filter(w => w !== long[0])).slice(0, LV === 1 ? 1 : 2)));      // 정답만 긴 식이 되지 않게 비슷한 길이의 오답을 하나는 넣는다
         return { type, prompt: `가로 ${a} cm, 세로 ${b} cm, 높이 ${c} cm인 직육면체의 <b>겉넓이</b>를 구하는 식은 어느 것일까요?`,
           visual: boxSvg(a, b, c, { w: 300, h: 210, lab: L3s(a, b, c) }),
           choices: [{ html: right, ok: 1 }].concat(picks.map(p => ({ html: p[0], msg: p[1] }))),
@@ -1522,11 +1524,11 @@ const Voice = (function () {
     concepts: [
       { title: '부피는 쌓기나무 수로 견줘요', scenes: [0, 1, 2], activity: 0, types: ['compare'], quiz: 2,
         sum: '입체가 차지하는 공간의 크기가 <b>부피</b>예요. <b>크기가 같은 쌓기나무</b>로 채워 개수로 견줘요.',
-        why: { q: '부피를 견줄 때 왜 크기가 같은 쌓기나무로 채워야 할까요?', a: ['크기가 다르면 개수로 못 견주니까', '개수가 많으면 언제나 더 크니까', '작은 쌓기나무가 세기 쉬우니까'],
+        why: { q: '부피를 견줄 때 왜 크기가 같은 쌓기나무로 채워야 할까요?', a: ['크기가 다르면 개수로 못 견주니까', '개수가 많을수록 언제나 더 크니까', '작은 쌓기나무라야 세기 쉬우니까'],
           hint: '장면에서 큰 쌓기나무 8개와 작은 쌓기나무 12개 중 어느 상자가 더 컸나요?', say: '같은 크기로 채워야 개수로 부피를 견줄 수 있어요.' } },
       { title: '부피의 단위 1 cm³', scenes: [3, 4], activity: 1, types: ['count'], quiz: 2,
         sum: '한 모서리가 1 cm인 정육면체의 부피가 <b>1 cm³</b>예요. 1 cm³가 몇 개인지 세면 부피예요.',
-        why: { q: '1 cm³ 쌓기나무 6개로 만든 상자의 부피는 왜 6 cm³일까요?', a: ['1 cm³가 6개 모였으니까', '쌓기나무의 면이 6개니까', '상자의 가로가 6 cm니까'],
+        why: { q: '1 cm³ 쌓기나무 6개로 만든 상자의 부피는 왜 6 cm³일까요?', a: ['1 cm³가 6개 모였으니까', '쌓기나무 하나의 면이 6개니까', '상자의 가로 길이가 6 cm니까'],
           hint: '장면에서 쌓기나무를 하나씩 셀 때마다 무엇이 늘었나요?', say: '1 cm³가 몇 개인지 세면 부피예요.' },
         promise: { what: '한 모서리가 1 cm인 정육면체의 부피를 <b>1 cm³</b>라 쓰고 <b>1 세제곱센티미터</b>라고 읽어요.',
           tip: '작은 수는 <b>방향의 수</b>예요. 길이 cm는 한 방향, 넓이 cm²는 가로·세로 <b>두</b> 방향, 부피 cm³는 가로·세로·높이 <b>세</b> 방향!<br>"<b>세</b> 방향이라 <b>세</b>제곱" 하고 떠올려요.',
@@ -1534,7 +1536,7 @@ const Voice = (function () {
           q: '"5 cm³"를 바르게 읽은 것은 어느 것일까요?', a: ['5 세제곱센티미터', '5 제곱센티미터', '5 센티미터 삼'], hint: '작은 3은 "세제곱"이라고 읽고, 단위 앞에 붙여 읽어요.' } },
       { title: '부피 = 가로 × 세로 × 높이', scenes: [5, 6, 7], activity: 2, types: ['vol', 'cubev'], quiz: 2,
         sum: '<b>직육면체의 부피 = 가로 × 세로 × 높이</b>, <b>정육면체의 부피 = 한 모서리 × 한 모서리 × 한 모서리</b>예요.',
-        why: { q: '직육면체의 부피를 왜 가로 × 세로 × 높이로 구할까요?', a: ['한 층 개수에 층 수를 곱하니까', '세 길이를 모두 써야 하니까', '넓이를 구할 때도 곱했으니까'],
+        why: { q: '직육면체의 부피를 왜 가로 × 세로 × 높이로 구할까요?', a: ['한 층 개수에 층 수를 곱하니까', '세 길이를 곱하면 겉넓이가 되니까', '넓이를 구할 때도 곱셈을 했으니까'],
           hint: '활동에서 한 층을 더 쌓을 때마다 쌓기나무가 몇 개씩 늘었나요?', say: '가로 × 세로는 한 층의 개수, 높이는 층의 수예요.' } },
       { title: '큰 부피의 단위 1 m³', scenes: [8, 9], activity: 3, types: ['mconv'], quiz: 2,
         sum: '한 모서리가 1 m인 정육면체의 부피가 <b>1 m³</b>예요. <b>1 m³ = 1000000 cm³</b>예요.',
@@ -1545,7 +1547,7 @@ const Voice = (function () {
           q: '1 m³ = 1000000 cm³ 에서 0은 몇 개일까요?', a: ['6개', '3개', '2개'], hint: '"백, 백, 백!" 100마다 0이 2개씩이에요.' } },
       { title: '겉넓이: 여섯 면의 넓이의 합', scenes: [10, 11, 12], activity: 4, types: ['surf', 'cubes'], quiz: 2,
         sum: '<b>겉넓이</b>는 여섯 면의 넓이의 합이에요. 직육면체는 <b>(세 면의 넓이의 합) × 2</b>, 정육면체는 <b>한 면의 넓이 × 6</b>!',
-        why: { q: '겉넓이를 구할 때 세 면의 넓이를 더한 뒤 왜 2를 곱할까요?', a: ['마주 보는 면끼리 넓이가 같으니까', '상자에는 면이 2개 더 있으니까', '겉넓이는 부피의 2배니까'],
+        why: { q: '겉넓이를 구할 때 세 면의 넓이를 더한 뒤 왜 2를 곱할까요?', a: ['마주 보는 면끼리 넓이가 같으니까', '보이지 않는 면이 2개 더 있으니까', '겉넓이는 언제나 부피의 2배니까'],
           hint: '활동에서 같은 색 두 면의 넓이를 견줘 봐요.', say: '마주 보는 두 면은 넓이가 같아요.' },
         promise: { what: '입체의 겉면 전체의 넓이를 <b>겉넓이</b>라고 해요. 넓이니까 단위는 <b>cm²</b>예요.',
           tip: '"겉넓이"는 상자를 싸는 <b>겉</b> 포장지의 <b>넓이</b>예요.<br>포장지는 납작해서 두 방향 → <b>cm²</b>, 속을 꽉 채우는 부피는 세 방향 → <b>cm³</b>!',
@@ -2101,7 +2103,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2113,6 +2115,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2225,7 +2241,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2268,7 +2284,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2316,7 +2332,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });

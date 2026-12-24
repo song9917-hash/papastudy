@@ -1484,11 +1484,12 @@ const Voice = (function () {
           B = D(b, b > 9 ? 2 : 1); Q = D(q, lv === 1 ? 0 : 1); A = norm(D(b * q, B.s + Q.s));
           if (A.s >= 1 && A.s <= 2) break;
         }
-        const L = [F(Q), F(shift(Q, 1)), F(shift(Q, -1))];
+        // 소수점을 잘못 옮긴 몫(10배·100배, 10분의 1·100분의 1) 가운데 둘. 정답이 설 자리(큰 쪽·가운데·작은 쪽)를 먼저 골라 늘 가운데가 되지 않게 한다
+        const at = R.int(0, 2), wr = [-at, 1 - at, 2 - at].filter(z => z).map(z => ({ html: F(shift(Q, z)), why: z > 0 ? 'big' : 'small' }));
         return {
           type, data: { A, B }, noShuffle: false,
           prompt: `계산하지 않고 어림해서 몫을 골라 보세요.` + ex(`${F(A)} ÷ ${F(B)}`),
-          choices: [{ html: L[0], ok: 1 }, { html: L[1], why: 'big' }, { html: L[2], why: 'small' }],
+          choices: [{ html: F(Q), ok: 1 }].concat(wr),
           feedback: { big: `너무 커요. ${about(A, B)}`, small: `너무 작아요. ${about(A, B)}` },
           solution: `${about(A, B)}<br>${F(A)} ÷ ${F(B)} = <b>${F(Q)}</b>`
         };
@@ -1654,7 +1655,7 @@ const Voice = (function () {
     concepts: [
       { title: '똑같이 10배 해도 몫은 같아요', scenes: [0, 1, 2], activity: 0, types: ['scale', 'dd1'], quiz: 2,
         sum: '나누어지는 수와 나누는 수에 <b>똑같이</b> 10, 100을 곱해도 몫은 그대로예요. 1.8 ÷ 0.6 = 18 ÷ 6 = 3',
-        why: { q: '1.8 ÷ 0.6을 왜 18 ÷ 6으로 계산해도 될까요?', a: ['m를 cm로 바꿔도 같은 끈이라서', '소수점은 지워도 되는 거라서', '18과 1.8은 같은 수라서'],
+        why: { q: '1.8 ÷ 0.6을 왜 18 ÷ 6으로 계산해도 될까요?', a: ['m를 cm로 바꿔도 같은 끈이라서', '나누는 수만 10배 해도 몫은 같아서', '18과 1.8은 같은 수라서'],
           hint: '끈을 m에서 cm로 바꿔도 몇 도막인지는 같았나요?', say: 'm를 cm로 바꿔도 같은 끈이듯, 두 수를 똑같이 곱해도 몫은 그대로예요.' } },
       { title: '소수점을 똑같이 옮겨요', scenes: [3, 4], activity: 1, types: ['move', 'dd2'], quiz: 2,
         sum: '나누는 수가 자연수가 되게 소수점을 옮기고, 나누어지는 수도 <b>똑같이</b> 옮겨요. 빈자리에는 0을 붙여요.',
@@ -1664,7 +1665,7 @@ const Voice = (function () {
           q: '세로셈에서 몫의 소수점은 어디에 찍을까요?', a: ['나누어지는 수의 옮긴 소수점 바로 위', '나누어지는 수의 처음 소수점 바로 위', '나누는 수의 소수점 바로 위'], hint: '개구리가 내려앉은 자리를 떠올려 봐요.' } },
       { title: '몫을 반올림해요', scenes: [5, 6, 7], activity: 2, types: ['rdig', 'round'], quiz: 2,
         sum: '끝나지 않는 몫은 <b>반올림</b>해서 나타내요. 구하려는 자리 <b>바로 아래</b> 숫자가 5 이상이면 올리고, 4 이하면 버려요.',
-        why: { q: '2 ÷ 3은 왜 끝없이 계속될까요?', a: ['나머지 2가 자꾸 다시 남아서', '3으로는 어떤 수도 못 나눠서', '나누어지는 수가 더 작아서'],
+        why: { q: '2 ÷ 3은 왜 끝없이 계속될까요?', a: ['나머지 2가 자꾸 다시 남아서', '3이 홀수라서 나누어떨어지지 않아서', '나누어지는 수가 더 작아서'],
           hint: '한 자리씩 나눌 때 나머지가 어떻게 되었나요?', say: '나머지 2가 자꾸 다시 남아서 몫이 끝나지 않아요.' },
         promise: { what: '구하려는 자리 <b>바로 아래 자리</b> 숫자가 0, 1, 2, 3, 4이면 버리고, 5, 6, 7, 8, 9이면 올리는 것을 <b>반올림</b>이라고 해요. 모두 이렇게 하기로 약속했어요.',
           tip: '🛗 숫자 엘리베이터: <b>5층부터는 올라가요!</b> 0~4층 사람은 내리고, 5~9층 사람은 올라가요.',
@@ -2224,7 +2225,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     } else {
       main.innerHTML = head + `<div class="card"><div class="count">${label} · 바로 확인</div>` +
         `<div class="bar"><i style="width:${frac * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(s.ty, 1), 'practice', (first, failed) => {
+      ask($('#qh'), newQ(s.ty, 1), 'practice', (first, failed) => {
         if (!failed) return move(1);
         // 두 번 틀렸으면 문제를 더 내기보다 설명으로 돌아가게 한다
         main.innerHTML = head + `<div class="card center"><div class="vis" style="font-size:70px;min-height:130px">🌱</div>` +
@@ -2236,6 +2237,20 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       }, { tag: 'c' });
       bind();
     }
+  }
+
+  // 문제 하나 만들기. 이 화면에서 이미 낸 문제는 피한다(보기만 바뀐 것도 같은 문제로 본다). 만들 수 있는 문제가 그것뿐이면 가장 적게 낸 것을, 되도록 바로 앞과 다른 것으로 낸다
+  const seenQ = {}, lastQ = {};
+  const flatQ = v => { try { return v == null ? '' : JSON.stringify(v, (k, x) => (Array.isArray(x) ? x.map(y => JSON.stringify(y) || '').sort() : x)); } catch (e) { return ''; } };   // 직접 하는 문제는 내용이 q.data 에만 있기도 하다 (카드 차례만 바뀐 것은 같은 문제)
+  const sigQ = q => [q.prompt, q.visual || '', q.choices ? (q.choices.find(c => c.ok) || {}).html : q.solution, q.custom ? flatQ(q.data) : ''].join('|').replace(/\s(id|for)="[^"]*"|url\(#[^)]*\)|href="#[^"]*"/g, '');   // 그림 속 차례 번호(id)만 다른 것은 같은 문제
+  function newQ(type, lv) {
+    let best = null, bs = '', bn = Infinity;
+    for (let i = 0; i < 20 && bn; i++) {
+      const q = L.make(type, lv), s = sigQ(q), n = (seenQ[s] || 0) * 2 + (lastQ[type] === s ? 1 : 0);
+      if (n < bn) { best = q; bs = s; bn = n; }
+    }
+    seenQ[bs] = (seenQ[bs] || 0) + 1; lastQ[type] = bs;
+    return best;
   }
 
   // 문제 하나 보여 주기. mode: 'practice' | 'test'
@@ -2348,7 +2363,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       `${isExtra ? ' · 비슷한 문제 한 번 더!' : ''}${dots(lv)}</div>` +
       `<div class="bar"><i style="width:${S.pIdx / total * 100}%"></i></div>` +
       `${L.review && L.typeNames[type] ? `<div class="count">${L.typeNames[type]}</div>` : ''}<div id="qh"></div></div>`;
-    ask($('#qh'), L.make(type, lv), 'practice', (first, failed) => {
+    ask($('#qh'), newQ(type, lv), 'practice', (first, failed) => {
       if (isExtra) extras.shift(); else { S.pIdx++; grow(type, first); if (L.onAnswer) L.onAnswer(type, first); }
       if (failed && !isExtra) extras.push(type);
       save();
@@ -2391,7 +2406,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const ts = sheetTypes(), qs = [];
     for (let i = 0; qs.length < 12 && i < 40; i++) {
       let q = null;
-      try { q = L.make(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
+      try { q = newQ(ts[i % ts.length], qs.length < 4 ? 1 : 2); } catch (e) {}
       if (isSheetQ(q)) qs.push(q);
     }
     const no = String(Date.now()).slice(-4), mark = ['①', '②', '③', '④', '⑤', '⑥'];
@@ -2439,7 +2454,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
       main.innerHTML =
         `<div class="card"><div class="count">시험 ${i + 1} / ${n}</div>` +
         `<div class="bar"><i style="width:${i / n * 100}%"></i></div><div id="qh"></div></div>`;
-      ask($('#qh'), L.make(plan[i], 2), 'test', ok => {
+      ask($('#qh'), newQ(plan[i], 2), 'test', ok => {
         if (ok) score++; else { wrong.push(plan[i]); S.wrong[plan[i]] = (S.wrong[plan[i]] || 0) + 1; }
         i++; next();
       });
