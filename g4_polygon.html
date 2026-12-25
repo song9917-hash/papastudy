@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -970,7 +975,8 @@ const Voice = (function () {
   }
   const loop = steps => async el => {
     const box = stage(el);
-    while (el.isConnected) for (const [html, ms] of steps) { if (!el.isConnected) return; box.innerHTML = html; await wait(ms); }
+    if (R.still()) { box.innerHTML = steps[steps.length - 1][0]; return; }   // 움직임을 줄인 기기에서는 끝 그림만
+    for (let i = 0; i < 2; i++) for (const [html, ms] of steps) { if (!el.isConnected) return; box.innerHTML = html; await wait(ms); }   // 두 번 보여 주고 끝 그림에서 멈춘다
   };
   const card = (svg, st, t, sm) => `<div class="pg-card">${svg}<div class="st">${st || ''}</div>${t || ''}${sm ? `<small>${sm}</small>` : ''}</div>`;
   const row = h => `<div class="pg-row">${h}</div>`;
@@ -978,14 +984,14 @@ const Voice = (function () {
   // 정다각형 보기용 도형 (변 길이, 각 크기 글)
   function rhombusPts(s, deg) { const d = [s * Math.cos(rad(deg)), s * Math.sin(rad(deg))]; return [[0, d[1]], [s, d[1]], [s + d[0], 0], [d[0], 0]]; }
   const REG = {
-    rhom: { pts: () => rhombusPts(5, 60), sides: ['5cm', '5cm', '5cm', '5cm'], angs: ['60°', '120°', '60°', '120°'], ok: false, miss: 'ang', name: '마름모' },
-    rect: { pts: () => [[0, 0], [6, 0], [6, 3], [0, 3]], sides: ['6cm', '3cm', '6cm', '3cm'], angs: ['90°', '90°', '90°', '90°'], ok: false, miss: 'side', name: '직사각형' },
-    hexeq: { pts: () => { const p = [], d = [2, 1, 2, 1, 2, 1]; let x = 0, y = 0; d.forEach((l, i) => { p.push([x, y]); x += l * Math.cos(rad(60 * i)); y += l * Math.sin(rad(60 * i)); }); return p; }, sides: ['4cm', '2cm', '4cm', '2cm', '4cm', '2cm'], angs: Array(6).fill('120°'), ok: false, miss: 'side', name: '육각형' },
-    sq: { pts: () => [[0, 0], [4, 0], [4, 4], [0, 4]], sides: ['4cm', '4cm', '4cm', '4cm'], angs: Array(4).fill('90°'), ok: true, name: '정사각형' },
-    tri: { pts: () => regPts(3, 0, 0, 10), sides: ['6cm', '6cm', '6cm'], angs: Array(3).fill('60°'), ok: true, name: '정삼각형' },
-    pent: { pts: () => regPts(5, 0, 0, 10), sides: Array(5).fill('3cm'), angs: Array(5).fill('108°'), ok: true, name: '정오각형' },
-    hex: { pts: () => regPts(6, 0, 0, 10, 0), sides: Array(6).fill('3cm'), angs: Array(6).fill('120°'), ok: true, name: '정육각형' },
-    oct: { pts: () => regPts(8, 0, 0, 10, 22.5), sides: Array(8).fill('2cm'), angs: Array(8).fill('135°'), ok: true, name: '정팔각형' }
+    rhom: { pts: () => rhombusPts(5, 60), sides: ['5 cm', '5 cm', '5 cm', '5 cm'], angs: ['60°', '120°', '60°', '120°'], ok: false, miss: 'ang', name: '마름모' },
+    rect: { pts: () => [[0, 0], [6, 0], [6, 3], [0, 3]], sides: ['6 cm', '3 cm', '6 cm', '3 cm'], angs: ['90°', '90°', '90°', '90°'], ok: false, miss: 'side', name: '직사각형' },
+    hexeq: { pts: () => { const p = [], d = [2, 1, 2, 1, 2, 1]; let x = 0, y = 0; d.forEach((l, i) => { p.push([x, y]); x += l * Math.cos(rad(60 * i)); y += l * Math.sin(rad(60 * i)); }); return p; }, sides: ['4 cm', '2 cm', '4 cm', '2 cm', '4 cm', '2 cm'], angs: Array(6).fill('120°'), ok: false, miss: 'side', name: '육각형' },
+    sq: { pts: () => [[0, 0], [4, 0], [4, 4], [0, 4]], sides: ['4 cm', '4 cm', '4 cm', '4 cm'], angs: Array(4).fill('90°'), ok: true, name: '정사각형' },
+    tri: { pts: () => regPts(3, 0, 0, 10), sides: ['6 cm', '6 cm', '6 cm'], angs: Array(3).fill('60°'), ok: true, name: '정삼각형' },
+    pent: { pts: () => regPts(5, 0, 0, 10), sides: Array(5).fill('3 cm'), angs: Array(5).fill('108°'), ok: true, name: '정오각형' },
+    hex: { pts: () => regPts(6, 0, 0, 10, 0), sides: Array(6).fill('3 cm'), angs: Array(6).fill('120°'), ok: true, name: '정육각형' },
+    oct: { pts: () => regPts(8, 0, 0, 10, 22.5), sides: Array(8).fill('2 cm'), angs: Array(8).fill('135°'), ok: true, name: '정팔각형' }
   };
   const regSvg = (k, o = {}) => { const r = REG[k], w = o.w || 240, h = o.h || 210; return polySvg(fit(r.pts(), w, h, 42), Object.assign({ w, h, sides: r.sides, angs: r.angs, dmin: 18 }, o)); };      // dmin: 짧은 변 옆의 두 각 글자가 겹치지 않게 꼭짓점 가까이 쓴다
 
@@ -1127,7 +1133,7 @@ const Voice = (function () {
         while (el.isConnected) for (const [nm, g, cap] of shapes) {
           if (!el.isConnected) return;
           const a = analyze(g), Q = g.map(q => [30 + q[0] * S, 30 + q[1] * S]);
-          const L = v => (Math.hypot(...v)).toFixed(1) + 'cm';
+          const L = v => (Math.hypot(...v)).toFixed(1) + ' cm';
           box.innerHTML = svgBox(240, 180, quadDiagG(Q, a, { lens: [L(a.d1), L(a.d2)] })) + `<div class="pg-big">${nm}: ${cap}</div>`;
           await wait(2600);
         }
@@ -1296,7 +1302,7 @@ const Voice = (function () {
   }
 
   // 길이를 소수 한 자리로 쓴다. 서로 다른데 같은 수로 보이는 길이는 둘째 자리까지
-  const cms = v => { const t = v.map(x => x.toFixed(1)); return v.map((x, i) => (v.some((y, j) => t[j] === t[i] && Math.abs(y - x) > 1e-9) ? x.toFixed(2) : t[i]) + 'cm'); };
+  const cms = v => { const t = v.map(x => x.toFixed(1)); return v.map((x, i) => (v.some((y, j) => t[j] === t[i] && Math.abs(y - x) > 1e-9) ? x.toFixed(2) : t[i]) + ' cm'); };
 
   // 사각형 끌기 판 (모눈). o: { p, cols, rows, onShow(a, p), moved() }
   function quadBoard(host, o) {
@@ -1347,7 +1353,7 @@ const Voice = (function () {
 
   // 활동 2: 변과 각을 모두 같게 (정다각형 만들기)
   function playReg(el, update) {
-    el.innerHTML = `<div id="rb"></div><div class="pg-msg" id="rm"></div><p class="tip">청록색 동그라미를 끌면 모눈점에 딱딱 붙어요. 1칸 = 1cm</p>`;
+    el.innerHTML = `<div id="rb"></div><div class="pg-msg" id="rm"></div><p class="tip">청록색 동그라미를 끌면 모눈점에 딱딱 붙어요. 1칸 = 1 cm</p>`;
     const msg = $('#rm', el), st = { side: false, ang: false, both: false };
     quadBoard($('#rb', el), {
       p: [[2, 1], [7, 2], [6, 6], [1, 5]], cols: 10, rows: 7, draw: sideAngG,
@@ -1363,7 +1369,7 @@ const Voice = (function () {
 
   // 활동 5: 사각형의 대각선
   function playQuad(el, update) {
-    el.innerHTML = `<div id="pg4-qb"></div><div class="pg-msg" id="qm"></div><p class="tip">청록색 동그라미를 끌면 모눈점에 딱딱 붙어요. 1칸 = 1cm</p>`;
+    el.innerHTML = `<div id="pg4-qb"></div><div class="pg-msg" id="qm"></div><p class="tip">청록색 동그라미를 끌면 모눈점에 딱딱 붙어요. 1칸 = 1 cm</p>`;
     const msg = $('#qm', el), st = { rect: false, rhom: false, sq: false, iso: false };
     quadBoard($('#pg4-qb', el), {
       p: [[2, 1], [8, 2], [7, 6], [1, 5]], cols: 10, rows: 7,
@@ -1546,17 +1552,17 @@ const Voice = (function () {
       case 'regPeri': {
         const n = byLv(lv, R.int(3, 4), R.int(3, 8), R.int(5, 9)), s = byLv(lv, R.int(2, 9), R.int(3, 12), R.int(6, 15)), tot = n * s, nm = '정' + pname(n);
         if (lv === 1 || (lv === 2 && Math.random() < .5)) return {
-          type, prompt: `한 변이 <b>${s}cm</b>인 <b>${nm}</b>이 있어요. 모든 변의 길이의 합은 몇 cm일까요?`,
-          visual: polySvg(regPts(n, 130, 112, 82), { w: 260, h: 224, sides: [s + 'cm'] }),
-          solution: `정다각형은 변의 길이가 모두 같아요. ${nm}은 변이 <b>${n}개</b> → ${s} × ${n} = <b>${tot}cm</b>` +
-            `<div class="vis">${polySvg(regPts(n, 130, 112, 82), { w: 260, h: 224, sides: Array(n).fill(s + 'cm') })}</div>`,
+          type, prompt: `한 변이 <b>${s} cm</b>인 <b>${nm}</b>이 있어요. 모든 변의 길이의 합은 몇 cm일까요?`,
+          visual: polySvg(regPts(n, 130, 112, 82), { w: 260, h: 224, sides: [s + ' cm'] }),
+          solution: `정다각형은 변의 길이가 모두 같아요. ${nm}은 변이 <b>${n}개</b> → ${s} × ${n} = <b>${tot} cm</b>` +
+            `<div class="vis">${polySvg(regPts(n, 130, 112, 82), { w: 260, h: 224, sides: Array(n).fill(s + ' cm') })}</div>`,
           custom: (el, submit) => numAsk(el, submit, v => [v === tot,
-            v === s ? `${s}cm는 한 변의 길이예요. <b>모든</b> 변을 더해야 해요.` : v % s === 0 && v !== tot ? `${nm}의 변은 몇 개인지 다시 세어 봐요. 이름에 답이 있어요!` : `정다각형은 변의 길이가 <b>모두 같아요</b>. 같은 길이 변이 몇 개인지 세어 곱해 봐요.`], 'cm')
+            v === s ? `${s} cm는 한 변의 길이예요. <b>모든</b> 변을 더해야 해요.` : v % s === 0 && v !== tot ? `${nm}의 변은 몇 개인지 다시 세어 봐요. 이름에 답이 있어요!` : `정다각형은 변의 길이가 <b>모두 같아요</b>. 같은 길이 변이 몇 개인지 세어 곱해 봐요.`], 'cm')
         };
         return {
-          type, prompt: `🐌 달팽이가 <b>${nm}</b> 모양 꽃밭의 둘레를 한 바퀴 돌았더니 <b>${tot}cm</b>였어요. 한 변은 몇 cm일까요?`,
+          type, prompt: `🐌 달팽이가 <b>${nm}</b> 모양 꽃밭의 둘레를 한 바퀴 돌았더니 <b>${tot} cm</b>였어요. 한 변은 몇 cm일까요?`,
           visual: polySvg(regPts(n, 130, 112, 82), { w: 260, h: 224, sides: ['?'] }),
-          solution: `${nm}은 길이가 같은 변이 <b>${n}개</b> → ${tot} ÷ ${n} = <b>${s}cm</b>`,
+          solution: `${nm}은 길이가 같은 변이 <b>${n}개</b> → ${tot} ÷ ${n} = <b>${s} cm</b>`,
           custom: (el, submit) => numAsk(el, submit, v => [v === s,
             v === tot * n ? '모든 변의 합을 나눠야 해요. 곱하면 더 커져요.' : `${nm}은 변이 몇 개인가요? 합을 같은 길이 변의 수로 똑같이 나눠요.`], 'cm')
         };
@@ -1694,7 +1700,7 @@ const Voice = (function () {
             : '예를 들어 직사각형은 두 대각선의 길이가 같고, 마름모는 수직으로 만나요. 정사각형은 둘 다예요.' +
             `<div class="vis">${svgBox(220, 160, quadDiagG([[2, 0], [4, 2], [2, 4], [0, 2]].map(q => [50 + q[0] * 30, 20 + q[1] * 30]), analyze([[2, 0], [4, 2], [2, 4], [0, 2]])))}</div>`),
           custom(el, submit) {
-            el.innerHTML = '<div id="pg4-qb"></div><div class="pg-msg" id="qm" style="min-height:34px"></div><p class="tip">청록색 동그라미를 끌어요. 1칸 = 1cm</p><div class="center"><button class="big" id="ok">확인</button></div>';
+            el.innerHTML = '<div id="pg4-qb"></div><div class="pg-msg" id="qm" style="min-height:34px"></div><p class="tip">청록색 동그라미를 끌어요. 1칸 = 1 cm</p><div class="center"><button class="big" id="ok">확인</button></div>';
             const B = quadBoard($('#pg4-qb', el), { p: p0, cols: 8, rows: 6, onShow: a => { $('#qm', el).innerHTML = diagPlain(a); } });
             $('#ok', el).onclick = () => { const r = judge(B.p); submit(r[0], 'build', r[1]); };
             return { lock() { B.lock(); $('#ok', el).disabled = true; } };

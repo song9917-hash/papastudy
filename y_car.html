@@ -446,7 +446,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -552,7 +553,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -713,7 +716,7 @@ const Voice = (function () {
 .ycr-kid{font-size:4rem;line-height:1;display:flex;align-items:flex-end;justify-content:center;gap:6px}
 .ycr-kid .h{width:1.1em;height:.9em;display:inline-block;transition:transform .6s,opacity .6s}
 .ycr-kid .h.off{transform:translate(-.9em,-.6em) rotate(-20deg);opacity:.35}
-@media (max-width:420px){html.k-class .ycr-kid{font-size:3.2rem}}
+@media (max-width:480px){html.k-class .ycr-kid{font-size:3.2rem}}
 .ycr-p1{display:flex;flex-direction:column;align-items:center;gap:10px}
 .ycr-btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 .ycr-btns .k-c.want{border-color:var(--gold);animation:ycrwant 1.1s ease-in-out infinite}

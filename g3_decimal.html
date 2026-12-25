@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,7 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +729,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -958,9 +963,9 @@ const Voice = (function () {
   };
 
   // 휴대폰(420px 이하): 그림이 0.5배쯤으로 줄어 자의 숫자가 8px 아래가 된다. 눈금 숫자는 여기서 키우고 data-pt="off" 로 두어 phonetext 가 옆으로 옮기지 않게 한다
-  const NARROW = () => typeof matchMedia === 'function' && matchMedia('(max-width:420px)').matches;
+  const NARROW = () => typeof matchMedia === 'function' && matchMedia('(max-width:480px)').matches;
   const SF = (fs, big) => NARROW() ? Math.max(fs, big) : fs;
-  // 자 그림 조각. x0: 0 눈금 자리, k: 1mm 의 길이(px), mm: 자 길이
+  // 자 그림 조각. x0: 0 눈금 자리, k: 1 mm 의 길이(px), mm: 자 길이
   function rulerG(x0, y, mm, k, o = {}) {
     let s = `<rect x="${x0 - 12}" y="${y}" width="${mm * k + 24}" height="${o.h || 56}" rx="6" fill="#fff6d8" stroke="#b9a06a" stroke-width="2"/>`;
     for (let i = 0; i <= mm; i++) {
@@ -997,7 +1002,7 @@ const Voice = (function () {
       const x = zx + i * zk, L = i % 10 === 0 ? 34 : i === 5 ? 24 : 16;
       s += `<line x1="${x}" y1="${zy + 36}" x2="${x}" y2="${zy + 36 + L}" stroke="#4a3b20" stroke-width="${i % 10 ? 2 : 3}"/>`;
     }
-    s += `<text data-pt="off" x="${zx}" y="${zy + 92}" text-anchor="middle" font-size="${SF(18, 23)}" font-weight="800">${c}cm</text><text data-pt="off" x="${zx + 10 * zk}" y="${zy + 92}" text-anchor="middle" font-size="${SF(18, 23)}" font-weight="800">${c + 1}cm</text>`;
+    s += `<text data-pt="off" x="${zx}" y="${zy + 92}" text-anchor="middle" font-size="${SF(18, 23)}" font-weight="800">${c} cm</text><text data-pt="off" x="${zx + 10 * zk}" y="${zy + 92}" text-anchor="middle" font-size="${SF(18, 23)}" font-weight="800">${c + 1} cm</text>`;
     return `<svg width="${W}" height="${zy + 102}" viewBox="0 0 ${W} ${zy + 102}">${s}</svg>`;
   }
 
@@ -1076,28 +1081,28 @@ const Voice = (function () {
         let t = '';
         for (let i = 1; i < 10; i++) t += `<line ${hid} data-k="${i}" x1="${zx + i * k}" y1="70" x2="${zx + i * k}" y2="${70 + (i === 5 ? 24 : 16)}" stroke="#4a3b20" stroke-width="2"/>`;
         t += `<g ${hid} data-k="10"><path d="M${zx} 58 v-10 h${k} v10" fill="none" stroke="${RED}" stroke-width="3"/>` +
-          `<text x="${zx + k / 2}" y="38" text-anchor="middle" font-size="18" font-weight="800" fill="${RED}">1mm</text></g>`;
+          `<text x="${zx + k / 2}" y="38" text-anchor="middle" font-size="18" font-weight="800" fill="${RED}">1 mm</text></g>`;
         el.innerHTML = CSS + `<svg width="500" height="150" viewBox="0 0 500 150">${s}${t}</svg>` +
-          `<div class="drow dz" ${hid} data-k="11">1mm = ${F(1, 10)}cm = <b style="color:${RED}">0.1cm</b></div>`;
+          `<div class="drow dz" ${hid} data-k="11">1 mm = ${F(1, 10)} cm = <b style="color:${RED}">0.1 cm</b></div>`;
         film(el, [...Array.from({ length: 9 }, (_, i) => [i ? 300 : 1000, () => on(el, `[data-k="${i + 1}"]`)]),
           [900, () => on(el, '[data-k="10"]')], [1100, () => on(el, '[data-k="11"]')]]);
       },
-      say: '자의 0과 1 사이에는 작은 칸이 <b>10개</b> 있고, 한 칸이 <b>1mm</b>예요.<br>1mm는 1cm를 똑같이 10으로 나눈 하나라서 <b>0.1cm</b>예요.' },
+      say: '자의 0과 1 사이에는 작은 칸이 <b>10개</b> 있고, 한 칸이 <b>1 mm</b>예요.<br>1 mm는 1 cm를 똑같이 10으로 나눈 하나라서 <b>0.1 cm</b>예요.' },
     { vis: '',
       init(el) {
         const k = 10, x0 = 30;
         let s = `<g ${hid} data-k="1">${pencilG(x0, 14, 37 * k)}</g>` + rulerG(x0, 44, 50, k);
         for (let i = 0; i < 3; i++) s += `<g ${hid} data-k="${2 + i}"><path d="M${x0 + i * 100 + 3} 112 v8 h94 v-8" fill="none" stroke="${BLUE}" stroke-width="3"/>` +
-          `<text x="${x0 + i * 100 + 50}" y="140" text-anchor="middle" font-size="17" font-weight="800" fill="${BLUE}">1cm</text></g>`;
+          `<text x="${x0 + i * 100 + 50}" y="140" text-anchor="middle" font-size="17" font-weight="800" fill="${BLUE}">1 cm</text></g>`;
         s += `<g ${hid} data-k="5"><path d="M${x0 + 303} 112 v8 h64 v-8" fill="none" stroke="${RED}" stroke-width="3"/>` +
-          `<text x="${x0 + 335}" y="140" text-anchor="middle" font-size="17" font-weight="800" fill="${RED}">7mm</text></g>`;
+          `<text x="${x0 + 335}" y="140" text-anchor="middle" font-size="17" font-weight="800" fill="${RED}">7 mm</text></g>`;
         el.innerHTML = CSS + `<svg width="560" height="150" viewBox="0 0 560 150">${s}</svg>` +
-          `<div class="drow dz" ${hid} data-k="6"><span style="color:${BLUE}">3cm</span> <span style="color:${RED}">7mm</span> = 3cm + <span style="color:${RED}">0.7cm</span> = <b style="font-size:40px">3.7cm</b></div>`;
+          `<div class="drow dz" ${hid} data-k="6"><span style="color:${BLUE}">3 cm</span> <span style="color:${RED}">7 mm</span> = 3 cm + <span style="color:${RED}">0.7 cm</span> = <b style="font-size:40px">3.7 cm</b></div>`;
         film(el, [[600, () => on(el, '[data-k="1"]')], [900, () => on(el, '[data-k="2"]')], [500, () => on(el, '[data-k="3"]')],
           [500, () => on(el, '[data-k="4"]')], [900, () => on(el, '[data-k="5"]')], [1200, () => on(el, '[data-k="6"]')]]);
       },
-      say: '연필은 3cm보다 작은 칸 7개만큼 더 길어서 <b>3cm 7mm</b>예요.<br>7mm는 <b>0.7cm</b>니까 <b>3.7cm</b>라고도 써요.',
-      check: { q: '4cm 2mm는 몇 cm일까요?', a: ['4.2cm', '4.02cm', '42cm'], hint: '1mm는 0.1cm예요. 2mm는 0.2cm. 4cm와 0.2cm를 합해요.' } },
+      say: '연필은 3 cm보다 작은 칸 7개만큼 더 길어서 <b>3 cm 7 mm</b>예요.<br>7 mm는 <b>0.7 cm</b>니까 <b>3.7 cm</b>라고도 써요.',
+      check: { q: '4 cm 2 mm는 몇 cm일까요?', a: ['4.2 cm', '4.02 cm', '42 cm'], hint: '1 mm는 0.1 cm예요. 2 mm는 0.2 cm. 4 cm와 0.2 cm를 합해요.' } },
     { vis: '',
       init(el) {
         el.innerHTML = CSS + `<div id="cb" style="min-height:170px"></div><div class="drow" ${hid} data-k="1" style="gap:30px">` +
@@ -1134,7 +1139,7 @@ const Voice = (function () {
           `<div class="drow dz" ${hid} data-k="3">그래서 <b style="font-size:40px">2.8 &lt; 3.1</b></div>`;
         film(el, [[1200, () => on(el, '[data-k="1"]')], [1000, () => on(el, '[data-k="2"]')], [1300, () => on(el, '[data-k="3"]')]]);
       },
-      say: '🐌 달팽이는 2.8cm, 🐛 애벌레는 3.1cm 기어갔어요. 8이 1보다 크니까 달팽이가 더 멀리 갔을까요?<br>막대로 견주어 봐요!',
+      say: '🐌 달팽이는 2.8 cm, 🐛 애벌레는 3.1 cm 기어갔어요. 8이 1보다 크니까 달팽이가 더 멀리 갔을까요?<br>막대로 견주어 봐요!',
       check: { q: '4.2와 3.9 중 더 큰 수는?', a: ['4.2', '3.9'], hint: '소수점 왼쪽 수부터 봐요. 4와 3 중 어느 것이 클까요?' } },
     { vis: '',
       init(el) {
@@ -1222,11 +1227,11 @@ const Voice = (function () {
       const c = Math.floor(mm / 10), m = mm % 10, a = $('#ic', el).value.trim(), b = $('#im', el).value.trim(), d = clean($('#id', el).value);
       if (!a || !b || !d) { msg = '세 칸을 모두 채워요.'; draw(); return; }
       if (+a !== c) msg = `cm부터 다시 봐요. ${thing.n} 끝이 <b>${Jn(c, '과', '와')} ${c + 1} 사이</b>에 있어요. 지나온 큰 눈금은 ${Jn(c, '이에요', '예요')}.`;
-      else if (+b !== m) msg = `mm를 다시 세어 봐요. 돋보기에서 ${c}cm 눈금부터 <b>작은 칸</b>을 하나씩 세어요.`;
-      else if (d === `${c}.0${m}`) msg = `${m}mm는 0.0${m}cm가 아니에요. 1cm 안에 칸이 <b>10개</b>니까 ${m}mm는 <b>0.${m}cm</b>예요.`;
-      else if (d === `${c}${m}`) msg = `${c}${m}cm는 아주 길어요! ${thing.t} ${c + 1}cm도 안 돼요. ${m}mm는 1cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`;
-      else if (tenths(d) !== mm) msg = `${c}cm와 ${m}mm = 0.${m}cm를 합해요. 소수점 왼쪽에 cm, 오른쪽에 mm 수를 써요.`;
-      else { msg = `<b style="color:${GREEN}">⭕ ${c}cm ${m}mm = ${c}.${m}cm 맞아요!</b>`; solved++; ok1 = true; fin = true; el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = true; }); $('#rd', el).innerHTML = msg; update({ aligned, solved, ok1 }); return; }
+      else if (+b !== m) msg = `mm를 다시 세어 봐요. 돋보기에서 ${c} cm 눈금부터 <b>작은 칸</b>을 하나씩 세어요.`;
+      else if (d === `${c}.0${m}`) msg = `${m} mm는 0.0${m} cm가 아니에요. 1 cm 안에 칸이 <b>10개</b>니까 ${m} mm는 <b>0.${m} cm</b>예요.`;
+      else if (d === `${c}${m}`) msg = `${c}${m} cm는 아주 길어요! ${thing.t} ${c + 1} cm도 안 돼요. ${m} mm는 1 cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`;
+      else if (tenths(d) !== mm) msg = `${c} cm와 ${m} mm = 0.${m} cm를 합해요. 소수점 왼쪽에 cm, 오른쪽에 mm 수를 써요.`;
+      else { msg = `<b style="color:${GREEN}">⭕ ${c} cm ${m} mm = ${c}.${m} cm 맞아요!</b>`; solved++; ok1 = true; fin = true; el.querySelectorAll('#ins input, #ok').forEach(x => { x.disabled = true; }); $('#rd', el).innerHTML = msg; update({ aligned, solved, ok1 }); return; }
       draw();
     };
     $('#nw', el).onclick = fresh;
@@ -1364,20 +1369,20 @@ const Voice = (function () {
         const trapI = ts.indexOf(ts.reduce((a, b) => D(b) > D(a) ? b : a));
         return { type,
           prompt: '벌레들이 기어간 길이예요. <b>가장 멀리</b> 간 벌레를 눌러 보세요.',
-          solution: `소수점 <b>왼쪽 수</b>부터 견주고, 같으면 오른쪽 수를 견줘요. 가장 큰 수는 <b>${fmt(big)}cm</b>, ${bugs[bi][0]} ${bugs[bi][1]}예요.` +
+          solution: `소수점 <b>왼쪽 수</b>부터 견주고, 같으면 오른쪽 수를 견줘요. 가장 큰 수는 <b>${fmt(big)} cm</b>, ${bugs[bi][0]} ${bugs[bi][1]}예요.` +
             `<div class="vis"><svg width="${big / 10 * U + 120}" height="${n * 50 + 10}" viewBox="0 0 ${big / 10 * U + 120} ${n * 50 + 10}">` +
             ts.map((t, i) => `<text x="40" y="${i * 50 + 34}" text-anchor="middle" font-size="26">${bugs[i][0]}</text>${lenBar(t, 66, i * 50 + 8, i === bi ? '#7fd18b' : '#ffb347', i === bi ? '#d6f3dc' : '#ffe0b0')}`).join('') + `</svg></div>`,
           custom(el, submit) {
             let sel = -1, locked = false;
             el.innerHTML = CSS + `<div class="drow" id="bz" style="gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px"></div><div class="center"><button class="big" id="ok" disabled>확인</button></div>`;
-            const draw = () => { $('#bz', el).innerHTML = ts.map((t, i) => `<button class="choice${sel === i ? ' sel' : ''}" data-b="${i}" style="min-width:120px;${sel === i ? 'border-color:var(--accent);background:var(--soft)' : ''}"><div style="font-size:36px">${bugs[i][0]}</div><div style="font-size:26px;font-weight:800">${fmt(t)}cm</div></button>`).join(''); };
+            const draw = () => { $('#bz', el).innerHTML = ts.map((t, i) => `<button class="choice${sel === i ? ' sel' : ''}" data-b="${i}" style="min-width:120px;${sel === i ? 'border-color:var(--accent);background:var(--soft)' : ''}"><div style="font-size:36px">${bugs[i][0]}</div><div style="font-size:26px;font-weight:800">${fmt(t)} cm</div></button>`).join(''); };
             $('#bz', el).onclick = e => { const b = e.target.closest('[data-b]'); if (!b || locked) return; sel = +b.dataset.b; $('#ok', el).disabled = false; draw(); };
             $('#ok', el).onclick = () => {
               if (sel < 0) return;
               const t = ts[sel];
               const msg = W(t) < W(big) && sel === trapI ? `소수점 <b>오른쪽</b> 수 ${D(t)}만 봤어요. 소수점 <b>왼쪽</b> 수를 먼저 견줘요. 왼쪽 수가 더 큰 벌레가 있어요.`
                 : W(t) === W(big) ? `소수점 왼쪽 수는 같아요. 그럼 오른쪽 수를 견줘요.`
-                  : `${fmt(t)}cm보다 더 멀리 간 벌레가 있어요. 소수점 왼쪽 수부터 견줘 봐요.`;
+                  : `${fmt(t)} cm보다 더 멀리 간 벌레가 있어요. 소수점 왼쪽 수부터 견줘 봐요.`;
               submit(sel === bi, 'b', msg);
             };
             draw();
@@ -1455,30 +1460,30 @@ const Voice = (function () {
         let mm; do { mm = LV === 1 ? R.int(21, 49) : LV === 3 ? R.int(51, 89) : R.int(21, 89); } while (mm % 10 === 0);
         const th = R.pick(THINGS), c = W(mm), m = D(mm);
         return decQ(type, `${th.n}의 길이는 몇 cm일까요? 소수로 써 보세요.`, measurePic(mm, th),
-          `${th.n} 끝이 ${c}cm를 지나 작은 칸 ${m}개 더 → <b>${c}cm ${m}mm</b>.<br>${m}mm = 0.${m}cm 니까 <b>${c}.${m}cm</b>`,
-          mm, s => s === `${c}.0${m}` ? `작은 칸 ${m}개를 0.0${m}cm로 썼어요. 1cm 안에 작은 칸이 <b>10개</b>니까 한 칸은 0.01cm가 아니라 <b>0.1cm</b>예요. 그러면 ${m}칸은 몇 cm일까요?`
-            : s === `${c}${m}` ? `${c}${m}cm는 아주 길어요! 큰 눈금으로 ${c}cm, 작은 칸 ${m}개예요. ${m}mm는 1cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`
-              : s === String(c) || s === `${c}.0` ? `${c}cm 뒤에 남은 작은 칸도 세어요. 돋보기를 봐요.`
+          `${th.n} 끝이 ${c} cm를 지나 작은 칸 ${m}개 더 → <b>${c} cm ${m} mm</b>.<br>${m} mm = 0.${m} cm 니까 <b>${c}.${m} cm</b>`,
+          mm, s => s === `${c}.0${m}` ? `작은 칸 ${m}개를 0.0${m} cm로 썼어요. 1 cm 안에 작은 칸이 <b>10개</b>니까 한 칸은 0.01 cm가 아니라 <b>0.1 cm</b>예요. 그러면 ${m}칸은 몇 cm일까요?`
+            : s === `${c}${m}` ? `${c}${m} cm는 아주 길어요! 큰 눈금으로 ${c} cm, 작은 칸 ${m}개예요. ${m} mm는 1 cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`
+              : s === String(c) || s === `${c}.0` ? `${c} cm 뒤에 남은 작은 칸도 세어요. 돋보기를 봐요.`
                 : tenths(s) === mm + 10 || tenths(s) === mm - 10 ? `큰 눈금 수를 다시 세어 봐요. 0부터 ${th.n} 끝 바로 앞의 큰 눈금까지예요.`
-                  : `돋보기에서 ${c}cm 눈금부터 작은 칸을 하나씩 세어 봐요. 작은 칸 하나가 0.1cm예요.`, 'cm');
+                  : `돋보기에서 ${c} cm 눈금부터 작은 칸을 하나씩 세어 봐요. 작은 칸 하나가 0.1 cm예요.`, 'cm');
       }
       case 'cmmm': {
         let mm; do { mm = LV === 1 ? R.int(11, 39) : R.int(11, 99); } while (mm % 10 === 0);
         const c = W(mm), m = D(mm), only = LV === 1 ? false : Math.random() < (LV === 3 ? 0.6 : 0.3);
-        return decQ(type, only ? `<span style="font-size:30px">${mm}mm = □cm</span>` : `<span style="font-size:30px">${c}cm ${m}mm = □cm</span>`, '',
-          (only ? `${mm}mm는 10mm가 ${c}번, 남은 ${m}mm → ${c}cm ${m}mm.<br>` : '') + `1mm = 0.1cm 니까 ${m}mm = 0.${m}cm.<br>${c}cm + 0.${m}cm = <b>${c}.${m}cm</b>` +
+        return decQ(type, only ? `<span style="font-size:30px">${mm} mm = □cm</span>` : `<span style="font-size:30px">${c} cm ${m} mm = □cm</span>`, '',
+          (only ? `${mm} mm는 10 mm가 ${c}번, 남은 ${m} mm → ${c} cm ${m} mm.<br>` : '') + `1 mm = 0.1 cm 니까 ${m} mm = 0.${m} cm.<br>${c} cm + 0.${m} cm = <b>${c}.${m} cm</b>` +
             `<div class="vis"><svg width="${(c + 1) * 50 + 50}" height="80" viewBox="0 0 ${(c + 1) * 50 + 50} 80">${pencilG(20, 4, mm * 5)}${rulerG(20, 26, (c + 1) * 10, 5)}</svg></div>`,
-          mm, s => s === `${c}.0${m}` ? `${m}mm를 0.0${m}cm로 썼어요. 1cm는 10mm라서 1mm는 0.01cm가 아니라 <b>0.1cm</b>예요. 그러면 ${m}mm는 몇 cm일까요?`
-            : s === `${c}${m}` ? `${c}${m}cm면 ${c + 1}cm보다도 훨씬 길어요! ${m}mm는 1cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`
-              : s === `0.${mm}` ? `0.${mm}cm는 1cm보다 짧아요. 그런데 ${mm}mm는 1cm(10mm)보다 길어요. ${mm}mm 안에 10mm가 몇 번 들어가는지 먼저 세어 봐요.`
+          mm, s => s === `${c}.0${m}` ? `${m} mm를 0.0${m} cm로 썼어요. 1 cm는 10 mm라서 1 mm는 0.01 cm가 아니라 <b>0.1 cm</b>예요. 그러면 ${m} mm는 몇 cm일까요?`
+            : s === `${c}${m}` ? `${c}${m} cm면 ${c + 1} cm보다도 훨씬 길어요! ${m} mm는 1 cm보다 짧아서 <b>소수점 오른쪽</b>에 써요.`
+              : s === `0.${mm}` ? `0.${mm} cm는 1 cm보다 짧아요. 그런데 ${mm} mm는 1 cm(10 mm)보다 길어요. ${mm} mm 안에 10 mm가 몇 번 들어가는지 먼저 세어 봐요.`
                 : s === `${m}.${c}` ? 'cm 수는 소수점 왼쪽, mm 수는 소수점 오른쪽에 써요.'
-                  : `10mm = 1cm, 1mm = 0.1cm를 떠올려요.`, 'cm');
+                  : `10 mm = 1 cm, 1 mm = 0.1 cm를 떠올려요.`, 'cm');
       }
       case 'mmcm': {
         const t = LV === 1 ? pickT(11, 39) : LV === 3 ? pickT(41, 99) : pickT(11, 99), c = W(t), m = D(t);
         return { type,
-          prompt: `<span style="font-size:30px">${fmt(t)}cm = □cm □mm</span>`,
-          solution: `소수점 왼쪽 ${c} → <b>${c}cm</b>, 오른쪽 ${m} → 0.${m}cm = <b>${m}mm</b><br>그래서 <b>${c}cm ${m}mm</b>`,
+          prompt: `<span style="font-size:30px">${fmt(t)} cm = □cm □mm</span>`,
+          solution: `소수점 왼쪽 ${c} → <b>${c} cm</b>, 오른쪽 ${m} → 0.${m} cm = <b>${m} mm</b><br>그래서 <b>${c} cm ${m} mm</b>`,
           custom(el, submit) {
             el.innerHTML = CSS + `<div class="drow" style="margin-top:12px;font-size:24px;font-weight:800"><input class="din s" id="a" inputmode="numeric">cm <input class="din s" id="b" inputmode="numeric">mm` +
               `<button class="big" id="ok">확인</button></div><p class="tip" id="tp">&nbsp;</p>`;
@@ -1486,10 +1491,10 @@ const Voice = (function () {
               const a = $('#a', el).value.trim(), b = $('#b', el).value.trim();
               if (!a || !b) { $('#tp', el).textContent = '두 칸을 모두 채워요.'; return; }
               const A = +a, B = +b;
-              const msg = A === c && B === m * 10 ? `0.${m}cm는 ${m * 10}mm가 아니에요. <b>0.1cm = 1mm</b>예요. 0.${m}cm 안에 0.1cm가 몇 개 있을까요?`
+              const msg = A === c && B === m * 10 ? `0.${m} cm는 ${m * 10} mm가 아니에요. <b>0.1 cm = 1 mm</b>예요. 0.${m} cm 안에 0.1 cm가 몇 개 있을까요?`
                 : A === m && B === c ? 'cm와 mm가 바뀌었어요. 소수점 <b>왼쪽이 cm</b>, 오른쪽이 mm예요.'
-                  : A === 0 && B === t ? `${t}mm도 길이는 같지만, 여기서는 cm 칸과 mm 칸에 나눠 써요. 10mm가 1cm예요.`
-                    : A === c ? `cm는 맞았어요! 소수점 오른쪽 ${Jn(m, '은', '는')} 0.1cm가 ${m}개, 곧 몇 mm일까요?`
+                  : A === 0 && B === t ? `${t} mm도 길이는 같지만, 여기서는 cm 칸과 mm 칸에 나눠 써요. 10 mm가 1 cm예요.`
+                    : A === c ? `cm는 맞았어요! 소수점 오른쪽 ${Jn(m, '은', '는')} 0.1 cm가 ${m}개, 곧 몇 mm일까요?`
                       : `소수점 왼쪽 수가 cm예요.`;
               submit(A === c && B === m, 'mc', msg);
             };
@@ -1564,10 +1569,10 @@ const Voice = (function () {
         sum: '1을 똑같이 10으로 나눈 하나가 <b>0.1</b>(영 점 일). 0.1이 <b>10개면 1</b>이에요.',
         why: { q: `0.1이 10개면 왜 1이 될까요?`, a: [`10칸을 다 모으면 한 줄이 꽉 차니까`, `0.1에서 0과 점을 지우면 1이 남으니까`, `10은 1과 0으로 되어 있는 수니까`], hint: `초콜릿 10칸을 다 칠했을 때 어떻게 됐나요?`, say: `0.1이 10개 모이면 다시 한 줄, 1이에요.` },
         promise: { what: `1을 10으로 나눈 하나를 <b>0.1</b>이라고 쓰고 "<b>영 점 일</b>"이라고 읽어요. 가운데 점의 이름은 <b>소수점</b>이에요.`, tip: `소수점은 한 줄과 조각 사이에 찍는 <b>콕</b> 점! 읽을 때도 그 자리에서 손가락으로 콕 찍으며 "<b>점!</b>" 👆 영 · 점 · 일`, q: `0.7을 바르게 읽은 것은?`, a: [`영 점 칠`, `칠`, `영칠`], hint: `점을 콕 찍을 때 "점!"이라고 소리 내요.` } },
-      { title: '1mm는 0.1cm', scenes: [4, 5], activity: 1, types: ['cmmm'],
-        sum: '1cm를 10칸으로 나눈 한 칸이 1mm, 곧 <b>0.1cm</b>. 3cm 7mm = <b>3.7cm</b>',
-        why: { q: `7mm는 왜 0.7cm일까요?`, a: [`1cm 안에 1mm가 10칸 있으니까`, `앞에 0과 점만 붙이면 cm가 되니까`, `1cm 안에 작은 칸이 7개 있으니까`], hint: `자의 0과 1 사이 작은 칸은 몇 개였나요?`, say: `1mm는 1cm를 10칸으로 나눈 한 칸이에요.` },
-        promise: { what: `<b>1cm = 10mm</b>예요.`, tip: `두 손을 쫙 펴요 🖐🖐 손가락이 <b>10</b>개! 1cm 안의 작은 칸도 손가락처럼 <b>10</b>개예요.`, q: `1cm는 몇 mm일까요?`, a: [`10mm`, `100mm`, `1mm`], hint: `두 손의 손가락 수만큼!` } },
+      { title: '1 mm는 0.1 cm', scenes: [4, 5], activity: 1, types: ['cmmm'],
+        sum: '1 cm를 10칸으로 나눈 한 칸이 1 mm, 곧 <b>0.1 cm</b>. 3 cm 7 mm = <b>3.7 cm</b>',
+        why: { q: `7 mm는 왜 0.7 cm일까요?`, a: [`1 cm 안에 1 mm가 10칸 있으니까`, `앞에 0과 점만 붙이면 cm가 되니까`, `1 cm 안에 작은 칸이 7개 있으니까`], hint: `자의 0과 1 사이 작은 칸은 몇 개였나요?`, say: `1 mm는 1 cm를 10칸으로 나눈 한 칸이에요.` },
+        promise: { what: `<b>1 cm = 10 mm</b>예요.`, tip: `두 손을 쫙 펴요 🖐🖐 손가락이 <b>10</b>개! 1 cm 안의 작은 칸도 손가락처럼 <b>10</b>개예요.`, q: `1 cm는 몇 mm일까요?`, a: [`10 mm`, `100 mm`, `1 mm`], hint: `두 손의 손가락 수만큼!` } },
       { title: '1보다 큰 소수', scenes: [6, 7], activity: 2, types: ['line'],
         sum: '소수점 <b>왼쪽은 온전한 것의 개수</b>, <b>오른쪽은 0.1의 개수</b>. 2.6 = 2와 0.6',
         why: { q: `0.1이 26개면 왜 2.6일까요?`, a: [`0.1이 10개 모일 때마다 1이 되니까`, `0.1이 많으면 점을 찍기로 정해서`, `26개는 10개보다 2배 많으니까`], hint: `수직선에서 큰 눈금 사이는 작은 칸 몇 개였나요?`, say: `0.1이 10개마다 1이 하나씩 생겨요.` } },

@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,118 @@ const Voice = (function () {
   return api;
 })();
 
-//@ grade=4 | subject=사회 | order=30 | label=생산과 교환 | sub=고르고, 만들고, 주고받아요 | area=경제
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
+//@ grade=4 | subject=사회 | order=30 | label=생산과 교환 | sub=고르고, 만들고, 주고받아요 | area=경제 | lib=move
 // 4학년 사회: 생산과 교환 (무대: 바람 고장 장터, 안내: 너구리 장터지기, 함께: 토끼 친구)
 // 값은 모두 지어낸 놀이 값이다(실제 물건값이 아니다). 마을도 지어낸 마을이다.
 (function () {
@@ -730,8 +846,9 @@ const Voice = (function () {
     });
   }
   // 되풀이해서 움직이는 그림 (장면용). el 이 화면에서 사라지면 멈춘다
-  async function loop(el, ms, draw, hold) {
-    while (el.isConnected) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); }
+  async function loop(el, ms, draw, hold, times) {   // 두 번(또는 times 번) 보여 주고 끝 그림에서 멈춘다. 움직임을 줄인 기기에서는 끝 그림만
+    if (R.still() && !times) return void draw(1);
+    for (let i = 0; i < (times || 2); i++) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); if (!el.isConnected) return; }
   }
   // 받침에 따라 조사 고르기: jo('500원', '은', '는') → '500원은'
   const jo = (w, a, b) => { const s = String(w).replace(/<[^>]+>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
@@ -739,11 +856,27 @@ const Voice = (function () {
   const won = n => n + '원';
   const svg = (W, H, s, w, c, vb) => `<svg${c ? ` class="${c}"` : ''} viewBox="${vb || `0 0 ${W} ${H}`}" width="${w || W}">${s}</svg>`;
   // 휴대폰(420px 이하): 넓은 그림이 화면 너비로 줄면 그림 속 글자가 8px 대로 작아져서 글자를 키운다. 768·1280 은 그대로
-  const PHONE_CSS = '@media (max-width:420px){.s3a text[font-size="13"],.s3a text[font-size="14"]{font-size:17px}.s3b text[font-size="13"],.s3b text[font-size="15"]{font-size:16px}' +
-    '.s3w text[font-size="13"]{font-size:14px}.s3m text[font-size="13"]{font-size:18px}.s3m text[font-size="14"],.s3m text[font-size="15"]{font-size:19px}}';
+  const PHONE_CSS = '@media (max-width:480px){.s3a text[font-size="13"],.s3a text[font-size="14"]{font-size:17px}.s3b text[font-size="13"],.s3b text[font-size="15"]{font-size:16px}' +
+    '.s3w text[font-size="13"]{font-size:14px}.s3v text[font-size="15"],.s3v text[font-size="16"]{font-size:18px}.s3v text[font-size="14"]{font-size:15.5px}.s3m text[font-size="13"]{font-size:18px}.s3m text[font-size="14"],.s3m text[font-size="15"]{font-size:19px}}';
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
-  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
+  const isPhone = () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width:480px)').matches;
   const t = (x, y, s, o) => `<text x="${x}" y="${y}" text-anchor="${(o && o.a) || 'middle'}" font-size="${(o && o.f) || 15}" font-weight="${(o && o.w) || 800}" fill="${(o && o.c) || '#555'}">${s}</text>`;
+  // 장면을 움직이게: 그림(vis)은 다 그린 마지막 모습이고, act 는 그 안의 <g class="…"> 가 제자리로 오는 길만 보여 준다.
+  //   mv(선택자, 모습들, 시작, 길이, { gap, org, box, ease, n }). 자리 단위는 그림(viewBox) 칸이라 휴대폰에서도 맞는다. 휴대폰 글자 맞춤이 제자리를 잰 다음(microtask)에 시작한다
+  const M = window.Move;
+  const act = (el, fn) => {
+    M.show(el, []); if (M.still()) return;
+    queueMicrotask(() => fn((q, fr, at, ms, o = {}) => {
+      el.querySelectorAll(q).forEach((n, i) => { n.style.transformBox = o.box || 'fill-box'; n.style.transformOrigin = o.org || 'center'; n.animate(fr, { delay: at + i * (o.gap || 0), duration: ms, iterations: o.n || 1, easing: o.ease || 'ease-in-out', fill: fr[0] === T0 ? 'none' : 'backwards' }); });
+      return at + ms;
+    }));
+  };
+  const T0 = { transform: 'none' }, XY = (x, y, s) => ({ transform: `translate(${x}px,${y}px)${s == null ? '' : ` scale(${s})`}` });
+  const from = (x, y, s) => [XY(x, y, s), T0], fade = [{ opacity: 0 }, { opacity: 1 }], gone = [{ opacity: 1 }, { opacity: 0 }];
+  const popIn = [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.12)', offset: .7 }, { opacity: 1, transform: 'none' }], rise = [{ opacity: 0, transform: 'translate(0,10px)' }, { opacity: 1, transform: 'none' }], beat = [T0, { transform: 'scale(1.2)' }, T0];
+  const pen = [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }];      // 선 긋기 (선에 pathLength="1")
+  const walk = (x, n, h) => Array.from({ length: n * 2 + 1 }, (_, i) => XY(x * (1 - i / n / 2), i % 2 ? -h : 0));      // 걸음마다 오르내리며 제자리까지
+  const G = (c, s) => `<g class="${c}">${s}</g>`, H0 = (c, s) => `<g class="${c}" opacity="0">${s}</g>`;               // H0: 움직이는 동안에만 보이는 것
   const bg = (W, H, c) => `<rect width="${W}" height="${H}" rx="16" fill="${c || '#fbf4e6'}"/>`;
   const KSTYLE = '<style>' +
     '.sx{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;animation:none;width:100%}.sx>*{animation:none}' +
@@ -1165,6 +1298,12 @@ const Voice = (function () {
     return s;
   };
   const P = { mtn: [130, 130], field: [230, 230], sea: [400, 160] };
+  // 물방울 칸: 필요한 만큼(점선) 가운데 물이 있는 만큼만 채운다
+  const drop = (x, y, c) => `<path d="M${x} ${y - 17} C${x + 8} ${y - 5} ${x + 12} ${y + 1} ${x + 12} ${y + 6} A12 12 0 0 1 ${x - 12} ${y + 6} C${x - 12} ${y + 1} ${x - 8} ${y - 5} ${x} ${y - 17}Z" ${c}/>`;
+  const need4 = x => [0, 1, 2, 3].map(i => drop(x + i * 34, 108, 'fill="#fff" fill-opacity=".6" stroke="#8aa5b8" stroke-width="2" stroke-dasharray="4 3"')).join('');
+  const water = 'fill="#2f8fdc" stroke="#1d6cb0" stroke-width="2"';
+  const coin = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f5c242" stroke="#b98a1b" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r * .6}" fill="none" stroke="#b98a1b" stroke-width="1.5"/>`;
+  const bottle = (x, y, e, c) => `<rect x="${x - 9}" y="${y}" width="18" height="8" rx="2" fill="#8d8d8d"/><rect x="${x - 17}" y="${y + 9}" width="34" height="50" rx="10" fill="${c}" stroke="#9a8b74" stroke-width="2"/><text x="${x}" y="${y + 42}" text-anchor="middle" font-size="22">${e}</text>`;
   const scenes = [
     { say: '🦝 너구리 장터지기가 반겨 주는 <b>바람 고장 장터</b>에 왔어요. 저금통에는 <b>3000원</b>이 있어요. 갖고 싶은 것을 모두 사려면 얼마가 필요할까요? (값은 모두 놀이 값이에요.)',
       check: { q: '3000원으로 갖고 싶은 것을 모두 살 수 있을까요?', a: ['아니요, 돈이 모자라요', '네, 모두 살 수 있어요'], hint: '갖고 싶은 것을 모두 더한 값과 저금통의 돈을 견줘 봐요.' },
@@ -1178,17 +1317,45 @@ const Voice = (function () {
     { say: '모자란 것은 돈만이 아니에요. 큰 강이 흐르는 마을에서는 물을 쉽게 길어요. 하지만 비가 아주 적은 <b>사막</b>에서는 물 한 병이 아주 <b>귀해요</b>.',
       check: { q: '물이 더 귀한 곳은 어디일까요?', a: ['비가 아주 적은 사막', '큰 강이 흐르는 마을'], hint: '물을 구하기 어려운 곳은 어디일까요?' },
       vis: svg(520, 220, bg(520, 220) +
-        `<rect x="14" y="14" width="236" height="192" rx="14" fill="#e3f3fb"/><path d="M14 150 Q130 120 250 160 L250 206 L14 206Z" fill="#7cc3ea"/>` + t(132, 44, '🏞️ 강가 마을', { f: 16 }) + `<text x="132" y="120" text-anchor="middle" font-size="30">💧💧💧💧</text>` + t(132, 190, '물이 넉넉해요', { f: 15, c: '#1d5c80' }) +
-        `<rect x="270" y="14" width="236" height="192" rx="14" fill="#fbe9c6"/><path d="M270 160 Q330 130 400 160 Q450 140 506 160 L506 206 L270 206Z" fill="#e8c27a"/>` + t(388, 44, '🏜️ 사막', { f: 16 }) + `<text x="388" y="120" text-anchor="middle" font-size="30">💧</text>` + t(388, 190, '물이 아주 귀해요', { f: 15, c: '#a8661f' }), 460) },
+        `<rect x="14" y="14" width="236" height="192" rx="14" fill="#e3f3fb"/><path d="M14 150 Q130 120 250 160 L250 206 L14 206Z" fill="#7cc3ea"/>` + t(132, 44, '🏞️ 강가 마을', { f: 16 }) + need4(81) + [0, 1, 2, 3].map(i => G('k3-ra', drop(81 + i * 34, 108, water))).join('') + t(132, 190, '물이 넉넉해요', { f: 15, c: '#1d5c80' }) +
+        `<rect x="270" y="14" width="236" height="192" rx="14" fill="#fbe9c6"/><path d="M270 160 Q330 130 400 160 Q450 140 506 160 L506 206 L270 206Z" fill="#e8c27a"/>` + t(388, 44, '🏜️ 사막', { f: 16 }) + need4(337) + G('k3-rb', drop(337, 108, water)) + t(388, 190, '물이 아주 귀해요', { f: 15, c: '#a8661f' }), 460, 's3v'),
+      init: el => act(el, mv => {        // 필요한 물은 똑같이 네 칸. 강에서는 길어 올릴 때마다 차고, 사막에서는 한 칸만 겨우 찬다
+        const up = [{ opacity: 0, transform: 'translate(0,56px) scale(.6)' }, { opacity: 1, transform: 'translate(0,40px)', offset: .25 }, { opacity: 1, transform: 'none' }];
+        mv('.k3-ra', up, 300, 550, { gap: 380, ease: 'ease-out' }); mv('.k3-rb', up, 2300, 2200, { ease: 'linear' });
+      }) },
     { say: '갖고 싶은 것은 많은데, 돈이나 물건은 그만큼 넉넉하지 않아요. 그래서 우리는 무엇을 살지 늘 <b>골라야</b> 해요.',
-      vis: svg(480, 220, bg(480, 220) + `<polygon points="240,190 224,214 256,214" fill="#a8661f"/><line x1="70" y1="158" x2="410" y2="118" stroke="#a8661f" stroke-width="8" stroke-linecap="round"/>` +
-        `<text x="110" y="142" text-anchor="middle" font-size="30">⚽📕🍦🎈</text>` + t(110, 100, '갖고 싶은 것', { f: 15 }) +
-        `<text x="370" y="104" text-anchor="middle" font-size="30">🪙🪙</text>` + t(370, 62, '가진 돈', { f: 15 }), 420) },
+      vis: svg(480, 220, bg(480, 220) + `<polygon points="240,140 212,206 268,206" fill="#c98a4e"/>` +
+        G('k3-sb', '<line x1="70" y1="158" x2="410" y2="118" stroke="#a8661f" stroke-width="8" stroke-linecap="round"/>' +
+          ['⚽', '📕', '🍦', '🎈'].map((e, i) => G('k3-it' + i, `<text x="${81 + i * 36}" y="${145 - i * 4}" text-anchor="middle" font-size="30">${e}</text>`)).join('') +
+          coin(356, 111, 13) + coin(384, 108, 13) + H0('k3-rg', '<circle cx="81" cy="134" r="22" fill="none" stroke="#e2574c" stroke-width="4"/>')) +
+        t(110, 62, '갖고 싶은 것', { f: 15 }) + t(370, 62, '가진 돈', { f: 15 }), 420, 's3v'),
+      init: el => act(el, mv => {        // 갖고 싶은 것을 하나씩 올릴 때마다 돈 쪽이 가벼워져 들린다. 그래서 무엇을 살지 하나씩 짚어 본다
+        const rot = d => ({ transform: `rotate(${d}deg)` }), at = [500, 1200, 1900, 2600];
+        mv('.k3-sb', [13, 13, 8, 8, 4, 4, 1, 1, 0].map((d, i) => Object.assign({ offset: [0, .23, .33, .47, .57, .72, .82, .96, 1][i] }, rot(d))), 0, 3300, { box: 'view-box', org: '240px 138px', ease: 'linear' });
+        at.forEach((d, i) => mv('.k3-it' + i, [{ opacity: 0, transform: 'translate(0,-70px)' }, { opacity: 1, offset: .3 }, { opacity: 1, transform: 'none' }], d - 200, 450, { ease: 'ease-in' }));
+        mv('.k3-rg', [0, 0, 1, 1, 2, 2, 3, 3].map((k, i) => Object.assign({ opacity: i ? 1 : 0, offset: [0, .06, .27, .47, .54, .73, .8, 1][i] }, XY(k * 36, -k * 4))), 3500, 2200, { ease: 'linear' });
+      }) },
     { say: '🐰 토끼 친구와 물병을 사러 왔어요. 나는 <b>값이 싼</b> 꽃 물병을 골랐고, 토끼 친구는 <b>모양이 예쁜</b> 반짝이 물병을 골랐어요. 같은 가게인데 왜 다를까요?',
-      vis: KSTYLE + '<div class="crs">' + BOTTLES.map(b => `<div class="cr" style="cursor:default">${crCard(b, null, `<div class="sc">${b.key === 'a' ? '🙂 나의 선택' : b.key === 'c' ? '🐰 친구의 선택' : ''}</div>`)}</div>`).join('') + '</div>' },
+      vis: KSTYLE + '<div class="crs">' + BOTTLES.map(b => `<div class="cr k3-${b.key}" style="cursor:default">${crCard(b, null, `<div class="sc">${b.key === 'a' ? '🙂 나의 선택' : b.key === 'c' ? '🐰 친구의 선택' : ''}</div>`)}</div>`).join('') + '</div>',
+      init: el => act(el, mv => {        // 나는 세 물병의 값 줄을, 토끼 친구는 모양 줄을 견줘 보고 고른다
+        const look = (n, at, c) => ['a', 'b', 'c'].forEach((k, i) => mv(`.k3-${k} .r:nth-child(${n})`, [{ backgroundColor: c + '00' }, { backgroundColor: c, offset: .15 }, { backgroundColor: c, offset: .85 }, { backgroundColor: c + '00' }], at + i * 350, 2200 - i * 350));
+        const pick = (k, at) => { mv(`.k3-${k}`, [T0, XY(0, -8), T0], at, 600); mv(`.k3-${k} .sc`, rise, at + 200, 400); };
+        look(3, 300, '#ffe08a'); pick('a', 1700); look(6, 2900, '#f9c6d8'); pick('c', 4300);
+      }) },
     { say: '고를 때 무엇을 중요하게 볼지 정한 것을 <b>기준</b>이라고 해요. 값, 튼튼함, 크기, 모양처럼 기준을 세우고 하나씩 따져 보면 아쉬움이 적어요. 하나를 고르면 다른 것은 포기해요.',
       check: { q: '물병을 고르는 기준으로 알맞은 것은?', a: ['물병이 튼튼한가', '포장 상자가 큰가', '진열대 맨 앞에 있는가'], hint: '물병을 쓸 때 좋고 나쁨을 가르는 것을 찾아요.' },
-      vis: svg(460, 150, bg(460, 150) + CR.map((c, i) => `<rect x="${16 + i * 110}" y="40" width="98" height="64" rx="12" fill="#fff" stroke="#e5ddd0" stroke-width="2"/>` + t(65 + i * 110, 80, c.lab, { f: 14 })).join('') + t(230, 132, '내가 중요하게 보는 것을 먼저 정해요', { f: 15, c: '#a8661f' }), 440) },
+      vis: svg(460, 236, bg(460, 236) + CR.map((c, i) => G('k3-c' + i, `<rect x="${9 + i * 112}" y="16" width="106" height="78" rx="12" fill="#fff" stroke="#e5ddd0" stroke-width="2"/>` + t(62 + i * 112, 50, c.lab.split(' ')[0], { f: 26 }) + t(62 + i * 112, 80, c.lab.split(' ').slice(1).join(' '), { f: 14 }))).join('') + G('k3-cr', '<rect x="9" y="16" width="106" height="78" rx="12" fill="none" stroke="#a8661f" stroke-width="4"/>') + t(230, 122, '내가 중요하게 보는 것을 먼저 정해요', { f: 15, c: '#a8661f' }) +
+        `<rect x="40" y="218" width="380" height="8" rx="4" fill="#c9a26b"/>` + BOTTLES.map((b, i) => { const x = 82 + i * 130; return `<g class="k3-b${i}" opacity="${i ? .4 : 1}">` + bottle(x, 158, b.emo, ['#ffdbe8', '#d8ead0', '#dfe6fb'][i]) + G('k3-p' + i, t(x + 52, 196, won(b.price), { f: 15 })) + '</g>'; }).join('') + G('k3-ok', '<circle cx="66" cy="160" r="12" fill="#3aa655"/><path d="M60 160 l5 5 l8 -10" fill="none" stroke="#fff" stroke-width="3.5"/>') +
+        H0('k3-mg', '<text x="82" y="82" text-anchor="middle" font-size="34">🔍</text>'), 440, 's3v'),
+      init: el => act(el, mv => {        // 기준을 하나씩 살피고 → 하나를 정하고 → 그 기준으로 견줘 고르면, 나머지는 포기한다
+        const ks = [0, 1, 2, 3], fr = [];
+        ks.forEach(k => { fr.push(Object.assign({ opacity: 1, offset: k * .27 }, XY(k * 112, 0)), Object.assign({ opacity: 1, offset: k * .27 + .17 }, XY(k * 112, 0))); mv('.k3-c' + k, [T0, XY(0, -7), T0], 300 + k * 540, 500); });
+        mv('.k3-mg', fr.concat({ opacity: 0, transform: XY(336, 0).transform }), 300, 2000, { ease: 'linear' });
+        mv('.k3-cr', fade, 2500, 300); mv('.k3-c0', beat.map((f, i) => i === 1 ? XY(0, -5) : f), 2500, 450);
+        ks.slice(0, 3).forEach(k => mv('.k3-p' + k, beat, 3100 + k * 400, 400));
+        [1, 2].forEach(k => mv('.k3-b' + k, [{ opacity: 1 }, { opacity: .4 }], 4500, 500));
+        mv('.k3-b0', [T0, XY(0, -12), T0], 4500, 700); mv('.k3-ok', popIn, 4600, 400);
+      }) },
     { say: '장터의 하루예요. 농부는 배추를 <b>길러요</b>. 미용사는 손님의 머리를 <b>잘라 줘요</b>. 그리고 나는 돈을 내고 배추를 <b>사요</b>.',
       init: el => { const b = stage(el); loop(el, 4200, k => {
         let s = bg(540, 210);
@@ -1200,10 +1367,25 @@ const Voice = (function () {
       }); } },
     { say: '필요한 물건을 만들거나 도움을 주는 사람이 있고, 그것을 돈을 내고 쓰거나 도움을 받는 사람이 있어요. 미용사도 일을 마치면 장터에서 배추를 사요.',
       check: { q: '미용사가 일을 마치고 장터에서 배추를 사요. 이때 미용사는?', a: ['돈을 내고 사서 써요', '배추를 길러 내요'], hint: '미용사가 지금 하는 일은 기르는 것일까요, 사는 것일까요?' },
-      vis: svg(460, 170, bg(460, 170) + big(90, 70, '💇', '일할 때') + t(90, 128, '도움을 줘요', { f: 15, c: '#a8661f' }) + t(230, 80, '➡️', { f: 30 }) + big(370, 70, '🛒', '일을 마치면') + t(370, 128, '배추를 사요', { f: 15, c: '#a8661f' }), 420, 's3b') },
+      vis: svg(460, 170, bg(460, 170) + big(58, 70, '💇', '') + big(124, 70, '👩', '') + G('k3-sc', '<text x="92" y="44" text-anchor="middle" font-size="26">✂️</text>') + t(90, 100, '일할 때', { f: 13 }) + t(90, 128, '도움을 줘요', { f: 15, c: '#a8661f' }) + t(230, 80, '➡️', { f: 30 }) +
+        big(424, 70, '🧑‍🌾', '') + G('k3-ct', '<text x="372" y="76" text-anchor="middle" font-size="34">🛒</text>') + G('k3-cb', '<text x="374" y="48" text-anchor="middle" font-size="26">🥬</text>') + G('k3-wm', big(322, 70, '👩', '')) + t(370, 100, '일을 마치면', { f: 13 }) + G('k3-by', t(370, 128, '배추를 사요', { f: 15, c: '#a8661f' })) +
+        H0('k3-m1', coin(140, 72, 10)) + H0('k3-m2', coin(440, 72, 10)), 420, 's3b'),
+      init: el => act(el, mv => {        // 같은 사람이 일할 때는 머리를 잘라 주고 돈을 받고, 일을 마치면 그 돈을 내고 배추를 받는다
+        mv('.k3-sc', [T0, { transform: 'rotate(-28deg)' }, T0], 200, 300, { n: 3 });
+        mv('.k3-m1', [Object.assign({ opacity: 0 }, XY(-88, 0)), Object.assign({ opacity: 1, offset: .15 }, XY(-88, 0)), { opacity: 1, transform: 'none', offset: .75 }, { opacity: 1, transform: 'none' }], 1000, 1000);
+        const go = walk(-198, 5, 6);
+        mv('.k3-wm', fade, 1950, 50); mv('.k3-wm', go, 2000, 1500, { ease: 'linear' });
+        mv('.k3-m2', go.map((f, i) => Object.assign({ opacity: i ? 1 : 0 }, XY(-300 + 198 * i / 10, i % 2 ? -6 : 0))), 2000, 1500, { ease: 'linear' }); el.querySelectorAll('.k3-m2').forEach(n => n.animate([Object.assign({ opacity: 1 }, XY(-102, 0)), { opacity: 1, transform: 'none', offset: .8 }, { opacity: 0, transform: 'none' }], { delay: 3500, duration: 800, easing: 'ease-in-out' }));
+        mv('.k3-cb', fade, 4200, 80); mv('.k3-cb', [XY(50, 14), { transform: 'translate(24px,-16px)', offset: .5 }, T0], 4250, 700); mv('.k3-by', rise, 4900, 400);
+      }) },
     { say: '바람 고장에는 세 마을이 있어요. <b>바닷가 마을</b>은 물고기를 잘 잡고, <b>산골 마을</b>은 숲이 많아 버섯과 나무가 많이 나요. <b>들 마을</b>은 넓은 논에서 쌀을 많이 길러요.',
       check: { q: '넓은 논에서 쌀을 많이 기르는 마을은?', a: ['들 마을', '바닷가 마을', '산골 마을'], hint: '논이 넓게 펼쳐진 곳을 찾아요.' },
-      vis: svg(520, 300, mapSvg(), 480, 's3m') },
+      vis: svg(520, 300, mapSvg() + [['sea', '🐟🐟🐟'], ['mtn', '🍄🪵🍄'], ['field', '🌾🌾🌾']].map(([k, e]) => [...e].map((c, i) => H0(`k3-${k}${i}`, `<text x="${P[k][0]}" y="${P[k][1] + 10}" text-anchor="middle" font-size="26">${c}</text>`)).join('') + H0('k3-r' + k, `<circle cx="${P[k][0]}" cy="${P[k][1]}" r="23" fill="none" stroke="#f0a500" stroke-width="5"/>`)).join(''), 480, 's3m'),
+      init: el => act(el, mv => {        // 마을 둘레의 바다, 숲, 논에서 나는 것이 마을로 모인다
+        [['sea', [[70, -70], [92, 0], [60, 84]]], ['mtn', [[-78, 10], [30, -62], [82, 4]]], ['field', [[-84, 12], [84, 0], [84, 46]]]].forEach(([k, a], j) => { const at = 300 + j * 1750;
+          a.forEach(([x, y], i) => mv(`.k3-${k}${i}`, [Object.assign({ opacity: 0 }, XY(x, y, .6)), Object.assign({ opacity: 1, offset: .25 }, XY(x, y - 6, 1.1)), Object.assign({ opacity: 1, offset: .45 }, XY(x, y)), Object.assign({ opacity: 1, offset: .9 }, XY(0, 0, .8)), { opacity: 0, transform: 'scale(.7)' }], at + i * 200, 1150));
+          mv('.k3-r' + k, [{ opacity: 0, transform: 'none' }, { opacity: 1, transform: 'scale(1.1)', offset: .3 }, { opacity: 0, transform: 'scale(1.5)' }], at + 1100, 650); });
+      }) },
     { say: '바닷가 마을에는 논이 적어 쌀을 많이 기르기 어려워요. 그래서 마을끼리 잘 만드는 것을 서로 <b>주고받아요</b>. 큰 도시는 공장에서 만든 물건이나 큰 병원 같은 도움을 나누기도 해요.',
       init: el => { const b = stage(el); loop(el, 3000, k => {
         let s = mapSvg();

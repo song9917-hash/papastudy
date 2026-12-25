@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,118 @@ const Voice = (function () {
   return api;
 })();
 
-//@ grade=3 | subject=과학 | order=10 | label=물체와 물질 | sub=무엇으로 만들었을까 | area=물질
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
+//@ grade=3 | subject=과학 | order=10 | label=물체와 물질 | sub=무엇으로 만들었을까 | area=물질 | lib=move
 // 3학년 · 과학 · 물체와 물질 — 무대: 너구리 박사의 뚝딱 공방
 (function () {
   const C = window.CHILD;
@@ -1125,13 +1241,37 @@ const Voice = (function () {
   // ===== ① 보기 =====
   const lab = (x, y, t, c = '#665') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="16" font-weight="800" fill="${c}">${t}</text>`;
   const bg = (W, H) => `<rect width="${W}" height="${H}" rx="16" fill="#f6f1e8"/>`;
+  // ===== 움직이는 장면 =====
+  // ez: t(ms) 가 a 에서 b 로 가는 동안 0 → 1 (천천히 떠나 천천히 닿는다)
+  const ez = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  // film: draw(t) 는 t(ms) 때의 그림. 다 끝난 모습 draw(T) 를 vis 로 두고, init 이 처음부터 거기까지 한 번 보여 준 뒤 멈춘다. 바깥 svg 는 그대로 두니 자리가 흔들리지 않는다
+  const film = (W, H, T, draw, w) => ({ vis: svg(W, H, draw(T), w), init: el => {
+    const s = el.querySelector('svg'); if (!s || window.Move.still()) return;
+    s.style.animation = 'none'; s.innerHTML = draw(0); const t0 = performance.now();
+    (function f() { if (!s.isConnected) return; const t = Math.min(T, performance.now() - t0); s.innerHTML = draw(t); if (t < T) requestAnimationFrame(f); })();
+  } });
+  // 망치: 손잡이 끝(px, py)을 잡고 a 도만큼 머리를 든다. 머리의 치는 면은 py + 26. g: 0 쇠 → 1 유리
+  const hamG = (px, py, a, g) => `<g transform="translate(${f1(px)} ${f1(py)}) rotate(${f1(a)})"><rect x="-92" y="-6" width="100" height="12" rx="6" fill="${MAT.wood.c}" stroke="#556" stroke-width="2"/>` +
+    `<rect x="-106" y="-26" width="32" height="52" rx="5" fill="${MAT.metal.c}" stroke="#556" stroke-width="2.5" opacity="${f1(1 - g)}"/>` +
+    (g > 0 ? `<g opacity="${f1(g)}"><rect x="-106" y="-26" width="32" height="52" rx="5" fill="#eefafd"/><rect x="-106" y="-26" width="32" height="52" rx="5" fill="${MAT.glass.c}" fill-opacity=".6" stroke="#556" stroke-width="2.5"/><path d="M-99 -18 L-97 14" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>` : '') + '</g>';
+  // 나무에 박히는 못 (y 는 못 머리)
+  const nailIn = (x, y) => `<path d="M${x - 4} ${f1(y)} H${x + 4} V${f1(y + 36)} L${x} ${f1(y + 46)} L${x - 4} ${f1(y + 36)}Z" fill="#b3bbc5" stroke="#4f5660" stroke-width="1.5"/><rect x="${x - 11}" y="${f1(y)}" width="22" height="6" rx="2" fill="#8f98a3" stroke="#4f5660" stroke-width="1.5"/>`;
   const scenes = [
     { say: '여기는 너구리 박사 🦝의 뚝딱 공방이에요. 선반에 컵이 네 개 있어요. 모두 <b>컵</b>인데, <b>만든 재료</b>가 서로 달라요.',
-      vis: svg(480, 190, bg(480, 190) + ['glass', 'metal', 'wood', 'plastic'].map((m, i) => cupG(m, 75 + i * 110, 80, 1.3) + lab(75 + i * 110, 160, MAT[m].n + ' 컵')).join('') + '<rect x="20" y="126" width="440" height="8" rx="4" fill="#a5774a"/>') },
+      // 똑같이 생긴 컵 넷이 먼저 놓이고, 하나씩 아래에서부터 제 재료로 채워진다
+      ...film(480, 190, 4600, t => bg(480, 190) + '<rect x="20" y="126" width="440" height="8" rx="4" fill="#a5774a"/>' + ['glass', 'metal', 'wood', 'plastic'].map((m, i) => {
+        const x = 75 + i * 110, k = ez(t, 900 + i * 850, 1700 + i * 850), y = 126 - 92 * k;
+        return `<g transform="translate(${x} 80) scale(1.3)"><path d="M-26 -34 L26 -34 L19 34 L-19 34Z" fill="#fff" stroke="#b9b2a6" stroke-width="2.5" stroke-dasharray="6 5"/></g>` +
+          (k > 0 ? `<clipPath id="g3s1-c${i}"><rect x="${x - 40}" y="${f1(y)}" width="80" height="${f1(130 - y)}"/></clipPath><g clip-path="url(#g3s1-c${i})">${cupG(m, x, 80, 1.3)}</g>` : '') + lab(x, 160, k > .5 ? MAT[m].n + ' 컵' : '컵');
+      }).join('')) },
     { say: '컵, 못, 풍선처럼 모양이 있는 물건을 <b>물체</b>라고 해요. 유리, 금속, 고무처럼 물체를 만든 재료를 <b>물질</b>이라고 해요.',
-      vis: svg(480, 190, bg(480, 190) + cupG('glass', 110, 86, 1.5) + lab(110, 170, '물체: 컵') + '<path d="M180 86 L290 86" stroke="#0e8fb3" stroke-width="4" stroke-dasharray="7 6"/><text x="235" y="72" text-anchor="middle" font-size="15" font-weight="800" fill="#0e8fb3">무엇으로 만들었나?</text>' +
-        `<rect x="310" y="46" width="90" height="80" rx="12" fill="${MAT.glass.c}" fill-opacity=".6" stroke="#556" stroke-width="2.5"/>` + lab(355, 170, '물질: 유리')),
-      check: { q: '유리컵에서 <b>물질</b>은 무엇일까요?', a: ['유리', '컵', '물'], hint: '컵을 만든 재료가 무엇인지 찾아요.' } },
+      check: { q: '유리컵에서 <b>물질</b>은 무엇일까요?', a: ['유리', '컵', '물'], hint: '컵을 만든 재료가 무엇인지 찾아요.' },
+      // 물건에서 그것을 만든 재료 조각이 떨어져 나와 아래 칸에 담긴다
+      ...film(480, 250, 5000, t => bg(480, 250) + '<rect x="12" y="14" width="456" height="112" rx="14" fill="#fff"/><rect x="12" y="152" width="456" height="86" rx="14" fill="#e3f3f8"/>' + lab(48, 76, '물체', '#0e8fb3') + (t > 1000 ? lab(48, 201, '물질', '#0e8fb3') : '') +
+        [['glass', '컵', cupG('glass', 140, 62, .95)], ['metal', '못', `<g transform="translate(236 24) scale(3.1)">${NAILG}</g>`], ['rubber', '풍선', `<text x="406" y="82" text-anchor="middle" font-size="58">🎈</text>`]].map(([m, n, g], i) => {
+          const x = [140, 273, 406][i], a = 800 + i * 1350, k = ez(t, a, a + 900), y = 62 + 118 * k, r = 8 + 18 * k;
+          return `<path d="M${x} 126 V152" stroke="#0e8fb3" stroke-width="4" stroke-dasharray="5 4" opacity="${f1(k)}"/>` + g + lab(x, 119, n) + (t > a ? `<rect x="${f1(x - r * 1.5)}" y="${f1(y - r)}" width="${f1(r * 3)}" height="${f1(r * 2)}" rx="7" fill="${m === 'glass' ? '#d8f1f8' : MAT[m].c}" stroke="#556" stroke-width="2.5"/>` : '') + (k >= 1 ? lab(x, 229, MAT[m].n) : '');
+        }).join('')) },
     { say: '거꾸로, <b>한 가지 물질</b>로 여러 가지 물체를 만들 수도 있어요. 풍선, 설거지 장갑, 자전거 타이어, 고무줄은 모두 <b>고무</b>로 만들어요.',
       init: async el => {
         const b = box(el), em = ['🎈', '🧤', '🛞', '➰'], nm = ['풍선', '설거지 장갑', '타이어', '고무줄'];
@@ -1194,9 +1334,15 @@ const Voice = (function () {
         }
       } },
     { say: '물질마다 성질이 달라요. 그래서 물건을 만들 때는 <b>쓰임새에 맞는 물질</b>을 골라요. 망치 머리를 유리로 만들면 어떻게 될까요?',
-      vis: svg(480, 170, bg(480, 170) + '<text x="130" y="105" text-anchor="middle" font-size="70">🔨</text><text x="240" y="100" text-anchor="middle" font-size="40" font-weight="800" fill="#0e8fb3">+</text>' +
-        `<rect x="300" y="46" width="90" height="80" rx="12" fill="${MAT.glass.c}" fill-opacity=".6" stroke="#556" stroke-width="2.5"/>` + lab(345, 150, '유리') + '<text x="430" y="100" text-anchor="middle" font-size="40">❓</text>'),
-      check: { q: '망치 머리를 유리로 만들면 어떻게 될까요?', a: ['못을 치다가 깨져요', '못이 더 잘 박혀요', '못만 휘고 멀쩡해요'], hint: '유리컵을 바닥에 떨어뜨리면 어떻게 되나요?' } }
+      check: { q: '망치 머리를 유리로 만들면 어떻게 될까요?', a: ['못을 치다가 깨져요', '못이 더 잘 박혀요', '못만 휘고 멀쩡해요'], hint: '유리컵을 바닥에 떨어뜨리면 어떻게 되나요?' },
+      // 쇠 망치는 못을 쿵쿵 박는다. 옆 망치의 머리가 유리로 바뀌고, 못 위로 들어 올린 데서 멈춘다 (그다음은 아이가 생각한다)
+      ...film(480, 236, 5000, t => {
+        const hit = [300, 1300].map(a => [ez(t, a, a + 450), ez(t, a + 450, a + 600), ez(t, a + 600, a + 700)]), ny = 122 + 16 * hit[0][2] + 14 * hit[1][2];
+        const ang = 18 + 16 * hit[0][0] - 34 * hit[0][1] + 34 * hit[1][0] - 34 * hit[1][1] + 28 * ez(t, 2100, 2600), g = ez(t, 2900, 3500), up = 16 * ez(t, 3700, 4400);
+        return bg(480, 236) + '<rect x="12" y="12" width="222" height="212" rx="14" fill="#fff"/><rect x="246" y="12" width="222" height="212" rx="14" fill="#fff"/>' + nailIn(86, ny) + nailIn(320, 122) +
+          [28, 262].map(x => `<rect x="${x}" y="158" width="116" height="44" rx="4" fill="${MAT.wood.c}" stroke="#8a6238" stroke-width="2"/>`).join('') + hamG(176, ny - 26, ang, 0) + hamG(410, 96, 18 + up, g) +
+          lab(123, 220, '쇠 망치') + lab(357, 220, g > .5 ? '유리 망치' : '망치') + (t > 4500 ? '<text x="430" y="180" text-anchor="middle" font-size="40" font-weight="900" fill="#d9480f">?</text>' : '');
+      }) }
   ];
 
   // ===== 문제 =====

@@ -446,7 +446,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -552,7 +553,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -1099,7 +1102,7 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
         play: tracer('c') },
       { title: '글자 따라 쓰기', kind: 'custom', rounds: 3, hint: HINT,
         say: '자음과 모음이 만난 글자를 따라 써요.',
-        tip: '글자는 자음을 먼저, 그다음 모음을 써요. 다 쓴 뒤 그 글자를 같이 소리 내어 읽어 주세요.',
+        tip: '글자는 자음을 먼저, 그다음 모음을 써요. 다 쓴 뒤 그 글자를 같이 소리 내어 읽어 주세요. 화면에서 익힌 글자를 종이에 굵은 크레용으로 크게 써 보면 손이 더 잘 기억해요.',
         group: '다 같이 허공에 쓰고, 다 쓰면 글자를 크게 읽어요.',
         play: tracer('s') },
       { title: '쓰는 순서 찾기 (4살은 시작점, 5살부터는 먼저 쓸 획)', kind: 'custom', rounds: 3,

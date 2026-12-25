@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -751,7 +756,7 @@ const Voice = (function () {
       '.rt-grp{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border:3px solid #cdbfa9;border-radius:14px;background:#fff;font-size:22px;line-height:1.15;animation:pop .35s}' +
       'table.rt-tb{border-collapse:collapse;margin:8px auto;font-weight:800;font-size:18px;background:#fff}' +
       'table.rt-tb th,table.rt-tb td{border:2px solid #e5ddd0;padding:4px 8px;text-align:center;min-width:44px}table.rt-tb th{background:#f6f1e8;color:#554;font-size:16px}' +
-      '@media (max-width:420px){table.rt-tb th,table.rt-tb td{padding:4px 5px;min-width:34px}}' +   // 휴대폰: 모둠 5개 표가 풀이 칸 밖으로 나가지 않게
+      '@media (max-width:480px){table.rt-tb th,table.rt-tb td{padding:4px 5px;min-width:34px}}' +   // 휴대폰: 모둠 5개 표가 풀이 칸 밖으로 나가지 않게
       'table.rt-tb td.sub{color:' + RED + '}table.rt-tb td.div{color:' + ACC + '}' +
       'table.rt-tb input{width:54px;height:40px;font-size:20px;font-weight:800;text-align:center;border-radius:8px;border:2.5px solid #cdbfa9;font-family:inherit;padding:0}' +
       '.rt-big{font-size:40px;font-weight:800;text-align:center;margin:6px 0}.rt-big .base{color:' + ACC + '}' +
@@ -762,7 +767,7 @@ const Voice = (function () {
       '.rt-cups{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}.rt-cup{display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800}' +
       '.rt-g100{display:grid;grid-template-columns:repeat(10,26px);gap:2px;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;margin:6px auto}' +
       '.rt-g100>i{width:26px;height:26px;background:#fff;border:1.5px solid #cdbfa9;border-radius:3px;cursor:pointer}.rt-g100>i.on{background:' + GREEN + ';border-color:#3a9a68}' +
-      '@media (max-width:420px){.rt-g100.n50{grid-template-columns:repeat(10,27px)!important}.rt-g100.n50>i{width:27px!important;height:27px!important}}' +   // 휴대폰: 50칸 모눈(한 줄 10칸)을 100칸 모눈 크기로
+      '@media (max-width:480px){.rt-g100.n50{grid-template-columns:repeat(10,27px)!important}.rt-g100.n50>i{width:27px!important;height:27px!important}}' +   // 휴대폰: 50칸 모눈(한 줄 10칸)을 100칸 모눈 크기로
       '.rt-seats{display:grid;gap:4px;justify-content:center;margin:6px auto}.rt-seats>button{width:46px;height:46px;font-size:26px;border-radius:12px;border:2.5px solid #e5ddd0;background:#fff;padding:0;cursor:pointer}' +
       '.rt-seats>button.on{border-color:' + ACC + ';background:var(--soft);box-shadow:0 0 0 2px ' + ACC + '}' +
       '.rt-q{display:flex;align-items:center;justify-content:center;gap:10px;font-size:28px;font-weight:800;margin:12px 0;flex-wrap:wrap}' +

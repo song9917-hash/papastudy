@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -739,7 +744,7 @@ const Voice = (function () {
 .yk-frame i{display:grid;place-items:center;background:#fffaf2;border-radius:8px;font-style:normal;font-size:34px;line-height:1}
 .yk-frame.sm{grid-template-columns:repeat(5,36px);grid-auto-rows:36px;gap:3px;padding:4px}
 .yk-frame.sm i{font-size:24px;border-radius:6px}
-@media (max-width:420px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
+@media (max-width:480px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
 </style>`;
 
   // 받침: 낱말은 마지막 글자, 수는 한자어로 읽은 끝소리(3 → 삼 → 받침 있음)
@@ -953,7 +958,7 @@ const Voice = (function () {
 .k23-tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
 .k23-tabs button{min-width:48px;min-height:48px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:28px;cursor:pointer}
 .k23-tabs button.on{border-color:var(--accent);background:var(--soft)}
-.k23-rows{display:grid;gap:8px;max-width:420px;margin:0 auto}
+.k23-rows{display:grid;gap:8px;max-width:480px;margin:0 auto}
 .k23-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:3px solid #e5ddd0;border-radius:14px;background:#fff}
 .k23-row b{font-size:24px}
 .k23-row .bt{display:flex;gap:6px}
@@ -981,7 +986,7 @@ const Voice = (function () {
 .a-float{animation:k23-float 3s ease-in-out infinite alternate}.a-spin{animation:k23-spin 1.6s linear infinite}.a-nod{animation:k23-nod 1.6s ease-in-out infinite}
 .a-stride{animation:k23-stride 1.8s steps(4) infinite alternate}
 @media (prefers-reduced-motion:reduce){[class*="a-"]{animation-duration:3s}}
-@media (max-width:420px){.k23-sent{font-size:23px}.k23-slot{min-width:92px;font-size:22px}.k23-word{font-size:28px}}
+@media (max-width:480px){.k23-sent{font-size:23px}.k23-slot{min-width:92px;font-size:22px}.k23-word{font-size:28px}}
 </style>`;
   const ani = x => `<span class="k23-e${x.a ? ' a-' + x.a : ''}">${x.e}</span>`;
   const stage = x => `<div class="k23-stage">${ani(x)}</div>`;

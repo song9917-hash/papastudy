@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,7 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +729,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -901,13 +906,13 @@ const Voice = (function () {
   const jx = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? a : b);
   const UB = { L: 0, mL: 0, g: 1, kg: 1, t: 1 };
   const ju = (s, u, a, b) => s + (UB[u] ? a : b);
-  // 2L 300mL 처럼 쓰기. 0인 칸은 빼요
-  const qty = (a, big, b, small) => a && b ? `${a}${big} ${b}${small}` : a ? `${a}${big}` : `${b}${small}`;
+  // 2 L 300 mL 처럼 쓰기. 0인 칸은 빼요
+  const qty = (a, big, b, small) => a && b ? `${a} ${big} ${b} ${small}` : a ? `${a} ${big}` : `${b} ${small}`;
   const qj = (a, big, b, small, x, y) => ju(qty(a, big, b, small), b || !a ? small : big, x, y);
   const eq = (v, a) => v.length === a.length && v.every((x, i) => x === a[i]);
   const pad3 = n => String(n).padStart(3, '0');
   // 네 자리 수를 천의 자리(파랑)와 나머지 세 자리(주황)로 나눠 보이기
-  const digits = (n, u) => n >= 1000 ? `<span style="color:${BLUE}">${Math.floor(n / 1000)}</span><span style="color:${ORANGE}">${pad3(n % 1000)}</span>${u}` : `${n}${u}`;
+  const digits = (n, u) => n >= 1000 ? `<span style="color:${BLUE}">${Math.floor(n / 1000)}</span><span style="color:${ORANGE}">${pad3(n % 1000)}</span> ${u}` : `${n} ${u}`;
 
   const CSS = `<style>
 .fade{transition:opacity .5s}
@@ -983,7 +988,7 @@ table.tt tr.r td{border-top:4px solid #333}
     svg.addEventListener('pointercancel', () => { d = null; if (o.move) o.move(null); });
   }
 
-  // ───── 그림: 그릇, 컵, 1L 병, 계량컵 ─────
+  // ───── 그림: 그릇, 컵, 1 L 병, 계량컵 ─────
   function vessel(cx, by, w, h, frac, label, attr = '') {
     const x = cx - w / 2, y = by - h, wh = Math.max(0, Math.min(1, frac)) * (h - 3);
     return `<g ${attr} style="cursor:pointer"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f4fbff"/>` +
@@ -1001,7 +1006,7 @@ table.tt tr.r td{border-top:4px solid #333}
       `<path d="M${x - tw} ${by - h} L${x + tw} ${by - h} L${x + bw} ${by} L${x - bw} ${by} Z" fill="#fff" stroke="#567" stroke-width="2"/>` +
       (full ? `<path d="M${x - tw * 0.86} ${by - h * 0.8} L${x + tw * 0.86} ${by - h * 0.8} L${x + bw - 1} ${by - 1.5} L${x - bw + 1} ${by - 1.5} Z" fill="${WATER}"/>` : '') + `</g>`;
   };
-  // 1L 병 (눈금 10칸, 한 칸 100mL)
+  // 1 L 병 (눈금 10칸, 한 칸 100 mL)
   function bottle(cx, by, frac, o = {}) {
     const w = o.w || 80, h = o.h || 170, x = cx - w / 2, y = by - h, wh = Math.max(0, Math.min(1, frac)) * (h - 4);
     let s = `<g ${o.attr || ''}><rect x="${cx - w * 0.18}" y="${y - 22}" width="${w * 0.36}" height="26" rx="4" fill="#eef6fb" stroke="#567" stroke-width="3"/>` +
@@ -1016,7 +1021,7 @@ table.tt tr.r td{border-top:4px solid #333}
     r.setAttribute('y', by - 2 - wh); r.setAttribute('height', wh);
   }
   // 계량컵. cfg: { max, tick, long, labels }
-  const lab = v => v === 1000 ? '1L' : v === 2000 ? '2L' : v > 1000 ? `1L ${v - 1000}mL` : `${v}mL`;
+  const lab = v => v === 1000 ? '1 L' : v === 2000 ? '2 L' : v > 1000 ? `1 L ${v - 1000} mL` : `${v} mL`;
   function jugG(X0, Y0, W, H, cfg, lev, o = {}) {
     const X1 = X0 + W, Y1 = Y0 + H, yOf = v => Y1 - v / cfg.max * H, wy = yOf(lev);
     let s = `<path d="M${X0} ${Y0 + 24} C${X0 - 46} ${Y0 + 34} ${X0 - 46} ${Y0 + H * 0.5} ${X0} ${Y0 + H * 0.55}" fill="none" stroke="#9ab" stroke-width="10"/>` +
@@ -1098,11 +1103,11 @@ table.tt tr.r td{border-top:4px solid #333}
     return g;
   }
   const setNeedle = (svg, v, max) => { const n = svg.querySelector('[data-needle]'), [cx, cy] = n.dataset.c.split(','); n.setAttribute('transform', `rotate(${v / max * 300} ${cx} ${cy})`); };
-  const DIAL3 = { max: 3000, minor: 100, mid: 500, major: 1000, label: x => x % 1000 ? '' : x ? `${x / 1000}kg` : '0' };
+  const DIAL3 = { max: 3000, minor: 100, mid: 500, major: 1000, label: x => x % 1000 ? '' : x ? `${x / 1000} kg` : '0' };
   // 부엌 저울: 접시 윗면이 y=86
   const kscale = (cx, o) => `<rect x="${cx - 18}" y="96" width="36" height="26" fill="#8a929e"/><rect x="${cx - 120}" y="86" width="240" height="12" rx="6" fill="#c9ced6" stroke="#8a929e" stroke-width="2"/>` +
     `<rect x="${cx - 130}" y="118" width="260" height="236" rx="26" fill="${ORANGE}"/>` + dialG(cx, 238, 104, o);
-  const WT = { 1000: [52, 40, '#4b5563', '1kg'], 500: [42, 34, '#6b7280', '500g'], 100: [32, 26, '#8b95a3', '100g'], 10: [24, 18, '#cbd5e1', '10g'] };
+  const WT = { 1000: [52, 40, '#4b5563', '1 kg'], 500: [42, 34, '#6b7280', '500 g'], 100: [32, 26, '#8b95a3', '100 g'], 10: [24, 18, '#cbd5e1', '10 g'] };
   function weight(x, by, g, s = 1, attr = '') {
     const [w0, h0, c, t] = WT[g], w = w0 * s, h = h0 * s;
     return `<g ${attr}><rect x="${x - w * 0.18}" y="${by - h - 7 * s}" width="${w * 0.36}" height="${9 * s}" rx="${3 * s}" fill="${c}"/>` +
@@ -1175,42 +1180,42 @@ table.tt tr.r td{border-top:4px solid #333}
       },
       say: '그릇에 가득 담을 수 있는 양을 <b>들이</b>라고 하고, <b>똑같은 컵</b>에 부어 세어 견줘요.<br>컵 수가 많은 쪽이 들이가 커요.',
       check: { q: '같은 컵으로 물병은 5번, 주전자는 8번 부어야 가득 차요. 들이가 더 큰 것은?', a: ['주전자', '물병', '둘이 같아요'], hint: '같은 컵으로 몇 번 부었는지 견주어 봐요. 많이 부은 쪽에 물이 더 많이 들어가요.' } },
-    // 2: 1L
+    // 2: 1 L
     { vis: '',
       init(el) {
-        el.innerHTML = CSS + `<div class="trow" style="gap:40px"><svg width="200" height="220" viewBox="0 0 200 220">${carton(100, 210, '1L')}</svg>` +
-          `<div class="center"><div ${hid} data-k="1" class="tbig" style="font-size:90px;line-height:1">1L</div><div ${hid} data-k="2" class="tz" style="margin-top:8px">읽기: 1 리터</div></div></div>`;
+        el.innerHTML = CSS + `<div class="trow" style="gap:40px"><svg width="200" height="220" viewBox="0 0 200 220">${carton(100, 210, '1 L')}</svg>` +
+          `<div class="center"><div ${hid} data-k="1" class="tbig" style="font-size:90px;line-height:1">1 L</div><div ${hid} data-k="2" class="tz" style="margin-top:8px">읽기: 1 리터</div></div></div>`;
         film(el, [[700, () => on(el, '[data-k="1"]')], [1000, () => on(el, '[data-k="2"]')]]);
       },
-      say: '그릇마다 컵이 다르면 견주기 어려워서, 모두 똑같이 쓰는 들이의 단위가 있어요.<br>"1L"라고 쓰인 우유갑 하나만큼이 <b>1L</b>이고, <b>1 리터</b>라고 읽어요.' },
-    // 3: 100mL 컵 10번 = 1L
+      say: '그릇마다 컵이 다르면 견주기 어려워서, 모두 똑같이 쓰는 들이의 단위가 있어요.<br>"1 L"라고 쓰인 우유갑 하나만큼이 <b>1 L</b>이고, <b>1 리터</b>라고 읽어요.' },
+    // 3: 100 mL 컵 10번 = 1 L
     { vis: '',
       init(el) {
-        el.innerHTML = CSS + `<div class="trow" style="gap:30px"><svg width="220" height="240" viewBox="0 0 220 240">${bottle(90, 220, 0, { attr: 'data-b="1"' })}<text x="150" y="58" font-size="16" font-weight="800" fill="#345">1L</text>` +
-          `<g id="cp">${cupIcon(190, 140, 1.2, true)}<text x="190" y="162" text-anchor="middle" font-size="14" font-weight="800" fill="#567">100mL</text></g></svg>` +
-          `<div style="min-width:250px"><div class="tz" id="ct">100mL × 0</div><div class="tbig" id="cm">0mL</div></div></div>`;
+        el.innerHTML = CSS + `<div class="trow" style="gap:30px"><svg width="220" height="240" viewBox="0 0 220 240">${bottle(90, 220, 0, { attr: 'data-b="1"' })}<text x="150" y="58" font-size="16" font-weight="800" fill="#345">1 L</text>` +
+          `<g id="cp">${cupIcon(190, 140, 1.2, true)}<text x="190" y="162" text-anchor="middle" font-size="14" font-weight="800" fill="#567">100 mL</text></g></svg>` +
+          `<div style="min-width:250px"><div class="tz" id="ct">100 mL × 0</div><div class="tbig" id="cm">0 mL</div></div></div>`;
         const b = $('[data-b="1"]', el);
         const steps = Array.from({ length: 10 }, (_, i) => [i ? 650 : 900, () => {
           tween(el, i / 10, (i + 1) / 10, 400, f => setBottle(b, f, 220, 170));
-          $('#ct', el).textContent = `100mL × ${i + 1}`;
-          $('#cm', el).innerHTML = i === 9 ? '1000mL = <span style="color:#2e9e5b">1L</span>' : `${(i + 1) * 100}mL`;
+          $('#ct', el).textContent = `100 mL × ${i + 1}`;
+          $('#cm', el).innerHTML = i === 9 ? '1000 mL = <span style="color:#2e9e5b">1 L</span>' : `${(i + 1) * 100} mL`;
         }]);
         film(el, steps);
       },
-      say: '1L보다 적은 양은 <b>mL(밀리리터)</b>로 나타내요.<br>100mL 컵으로 <b>10번</b> 부으면 1L 병이 가득 차요. <b>1L = 1000mL</b>',
-      check: { q: '1L는 몇 mL일까요?', a: ['1000mL', '100mL', '10000mL'], hint: '100mL 컵으로 몇 번 부어야 1L 병이 가득 찼나요? 100이 10번이면?' } },
-    // 4: 2L 300mL 와 2L 30mL
+      say: '1 L보다 적은 양은 <b>mL(밀리리터)</b>로 나타내요.<br>100 mL 컵으로 <b>10번</b> 부으면 1 L 병이 가득 차요. <b>1 L = 1000 mL</b>',
+      check: { q: '1 L는 몇 mL일까요?', a: ['1000 mL', '100 mL', '10000 mL'], hint: '100 mL 컵으로 몇 번 부어야 1 L 병이 가득 찼나요? 100이 10번이면?' } },
+    // 4: 2 L 300 mL 와 2 L 30 mL
     { vis: '',
       init(el) {
         const row = (f, k) => `<svg width="230" height="120" viewBox="0 0 230 120">${bottle(35, 110, 1, { w: 46, h: 80, ticks: false })}${bottle(95, 110, 1, { w: 46, h: 80, ticks: false })}${bottle(170, 110, f, { w: 46, h: 80 })}` +
-          `<text x="65" y="20" text-anchor="middle" font-size="15" font-weight="800" fill="#345">2L</text><text x="170" y="20" text-anchor="middle" font-size="15" font-weight="800" fill="#345">${k}mL</text></svg>`;
-        el.innerHTML = CSS + `<div class="trow" style="gap:16px"><div ${hid} data-k="1">${row(0.3, 300)}</div><div ${hid} data-k="1" class="notes" style="min-width:320px"><p class="tz">2L 300mL</p><p>= 2000mL + 300mL = <b style="font-size:26px">${digits(2300, 'mL')}</b></p></div></div>` +
-          `<div class="trow" style="gap:16px"><div ${hid} data-k="2">${row(0.03, 30)}</div><div ${hid} data-k="2" class="notes" style="min-width:320px"><p class="tz">2L 30mL</p><p>= 2000mL + 30mL = <b style="font-size:26px">${digits(2030, 'mL')}</b></p>` +
-          `<p ${hid} data-k="3"><span class="strike" style="font-size:24px">230mL</span> ← 아니에요! 2L만 해도 2000mL예요.</p></div></div>`;
+          `<text x="65" y="20" text-anchor="middle" font-size="15" font-weight="800" fill="#345">2 L</text><text x="170" y="20" text-anchor="middle" font-size="15" font-weight="800" fill="#345">${k} mL</text></svg>`;
+        el.innerHTML = CSS + `<div class="trow" style="gap:16px"><div ${hid} data-k="1">${row(0.3, 300)}</div><div ${hid} data-k="1" class="notes" style="min-width:320px"><p class="tz">2 L 300 mL</p><p>= 2000 mL + 300 mL = <b style="font-size:26px">${digits(2300, 'mL')}</b></p></div></div>` +
+          `<div class="trow" style="gap:16px"><div ${hid} data-k="2">${row(0.03, 30)}</div><div ${hid} data-k="2" class="notes" style="min-width:320px"><p class="tz">2 L 30 mL</p><p>= 2000 mL + 30 mL = <b style="font-size:26px">${digits(2030, 'mL')}</b></p>` +
+          `<p ${hid} data-k="3"><span class="strike" style="font-size:24px">230 mL</span> ← 아니에요! 2 L만 해도 2000 mL예요.</p></div></div>`;
         film(el, [[700, () => on(el, '[data-k="1"]')], [1800, () => on(el, '[data-k="2"]')], [1600, () => on(el, '[data-k="3"]')]]);
       },
-      say: '2L 300mL는 2000mL와 300mL를 합해 <b>2300mL</b>예요.<br>2L 30mL는 230mL가 아니라, 빈자리에 <b>0</b>을 써서 <b>2030mL</b>예요.',
-      check: { q: '1L 50mL는 몇 mL일까요?', a: ['1050mL', '150mL', '1500mL'], hint: '1L는 1000mL예요. 1000에 50을 더하면? 백의 자리는 비어 있어요.' } },
+      say: '2 L 300 mL는 2000 mL와 300 mL를 합해 <b>2300 mL</b>예요.<br>2 L 30 mL는 230 mL가 아니라, 빈자리에 <b>0</b>을 써서 <b>2030 mL</b>예요.',
+      check: { q: '1 L 50 mL는 몇 mL일까요?', a: ['1050 mL', '150 mL', '1500 mL'], hint: '1 L는 1000 mL예요. 1000에 50을 더하면? 백의 자리는 비어 있어요.' } },
     // 5: 큰 풍선과 작은 돌
     { vis: '',
       init(el) {
@@ -1245,79 +1250,79 @@ table.tt tr.r td{border-top:4px solid #333}
         film(el, [[700, () => on(el, '[data-k="1"]')], [1600, () => on(el, '[data-k="2"]')], [1800, () => on(el, '[data-k="3"]')]]);
       },
       say: '나는 클립으로, 친구는 구슬로 재면 누가 더 무거운지 견주기 어려워요.<br>그래서 모두 같이 쓰는 무게의 단위 <b>g(그램)</b>과 <b>kg(킬로그램)</b>을 써요.' },
-    // 8: 100g 추 10개 = 1kg
+    // 8: 100 g 추 10개 = 1 kg
     { vis: '',
       init(el) {
-        const O = { max: 2000, minor: 100, mid: 500, major: 1000, label: x => x % 1000 ? '' : x ? `${x / 1000}kg` : '0' };
+        const O = { max: 2000, minor: 100, mid: 500, major: 1000, label: x => x % 1000 ? '' : x ? `${x / 1000} kg` : '0' };
         let n = 0;
-        el.innerHTML = CSS + `<div class="trow" style="gap:24px"><svg id="sc" width="300" height="360" viewBox="50 0 300 360"></svg><div style="min-width:240px"><div class="tz" id="ct">100g × 0</div><div class="tbig" id="cm">0g</div></div></div>`;
+        el.innerHTML = CSS + `<div class="trow" style="gap:24px"><svg id="sc" width="300" height="360" viewBox="50 0 300 360"></svg><div style="min-width:240px"><div class="tz" id="ct">100 g × 0</div><div class="tbig" id="cm">0 g</div></div></div>`;
         const sc = $('#sc', el), draw = () => { sc.innerHTML = kscale(200, { ...O, v: Math.max(0, (n - 1) * 100) }) + pileOn(200, Array(n).fill(100), 0.95); };
         draw();
         film(el, Array.from({ length: 10 }, (_, i) => [i ? 650 : 900, () => {
           n = i + 1; draw();
           tween(el, i * 100, n * 100, 400, v => setNeedle(sc, v, 2000));
-          $('#ct', el).textContent = `100g × ${n}`;
-          $('#cm', el).innerHTML = n === 10 ? '1000g = <span style="color:#2e9e5b">1kg</span>' : `${n * 100}g`;
+          $('#ct', el).textContent = `100 g × ${n}`;
+          $('#cm', el).innerHTML = n === 10 ? '1000 g = <span style="color:#2e9e5b">1 kg</span>' : `${n * 100} g`;
         }]));
       },
-      say: '100g 추를 하나씩 올려 <b>10개</b>가 되니 바늘이 1kg을 가리켜요.<br>그래서 <b>1kg = 1000g</b>이에요.',
-      check: { q: '1kg 500g은 몇 g일까요?', a: ['1500g', '150g', '1050g'], hint: '1kg은 1000g이에요. 1000에 500을 더해요.' } },
+      say: '100 g 추를 하나씩 올려 <b>10개</b>가 되니 바늘이 1 kg을 가리켜요.<br>그래서 <b>1 kg = 1000 g</b>이에요.',
+      check: { q: '1 kg 500 g은 몇 g일까요?', a: ['1500 g', '150 g', '1050 g'], hint: '1 kg은 1000 g이에요. 1000에 500을 더해요.' } },
     // 9: 저울 눈금 읽기
     { vis: '',
       init(el) {
         el.innerHTML = CSS + `<div class="trow" style="gap:24px"><svg width="280" height="280" viewBox="0 0 280 280">${dialG(140, 140, 130, { ...DIAL3, v: 1300 })}</svg><div class="notes" style="min-width:270px">` +
-          `<p ${hid} data-k="1">큰 숫자는 <b>kg</b>, 작은 눈금 한 칸은 <b>100g</b></p><p ${hid} data-k="2">바늘이 1kg을 지났어요 → <b>1kg</b></p>` +
-          `<p ${hid} data-k="3">1kg에서 작은 눈금 3칸 더 → <b>300g</b></p><p ${hid} data-k="4" class="tz">1kg 300g = 1300g</p></div></div>`;
+          `<p ${hid} data-k="1">큰 숫자는 <b>kg</b>, 작은 눈금 한 칸은 <b>100 g</b></p><p ${hid} data-k="2">바늘이 1 kg을 지났어요 → <b>1 kg</b></p>` +
+          `<p ${hid} data-k="3">1 kg에서 작은 눈금 3칸 더 → <b>300 g</b></p><p ${hid} data-k="4" class="tz">1 kg 300 g = 1300 g</p></div></div>`;
         film(el, [1, 2, 3, 4].map(k => [k === 1 ? 700 : 1300, () => on(el, `[data-k="${k}"]`)]));
       },
-      say: '저울의 큰 숫자는 kg이고, 1kg을 작은 눈금 <b>10칸</b>으로 나눠서 한 칸이 <b>100g</b>이에요.<br>바늘이 1kg에서 3칸 더 갔으니 <b>1kg 300g</b>이에요.' },
-    // 10: 1t = 1000kg
+      say: '저울의 큰 숫자는 kg이고, 1 kg을 작은 눈금 <b>10칸</b>으로 나눠서 한 칸이 <b>100 g</b>이에요.<br>바늘이 1 kg에서 3칸 더 갔으니 <b>1 kg 300 g</b>이에요.' },
+    // 10: 1 t = 1000 kg
     { vis: '',
       init(el) {
         let s = `<rect x="50" y="170" width="350" height="18" fill="#6b7280"/><path d="M405 188 V120 Q405 108 417 108 H470 L505 150 V188 Z" fill="${BLUE}"/><rect x="430" y="120" width="40" height="30" rx="4" fill="#dfeafb"/>` +
           `<circle cx="120" cy="200" r="22" fill="#333"/><circle cx="330" cy="200" r="22" fill="#333"/><circle cx="460" cy="200" r="22" fill="#333"/>`;
-        for (let i = 0; i < 10; i++) { const c = i % 5, r = Math.floor(i / 5); s += `<g ${hid} data-k="b${i}"><rect x="${62 + c * 66}" y="${128 - r * 44}" width="60" height="40" rx="4" fill="#d9a066" stroke="#8a5a2b" stroke-width="2"/><text x="${92 + c * 66}" y="${154 - r * 44}" text-anchor="middle" font-size="15" font-weight="800" fill="#5a3818">100kg</text></g>`; }
+        for (let i = 0; i < 10; i++) { const c = i % 5, r = Math.floor(i / 5); s += `<g ${hid} data-k="b${i}"><rect x="${62 + c * 66}" y="${128 - r * 44}" width="60" height="40" rx="4" fill="#d9a066" stroke="#8a5a2b" stroke-width="2"/><text x="${92 + c * 66}" y="${154 - r * 44}" text-anchor="middle" font-size="15" font-weight="800" fill="#5a3818">100 kg</text></g>`; }
         el.innerHTML = CSS + `<svg width="560" height="230" viewBox="0 0 560 230">${s}</svg><div class="trow tz" id="tx" style="min-height:50px"></div>`;
-        film(el, [...Array.from({ length: 10 }, (_, i) => [i ? 350 : 800, () => { on(el, `[data-k="b${i}"]`); $('#tx', el).textContent = `100kg × ${i + 1} = ${(i + 1) * 100}kg`; }]),
-          [900, () => { $('#tx', el).innerHTML = '1000kg = <b class="tbig">1t</b> (1 톤)'; }]]);
+        film(el, [...Array.from({ length: 10 }, (_, i) => [i ? 350 : 800, () => { on(el, `[data-k="b${i}"]`); $('#tx', el).textContent = `100 kg × ${i + 1} = ${(i + 1) * 100} kg`; }]),
+          [900, () => { $('#tx', el).innerHTML = '1000 kg = <b class="tbig">1 t</b> (1 톤)'; }]]);
       },
-      say: '아주 무거운 것은 <b>t(톤)</b>으로 나타내고, <b>1t = 1000kg</b>이에요.<br>작은 자동차 한 대가 1t쯤이에요.',
-      check: { q: '3t은 몇 kg일까요?', a: ['3000kg', '30000kg', '1003kg'], hint: '1t은 1000kg이에요. 1000kg이 3번이면? 0의 개수도 세어 봐요.' } },
+      say: '아주 무거운 것은 <b>t(톤)</b>으로 나타내고, <b>1 t = 1000 kg</b>이에요.<br>작은 자동차 한 대가 1 t쯤이에요.',
+      check: { q: '3 t은 몇 kg일까요?', a: ['3000 kg', '30000 kg', '1003 kg'], hint: '1 t은 1000 kg이에요. 1000 kg이 3번이면? 0의 개수도 세어 봐요.' } },
     // 11: 들이의 덧셈
     { vis: '',
       init(el) {
         const T = (carry, r) => vtab([[1, 600], [2, 700], r], ['L', 'mL'], { op: '+', result: 1, carry });
         el.innerHTML = CSS + `<div class="trow" style="gap:30px"><div id="tb"></div><div class="notes" style="max-width:360px">` +
-          `<p ${hid} data-k="1">① mL끼리: 600 + 700 = <b>1300mL</b></p><p ${hid} data-k="2">② 1300mL는 1000mL가 넘어요! <b>1000mL → 1L</b>로 올려요. 남은 것: 300mL</p>` +
-          `<p ${hid} data-k="3">③ L끼리: 1 + 1 + 2 = <b>4L</b></p></div></div>`;
+          `<p ${hid} data-k="1">① mL끼리: 600 + 700 = <b>1300 mL</b></p><p ${hid} data-k="2">② 1300 mL는 1000 mL가 넘어요! <b>1000 mL → 1 L</b>로 올려요. 남은 것: 300 mL</p>` +
+          `<p ${hid} data-k="3">③ L끼리: 1 + 1 + 2 = <b>4 L</b></p></div></div>`;
         const tb = $('#tb', el);
         tb.innerHTML = T(['', ''], ['', '']);
         film(el, [[900, () => { tb.innerHTML = T(['', ''], ['', 1300]); on(el, '[data-k="1"]'); }],
           [1600, () => { tb.innerHTML = T(['1', ''], ['', '<span class="strike">1300</span> 300']); on(el, '[data-k="2"]'); }],
           [1600, () => { tb.innerHTML = T(['1', ''], [4, 300]); on(el, '[data-k="3"]'); }]]);
       },
-      say: '1L 600mL + 2L 700mL에서 mL끼리 더하면 <b>1300mL</b>예요.<br>1000mL가 모이면 무엇이 되는지 떠올리며 잘 봐요.' },
+      say: '1 L 600 mL + 2 L 700 mL에서 mL끼리 더하면 <b>1300 mL</b>예요.<br>1000 mL가 모이면 무엇이 되는지 떠올리며 잘 봐요.' },
     // 12: 무게의 뺄셈
     { vis: '',
       init(el) {
         const T = (top, carry, r) => vtab([top, [1, 500], r], ['kg', 'g'], { op: '−', result: 1, carry });
         el.innerHTML = CSS + `<div class="trow" style="gap:30px"><div id="tb"></div><div class="notes" style="max-width:360px">` +
-          `<p ${hid} data-k="1">① g끼리: 200g에서 500g을 뺄 수 없어요.</p><p ${hid} data-k="2">② 3kg에서 <b>1kg을 풀어</b> 1000g으로! 1000 + 200 = <b>1200g</b></p>` +
-          `<p ${hid} data-k="3">③ 1200 − 500 = <b>700g</b>, 2 − 1 = <b>1kg</b></p></div></div>`;
+          `<p ${hid} data-k="1">① g끼리: 200 g에서 500 g을 뺄 수 없어요.</p><p ${hid} data-k="2">② 3 kg에서 <b>1 kg을 풀어</b> 1000 g으로! 1000 + 200 = <b>1200 g</b></p>` +
+          `<p ${hid} data-k="3">③ 1200 − 500 = <b>700 g</b>, 2 − 1 = <b>1 kg</b></p></div></div>`;
         const tb = $('#tb', el), X = '<span class="strike">3</span>', Y = '<span class="strike">200</span>';
         tb.innerHTML = T([3, 200], ['', ''], ['', '']);
         film(el, [[900, () => on(el, '[data-k="1"]')],
           [1500, () => { tb.innerHTML = T([X, Y], ['2', '1200'], ['', '']); on(el, '[data-k="2"]'); }],
           [1700, () => { tb.innerHTML = T([X, Y], ['2', '1200'], [1, 700]); on(el, '[data-k="3"]'); }]]);
       },
-      say: '3kg 200g − 1kg 500g, 200g에서 500g은 뺄 수 없어요.<br>3kg 가운데 <b>1kg</b>을 풀면 몇 g이 되는지 잘 봐요.',
-      check: { q: '1kg을 풀면 몇 g이 될까요?', a: ['1000g', '100g', '60g'], hint: '100g 추 몇 개가 1kg이었나요?' } },
+      say: '3 kg 200 g − 1 kg 500 g, 200 g에서 500 g은 뺄 수 없어요.<br>3 kg 가운데 <b>1 kg</b>을 풀면 몇 g이 되는지 잘 봐요.',
+      check: { q: '1 kg을 풀면 몇 g이 될까요?', a: ['1000 g', '100 g', '60 g'], hint: '100 g 추 몇 개가 1 kg이었나요?' } },
     // 13: 시간은 60, 들이와 무게는 1000
     { vis: CSS + `<div class="trow" style="gap:20px;align-items:stretch"><div class="ucard"><p class="tz" style="color:#776">시간</p><p>60초 → 1분</p><p>60분 → 1시간</p><p><b>60</b>에서 올려요</p></div>` +
-        `<div class="ucard" style="background:var(--soft)"><p class="tz">들이</p><p>1000mL → 1L</p><p>&nbsp;</p><p><b>1000</b>에서 올려요</p></div>` +
-        `<div class="ucard" style="background:var(--soft)"><p class="tz">무게</p><p>1000g → 1kg</p><p>1000kg → 1t</p><p><b>1000</b>에서 올려요</p></div></div>`,
-      say: '시간은 <b>60</b>이 모이면 올렸지만, 들이와 무게는 <b>1000</b>이 모여야 올려요.<br>빌려 올 때도 1L나 1kg을 풀면 <b>1000</b>이 돼요.',
-      check: { q: '들이와 무게를 더할 때, mL나 g이 몇이 되면 윗단위로 올릴까요?', a: ['1000', '100', '60'], hint: '1L는 몇 mL, 1kg은 몇 g이었나요?' } }
+        `<div class="ucard" style="background:var(--soft)"><p class="tz">들이</p><p>1000 mL → 1 L</p><p>&nbsp;</p><p><b>1000</b>에서 올려요</p></div>` +
+        `<div class="ucard" style="background:var(--soft)"><p class="tz">무게</p><p>1000 g → 1 kg</p><p>1000 kg → 1 t</p><p><b>1000</b>에서 올려요</p></div></div>`,
+      say: '시간은 <b>60</b>이 모이면 올렸지만, 들이와 무게는 <b>1000</b>이 모여야 올려요.<br>빌려 올 때도 1 L나 1 kg을 풀면 <b>1000</b>이 돼요.',
+      check: { q: '들이와 무게를 더할 때, mL나 g이 몇이 되면 윗단위로 올릴까요?', a: ['1000', '100', '60'], hint: '1 L는 몇 mL, 1 kg은 몇 g이었나요?' } }
   ];
 
   // ───── ② 만져 보기 ─────
@@ -1373,21 +1378,21 @@ table.tt tr.r td{border-top:4px solid #333}
     draw();
   }
 
-  // 활동 2: 1L 병을 mL 컵으로 채우기
+  // 활동 2: 1 L 병을 mL 컵으로 채우기
   function actLiter(el, update) {
     const MAX = 3000;
     let tot = 0, shown = 0, touched = false, msg = '';
-    el.innerHTML = CSS + `<div class="ctrl"><button class="big vwb" data-a="100">🥛 100mL 붓기</button><button class="big vwb" data-a="10">💧 10mL 붓기</button>` +
-      `<button class="ghost small vwb" data-a="-100">100mL 덜기</button><button class="ghost small vwb" data-a="-10">10mL 덜기</button><button class="ghost small vwb" data-a="0">비우기</button></div>` +
+    el.innerHTML = CSS + `<div class="ctrl"><button class="big vwb" data-a="100">🥛 100 mL 붓기</button><button class="big vwb" data-a="10">💧 10 mL 붓기</button>` +
+      `<button class="ghost small vwb" data-a="-100">100 mL 덜기</button><button class="ghost small vwb" data-a="-10">10 mL 덜기</button><button class="ghost small vwb" data-a="0">비우기</button></div>` +
       `<div class="center"><svg id="sv" width="520" height="250" viewBox="0 0 520 250"></svg></div><div class="readout" id="rd"></div>`;
     const svg = $('#sv', el);
-    svg.innerHTML = [0, 1, 2].map(i => bottle(100 + i * 160, 215, 0, { attr: `data-b="${i}"` }) + `<text x="${150 + i * 160}" y="40" font-size="14" font-weight="800" fill="#345">1L</text><text data-cap="${i}" x="${100 + i * 160}" y="242" text-anchor="middle" font-size="17" font-weight="800" fill="#345"></text>`).join('');
+    svg.innerHTML = [0, 1, 2].map(i => bottle(100 + i * 160, 215, 0, { attr: `data-b="${i}"` }) + `<text x="${150 + i * 160}" y="40" font-size="14" font-weight="800" fill="#345">1 L</text><text data-cap="${i}" x="${100 + i * 160}" y="242" text-anchor="middle" font-size="17" font-weight="800" fill="#345"></text>`).join('');
     const paint = v => [0, 1, 2].forEach(i => { const f = Math.max(0, Math.min(1, (v - i * 1000) / 1000)); setBottle(svg.querySelector(`[data-b="${i}"]`), f, 215, 170); });
     function draw() {
-      [0, 1, 2].forEach(i => { const x = Math.max(0, Math.min(1000, tot - i * 1000)); svg.querySelector(`[data-cap="${i}"]`).textContent = x === 1000 ? '1L 가득 ✔' : x ? `${x}mL` : ''; });
+      [0, 1, 2].forEach(i => { const x = Math.max(0, Math.min(1000, tot - i * 1000)); svg.querySelector(`[data-cap="${i}"]`).textContent = x === 1000 ? '1 L 가득 ✔' : x ? `${x} mL` : ''; });
       const L = Math.floor(tot / 1000), m = tot % 1000;
-      $('#rd', el).innerHTML = (tot >= 1000 ? `<div>${qty(L, 'L', m, 'mL')} = <span class="num">${digits(tot, 'mL')}</span></div>` : `<div><span class="num">${tot}mL</span></div>`) +
-        `<div style="font-size:18px;color:#776;min-height:26px">${msg || (tot && m === 0 ? `1L 병 ${L}개가 가득! ${L}L = ${tot}mL` : tot >= 1000 ? '파란 숫자는 L, 주황 세 자리는 mL예요.' : '')}</div>`;
+      $('#rd', el).innerHTML = (tot >= 1000 ? `<div>${qty(L, 'L', m, 'mL')} = <span class="num">${digits(tot, 'mL')}</span></div>` : `<div><span class="num">${tot} mL</span></div>`) +
+        `<div style="font-size:18px;color:#776;min-height:26px">${msg || (tot && m === 0 ? `1 L 병 ${L}개가 가득! ${L} L = ${tot} mL` : tot >= 1000 ? '파란 숫자는 L, 주황 세 자리는 mL예요.' : '')}</div>`;
       update({ touched, tot });
     }
     el.querySelectorAll('[data-a]').forEach(b => {
@@ -1395,7 +1400,7 @@ table.tt tr.r td{border-top:4px solid #333}
         const a = +b.dataset.a, from = tot;
         msg = '';
         if (a === 0) tot = 0;
-        else if (tot + a > MAX) msg = tot === MAX ? '병 세 개가 모두 찼어요. 덜어 내 봐요.' : `${a}mL를 더 부으면 넘쳐요. 남은 자리는 ${MAX - tot}mL예요.`;
+        else if (tot + a > MAX) msg = tot === MAX ? '병 세 개가 모두 찼어요. 덜어 내 봐요.' : `${a} mL를 더 부으면 넘쳐요. 남은 자리는 ${MAX - tot} mL예요.`;
         else if (tot + a < 0) msg = '덜어 낼 물이 모자라요.';
         else tot += a;
         touched = true;
@@ -1484,8 +1489,8 @@ table.tt tr.r td{border-top:4px solid #333}
     function draw() {
       picture();
       const t = total(), kg = Math.floor(t / 1000), g = t % 1000;
-      $('#rd', el).innerHTML = (t >= 1000 ? `<div>${qty(kg, 'kg', g, 'g')} = <span class="num">${digits(t, 'g')}</span></div>` : `<div><span class="num">${t}g</span></div>`) +
-        `<div style="font-size:18px;color:#776;min-height:26px">${msg || (t && g === 0 ? `바늘이 ${kg}kg을 딱 가리켜요. ${kg}kg = ${t}g` : t >= 1000 ? '파란 숫자는 kg, 주황 세 자리는 g이에요.' : '')}</div>`;
+      $('#rd', el).innerHTML = (t >= 1000 ? `<div>${qty(kg, 'kg', g, 'g')} = <span class="num">${digits(t, 'g')}</span></div>` : `<div><span class="num">${t} g</span></div>`) +
+        `<div style="font-size:18px;color:#776;min-height:26px">${msg || (t && g === 0 ? `바늘이 ${kg} kg을 딱 가리켜요. ${kg} kg = ${t} g` : t >= 1000 ? '파란 숫자는 kg, 주황 세 자리는 g이에요.' : '')}</div>`;
       update({ touched, tot: t, only100: placed.length > 0 && placed.every(x => x === 100) });
     }
     function move(to) {
@@ -1494,7 +1499,7 @@ table.tt tr.r td{border-top:4px solid #333}
       tween(el, from, to, 500, v => { shown = v; if (svg.isConnected) setNeedle(svg, v, MAX); });
     }
     function add(g) {
-      if (total() + g > MAX) { msg = '이 저울은 3kg까지만 잴 수 있어요.'; draw(); return; }
+      if (total() + g > MAX) { msg = '이 저울은 3 kg까지만 잴 수 있어요.'; draw(); return; }
       if (pileH([...placed, g], 0.8) > 88) { msg = '접시가 꽉 찼어요. 작은 추 여러 개를 내리고 <b>큰 추</b>로 바꿔 봐요.'; draw(); return; }
       placed.push(g); touched = true; msg = ''; move(total());
     }
@@ -1508,7 +1513,7 @@ table.tt tr.r td{border-top:4px solid #333}
     draw();
   }
 
-  // 활동 5: 1000mL를 1L 병으로 옮겨 담고, 1L 병을 풀며 계산하기
+  // 활동 5: 1000 mL를 1 L 병으로 옮겨 담고, 1 L 병을 풀며 계산하기
   function actAddSub(el, update) {
     const TASKS = [[1, 600, 700], [2, 300, -600], [0, 800, 500], [3, 100, -400], [1, 450, 650], [2, 0, -250]];
     const CFG = { max: 2000, tick: 100, long: 500, labels: [1000, 2000] }, JX = 330, JY = 40, JW = 110, JH = 210;
@@ -1519,37 +1524,37 @@ table.tt tr.r td{border-top:4px solid #333}
     function start() { const t = TASKS[ti % TASKS.length]; [Lc, m] = t; applied = false; done = false; counted = false; msg = ''; draw(); }
     function draw() {
       const t = TASKS[ti % TASKS.length], op = t[2];
-      $('#tq', el).innerHTML = `${qty(t[0], 'L', t[1], 'mL')} ${op > 0 ? '+' : '−'} ${Math.abs(op)}mL = ?`;
-      $('#ap', el).textContent = op > 0 ? `🫗 ${op}mL 붓기` : `🥤 ${-op}mL 따라 내기`;
+      $('#tq', el).innerHTML = `${qty(t[0], 'L', t[1], 'mL')} ${op > 0 ? '+' : '−'} ${Math.abs(op)} mL = ?`;
+      $('#ap', el).textContent = op > 0 ? `🫗 ${op} mL 붓기` : `🥤 ${-op} mL 따라 내기`;
       $('#ap', el).disabled = applied;
-      let s = `<text x="140" y="24" text-anchor="middle" font-size="16" font-weight="800" fill="#345">1L 병</text>`;
+      let s = `<text x="140" y="24" text-anchor="middle" font-size="16" font-weight="800" fill="#345">1 L 병</text>`;
       for (let i = 0; i < Lc; i++) s += bottle(40 + (i % 4) * 66, 250, 1, { w: 50, h: 110, ticks: false, attr: 'data-hb="1" style="cursor:pointer"' });
       if (!Lc) s += `<text x="140" y="200" text-anchor="middle" font-size="15" fill="#aaa">(아직 없어요)</text>`;
       s += `<text x="${JX + JW / 2}" y="24" text-anchor="middle" font-size="16" font-weight="800" fill="#345">계량컵</text>` + jugG(JX, JY, JW, JH, CFG, m, { line1L: true });
-      const pack = m >= 1000 && (op > 0 || applied);   // 따라 내려고 부은 1000mL는 따라 내기 전에는 다시 옮겨 담으라고 하지 않는다
+      const pack = m >= 1000 && (op > 0 || applied);   // 따라 내려고 부은 1000 mL는 따라 내기 전에는 다시 옮겨 담으라고 하지 않는다
       if (pack) s += `<g data-pack="1" style="cursor:pointer"><rect x="490" y="80" width="126" height="92" rx="14" fill="#e6f6ec" stroke="${GREEN}" stroke-width="3" stroke-dasharray="7 5"/>` +
-        `<text x="553" y="110" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">👆 1000mL를</text><text x="553" y="132" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">1L 병에</text><text x="553" y="154" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">옮겨 담기</text></g>`;
+        `<text x="553" y="110" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">👆 1000 mL를</text><text x="553" y="132" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">1 L 병에</text><text x="553" y="154" text-anchor="middle" font-size="15" font-weight="800" fill="${GREEN}">옮겨 담기</text></g>`;
       svg.innerHTML = s;
       done = applied && m < 1000;
       if (done && !counted) { counted = true; solved++; }
-      $('#rd', el).innerHTML = `<div>지금: <b>${qty(Lc, 'L', m, 'mL') || '0mL'}</b>${!pack ? '' : m === 1000 ? ' ← mL가 딱 1000이 되었어요!' : ' ← mL가 1000을 넘었어요!'}</div>` +
-        (done ? `<div style="color:${GREEN};font-weight:800">✅ ${$('#tq', el).textContent.replace('?', '')}${qty(Lc, 'L', m, 'mL')}</div>` : `<div style="font-size:18px;color:#776">${msg || (applied ? '1000mL를 1L 병에 옮겨 담아요.' : '위의 단추를 눌러요.')}</div>`);
+      $('#rd', el).innerHTML = `<div>지금: <b>${qty(Lc, 'L', m, 'mL') || '0 mL'}</b>${!pack ? '' : m === 1000 ? ' ← mL가 딱 1000이 되었어요!' : ' ← mL가 1000을 넘었어요!'}</div>` +
+        (done ? `<div style="color:${GREEN};font-weight:800">✅ ${$('#tq', el).textContent.replace('?', '')}${qty(Lc, 'L', m, 'mL')}</div>` : `<div style="font-size:18px;color:#776">${msg || (applied ? '1000 mL를 1 L 병에 옮겨 담아요.' : '위의 단추를 눌러요.')}</div>`);
       $('#nx', el).style.visibility = done ? 'visible' : 'hidden';
       update({ bundled, unpacked, solved });
     }
     $('#ap', el).onclick = () => {
       const op = TASKS[ti % TASKS.length][2];
-      if (op > 0 && m + op > CFG.max) msg = '계량컵이 넘쳐요! 먼저 1000mL를 <b>1L 병에 옮겨 담아요</b>.';
+      if (op > 0 && m + op > CFG.max) msg = '계량컵이 넘쳐요! 먼저 1000 mL를 <b>1 L 병에 옮겨 담아요</b>.';
       else if (op > 0) { m += op; applied = true; msg = ''; }
       else if (m >= -op) { m += op; applied = true; msg = ''; }
-      else msg = `계량컵에 ${m}mL뿐이라 ${-op}mL를 따라 낼 수 없어요. <b>1L 병을 눌러</b> 계량컵에 부어 봐요.`;
+      else msg = `계량컵에 ${m} mL뿐이라 ${-op} mL를 따라 낼 수 없어요. <b>1 L 병을 눌러</b> 계량컵에 부어 봐요.`;
       draw();
     };
     svg.onclick = e => {
       if (e.target.closest('[data-pack]')) { Lc++; m -= 1000; bundled++; msg = ''; draw(); return; }
       if (e.target.closest('[data-hb]') && Lc > 0) {
         if (m + 1000 > 2000) { msg = '계량컵이 넘쳐요!'; draw(); return; }
-        Lc--; m += 1000; unpacked++; const op = TASKS[ti % TASKS.length][2]; msg = `1L 병을 부었더니 계량컵에 <b>1000mL</b>가 늘었어요.${op < 0 && !applied ? ` 이제 <b>${-op}mL</b>를 따라 내요.` : ''}`; draw();
+        Lc--; m += 1000; unpacked++; const op = TASKS[ti % TASKS.length][2]; msg = `1 L 병을 부었더니 계량컵에 <b>1000 mL</b>가 늘었어요.${op < 0 && !applied ? ` 이제 <b>${-op} mL</b>를 따라 내요.` : ''}`; draw();
       }
     };
     $('#nx', el).onclick = () => { ti++; start(); };
@@ -1563,11 +1568,11 @@ table.tt tr.r td{border-top:4px solid #333}
       { text: '같은 컵으로 두 그릇을 채워 어느 쪽 들이가 큰지 보기', test: s => [1, 2].some(c => s.res[c][0] != null && s.res[c][1] != null) },
       { text: '컵을 바꿔 같은 그릇을 다시 채우기 (횟수가 어떻게 될까?)', test: s => [0, 1].some(i => s.res[1][i] != null && s.res[2][i] != null) }
     ] },
-    { title: 'mL 컵으로 1L 병을 채워 봐요', play: actLiter, missions: [
-      { text: '1L 병 하나를 가득 채우기 (몇 mL일까?)', test: s => s.touched && s.tot === 1000 },
-      { text: '1L 300mL 만들기', test: s => s.touched && s.tot === 1300 },
-      { text: '2L 30mL 만들기 (몇 mL일까?)', test: s => s.touched && s.tot === 2030 },
-      { text: '2L 300mL 만들기', test: s => s.touched && s.tot === 2300 }
+    { title: 'mL 컵으로 1 L 병을 채워 봐요', play: actLiter, missions: [
+      { text: '1 L 병 하나를 가득 채우기 (몇 mL일까?)', test: s => s.touched && s.tot === 1000 },
+      { text: '1 L 300 mL 만들기', test: s => s.touched && s.tot === 1300 },
+      { text: '2 L 30 mL 만들기 (몇 mL일까?)', test: s => s.touched && s.tot === 2030 },
+      { text: '2 L 300 mL 만들기', test: s => s.touched && s.tot === 2300 }
     ] },
     { title: '저울에 물건과 구슬을 올려 무게를 견주어 봐요', play: actBalance, missions: [
       { text: '큰 풍선과 작은 돌을 양쪽에 올려 보기', test: s => s.seen['balloon,stone'] },
@@ -1576,13 +1581,13 @@ table.tt tr.r td{border-top:4px solid #333}
       { text: '솜뭉치와 지우개 가운데 더 무거운 것 찾기', test: s => s.seen['cotton,eraser'] }
     ] },
     { title: '부엌 저울에 추를 올려 kg과 g을 알아봐요', play: actScale, missions: [
-      { text: '100g 추만 올려서 1kg 만들기', test: s => s.touched && s.only100 && s.tot === 1000 },
-      { text: '1kg 500g 만들기', test: s => s.touched && s.tot === 1500 },
-      { text: '2kg 50g 만들기 (몇 g일까?)', test: s => s.touched && s.tot === 2050 }
+      { text: '100 g 추만 올려서 1 kg 만들기', test: s => s.touched && s.only100 && s.tot === 1000 },
+      { text: '1 kg 500 g 만들기', test: s => s.touched && s.tot === 1500 },
+      { text: '2 kg 50 g 만들기 (몇 g일까?)', test: s => s.touched && s.tot === 2050 }
     ] },
-    { title: '1000mL를 1L 병에 옮겨 담고, 1L 병을 풀며 계산해요', play: actAddSub, missions: [
-      { text: '1000mL를 1L 병에 옮겨 담기', test: s => s.bundled >= 1 },
-      { text: '1L 병을 계량컵에 부어 1000mL로 풀기', test: s => s.unpacked >= 1 },
+    { title: '1000 mL를 1 L 병에 옮겨 담고, 1 L 병을 풀며 계산해요', play: actAddSub, missions: [
+      { text: '1000 mL를 1 L 병에 옮겨 담기', test: s => s.bundled >= 1 },
+      { text: '1 L 병을 계량컵에 부어 1000 mL로 풀기', test: s => s.unpacked >= 1 },
       { text: '문제 두 개 풀기', test: s => s.solved >= 2 },
       { text: '문제 네 개 풀기', test: s => s.solved >= 4 }
     ] }
@@ -1603,7 +1608,7 @@ table.tt tr.r td{border-top:4px solid #333}
           // 두 칸(L·mL, kg·g, t·kg)에서 값은 같은데 아랫단위가 1000을 넘으면 틀림으로 세지 않고 고쳐 쓰게 한다
           if (!right && fields.length === 2 && v[0] * 1000 + v[1] === ans[0] * 1000 + ans[1]) {
             const [big, small] = fields;
-            $('#tp', el).innerHTML = `값은 맞아요! 👍 그런데 ${small} 칸에는 1000보다 작은 수를 써요. ${ju(`1000${small}`, small, '을', '를')} ${ju(`1${big}`, big, '으로', '로')} 올려 고쳐 써 봐요.`;
+            $('#tp', el).innerHTML = `값은 맞아요! 👍 그런데 ${small} 칸에는 1000보다 작은 수를 써요. ${ju(`1000 ${small}`, small, '을', '를')} ${ju(`1 ${big}`, big, '으로', '로')} 올려 고쳐 써 봐요.`;
             return;
           }
           submit(right, type, right ? '' : diag(v));
@@ -1624,27 +1629,27 @@ table.tt tr.r td{border-top:4px solid #333}
     if (LV === 1) { rev = false; a = R.int(1, 4); b = Math.random() < 0.2 ? 0 : R.int(1, 9) * 100; }
     else if (LV === 2) { rev = Math.random() < 0.4; a = R.int(1, 5); b = rev ? R.int(1, 9) * 100 + R.int(0, 9) * 10 : Math.random() < 0.5 ? R.int(10, 99) : R.int(101, 999); }
     else { rev = Math.random() < 0.5; a = R.int(1, 9); b = Math.random() < 0.6 ? R.int(10, 99) : R.int(1, 9); }
-    const n = a * 1000 + b, Q = qty(a, big, b, small), one = `1${big}`, th = `1000${small}`;
+    const n = a * 1000 + b, Q = qty(a, big, b, small), one = `1 ${big}`, th = `1000 ${small}`;
     const fact = `${ju(one, big, '은', '는')} <b>${ju(th, small, '이에요', '예요')}</b>.`;
     const pic = `<div class="vis" style="min-height:0;font-size:34px;font-weight:900">${digits(n, small)}</div><p class="center" style="font-size:17px"><span style="color:${BLUE}">파란 숫자</span>는 ${big}, <span style="color:${ORANGE}">주황 세 자리</span>는 ${small}예요.</p>`.replace(`${small}예요`, ju(small, small, '이에요', '예요'));
     if (!rev) {
       return boxQ(type, `<span style="font-size:30px">${Q} = □${small}</span>`, '',
-        `${fact}<br>${a}${big} = ${a * 1000}${small}${b ? `<br>${a * 1000}${small} + ${b}${small} = <b>${n}${small}</b>` : ''}${pic}`,
-        [small], [n], ([v]) => b && b < 100 && v === +`${a}${b}` ? `숫자를 그냥 붙여 썼어요. ${a}${big}만 해도 ${a * 1000}${small}, 네 자리 수예요. 빈자리에는 0을 써요.`
-          : b && b < 100 && v === a * 1000 + b * 10 ? `${ju(`${b}${small}`, small, '은', '는')} ${ju(`${b * 10}${small}`, small, '이', '가')} 아니에요. 0을 붙이지 말고 그대로 더해요.`
-            : v === a * 100 + b ? `${ju(one, big, '을', '를')} ${ju(`100${small}`, small, '으로', '로')} 생각했어요. ${fact}`
-              : b && v === a + b ? `단위가 달라서 그냥 더하면 안 돼요. 먼저 ${ju(`${a}${big}`, big, '을', '를')} ${ju(small, small, '으로', '로')} 바꿔요.`
-                : b && v === a * 1000 ? `${ju(`${a}${big}`, big, '은', '는')} 잘 바꿨어요! 남은 ${b}${small}도 더해요.`
-                  : v === a * 10 + b ? `${ju(one, big, '은', '는')} ${ju(`10${small}`, small, '이', '가')} 아니에요. ${fact}`
-                    : `${fact} ${a}${big}부터 ${ju(small, small, '으로', '로')} 바꾼 다음${b ? ` ${b}${small}${ju('', small, '을', '를')} 더해요` : ' 써요'}.`);
+        `${fact}<br>${a} ${big} = ${a * 1000} ${small}${b ? `<br>${a * 1000} ${small} + ${b} ${small} = <b>${n} ${small}</b>` : ''}${pic}`,
+        [small], [n], ([v]) => b && b < 100 && v === +`${a}${b}` ? `숫자를 그냥 붙여 썼어요. ${a} ${big}만 해도 ${a * 1000} ${small}, 네 자리 수예요. 빈자리에는 0을 써요.`
+          : b && b < 100 && v === a * 1000 + b * 10 ? `${ju(`${b} ${small}`, small, '은', '는')} ${ju(`${b * 10} ${small}`, small, '이', '가')} 아니에요. 0을 붙이지 말고 그대로 더해요.`
+            : v === a * 100 + b ? `${ju(one, big, '을', '를')} ${ju(`100 ${small}`, small, '으로', '로')} 생각했어요. ${fact}`
+              : b && v === a + b ? `단위가 달라서 그냥 더하면 안 돼요. 먼저 ${ju(`${a} ${big}`, big, '을', '를')} ${ju(small, small, '으로', '로')} 바꿔요.`
+                : b && v === a * 1000 ? `${ju(`${a} ${big}`, big, '은', '는')} 잘 바꿨어요! 남은 ${b} ${small}도 더해요.`
+                  : v === a * 10 + b ? `${ju(one, big, '은', '는')} ${ju(`10 ${small}`, small, '이', '가')} 아니에요. ${fact}`
+                    : `${fact} ${a} ${big}부터 ${ju(small, small, '으로', '로')} 바꾼 다음${b ? ` ${b} ${small}${ju('', small, '을', '를')} 더해요` : ' 써요'}.`);
     }
-    return boxQ(type, `<span style="font-size:30px">${n}${small} = □${big} □${small}</span>`, '',
-      `${fact}<br>${n}${small} = ${a * 1000}${small} + ${b}${small} = <b>${Q}</b>${pic}`,
-      [big, small], [a, b], v => eq(v, [Math.floor(n / 100), n % 100]) ? `${100}${small}씩 묶었어요. ${fact} 1000${small}씩 묶어요.`
-        : v[1] >= 1000 ? `${small} 칸에 1000보다 큰 수가 있어요. ${ju(th, small, '은', '는')} 1${ju(big, big, '으로', '로')} 묶어요.`
-          : v[0] === a ? `${ju(big, big, '은', '는')} 맞았어요! ${n}${small}에서 ${a * 1000}${ju(small, small, '을', '를')} 빼고 남은 양을 ${small} 칸에 써요. 0도 자리를 지켜요.`
+    return boxQ(type, `<span style="font-size:30px">${n} ${small} = □${big} □${small}</span>`, '',
+      `${fact}<br>${n} ${small} = ${a * 1000} ${small} + ${b} ${small} = <b>${Q}</b>${pic}`,
+      [big, small], [a, b], v => eq(v, [Math.floor(n / 100), n % 100]) ? `${100} ${small}씩 묶었어요. ${fact} 1000 ${small}씩 묶어요.`
+        : v[1] >= 1000 ? `${small} 칸에 1000보다 큰 수가 있어요. ${ju(th, small, '은', '는')} 1 ${ju(big, big, '으로', '로')} 묶어요.`
+          : v[0] === a ? `${ju(big, big, '은', '는')} 맞았어요! ${n} ${small}에서 ${a * 1000} ${ju(small, small, '을', '를')} 빼고 남은 양을 ${small} 칸에 써요. 0도 자리를 지켜요.`
             : v[1] === b ? `${ju(small, small, '은', '는')} 맞았어요! ${th}씩 몇 번 묶이는지 세어요.`
-              : `${fact} ${n}${small}에서 ${th}씩 묶어 보세요.`);
+              : `${fact} ${n} ${small}에서 ${th}씩 묶어 보세요.`);
   }
 
   const UNIT = [
@@ -1654,7 +1659,7 @@ table.tt tr.r td{border-top:4px solid #333}
     ['쌀 한 포대의 무게', 20, 'kg', 'w', 2], ['수박 한 통의 무게', 6, 'kg', 'w', 2], ['동화책 한 권의 무게', 300, 'g', 'w', 2], ['100원짜리 동전 한 개의 무게', 5, 'g', 'w', 2],
     ['코끼리 한 마리의 무게', 5, 't', 'w', 3], ['버스 한 대의 무게', 10, 't', 'w', 3], ['작은 자동차 한 대의 무게', 1, 't', 'w', 3], ['어른 한 사람의 몸무게', 60, 'kg', 'w', 3]
   ];
-  const REF = { mL: '1mL는 물방울 스무 개쯤으로 아주 적어요.', L: '1L는 큰 우유갑 하나만큼이에요.', g: '1g은 클립 한 개쯤으로 아주 가벼워요.', kg: '1kg은 1L 우유 한 팩쯤의 무게예요.', t: '1t은 작은 자동차 한 대쯤의 무게예요.' };
+  const REF = { mL: '1 mL는 물방울 스무 개쯤으로 아주 적어요.', L: '1 L는 큰 우유갑 하나만큼이에요.', g: '1 g은 클립 한 개쯤으로 아주 가벼워요.', kg: '1 kg은 1 L 우유 한 팩쯤의 무게예요.', t: '1 t은 작은 자동차 한 대쯤의 무게예요.' };
   const ORDER = { mL: 0, L: 1, g: 0, kg: 1, t: 2 };
 
   // level: 1 쉬움 · 2 보통 · 3 도전
@@ -1736,11 +1741,11 @@ table.tt tr.r td{border-top:4px solid #333}
         if (LV === 1) do { t = R.int(1, 9) * 100; } while (t === 500);
         else if (LV === 2) do { t = Math.random() < 0.7 ? R.int(0, 9) * 100 + 50 : R.int(1, 9) * 100; } while (cfg.labels.includes(t));
         else do { t = R.int(11, 19) * 100; } while (t === 1500);
-        const word = LV === 3 && Math.random() < 0.5 ? `${t}mL` : lab(t), X0 = 100, Y0 = 30, W = 110, H = 280;
+        const word = LV === 3 && Math.random() < 0.5 ? `${t} mL` : lab(t), X0 = 100, Y0 = 30, W = 110, H = 280;
         const unit = cfg.tick;
-        const sol = LV === 1 ? `작은 눈금 한 칸은 <b>100mL</b>예요. 0부터 ${t / 100}칸 올라가면 <b>${t}mL</b>예요.`
-          : LV === 2 ? `작은 눈금 한 칸은 <b>50mL</b>, 두 칸이 100mL예요. ${t >= 100 ? `${Math.floor(t / 100) * 100}mL 눈금에서 ` : '0에서 '}${t % 100 ? '한 칸 더 → ' : ''}<b>${t}mL</b>`
-            : `${t}mL = 1000mL + ${t - 1000}mL = <b>1L ${t - 1000}mL</b>.<br>1L 눈금에서 작은 눈금(100mL) ${(t - 1000) / 100}칸 더 올라가요.`;
+        const sol = LV === 1 ? `작은 눈금 한 칸은 <b>100 mL</b>예요. 0부터 ${t / 100}칸 올라가면 <b>${t} mL</b>예요.`
+          : LV === 2 ? `작은 눈금 한 칸은 <b>50 mL</b>, 두 칸이 100 mL예요. ${t >= 100 ? `${Math.floor(t / 100) * 100} mL 눈금에서 ` : '0에서 '}${t % 100 ? '한 칸 더 → ' : ''}<b>${t} mL</b>`
+            : `${t} mL = 1000 mL + ${t - 1000} mL = <b>1 L ${t - 1000} mL</b>.<br>1 L 눈금에서 작은 눈금(100 mL) ${(t - 1000) / 100}칸 더 올라가요.`;
         return { type,
           prompt: `계량컵에 물을 <b style="font-size:30px">${word}</b>만큼 채워 보세요.<br><span style="font-size:18px">물 높이를 위아래로 끌어요.</span>`,
           solution: sol + `<div class="vis"><svg width="300" height="330" viewBox="0 0 320 330">${jugG(X0, Y0, W, H, cfg, t)}</svg></div>`,
@@ -1754,9 +1759,9 @@ table.tt tr.r td{border-top:4px solid #333}
             svg.onpointerup = svg.onpointercancel = () => { dragging = false; };
             $('#ok', el).onclick = () => {
               if (!moved) { $('#tp', el).textContent = '물 높이를 끌어 올려요.'; return; }
-              submit(lev === t, 'jug', LV === 3 && lev === t - 1000 ? '1L보다 많은 양이에요. 1L 눈금을 넘어 더 채워요.'
+              submit(lev === t, 'jug', LV === 3 && lev === t - 1000 ? '1 L보다 많은 양이에요. 1 L 눈금을 넘어 더 채워요.'
                   : Math.abs(lev - t) === unit ? `거의 맞았어요! 한 칸 차이예요. 작은 눈금 한 칸이 몇 mL인지 세어 다시 맞춰 봐요.`
-                    : LV === 2 && Math.abs(lev - t) === 100 ? '두 칸 차이예요. 이 계량컵은 작은 눈금 한 칸이 100mL가 아니에요. 숫자가 적힌 눈금 사이를 세어 봐요.'
+                    : LV === 2 && Math.abs(lev - t) === 100 ? '두 칸 차이예요. 이 계량컵은 작은 눈금 한 칸이 100 mL가 아니에요. 숫자가 적힌 눈금 사이를 세어 봐요.'
                       : '0부터 눈금을 한 칸씩 세며 올라가요. 숫자가 적힌 눈금을 길잡이로 써요.');
             };
             draw();
@@ -1822,36 +1827,36 @@ table.tt tr.r td{border-top:4px solid #333}
         let cfg, v, fields, ans;
         const a = () => Math.floor(v / 1000), b = () => v % 1000;
         if (LV === 1) {
-          cfg = { max: 1000, minor: 100, major: 500, label: x => x === 1000 ? '1kg' : x % 200 === 0 ? (x ? `${x}g` : '0') : '' };
+          cfg = { max: 1000, minor: 100, major: 500, label: x => x === 1000 ? '1 kg' : x % 200 === 0 ? (x ? `${x} g` : '0') : '' };
           v = Math.random() < 0.6 ? R.pick([100, 300, 500, 700, 900]) : R.int(1, 9) * 100;
           fields = ['g']; ans = [v];
         } else if (LV === 2) {
           cfg = DIAL3; v = R.int(1, 2) * 1000 + R.int(1, 9) * 100; fields = ['kg', 'g']; ans = [a(), b()];
         } else {
-          cfg = { max: 2000, minor: 50, mid: 100, major: 500, label: x => x % 1000 ? '' : x ? `${x / 1000}kg` : '0' };
+          cfg = { max: 2000, minor: 50, mid: 100, major: 500, label: x => x % 1000 ? '' : x ? `${x / 1000} kg` : '0' };
           do { v = R.int(0, 1) * 1000 + R.int(1, 19) * 50; } while (v % 1000 === 0 || (v % 100 === 0 && Math.random() < 0.7));
           if (v >= 1000 && Math.random() < 0.5) { fields = ['kg', 'g']; ans = [a(), b()]; } else { fields = ['g']; ans = [v]; }
         }
         const step = LV === 3 ? 50 : 100;
-        const sol = LV === 1 ? `작은 눈금 한 칸은 <b>100g</b>이에요. 0에서 ${v / 100}칸 → <b>${v}g</b>`
-          : LV === 2 ? `바늘이 ${a()}kg을 지나 작은 눈금 ${b() / 100}칸 더 갔어요. 한 칸이 100g이니 ${b()}g → <b>${a()}kg ${b()}g</b>`
-            : `가장 작은 눈금 한 칸은 <b>50g</b>이에요(두 칸이 100g). ${a() ? `바늘이 1kg을 지나 ${b() / 50}칸 → ${b()}g, 그래서 1kg ${b()}g = <b>${fields.length === 2 ? `1kg ${b()}g` : `${v}g`}</b>` : `0에서 ${v / 50}칸 → <b>${v}g</b>`}`;
+        const sol = LV === 1 ? `작은 눈금 한 칸은 <b>100 g</b>이에요. 0에서 ${v / 100}칸 → <b>${v} g</b>`
+          : LV === 2 ? `바늘이 ${a()} kg을 지나 작은 눈금 ${b() / 100}칸 더 갔어요. 한 칸이 100 g이니 ${b()} g → <b>${a()} kg ${b()} g</b>`
+            : `가장 작은 눈금 한 칸은 <b>50 g</b>이에요(두 칸이 100 g). ${a() ? `바늘이 1 kg을 지나 ${b() / 50}칸 → ${b()} g, 그래서 1 kg ${b()} g = <b>${fields.length === 2 ? `1 kg ${b()} g` : `${v} g`}</b>` : `0에서 ${v / 50}칸 → <b>${v} g</b>`}`;
         return boxQ(type, `저울의 바늘이 가리키는 무게는 몇 ${fields.length === 2 ? 'kg 몇 g' : 'g'}일까요?`,
           `<svg width="300" height="300" viewBox="0 0 300 300">${dialG(150, 150, 140, { ...cfg, v })}</svg>`, sol, fields, ans,
           x => {
             if (fields.length === 1) {
               const [g] = x;
-              return g === v / step ? `눈금 칸 수를 그대로 썼어요. 작은 눈금 한 칸은 <b>${step}g</b>이에요.`
+              return g === v / step ? `눈금 칸 수를 그대로 썼어요. 작은 눈금 한 칸은 <b>${step} g</b>이에요.`
                 : Math.abs(g - v) === step ? '한 칸 차이예요. 숫자가 적힌 눈금부터 다시 세어 봐요.'
-                  : LV === 3 && v >= 1000 && g === v - 1000 ? '1kg을 빼먹었어요. 바늘이 1kg을 지났어요. 1kg은 1000g이에요.'
-                    : LV === 3 && v >= 1000 && g === +`1${b()}` ? '숫자를 붙여 썼어요. 1kg은 1000g이에요. 1000에 남은 g을 더해요.'
-                      : `0부터 작은 눈금을 한 칸에 ${step}g씩 세어 봐요.`;
+                  : LV === 3 && v >= 1000 && g === v - 1000 ? '1 kg을 빼먹었어요. 바늘이 1 kg을 지났어요. 1 kg은 1000 g이에요.'
+                    : LV === 3 && v >= 1000 && g === +`1${b()}` ? '숫자를 붙여 썼어요. 1 kg은 1000 g이에요. 1000에 남은 g을 더해요.'
+                      : `0부터 작은 눈금을 한 칸에 ${step} g씩 세어 봐요.`;
             }
             const [k, g] = x;
-            return g === b() / step ? `작은 눈금 칸 수를 그대로 썼어요. 작은 눈금 한 칸은 <b>${step}g</b>이에요.`
-              : LV === 3 && g === b() / 50 * 100 ? '가장 작은 눈금 한 칸은 100g이 아니에요. 긴 눈금과 짧은 눈금을 잘 봐요.'
+            return g === b() / step ? `작은 눈금 칸 수를 그대로 썼어요. 작은 눈금 한 칸은 <b>${step} g</b>이에요.`
+              : LV === 3 && g === b() / 50 * 100 ? '가장 작은 눈금 한 칸은 100 g이 아니에요. 긴 눈금과 짧은 눈금을 잘 봐요.'
                 : k === a() + 1 ? '바늘이 아직 다음 kg 숫자에 닿지 않았어요. 바늘이 막 지나온 kg 숫자를 읽어요.'
-                  : k === a() ? `kg은 맞았어요! ${a()}kg 눈금에서 작은 눈금을 한 칸에 ${step}g씩 세어요.`
+                  : k === a() ? `kg은 맞았어요! ${a()} kg 눈금에서 작은 눈금을 한 칸에 ${step} g씩 세어요.`
                     : '바늘이 막 지나온 kg 숫자를 먼저 읽고, 그다음 작은 눈금을 세어요.';
           });
       }
@@ -1862,8 +1867,8 @@ table.tt tr.r td{border-top:4px solid #333}
         return { type, layout: 'row', noShuffle: true,
           prompt: `□ 안에 알맞은 단위를 골라 보세요.<br><span class="tz">${jx(name, '은', '는')} 약 ${n} □</span>`,
           choices: opts.map(x => x === u ? { html: x, ok: 1 } : kind === 'v' && x === 'kg' ? { html: x, msg: 'kg은 무게의 단위예요. 들이는 mL나 L로 나타내요.' }
-            : { html: x, msg: `${ju(`${n}${x}`, x, '이라면', '라면')} 실제보다 훨씬 ${word(x, ORDER[x] > ORDER[u])}. ${REF[x]}` }),
-          solution: `${jx(name, '은', '는')} 약 <b>${ju(`${n}${u}`, u, '이에요', '예요')}</b>. ${REF[u]}` };
+            : { html: x, msg: `${ju(`${n} ${x}`, x, '이라면', '라면')} 실제보다 훨씬 ${word(x, ORDER[x] > ORDER[u])}. ${REF[x]}` }),
+          solution: `${jx(name, '은', '는')} 약 <b>${ju(`${n} ${u}`, u, '이에요', '예요')}</b>. ${REF[u]}` };
       }
       case 'cmp': {
         const [big, small] = LV === 3 && Math.random() < 0.4 ? ['t', 'kg'] : R.pick([['L', 'mL'], ['kg', 'g']]);
@@ -1871,14 +1876,14 @@ table.tt tr.r td{border-top:4px solid #333}
         if (LV === 1) { b = R.int(1, 9) * 100; nn = Math.random() < 0.25 ? a * 1000 + b : a * 1000 + b + R.pick([-1, 1]) * R.int(1, 4) * 100; }
         else if (LV === 2) { b = R.int(1, 9) * 10; nn = Math.random() < 0.5 ? a * 1000 + b * 10 : a * 100 + b; }
         else { b = R.pick([R.int(1, 9) * 10, R.int(1, 99)]); nn = R.pick([a * 1000 + b * 10, a * 100 + b, a * 1000 + b + R.pick([-1, 1]) * R.int(1, 9) * 10, a * 1000 + b]); }
-        const A = a * 1000 + b, left = qty(a, big, b, small), right = `${nn}${small}`, sw = LV === 3 && Math.random() < 0.5;
+        const A = a * 1000 + b, left = qty(a, big, b, small), right = `${nn} ${small}`, sw = LV === 3 && Math.random() < 0.5;
         const [P, Q] = sw ? [right, left] : [left, right], rel = Math.sign(sw ? nn - A : A - nn), ansSym = rel > 0 ? '>' : rel < 0 ? '<' : '=';
         return { type, layout: 'row', noShuffle: true,
           prompt: `○ 안에 >, =, < 가운데 알맞은 것을 골라 보세요.<br><span class="tz">${P} ○ ${Q}</span>`,
           choices: ['>', '=', '<'].map(x => x === ansSym ? { html: x, ok: 1 } : { html: x, why: x === '=' ? 'eq' : 'dir' }),
-          feedback: { eq: `${ju(left, b ? small : big, '을', '를')} ${ju(small, small, '으로', '로')} 바꿀 때 자리를 잘 맞췄나요? ${ju(`1${big}`, big, '은', '는')} ${ju(`1000${small}`, small, '이에요', '예요')}. ${b}${ju(small, small, '은', '는')} ${b < 10 ? '한' : b < 100 ? '두' : '세'} 자리 수예요.`,
+          feedback: { eq: `${ju(left, b ? small : big, '을', '를')} ${ju(small, small, '으로', '로')} 바꿀 때 자리를 잘 맞췄나요? ${ju(`1 ${big}`, big, '은', '는')} ${ju(`1000 ${small}`, small, '이에요', '예요')}. ${b} ${ju(small, small, '은', '는')} ${b < 10 ? '한' : b < 100 ? '두' : '세'} 자리 수예요.`,
             dir: `단위가 다르면 숫자만 보고 견줄 수 없어요. 둘 다 ${ju(small, small, '으로', '로')} 바꾼 다음 견주어요.` },
-          solution: `${left} = ${a * 1000}${small} + ${b}${small} = <b>${A}${small}</b><br>${A}${small} ${rel === 0 ? '=' : A > nn ? '>' : '<'} ${nn}${small}, 그래서 <b>${P} ${ansSym} ${Q}</b>` };
+          solution: `${left} = ${a * 1000} ${small} + ${b} ${small} = <b>${A} ${small}</b><br>${A} ${small} ${rel === 0 ? '=' : A > nn ? '>' : '<'} ${nn} ${small}, 그래서 <b>${P} ${ansSym} ${Q}</b>` };
       }
       case 'add': {
         const [big, small] = LV === 1 ? ['L', 'mL'] : R.pick([['L', 'mL'], ['kg', 'g']]);
@@ -1896,13 +1901,13 @@ table.tt tr.r td{border-top:4px solid #333}
             : `고구마 <b>${qj(a, big, b, small, '과', '와')}</b> 감자 <b>${qj(c, big, d, small, '을', '를')}</b> 샀어요.<br>모두 몇 kg 몇 g일까요?`;
         return boxQ(type, prompt, '',
           `<div class="vis">${vtab([[a, b], [c || '', d], ans], [big, small], { op: '+', result: 1, carry: [up ? 1 : '', ''] })}</div>` +
-            `${small}끼리: ${b} + ${d} = ${S}${small}${up ? ` → 1000${ju(small, small, '을', '를')} 1${ju(big, big, '으로', '로')} 올리고 ${S - 1000}${small} 남아요` : ''}.<br>${big}끼리: ${up ? '1 + ' : ''}${a}${c ? ` + ${c}` : ''} = ${ans[0]}${big}. 그래서 <b>${qty(ans[0], big, ans[1], small)}</b>`,
-          [big, small], ans, v => v[1] >= 1000 && v[0] * 1000 + v[1] === ans[0] * 1000 + ans[1] ? `${v[1]}${small}는 1000이 넘어요! ${ju(`1000${small}`, small, '은', '는')} <b>1${ju(big, big, '으로', '로')} 올려</b> 줘요. ${small} 칸에는 1000보다 작은 수가 들어가요.`.replace(`${small}는`, ju(small, small, '은', '는'))
-            : up && S - 100 >= 0 && eq(v, [a + c + 1, S - 100]) ? `100을 빼고 올렸어요. ${ju(`1${big}`, big, '은', '는')} ${ju(`1000${small}`, small, '이에요', '예요')}.`
+            `${small}끼리: ${b} + ${d} = ${S} ${small}${up ? ` → 1000 ${ju(small, small, '을', '를')} 1 ${ju(big, big, '으로', '로')} 올리고 ${S - 1000} ${small} 남아요` : ''}.<br>${big}끼리: ${up ? '1 + ' : ''}${a}${c ? ` + ${c}` : ''} = ${ans[0]} ${big}. 그래서 <b>${qty(ans[0], big, ans[1], small)}</b>`,
+          [big, small], ans, v => v[1] >= 1000 && v[0] * 1000 + v[1] === ans[0] * 1000 + ans[1] ? `${v[1]} ${small}는 1000이 넘어요! ${ju(`1000 ${small}`, small, '은', '는')} <b>1 ${ju(big, big, '으로', '로')} 올려</b> 줘요. ${small} 칸에는 1000보다 작은 수가 들어가요.`.replace(`${small}는`, ju(small, small, '은', '는'))
+            : up && S - 100 >= 0 && eq(v, [a + c + 1, S - 100]) ? `100을 빼고 올렸어요. ${ju(`1 ${big}`, big, '은', '는')} ${ju(`1000 ${small}`, small, '이에요', '예요')}.`
               : up && eq(v, [a + c + 1, S]) ? `1을 올렸으면 ${small}에서는 <b>1000을 빼야</b> 해요.`
-                : up && eq(v, [a + c, S - 1000]) ? `1000${ju(small, small, '을', '를')} 뺐는데, 그 1${ju(big, big, '을', '를')} <b>${big}에 더하는 것</b>을 잊었어요.`
+                : up && eq(v, [a + c, S - 1000]) ? `1000 ${ju(small, small, '을', '를')} 뺐는데, 그 1 ${ju(big, big, '을', '를')} <b>${big}에 더하는 것</b>을 잊었어요.`
                   : up && eq(v, [a + c + 1, S - 60]) ? '시간처럼 60을 뺐어요. 들이와 무게는 <b>1000</b>이 모이면 올려요.'
-                    : `같은 단위끼리 더해요. ${small}가 1000이 넘으면 1${ju(big, big, '으로', '로')} 올려요.`.replace(`${small}가`, ju(small, small, '이', '가')));
+                    : `같은 단위끼리 더해요. ${small}가 1000이 넘으면 1 ${ju(big, big, '으로', '로')} 올려요.`.replace(`${small}가`, ju(small, small, '이', '가')));
       }
       case 'sub': {
         const [big, small] = LV === 1 ? ['L', 'mL'] : R.pick([['L', 'mL'], ['kg', 'g']]);
@@ -1922,13 +1927,13 @@ table.tt tr.r td{border-top:4px solid #333}
         const sm = ju(small, small, '을', '를');
         return boxQ(type, prompt, '',
           `<div class="vis">${vtab([[a, b], [c || '', d], ans], [big, small], { op: '−', result: 1, carry: br ? [a - 1, b + 1000] : ['', ''] })}</div>` +
-            (br ? `${b}${small}에서 ${d}${sm} 뺄 수 없어요. ${a}${big}에서 <b>1${big}</b>${ju('', big, '을', '를')} 풀어 1000${ju(small, small, '으로', '로')} 바꿔요: ${b} + 1000 = ${b + 1000}${small}.<br>${b + 1000} − ${d} = ${ans[1]}${small}, ${a - 1} − ${c} = ${ans[0]}${big}.`
-              : `${small}끼리: ${b} − ${d} = ${ans[1]}${small}, ${big}끼리: ${a} − ${c} = ${ans[0]}${big}.`) + ` 그래서 <b>${qty(ans[0], big, ans[1], small)}</b>`,
-          [big, small], ans, v => br && eq(v, [a - c, d - b]) ? `${d} − ${b}처럼 아래 수에서 위의 수를 뺐어요. 위의 ${b}${small}에서 빼야 해요. 모자라면 1${ju(big, big, '을', '를')} 1000${ju(small, small, '으로', '로')} 풀어 와요.`
-            : br && b + 100 - d >= 0 && eq(v, [a - c - 1, b + 100 - d]) ? `1${ju(big, big, '을', '를')} 100${ju(small, small, '으로', '로')} 풀었어요. ${ju(`1${big}`, big, '은', '는')} ${ju(`1000${small}`, small, '이에요', '예요')}.`
-              : br && eq(v, [a - c, b + 1000 - d]) ? `1000${ju(small, small, '을', '를')} 빌려 왔으면 ${big}에서 <b>1을 빼야</b> 해요.`
+            (br ? `${b} ${small}에서 ${d} ${sm} 뺄 수 없어요. ${a} ${big}에서 <b>1 ${big}</b>${ju('', big, '을', '를')} 풀어 1000 ${ju(small, small, '으로', '로')} 바꿔요: ${b} + 1000 = ${b + 1000} ${small}.<br>${b + 1000} − ${d} = ${ans[1]} ${small}, ${a - 1} − ${c} = ${ans[0]} ${big}.`
+              : `${small}끼리: ${b} − ${d} = ${ans[1]} ${small}, ${big}끼리: ${a} − ${c} = ${ans[0]} ${big}.`) + ` 그래서 <b>${qty(ans[0], big, ans[1], small)}</b>`,
+          [big, small], ans, v => br && eq(v, [a - c, d - b]) ? `${d} − ${b}처럼 아래 수에서 위의 수를 뺐어요. 위의 ${b} ${small}에서 빼야 해요. 모자라면 1 ${ju(big, big, '을', '를')} 1000 ${ju(small, small, '으로', '로')} 풀어 와요.`
+            : br && b + 100 - d >= 0 && eq(v, [a - c - 1, b + 100 - d]) ? `1 ${ju(big, big, '을', '를')} 100 ${ju(small, small, '으로', '로')} 풀었어요. ${ju(`1 ${big}`, big, '은', '는')} ${ju(`1000 ${small}`, small, '이에요', '예요')}.`
+              : br && eq(v, [a - c, b + 1000 - d]) ? `1000 ${ju(small, small, '을', '를')} 빌려 왔으면 ${big}에서 <b>1을 빼야</b> 해요.`
                 : br && b + 60 - d >= 0 && eq(v, [a - c - 1, b + 60 - d]) ? '시간처럼 60을 빌려 왔어요. 들이와 무게는 1을 풀면 <b>1000</b>이 돼요.'
-                  : `${small}끼리 먼저 빼요. 모자라면 1${ju(big, big, '을', '를')} 1000${ju(small, small, '으로', '로')} 풀어 빌려 와요.`);
+                  : `${small}끼리 먼저 빼요. 모자라면 1 ${ju(big, big, '을', '를')} 1000 ${ju(small, small, '으로', '로')} 풀어 빌려 와요.`);
       }
     }
   }
@@ -1943,20 +1948,20 @@ table.tt tr.r td{border-top:4px solid #333}
         sum: '그릇에 가득 담을 수 있는 양이 <b>들이</b>예요. 키가 아니라 <b>같은 컵으로 몇 번</b> 부었는지로 견줘요.',
         why: { q: '들이를 견줄 때 왜 똑같은 컵으로 세어야 할까요?', a: ['컵 크기가 다르면 붓는 횟수도 달라지니까', '같은 컵을 써야 물이 덜 넘치니까', '키가 큰 그릇에 물이 더 많이 들어가니까'], hint: '큰 컵으로 바꿔 부었을 때 횟수가 어떻게 바뀌었나요?', say: '같은 컵으로 세어야 횟수로 견줄 수 있어요.' },
         promise: { what: '그릇에 가득 담을 수 있는 양을 <b>들이</b>라고 불러요.', tip: '그릇 안에 "<b>들</b>어가는" 양 → <b>들이</b>! 🫙', q: '그릇에 가득 담을 수 있는 양을 무엇이라고 할까요?', a: ['들이', '무게', '길이'], hint: '그릇 안에 "들어가는" 양!' } },
-      { title: '1L는 1000mL예요', scenes: [2, 3, 4], activity: 1, types: ['lml', 'jug'],
-        sum: '<b>1L = 1000mL</b>. 2L 30mL = 2000 + 30 = <b>2030mL</b> (230mL가 아니에요)',
-        why: { q: '2L 30mL는 왜 230mL가 아니라 2030mL일까요?', a: ['2L만 해도 벌써 2000mL이니까', '1mL가 1L보다 1000배 크니까', 'mL로 쓰면 숫자를 길게 써야 하니까'], hint: '1L 병 두 개를 가득 채웠을 때 mL로 얼마였나요?', say: '1L마다 1000mL씩 세어요.' },
-        promise: { what: '들이의 단위 L는 "리터", mL는 "밀리리터"라고 읽고, <b>1L = 1000mL</b>예요. L는 알파벳 대문자 엘로 써요.', tip: '<b>밀리</b>는 "아주 잘게"! 1L를 1000칸으로 잘게 나눈 한 칸이 1mL예요. 작은 m 뒤에 큰 L → <b>mL</b>', vis: '<div class="trow" style="gap:30px;font-weight:900"><span style="font-size:60px">L</span><span style="font-size:60px">m<span>L</span></span></div>', q: '1mL를 바르게 읽은 것은?', a: ['1 밀리리터', '1 리터', '1 미터'], hint: 'm는 "아주 잘게", 밀리!' } },
+      { title: '1 L는 1000 mL예요', scenes: [2, 3, 4], activity: 1, types: ['lml', 'jug'],
+        sum: '<b>1 L = 1000 mL</b>. 2 L 30 mL = 2000 + 30 = <b>2030 mL</b> (230 mL가 아니에요)',
+        why: { q: '2 L 30 mL는 왜 230 mL가 아니라 2030 mL일까요?', a: ['2 L만 해도 벌써 2000 mL이니까', '1 mL가 1 L보다 1000배 크니까', 'mL로 쓰면 숫자를 길게 써야 하니까'], hint: '1 L 병 두 개를 가득 채웠을 때 mL로 얼마였나요?', say: '1 L마다 1000 mL씩 세어요.' },
+        promise: { what: '들이의 단위 L는 "리터", mL는 "밀리리터"라고 읽고, <b>1 L = 1000 mL</b>예요. L는 알파벳 대문자 엘로 써요.', tip: '<b>밀리</b>는 "아주 잘게"! 1 L를 1000칸으로 잘게 나눈 한 칸이 1 mL예요. 작은 m 뒤에 큰 L → <b>mL</b>', vis: '<div class="trow" style="gap:30px;font-weight:900"><span style="font-size:60px">L</span><span style="font-size:60px">m<span>L</span></span></div>', q: '1 mL를 바르게 읽은 것은?', a: ['1 밀리리터', '1 리터', '1 미터'], hint: 'm는 "아주 잘게", 밀리!' } },
       { title: '무게는 저울로 견줘요', scenes: [5, 6, 7], activity: 2, types: ['heavier', 'marble'],
         sum: '저울은 <b>무거운 쪽이 아래로</b> 내려가요. 크다고 무거운 건 아니에요. 같은 구슬로 재면 <b>개수</b>로 견줄 수 있어요.',
         why: { q: '저울에서 큰 풍선 쪽이 위로 올라간 까닭은 무엇일까요?', a: ['풍선이 작은 돌보다 가벼우니까', '큰 것은 늘 위로 올라가니까', '저울은 크기를 견주는 도구니까'], hint: '활동에서 저울에 여러 물건을 올려 봤을 때, 큰 것이 언제나 아래로 내려갔나요?', say: '크다고 무거운 건 아니에요. 저울에 올려 봐야 알아요.' } },
       { title: 'kg과 g, 그리고 t', scenes: [8, 9, 10], activity: 3, types: ['kgg', 'dial'],
-        sum: '<b>1kg = 1000g</b>, <b>1t = 1000kg</b>. 저울의 작은 눈금 한 칸이 몇 g인지 먼저 봐요.',
-        why: { q: '트럭처럼 아주 무거운 것은 왜 kg보다 t으로 말할까요?', a: ['큰 수를 짧게 줄여 말할 수 있으니까', 't이 kg보다 더 정확하게 재는 단위니까', '트럭은 kg으로는 무게를 잴 수 없으니까'], hint: '5000kg과 5t, 어느 쪽이 말하고 쓰기 쉬울까요?', say: '무거운 것은 t으로 말하면 수가 작아져서 편해요.' },
-        promise: { what: 'g은 "그램", kg은 "킬로그램", t은 "톤"이라고 읽고, <b>1kg = 1000g</b>, <b>1t = 1000kg</b>이에요.', tip: '"<b>킬로</b>가 붙으면 <b>1000배</b>!" 🚀 1km = 1000m처럼 1kg = 1000g이에요. 트럭처럼 무거운 <b>톤</b>은 kg의 또 1000배 🚚', q: '1kg은 몇 g일까요?', a: ['1000g', '100g', '10g'], hint: '킬로가 붙으면 몇 배?' } },
+        sum: '<b>1 kg = 1000 g</b>, <b>1 t = 1000 kg</b>. 저울의 작은 눈금 한 칸이 몇 g인지 먼저 봐요.',
+        why: { q: '트럭처럼 아주 무거운 것은 왜 kg보다 t으로 말할까요?', a: ['큰 수를 짧게 줄여 말할 수 있으니까', 't이 kg보다 더 정확하게 재는 단위니까', '트럭은 kg으로는 무게를 잴 수 없으니까'], hint: '5000 kg과 5 t, 어느 쪽이 말하고 쓰기 쉬울까요?', say: '무거운 것은 t으로 말하면 수가 작아져서 편해요.' },
+        promise: { what: 'g은 "그램", kg은 "킬로그램", t은 "톤"이라고 읽고, <b>1 kg = 1000 g</b>, <b>1 t = 1000 kg</b>이에요.', tip: '"<b>킬로</b>가 붙으면 <b>1000배</b>!" 🚀 1 km = 1000 m처럼 1 kg = 1000 g이에요. 트럭처럼 무거운 <b>톤</b>은 kg의 또 1000배 🚚', q: '1 kg은 몇 g일까요?', a: ['1000 g', '100 g', '10 g'], hint: '킬로가 붙으면 몇 배?' } },
       { title: '1000에서 올리고, 1000을 빌려요', scenes: [11, 12, 13], activity: 4, types: ['add', 'sub'],
-        sum: '같은 단위끼리 계산해요. mL나 g이 1000이 되면 <b>윗단위로 올리고</b>, 모자라면 <b>1L나 1kg을 1000으로</b> 풀어 빌려 와요.',
-        why: { q: '들이를 더할 때 왜 mL가 1000이 넘으면 1L로 올릴까요?', a: ['1000mL가 1L와 똑같은 양이니까', '1000은 너무 커서 쓰기 힘드니까', '1L로 바꾸면 양이 더 많아지니까'], hint: '계량컵의 1000mL를 1L 병에 옮겨 담았을 때 병이 어떻게 되었나요?', say: '1000mL가 모이면 딱 1L예요.' } }
+        sum: '같은 단위끼리 계산해요. mL나 g이 1000이 되면 <b>윗단위로 올리고</b>, 모자라면 <b>1 L나 1 kg을 1000으로</b> 풀어 빌려 와요.',
+        why: { q: '들이를 더할 때 왜 mL가 1000이 넘으면 1 L로 올릴까요?', a: ['1000 mL가 1 L와 똑같은 양이니까', '1000은 너무 커서 쓰기 힘드니까', '1 L로 바꾸면 양이 더 많아지니까'], hint: '계량컵의 1000 mL를 1 L 병에 옮겨 담았을 때 병이 어떻게 되었나요?', say: '1000 mL가 모이면 딱 1 L예요.' } }
     ],
     scenes, activities, make,
     practice: ['cupcount', 'lml', 'jug', 'heavier', 'marble', 'kgg', 'dial', 'unit', 'cmp', 'add', 'sub'],

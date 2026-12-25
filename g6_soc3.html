@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,6 +715,117 @@ const Voice = (function () {
   return api;
 })();
 
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
 // 6학년 과학 단원(g6_sci1 ~ g6_sci6)이 함께 쓰는 작은 도구. 단원 머리말에 lib=sci 를 적으면 빌드가 단원 앞에 넣어 준다.
 // window.SciLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
 //   const { wait, tween, KSTYLE, withBtn, sortQ, bankQ, guess } = window.SciLib;
@@ -735,8 +851,9 @@ const Voice = (function () {
     });
   }
   // 되풀이해서 움직이는 그림 (장면용). el 이 화면에서 사라지면 멈춘다
-  async function loop(el, ms, draw, hold) {
-    while (el.isConnected) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); }
+  async function loop(el, ms, draw, hold, times) {   // 두 번(또는 times 번) 보여 주고 끝 그림에서 멈춘다. 움직임을 줄인 기기에서는 끝 그림만
+    if (R.still() && !times) return void draw(1);
+    for (let i = 0; i < (times || 2); i++) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); if (!el.isConnected) return; }
   }
   // 받침에 따라 조사 고르기: jo('뿌리', '은', '는') → '뿌리는'
   const jo = (w, a, b) => { const s = String(w).replace(/<[^>]+>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
@@ -984,7 +1101,7 @@ const Voice = (function () {
   window.SciLib = { clamp, f1, wait, tween, loop, jo, eun, iga, eul, svg, dragSvg, KSTYLE, stage, cheer, withBtn, tapPick, orderPick, binSort, sortQ, orderQ, pickQ, bankQ, guess, bg, slider, numIn, onePick, oneQ, T, svgTap, rnd, spotQ };
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -998,10 +1115,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -1164,13 +1281,22 @@ const Voice = (function () {
   });
 })();
 
-//@ grade=6 | subject=사회 | order=30 | label=세계 여러 나라 | sub=지구본과 세계 지도, 6대륙 5대양, 위도와 기후, 기후에 따른 생활 | area=지리 | lib=sci,phonetext
+//@ grade=6 | subject=사회 | order=30 | label=세계 여러 나라 | sub=지구본과 세계 지도, 6대륙 5대양, 위도와 기후, 기후에 따른 생활 | area=지리 | lib=move,sci,phonetext
 // 6학년 사회: 세계 여러 나라 (무대: 부엉이 선생님의 지구촌 여행 비행기)
 // 세계 지도는 직접 그린 단순한 모양이다(정확한 해안선이 아니다). 태평양을 가운데 두었다(우리나라 교과서처럼).
 // 나라와 사람에 대한 고정관념을 쓰지 않는다. 생활 모습은 "기후에 맞춘 전통적인 모습"으로만 말한다.
 (function () {
   const C = window.CHILD;
-  const { wait, tween, loop, jo, eun, iga, eul, KSTYLE, stage, cheer, withBtn, sortQ, bankQ, spotQ, guess, slider } = window.SciLib;
+  const { wait, tween, loop, jo, eun, iga, eul, KSTYLE, stage, cheer, withBtn, sortQ, bankQ, spotQ, guess, slider, svg, bg, T } = window.SciLib;
+
+  // ===== 장면을 움직이게 (머리말의 lib=move). SVG 안의 것은 그림의 눈금(user unit)으로 옮긴다. 끝 모습은 늘 vis 그대로 =====
+  const M = window.Move;
+  const mv = (el, x, fr, at, ms, ease) => { M.show(el, []); if (!M.still()) (typeof x === 'string' ? el.querySelectorAll(x) : [x]).forEach(n => n.animate(fr, { delay: at, duration: ms, easing: ease || 'ease-in-out', fill: 'backwards' })); return at + ms; };
+  const pop = (el, x, at, ms) => mv(el, x, [{ opacity: 0 }, { opacity: 1 }], at, ms || 400);
+  const go = (el, x, pts, at, ms) => mv(el, x, pts.map(p => ({ transform: `translate(${p[0]}px,${p[1]}px)` })).concat({ transform: 'none' }), at, ms);   // pts: 제자리에서 얼마나 떨어진 곳들을 거쳐 오나
+  const org = (el, x, o) => (typeof x === 'string' ? el.querySelectorAll(x) : [x]).forEach(n => { n.style.transformBox = 'fill-box'; n.style.transformOrigin = o || '50% 50%'; });
+  const grow = (el, x, at, ms) => { org(el, x, '50% 100%'); return mv(el, x, [{ transform: 'scaleY(0)' }, { transform: 'none' }], at, ms || 700); };   // 아래에서 위로 자란다
+  const E = (x, y, e, fs, flip) => `<g${flip ? ` transform="translate(${2 * x} 0) scale(-1 1)"` : ''}><text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}">${e}</text></g>`;   // 그림 글자. flip: 오른쪽을 보게 뒤집기
 
   const XSTYLE = '<style>' +
     '.wd-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-weight:800;text-align:center;font-size:15px;color:#444}.wd-row .e{font-size:40px;line-height:1.2}' +
@@ -1218,9 +1344,9 @@ const Voice = (function () {
   // o: { hl: 대륙키, labels, seas, seaHl, star, lines, plain, mute, done: {키:1}, tap, seaTap, seaDone }
   function worldSvg(o) {
     o = o || {};
-    let s = `<rect width="${MW}" height="${MH}" rx="14" fill="#cfe8f5"/>`;
+    let s = `<rect width="${MW}" height="${MH}" rx="14" fill="#cfe8f5"/>` + (o.under || '');
     const LAT = [60, 30, 0, -30, -60];
-    if (o.lines) LAT.forEach(l => { s += `<path d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#8aa9c0'}" stroke-width="${l === 0 ? 2.5 : 1.2}" stroke-dasharray="${l === 0 ? '0' : '5 5'}"/>`; });
+    if (o.lines) LAT.forEach(l => { s += `<path data-la="${l}" d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#8aa9c0'}" stroke-width="${l === 0 ? 2.5 : 1.2}" stroke-dasharray="${l === 0 ? '0' : '5 5'}"/>`; });
     s += `<path d="M0 ${MH} ${ANT.map((la, i) => `L${f1(i * MW / (ANT.length - 1))} ${f1(py(la))}`).join(' ')} L${MW} ${MH} Z" fill="#f4f7fa" stroke="#8fa3b3" stroke-width="1.5"/>`;
     if (o.labels) s += `<text x="${f1(px(40))}" y="${f1(py(-80))}" text-anchor="middle" font-size="12" font-weight="800" fill="#5a7a90" pointer-events="none" data-pt-move="3">남극 대륙</text>`;
     Object.entries(LAND).forEach(([k, L]) => {
@@ -1236,7 +1362,7 @@ const Voice = (function () {
       if (show) s += `<text x="${f1(x)}" y="${f1(y + 5)}" text-anchor="middle" font-size="14" font-weight="800" fill="#1d4e6e" stroke="#cfe8f5" stroke-width="3" paint-order="stroke" pointer-events="none" data-pt-move="3">${S.n}</text>`;
     });
     // 위도 이름은 땅 위에 겹쳐도 읽히게 맨 나중에, 흰 테두리를 둘러 쓴다. 선도 땅 위로 한 번 더 옅게 긋는다
-    if (o.lines) LAT.forEach(l => { s += `<path d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#5a7a90'}" stroke-width="${l === 0 ? 2 : 1}" stroke-dasharray="${l === 0 ? '0' : '5 5'}" opacity=".55" pointer-events="none"/><text x="${MW - 4}" y="${f1(py(l) - 3)}" text-anchor="end" font-size="11" font-weight="800" fill="${l === 0 ? '#d1495b' : '#3f5f75'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none" data-pt-move="2">${l === 0 ? '적도 0°' : (l > 0 ? '북위 ' : '남위 ') + Math.abs(l) + '°'}</text>`; });
+    if (o.lines) LAT.forEach(l => { s += `<path data-la="${l}" d="M0 ${f1(py(l))} H${MW}" stroke="${l === 0 ? '#d1495b' : '#5a7a90'}" stroke-width="${l === 0 ? 2 : 1}" stroke-dasharray="${l === 0 ? '0' : '5 5'}" opacity=".55" pointer-events="none"/><text x="${MW - 4}" y="${f1(py(l) - 3)}" text-anchor="end" font-size="11" font-weight="800" fill="${l === 0 ? '#d1495b' : '#3f5f75'}" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none" data-pt-move="2">${l === 0 ? '적도 0°' : (l > 0 ? '북위 ' : '남위 ') + Math.abs(l) + '°'}</text>`; });
     if (o.star) s += `<text x="${f1(px(KOREA[0]))}" y="${f1(py(KOREA[1]) + 5)}" text-anchor="middle" font-size="14" pointer-events="none">⭐</text>`;
     if (o.extra) s += o.extra;
     return `<div class="wd-svg"><svg viewBox="0 0 ${MW} ${MH}" width="${o.w || 440}">${s}</svg></div>`;
@@ -1306,41 +1432,145 @@ const Voice = (function () {
   };
 
   // ===== 장면 =====
+  // 지구본: 위의 대륙 모양을 둥근 공에 그대로 얹는다. c: 가운데에 보이는 경도. 뒤쪽에 있는 점은 공의 가장자리에 붙인다
+  const dense = pts => pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; for (let k = 0; k < 6; k++) a.push([p[0] + (q[0] - p[0]) * k / 6, p[1] + (q[1] - p[1]) * k / 6]); return a; }, []);
+  const RIM = Array.from({ length: 36 }, (_, i) => [i * 10 - 180, -70]);
+  const SHAPES = Object.values(LAND).map(L => [L.c, [L.pts].concat(L.extra || []).map(dense)]).concat([['#f4f7fa', [RIM]]]);
+  function onBall(pts, c, R, x0, y0) {
+    let seen = 0;
+    const p = pts.map(([lo, la]) => { const l = (lo - c) * Math.PI / 180, f = la * Math.PI / 180; let x = Math.cos(f) * Math.sin(l), y = Math.sin(f); if (Math.cos(f) * Math.cos(l) < 0) { const r = Math.hypot(x, y) || 1; x /= r; y /= r; } else seen = 1; return f1(x0 + x * R) + ' ' + f1(y0 - y * R); });
+    return seen ? 'M' + p.join(' L') + ' Z' : '';
+  }
+  const ballD = (c, R, x, y) => SHAPES.map(([, parts]) => parts.map(p => onBall(p, c, R, x, y)).join(' '));
+  const ball = (c, R, x, y) => `<circle cx="${x}" cy="${y}" r="${R}" fill="#cfe8f5"/>` + ballD(c, R, x, y).map((d, i) => `<path class="ld" d="${d}" fill="${SHAPES[i][0]}" stroke="#8c7a5c" stroke-width="1"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="#2a6f97" stroke-width="3"/>`;
+  const tripSvg = () => svg(380, 214, bg(380, 214, '#e6f1fa') + ball(120, 66, 190, 124) + '<g class="fly" style="transform-box:view-box;transform-origin:190px 124px"><g transform="rotate(32 190 124)"><text x="190" y="44" text-anchor="middle" font-size="42" transform="rotate(45 190 30)">✈️</text>' + E(188, 27, '🦉', 22) + '</g></g>' + [[66, 78], [58, 150], [318, 150]].map(([x, y]) => '<g class="q">' + `<circle cx="${x}" cy="${y}" r="21" fill="#fff" stroke="#a8661f" stroke-width="3"/>` + T(x, y + 9, '?', 26, '#a8661f', 900) + '</g>').join(''));
+  const standSvg = () => svg(380, 226, bg(380, 226, '#fbf6ec') + '<path d="M190 12 A92 92 0 0 1 190 196 M190 196 V210 M150 212 H230" fill="none" stroke="#a8763e" stroke-width="7" stroke-linecap="round"/>' + ball(120, 82, 190, 104) + T(318, 108, '지구본', 18, '#5a3a10', 900));
+  const inner = o => worldSvg(o).replace(/^<div class="wd-svg"><svg[^>]*>/, '').replace('</svg></div>', '');
+  // 땅 3칸, 바다 7칸: 지구 겉면은 땅이 열에 셋, 바다가 열에 일곱쯤이다
+  const TILE = [[95, 60], [300, 70], [350, 170], [215, 60], [235, 130], [190, 190], [290, 150], [430, 100], [130, 170], [420, 190]];
+  const landSea = () => `<div class="wd-svg"><svg viewBox="0 0 460 344" width="420">${inner({ plain: true })}` + TILE.map((_, i) => `<rect class="tl" x="${13 + i * 44}" y="272" width="38" height="34" rx="6" fill="${i < 3 ? '#d9b27a' : '#7cc0e6'}" stroke="${i < 3 ? '#8c6a35' : '#2a6f97'}" stroke-width="2.5"/>`).join('') + '<g class="n1">' + T(76, 332, '땅', 20, '#7a4a12', 900) + '</g><g class="n2">' + T(296, 332, '바다', 20, '#1d4e6e', 900) + '</g></svg></div>';
+  // 다섯 바다가 이름과 함께 하나씩 물결쳐 번진다. 땅 아래에 깔아 바다만 물든다
+  const WAVE = [['ellipse cx="220" cy="126" rx="112" ry="92"'], ['ellipse cx="432" cy="118" rx="52" ry="86"', 'ellipse cx="8" cy="128" rx="34" ry="80"'], ['ellipse cx="136" cy="158" rx="46" ry="48"'], ['rect x="0" y="2" width="460" height="24"'], ['rect x="0" y="212" width="460" height="22"']];
+  const waves = WAVE.map((w, i) => w.map(t => `<${t} class="wv" data-i="${i}" fill="#5fb0e0" opacity="0"/>`).join('')).join('');
+  // 한 해가 흐르는 동안(왼쪽 → 오른쪽) 적도 가까이·그 사이·극 가까이의 날씨
+  const YEAR = [['극 가까이', '#d8ebf8', ['❄️', '❄️', '❄️', '❄️'], '#2a6f97'], ['그 사이', '#e3f1d8', ['🌸', '☀️', '🍁', '⛄'], '#3d6a22'], ['적도 가까이', '#fbdcc8', ['🥵', '🥵', '🥵', '🥵'], '#a8401c']];
+  const yearSvg = () => svg(380, 220, bg(380, 220, '#fbf6ec') + '<clipPath id="wdyr"><circle cx="58" cy="122" r="50"/></clipPath><g clip-path="url(#wdyr)"><rect x="8" y="72" width="100" height="100" fill="#a9d18a"/><path d="M8 72 H108 V84 H8Z M8 160 H108 V172 H8Z" fill="#bfe0f5"/><rect x="8" y="102" width="100" height="40" fill="#f2a27a"/></g><circle cx="58" cy="122" r="50" fill="none" stroke="#5a7a90" stroke-width="3"/><path d="M8 122 H108" stroke="#d1495b" stroke-width="3"/><path d="M80 78 L124 60 M104 94 L124 116 M108 126 L124 172" fill="none" stroke="#b9a98a" stroke-width="2.5"/>' +
+    YEAR.map(([n, c, e, tc], r) => `<rect x="126" y="${36 + r * 58}" width="248" height="52" rx="10" fill="${c}"/>` + T(167, 67 + r * 58, n, 14, tc, 900) + e.map((x, i) => `<g class="mo" data-i="${i}">` + E(228 + i * 42, 73 + r * 58, x, 28) + '</g>').join('')).join('') + '<path class="ar" d="M212 20 H362 M352 12 L363 20 L352 28" fill="none" stroke="#a8661f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' + T(168, 25, '한 해 동안', 14, '#7a4a12', 900));
+  // 다섯 기후: 칸마다 비·눈·계절이 다르게 지나간다
+  const rain = (x, y, n, c) => Array.from({ length: n }, (_, i) => `<path class="${c || 'rn'}" d="M${x + i * 15} ${y + (i % 2) * 9} l-4 13" stroke="#4a90c8" stroke-width="3" stroke-linecap="round"/>`).join('');
+  const box5 = (i, c, n, sub) => { const x = i < 3 ? i * 128 : 40 + (i - 3) * 156, y = i < 3 ? 0 : 142, w = i < 3 ? 124 : 144; return `<rect x="${x}" y="${y}" width="${w}" height="136" rx="13" fill="${c}"/>` + T(x + w / 2, y + 108, n, 16, '#5a3a10', 900) + T(x + w / 2, y + 127, sub, 13, '#6a5a40'); };
+  const fir = (x, y, k) => `<path d="M${x} ${y - 46 * k} L${x + 15 * k} ${y - 24 * k} H${x + 8 * k} L${x + 19 * k} ${y - 6 * k} H${x - 19 * k} L${x - 8 * k} ${y - 24 * k} H${x - 15 * k}Z" fill="#3f7a4a" stroke="#28552f" stroke-width="2"/><path d="M${x} ${y - 6 * k} V${y}" stroke="#6b4a2f" stroke-width="5"/>`;
+  const climSvg = () => svg(380, 278, box5(0, '#e2f3dc', '열대', '덥고 비가 많아요') + box5(1, '#fdeecb', '건조', '비가 아주 적어요') + box5(2, '#eef6e4', '온대', '사계절이 뚜렷해요') + box5(3, '#e4edf5', '냉대', '겨울이 길고 추워요') + box5(4, '#e3eff8', '한대', '일 년 내내 추워요') +
+    '<g class="tr">' + E(26, 88, '🌴', 36) + '</g><g class="tr">' + E(62, 88, '🌳', 42) + '</g><g class="tr">' + E(98, 88, '🌴', 36) + '</g>' + rain(24, 12, 6) +
+    '<path d="M130 90 Q152 62 180 80 Q210 58 250 90Z" fill="#e8c98a" stroke="#c49a52" stroke-width="2"/>' + E(156, 36, '☀️', 32) + E(222, 80, '🌵', 28) + '<g class="cl" opacity="0">' + E(210, 40, '☁️', 32) + '</g>' +
+    ['🌸', '☀️', '🍁', '⛄'].map((e, i) => '<g class="ss">' + E(276 + i * 28, 28, e, 22) + '</g>').join('') + '<path d="M318 90 V62" stroke="#7a5535" stroke-width="7"/>' + ['#f5b8cc', '#5fa84a', '#e08a3a'].map((c, i) => `<g class="cr" data-i="${i}"${i < 2 ? ' opacity="0"' : ''}><circle cx="318" cy="56" r="17" fill="${c}"/><circle cx="303" cy="64" r="12" fill="${c}"/><circle cx="333" cy="64" r="12" fill="${c}"/></g>`).join('') +
+    fir(76, 226, 1) + fir(112, 226, 1.15) + fir(150, 226, .95) + '<path class="sn" d="M44 228 V218 Q60 208 78 214 Q96 206 114 214 Q132 206 150 214 Q168 208 180 218 V228Z" fill="#fff" stroke="#b9cbdc" stroke-width="2"/>' + [[58, 160], [94, 156], [132, 164], [168, 156]].map(([x, y]) => `<circle class="fk" cx="${x}" cy="${y}" r="4" fill="#fff" stroke="#9fb6cc" stroke-width="1.5"/>`).join('') +
+    '<rect x="200" y="206" width="136" height="24" fill="#8cc4e4"/><path class="ic" d="M200 230 V206 L214 198 L238 204 L262 196 L292 203 L320 197 L336 205 V230Z" fill="#f7fbff" stroke="#a9c4da" stroke-width="2.5"/><g class="be">' + E(262, 204, '🐻‍❄️', 32) + '</g>' + E(312, 178, '❄️', 22) + E(224, 178, '❄️', 22));
+  // 바닥을 띄운 집: 기둥이 자라 집이 올라간 뒤 비가 와서 땅이 물에 젖어도 집 안은 마른 채다
+  const man = (x, y, c, k) => `<g class="${k || ''}"><path d="M${x - 6} ${y} V${y - 18} M${x + 6} ${y} V${y - 18}" stroke="#4a5a7a" stroke-width="6" stroke-linecap="round"/><path d="M${x - 12} ${y - 16} L${x - 9} ${y - 42} H${x + 9} L${x + 12} ${y - 16}Z" fill="${c}" stroke="#6b5a45" stroke-width="2"/><path d="M${x - 9} ${y - 40} L${x - 18} ${y - 28} M${x + 9} ${y - 40} L${x + 18} ${y - 28}" stroke="#f0c49a" stroke-width="5" stroke-linecap="round"/><circle cx="${x}" cy="${y - 52}" r="11" fill="#f6cfa8" stroke="#8a6a4a" stroke-width="2"/><path d="M${x - 11} ${y - 54} a11 11 0 0 1 22 0 Q${x} ${y - 61} ${x - 11} ${y - 54}Z" fill="#3a2a1e"/><path d="M${x - 4} ${y - 50} v1 M${x + 4} ${y - 50} v1" stroke="#2a1e14" stroke-width="2.5" stroke-linecap="round"/></g>`;
+  const stiltSvg = () => svg(380, 220, bg(380, 220, '#dcefe4') + E(38, 172, '🌴', 60) + '<path d="M0 172 H380 V204 Q380 220 364 220 H16 Q0 220 0 204Z" fill="#b08a5a"/><path class="po" d="M124 176 V122 M164 176 V122 M204 176 V122 M244 176 V122" stroke="#7a5230" stroke-width="7"/><g class="hs"><rect x="112" y="114" width="144" height="9" fill="#9a6a3c" stroke="#5a3a1c" stroke-width="2"/><rect x="126" y="74" width="116" height="40" fill="#e0bd84" stroke="#7a5230" stroke-width="3"/><path d="M104 78 L184 26 L264 78Z" fill="#c79a4e" stroke="#7a5230" stroke-width="3" stroke-linejoin="round"/><rect x="140" y="84" width="22" height="18" fill="#6b4a2f"/><rect x="206" y="84" width="22" height="18" fill="#6b4a2f"/>' + E(184, 110, '😊', 24) + '</g><path class="wt" d="M0 184 V172 Q24 166 48 172 T96 172 T144 172 T192 172 T240 172 T288 172 T336 172 T380 172 V184Z" fill="#7db8dc" opacity=".9"/><g class="bg">' + E(94, 172, '🐛', 20) + E(276, 172, '🐜', 18) + '</g>' + man(322, 176, '#fff') + '<g class="wn"><path d="M274 144 q14 -9 28 0 t28 0 M284 158 q14 -9 28 0 t28 0" fill="none" stroke="#6aa9a0" stroke-width="3.5" stroke-linecap="round"/></g>' + rain(28, 22, 5) + rain(290, 22, 5) + T(184, 206, '바닥을 띄운 집', 15, '#fff', 900) + T(322, 206, '얇은 옷', 15, '#fff', 900));
+  // 흙벽돌집: 벽돌이 쌓여 두꺼운 벽이 되고, 뜨거운 햇볕은 벽에서 멈춘다 / 가축과 천막은 풀을 찾아 옮겨 간다
+  const BRK = []; for (let r = 0; r < 6; r++) for (let k = 0; k < 2; k++) BRK.push([26 + k * 17, 158 - r * 17], [110 + k * 17, 158 - r * 17]);
+  const drySvg = () => svg(380, 224, bg(380, 224, '#fdf0d2') + '<path d="M0 176 H380 V208 Q380 224 364 224 H16 Q0 224 0 208Z" fill="#e3bf7f"/><rect x="60" y="73" width="50" height="103" fill="#8a7a6a"/>' + E(85, 170, '😌', 28) + BRK.map(([x, y]) => `<rect class="bk" x="${x}" y="${y}" width="17" height="17" fill="#cf9a5e" stroke="#8a5f30" stroke-width="1.8"/>`).join('') + '<rect class="rf" x="20" y="58" width="130" height="16" rx="3" fill="#b98448" stroke="#8a5f30" stroke-width="2"/><rect class="rf" x="112" y="96" width="30" height="13" fill="#5a4028"/>' + E(186, 44, '☀️', 36) + '<path class="ry" d="M176 62 L150 88 M192 66 L152 116 M204 66 L152 144" fill="none" stroke="#e8742a" stroke-width="5" stroke-linecap="round"/><path class="st" d="M154 80 l-8 16 M156 108 l-8 16 M156 136 l-8 16" stroke="#a8401c" stroke-width="4" stroke-linecap="round"/>' +
+    `<g><path d="M184 176 Q188 128 203 122 Q218 128 222 176Z" fill="#fffaf0" stroke="#9a8a6a" stroke-width="2.5"/><path d="M190 132 Q180 146 176 156 L186 160 M216 132 Q226 146 230 156 L220 160" fill="#fffaf0" stroke="#9a8a6a" stroke-width="2.5"/><path d="M190 128 Q186 96 203 94 Q220 96 216 128 Q203 138 190 128Z" fill="#b8503a" stroke="#6e2a1c" stroke-width="2.5"/><path d="M197 142 V174 M209 142 V174" stroke="#b8503a" stroke-width="3"/><circle cx="203" cy="112" r="9" fill="#f0c49a"/><path d="M200 111 v1 M206 111 v1" stroke="#2a1e14" stroke-width="2.4" stroke-linecap="round"/></g>` + [[244, 116], [252, 132], [240, 146], [256, 154], [248, 100]].map(([x, y]) => `<circle class="sd" cx="${x}" cy="${y}" r="3.5" fill="#c49a52" stroke="#8a6a30" stroke-width="1"/>`).join('') +
+    '<g class="gs">' + [292, 312, 332, 352].map(x => `<path d="M${x} 176 q-6 -10 -8 -14 M${x} 176 V158 M${x} 176 q6 -10 8 -14" fill="none" stroke="#5a9a3a" stroke-width="3.5" stroke-linecap="round"/>`).join('') + '</g><g class="tt">' + E(344, 168, '⛺', 38) + '</g><g class="cm">' + E(296, 172, '🐪', 38, 1) + '</g>' + T(85, 206, '흙벽돌집', 15, '#6b4212', 900) + T(203, 206, '긴 옷', 15, '#6b4212', 900) + T(320, 206, '옮겨 다니는 천막', 14, '#6b4212', 900));
+  // 추운 곳: 털옷을 입자 찬 바람이 막히고 / 눈 벽돌이 쌓여 눈집이 되고 / 오늘날의 도시가 선다
+  const IGL = []; [[158, 5, 47], [140, 4, 42], [122, 3, 33], [104, 1, 19]].forEach(([y, n, h]) => { for (let i = 0; i < n; i++) { const w = 2 * h / n; IGL.push([190 - h + i * w, y, w]); } });
+  const coldSvg = () => svg(380, 224, ['#dfebf5', '#dfebf5', '#eef1f5'].map((c, i) => `<rect x="${i * 128}" width="124" height="224" rx="14" fill="${c}"/>`).join('') + '<path d="M0 176 H124 V212 Q124 224 112 224 H12 Q0 224 0 212Z M128 176 H252 V212 Q252 224 240 224 H140 Q128 224 128 212Z" fill="#fff"/><path d="M256 176 H380 V212 Q380 224 368 224 H268 Q256 224 256 212Z" fill="#d3d8de"/>' + man(74, 178, '#8fb4d8') +
+    '<g class="ct"><path d="M52 162 L58 128 Q74 116 90 128 L96 162 Q74 170 52 162Z" fill="#9a6a3c" stroke="#5a3a1c" stroke-width="2.5"/><path d="M52 160 Q74 170 96 160" fill="none" stroke="#f3e6d0" stroke-width="7" stroke-linecap="round"/><path d="M74 126 V164" stroke="#5a3a1c" stroke-width="2"/><path d="M61 132 Q54 108 74 108 Q94 108 87 132" fill="none" stroke="#f3e6d0" stroke-width="7" stroke-linecap="round"/></g><path class="wd" d="M8 118 q10 -7 20 0 t18 0 M8 138 q10 -7 20 0 t16 0 M8 156 q9 -7 18 0 t14 0" fill="none" stroke="#6f9cc4" stroke-width="3.5" stroke-linecap="round"/>' +
+    IGL.map(([x, y, w]) => `<rect class="ib" x="${f1(x)}" y="${y}" width="${f1(w)}" height="18" rx="4" fill="#fbfdff" stroke="#8fb0cc" stroke-width="2"/>`).join('') + '<path class="dr" d="M176 176 V162 Q176 148 190 148 Q204 148 204 162 V176Z" fill="#4a6078" stroke="#8fb0cc" stroke-width="3"/>' +
+    [[268, 66, 30, '#c9a88a'], [304, 40, 34, '#a9b8c8'], [344, 82, 28, '#d8c39a']].map(([x, y, w, c]) => `<g class="bd"><rect x="${x}" y="${y}" width="${w}" height="${176 - y}" fill="${c}" stroke="#5a6470" stroke-width="2.5"/></g>` + Array.from({ length: Math.floor((176 - y - 12) / 22) }, (_, i) => `<path class="wi" d="M${x + 6} ${y + 10 + i * 22} h7 v10 h-7Z M${x + w - 13} ${y + 10 + i * 22} h7 v10 h-7Z" fill="#ffe27a" stroke="#8a7a3a" stroke-width="1"/>`).join('')).join('') + ['두꺼운 털옷', '옛 사냥길의 눈집', '오늘날 도시의 집'].map((t, i) => T(62 + i * 128, 204, t, 14, '#3a4a5a', 900)).join(''));
   const scenes = [
     { say: '🦉 부엉이 선생님의 <b>지구촌 여행 비행기</b>에 올라요! 세계 여러 나라에 가려면 먼저 지구가 어떻게 생겼는지, 어디에 무엇이 있는지 알아야 해요.',
-      vis: row([['🦉✈️', '지구촌 여행 비행기'], ['🌏', '둥근 지구'], ['🗺️', '세계 지도']]) },
+      vis: tripSvg(),
+      init: el => {   // 부엉이 비행기가 둥근 지구를 따라 날아가며 궁금한 것(?)을 남긴다
+        mv(el, '.fly', [{ transform: 'rotate(-128deg)' }, { transform: 'none' }], 200, 4300); [1700, 900, 4500].forEach((t, i) => pop(el, el.querySelectorAll('.q')[i], t, 400));
+      } },
     { say: '<b>지구본</b>은 둥근 지구를 아주 작게 줄인 모형이에요. 땅과 바다의 모양, 크기, 방향이 실제와 거의 같아요. 하지만 한 번에 지구의 반쪽만 볼 수 있어요.',
-      vis: XSTYLE + `<div class="wd-row"><div>${globeSvg(170)}<br>지구본</div></div>` },
+      vis: standSvg(),
+      init: async el => {   // 지구본이 서쪽에서 동쪽으로 돌아, 보이던 땅은 뒤로 넘어가고 뒤에 있던 땅이 나온다 → 늘 반쪽만 보인다
+        if (M.still()) return; M.show(el, []); const ps = el.querySelectorAll('.ld');
+        await tween(el, 5400, t => { const k = t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t); ballD(120 + 260 * (1 - k), 82, 190, 104).forEach((d, i) => ps[i].setAttribute('d', d)); });
+      } },
     { say: '<b>세계 지도</b>는 둥근 지구를 평평하게 펴서 그린 거예요. 세계를 <b>한눈에</b> 볼 수 있고 들고 다니기 편해요. 그런데 둥근 것을 펴다 보니 흔히 보는 세계 지도에서는 <b>북극과 남극 가까운 땅이 실제보다 크게</b> 그려져요.',
       vis: worldSvg({ labels: false, w: 420 }),
+      init: async el => {   // 위아래가 오므라든 둥근 지구를 옆으로 펴 네모난 지도로 만든다. 극 가까운 땅일수록 많이 늘어난다
+        if (M.still()) return; M.show(el, []); const s = el.querySelector('svg'), r = s.querySelector('rect'), ps = [...s.querySelectorAll('path')], old = ps.map(p => p.getAttribute('d')), sea = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const P2 = d => d.split('M').slice(1).map(q => dense(q.replace(/[LZ]/g, ' ').trim().split(/\s+/).map(Number).reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []))), all = ps.map((p, i) => P2(i ? old[i] : old[0]));
+        const edge = [].concat(Array.from({ length: 37 }, (_, i) => [0, i * MH / 36]), Array.from({ length: 37 }, (_, i) => [MW, MH - i * MH / 36]));
+        sea.setAttribute('fill', '#cfe8f5'); sea.setAttribute('stroke', '#8fa3b3'); r.after(sea); r.style.opacity = 0;
+        const put = (pts, t) => 'M' + pts.map(([x, y]) => { const c = Math.sin(y / MH * Math.PI), k = c + (1 - c) * t; return f1(MW / 2 + (x - MW / 2) * k * (.62 + .38 * t)) + ' ' + f1(y); }).join(' L') + ' Z';
+        const draw = t => { sea.setAttribute('d', put(edge, t)); ps.forEach((p, i) => p.setAttribute('d', all[i].map(q => put(q, t)).join(' '))); };
+        draw(0); await wait(700); if (!el.isConnected) return; await tween(el, 3600, t => draw(t * t * (3 - 2 * t)));
+        sea.remove(); r.style.opacity = ''; ps.forEach((p, i) => p.setAttribute('d', old[i]));
+      },
       check: { q: '세계를 한눈에 볼 수 있고 들고 다니기 편한 것은?', a: ['세계 지도', '지구본', '나침반'], hint: '지구본은 한 번에 반쪽만 보였어요.' } },
     { say: '지구의 넓은 땅을 <b>대륙</b>, 넓은 바다를 <b>대양</b>이라고 해요. 지구는 땅보다 바다가 훨씬 넓어요.',
-      vis: worldSvg({ w: 420 }) },
+      vis: landSea(),
+      init: el => {   // 땅에서 뜬 칸은 셋, 바다에서 뜬 칸은 일곱 → 나란히 놓으면 바다가 훨씬 길다
+        el.querySelectorAll('.tl').forEach((r, i) => { const at = 300 + i * 420, dx = TILE[i][0] - 32 - i * 44, dy = TILE[i][1] - 289; pop(el, r, at, 200); go(el, r, [[dx, dy], [dx, dy], [dx / 2, dy / 2]], at, 1100); });
+        pop(el, '.n1', 2100, 300); pop(el, '.n2', 5200, 300);
+      } },
     { say: '대륙은 여섯 개예요: <b>아시아, 유럽, 아프리카, 북아메리카, 남아메리카, 오세아니아</b>. 우리나라(⭐)는 가장 넓은 대륙인 <b>아시아</b>의 동쪽에 있어요. 남극에도 얼음으로 덮인 큰 땅(남극 대륙)이 있어요.',
       init: async el => {
         const b = stage(el);
         const K = Object.keys(LAND);
         let last = -1;
-        await loop(el, 6000, t => { const i = Math.min(K.length - 1, Math.floor(t * K.length)); if (i === last) return; last = i; b.innerHTML = worldSvg({ hl: K[i], mute: true, labels: true, star: true, w: 420 }); }, 800);
+        await loop(el, 6000, t => { const i = Math.floor(t * K.length); if (i === last) return; last = i; b.innerHTML = worldSvg({ hl: K[i], mute: i < K.length, labels: true, star: true, w: 420 }); }, 800);
       },
       check: { q: '우리나라가 있는 대륙은?', a: ['아시아', '유럽', '오세아니아'], hint: '⭐ 별이 있는 가장 넓은 대륙이에요.' } },
     { say: '대양은 다섯 개예요: 가장 넓은 <b>태평양</b>, 그다음 <b>대서양</b>, <b>인도양</b>, 그리고 얼음이 많은 <b>북극해</b>와 <b>남극해</b>예요. 우리나라는 태평양과 맞닿아 있어요.',
-      vis: worldSvg({ seas: true, plain: true, star: true, w: 420 }),
+      vis: worldSvg({ seas: true, plain: true, star: true, w: 420, under: waves }),
+      init: el => {   // 넓은 바다부터 하나씩 그 넓이만큼 물결이 번지고 이름이 나온다
+        const nm = [...el.querySelectorAll('text')].filter(t => Object.values(SEA).some(s => s.n === t.textContent));
+        el.querySelectorAll('.wv').forEach(w => { const i = +w.dataset.i, at = 200 + i * 1050; org(el, w, i > 2 ? '0 50%' : '50% 50%'); mv(el, w, [{ opacity: .9, transform: i > 2 ? 'scaleX(0)' : 'scale(.1)' }, { opacity: .9, transform: 'none', offset: .55 }, { opacity: .9, transform: 'none', offset: .75 }, { opacity: 0, transform: 'none' }], at, 1500); mv(el, w, [{ opacity: 0 }, { opacity: 0 }], 0, at); });
+        nm.forEach((t, i) => pop(el, t, 500 + i * 1050, 300));
+      },
       check: { q: '우리나라와 맞닿은 가장 넓은 바다는?', a: ['태평양', '대서양', '북극해'], hint: '지도 한가운데를 차지하는 큰 바다예요.' } },
     { say: '지구 한가운데를 가로로 둘러싼 선을 <b>적도</b>라고 해요. 적도는 0도이고, 북쪽이나 남쪽으로 멀어질수록 숫자가 커져 북극과 남극은 90도예요. 이렇게 나타낸 것을 <b>위도</b>라고 해요.',
-      vis: worldSvg({ lines: true, plain: true, w: 420 }) },
+      vis: worldSvg({ lines: true, plain: true, w: 420 }),
+      init: el => {   // 적도가 먼저 그어지고, 거기서 북쪽·남쪽으로 멀어지며 30°, 60° 선이 놓인다
+        const tx = [...el.querySelectorAll('text')], y0 = MH / 2;
+        el.querySelectorAll('[data-la]').forEach(p => { const l = +p.dataset.la, a = Math.abs(l), dy = y0 - py(l); if (!l) return void mv(el, p, [{ clipPath: 'inset(-4px 100% -4px 0)' }, { clipPath: 'inset(-4px 0 -4px 0)' }], 200, 1200);
+          mv(el, p, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: +(p.getAttribute('opacity') || 1), transform: `translateY(${dy}px)`, offset: .1 }, { opacity: +(p.getAttribute('opacity') || 1), transform: 'none' }], a === 30 ? 1900 : 3500, 1200); });
+        tx.forEach(t => { const a = +(t.textContent.match(/\d+/) || [0])[0]; pop(el, t, a === 0 ? 1300 : a === 30 ? 3000 : 4700, 350); });
+      } },
     { say: '적도 가까운 곳은 <b>일 년 내내 더워요</b>. 북극과 남극 가까운 곳은 <b>일 년 내내 추워요</b>. 그 사이에는 우리나라처럼 <b>사계절</b>이 있는 곳이 많아요.',
-      vis: row([['🥵', '적도 가까이: 더워요'], ['🌸☀️🍁⛄', '그 사이: 사계절'], ['🥶', '극 가까이: 추워요']]),
+      vis: yearSvg(),
+      init: el => {   // 한 해가 왼쪽에서 오른쪽으로 흐르는 동안, 가운데 줄만 날씨가 바뀐다
+        mv(el, '.ar', [{ clipPath: 'inset(-6px 100% -6px 0)' }, { clipPath: 'inset(-6px -6px -6px 0)' }], 300, 4600, 'linear'); el.querySelectorAll('.mo').forEach(m => pop(el, m, 500 + m.dataset.i * 1200, 400));
+      },
       check: { q: '적도 가까운 곳은 대체로 어떨까요?', a: ['일 년 내내 더워요', '일 년 내내 추워요', '겨울만 길어요'], hint: '적도는 지구의 한가운데 허리예요.' } },
     { say: '기후는 <b>열대</b>(덥고 비가 많아요), <b>건조</b>(비가 아주 적어요), <b>온대</b>(사계절이 뚜렷해요), <b>냉대</b>(겨울이 길고 추워요), <b>한대</b>(일 년 내내 추워요) 기후로 나눠요. 더운 곳이라고 모두 사막은 아니에요. 비가 많은 <b>숲</b>도 있어요.',
-      vis: row([['🌴🌧️', '열대<br>덥고 비가 많아요'], ['🏜️', '건조<br>비가 아주 적어요'], ['🌸🍁', '온대<br>사계절이 뚜렷해요'], ['🌲❄️', '냉대<br>겨울이 길고 추워요'], ['🧊', '한대<br>일 년 내내 추워요']]),
+      vis: climSvg(),
+      init: el => {   // 비가 쏟아져 숲이 자람 / 구름이 비 없이 사라짐 / 나무가 철마다 바뀜 / 눈이 쌓임 / 바다까지 얼음이 덮임
+        el.querySelectorAll('.rn').forEach((r, i) => mv(el, r, [{ opacity: 0, transform: 'translate(12px,-14px)' }, { opacity: 1, transform: 'none', offset: .3 }, { opacity: 0, transform: 'translate(-16px,56px)', offset: .9 }, { opacity: 0, transform: 'translate(12px,-14px)' }], 200 + i * 110, 900)); el.querySelectorAll('.rn').forEach((r, i) => pop(el, r, 1100 + i * 110, 300)); el.querySelectorAll('.tr').forEach((t, i) => grow(el, t, 500 + i * 200, 900));
+        mv(el, '.cl', [{ opacity: 1, transform: 'translateX(14px)' }, { opacity: 1, transform: 'translateX(-14px)', offset: .5 }, { opacity: 0, transform: 'translateX(-34px)' }], 1500, 1600); mv(el, '.cl', [{ opacity: 0 }, { opacity: 0 }], 0, 1500);
+        el.querySelectorAll('.ss').forEach((s, i) => pop(el, s, 2400 + i * 550, 250)); const cr = el.querySelectorAll('.cr'); mv(el, cr[0], [{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], 0, 3000, 'linear'); mv(el, cr[1], [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 2900, 800); pop(el, cr[2], 3500, 300);
+        el.querySelectorAll('.fk').forEach((f, i) => mv(el, f, [{ opacity: 1, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'translateY(52px)' }, ], 3800 + i * 150, 900)); grow(el, '.sn', 4100, 1200); mv(el, '.ic', [{ clipPath: 'inset(-4px 100% -4px 0)' }, { clipPath: 'inset(-4px -4px -4px 0)' }], 4500, 1000); mv(el, '.be', [{ opacity: 0, transform: 'translateX(-46px)' }, { opacity: 1, transform: 'translateX(-30px)', offset: .3 }, { opacity: 1, transform: 'none' }], 5000, 900);
+      },
       check: { q: '더운 곳은 모두 사막일까요?', a: ['아니요, 비가 많은 숲도 있어요', '네, 더우면 모두 사막이에요', '네, 적도에는 비가 안 와요'], hint: '열대 기후는 덥고 무엇이 많다고 했나요?' } },
     { say: '덥고 비가 많은 곳에서는 땅의 습기와 벌레를 피하려고 <b>바닥을 땅에서 높이 띄운 집</b>을 짓기도 해요. 옷은 얇고 바람이 잘 통하게 입어요.',
-      vis: row([['🛖', '바닥을 띄운 집'], ['👕', '얇은 옷'], ['🌧️', '비가 많아요']]) },
+      vis: stiltSvg(),
+      init: el => {   // 기둥이 서며 집이 땅에서 올라간다 → 비가 와서 물이 고이고 벌레가 와도 집 아래로만 지나간다 → 바람이 통한다
+        grow(el, '.po', 300, 1400); go(el, '.hs', [[0, 52]], 300, 1400);
+        el.querySelectorAll('.rn').forEach((r, i) => { pop(el, r, 1900, 100); for (let k = 0; k < 2; k++) mv(el, r, [{ transform: 'translate(10px,-16px)' }, { transform: 'translate(-34px,118px)' }], 1900 + k * 700 + i % 5 * 60, 620, 'linear'); });
+        mv(el, '.wt', [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0)' }], 2300, 1400); pop(el, '.bg', 3600, 200); go(el, '.bg', [[-40, 0], [20, 0]], 3600, 1300); mv(el, '.wn', [{ opacity: 0, transform: 'translateX(-40px)' }, { opacity: 1, transform: 'none' }], 4800, 800);
+      } },
     { say: '덥고 메마른 곳에서는 낮의 열을 막으려고 <b>벽이 두껍고 창이 작은 흙벽돌집</b>을 짓고, 햇볕과 모래바람을 막는 <b>헐렁하고 긴 옷</b>을 입기도 해요. 풀을 찾아 가축과 함께 옮겨 다니며 <b>천막</b>에서 지내는 사람들도 있어요.',
-      vis: row([['🧱', '흙벽돌집'], ['🥼', '헐렁하고 긴 옷'], ['⛺🐪', '옮겨 다니는 천막']]) },
+      vis: drySvg(),
+      init: el => {   // 벽돌이 쌓여 두꺼운 벽 → 햇볕이 벽에서 멈춤 → 날아온 모래가 긴 옷에 막혀 떨어짐 → 낙타와 천막이 풀 있는 곳으로
+        el.querySelectorAll('.bk').forEach((b, i) => { pop(el, b, 200 + i * 55, 150); go(el, b, [[0, -26]], 200 + i * 55, 250); }); pop(el, '.rf', 1600, 300); mv(el, '.ry', [{ clipPath: 'inset(-6px -6px 100% -6px)' }, { clipPath: 'inset(-6px)' }], 1900, 900); pop(el, '.st', 2800, 300);
+        el.querySelectorAll('.sd').forEach((s, i) => { pop(el, s, 3000 + i * 90, 100); go(el, s, [[110, -8], [-18, 0]], 3000 + i * 90, 800); });
+        pop(el, '.gs', 3700, 300); go(el, '.cm', [[-46, 0], [-46, 0]], 3000, 2100); pop(el, '.cm', 3000, 200); pop(el, '.tt', 5000, 500);
+      } },
     { say: '아주 추운 곳에서는 <b>두꺼운 털옷</b>을 입고, 찬 바람을 막는 집을 지어요. 옛날에는 사냥하러 다닐 때 눈으로 지은 집에서 잠깐 지내기도 했어요. 오늘날에는 어느 곳에서나 도시의 아파트처럼 <b>여러 가지 모습</b>으로 살아요.',
-      vis: row([['🧥', '두꺼운 털옷'], ['🧊', '옛 사냥길의 눈집'], ['🏙️', '오늘날 도시의 집']]),
+      vis: coldSvg(),
+      init: el => {   // 찬 바람이 몸까지 불다가 털옷을 입자 옷 앞에서 멈춘다 → 눈 벽돌이 아래부터 쌓여 눈집 → 오늘날의 도시가 서고 불이 켜진다
+        mv(el, '.wd', [{ transform: 'translateX(-20px)' }, { transform: 'translateX(24px)', offset: .3 }, { transform: 'translateX(-20px)', offset: .5 }, { transform: 'translateX(24px)', offset: .75 }, { transform: 'none' }], 0, 2000); pop(el, '.ct', 1100, 200); go(el, '.ct', [[0, -70]], 1100, 700);
+        el.querySelectorAll('.ib').forEach((b, i) => { pop(el, b, 2000 + i * 130, 120); go(el, b, [[0, -30]], 2000 + i * 130, 260); }); pop(el, '.dr', 3800, 300);
+        el.querySelectorAll('.bd').forEach((b, i) => grow(el, b, 4100 + i * 250, 700)); el.querySelectorAll('.wi').forEach((w, i) => pop(el, w, 5000 + i * 45, 200));
+      },
       check: { q: '여러 나라의 다른 생활을 보는 바른 태도는?', a: ['환경에 맞춘 지혜로 봐요', '우리 방식이 더 낫다고 봐요', '모두 똑같이 산다고 생각해요'], hint: '집과 옷이 다른 까닭은 무엇 때문이었나요?' } }
   ];
 

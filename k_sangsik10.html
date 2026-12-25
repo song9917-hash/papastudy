@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,118 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +840,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -890,7 +1006,7 @@ const Voice = (function () {
   });
 })();
 
-//@ grade=공통 | subject=상식 | order=100 | label=상식 ⑩ | sub=지도 읽기 | lib=phonetext
+//@ grade=공통 | subject=상식 | order=100 | label=상식 ⑩ | sub=지도 읽기 | lib=move,phonetext
 // 상식 ⑩ 지도 읽기 (지어낸 마을)
 (function () {
   const C = window.CHILD;
@@ -1043,7 +1159,7 @@ const Voice = (function () {
       kinds.forEach((k, i) => { s += sym(k, 506, 142 + i * 30, .7) + `<text x="522" y="${147 + i * 30}" font-size="13" font-weight="800" fill="#333">${SYM[k]}</text>`; });
     }
     if (o.scale) s += `<g transform="translate(${GX} ${MH - (window.PhoneText.on() ? 30 : 22)})"><rect x="0" y="0" width="${CW}" height="8" fill="#333"/><rect x="${CW}" y="0" width="${CW}" height="8" fill="#fff" stroke="#333"/><text x="0" y="22" font-size="12" font-weight="800" fill="#333">0</text>` +
-      `<text x="${CW}" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#333">${o.scale}m</text><text x="${CW * 2 + 12}" y="9" font-size="13" font-weight="800" fill="#333">한 칸 = 지도에서 1cm = 실제 ${o.scale}m</text></g>`;
+      `<text x="${CW}" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#333">${o.scale} m</text><text x="${CW * 2 + 12}" y="9" font-size="13" font-weight="800" fill="#333">한 칸 = 지도에서 1 cm = 실제 ${o.scale} m</text></g>`;
     if (o.note) s += `<text x="20" y="34" font-size="16" font-weight="900" fill="#1d4f8f">${o.note}</text>`;
     return `<svg viewBox="0 0 ${MW} ${MH}" width="${o.w || MW}">${s}</svg>`;
   }
@@ -1165,7 +1281,7 @@ const Voice = (function () {
   // ===== 활동 4: 줄자로 재기 =====
   function playMeasure(el, update) {
     const SC = [100, 50, 200];
-    el.innerHTML = STYLE + `<div class="mg-btns"><span>축척:</span>${SC.map((v, i) => `<button data-s="${v}"${i ? '' : ' class="on"'}>1cm = ${v}m</button>`).join('')}</div>` +
+    el.innerHTML = STYLE + `<div class="mg-btns"><span>축척:</span>${SC.map((v, i) => `<button data-s="${v}"${i ? '' : ' class="on"'}>1 cm = ${v} m</button>`).join('')}</div>` +
       `<div class="mg-row"><div id="ms"></div></div><div class="cheer" id="mr"></div><p class="tip">한 곳을 누른 채 가로나 세로로 끌어서 재어 봐요.</p>`;
     const ms = $('#ms', el), mr = $('#mr', el);
     let scale = 100, tape = null, start = null;
@@ -1178,7 +1294,7 @@ const Voice = (function () {
         const dc = c[0] - start[0], dr = c[1] - start[1];
         tape = Math.abs(dc) >= Math.abs(dr) ? [start[0], start[1], c[0], start[1]] : [start[0], start[1], start[0], c[1]];
         const n = Math.abs(tape[2] - tape[0]) + Math.abs(tape[3] - tape[1]);
-        mr.innerHTML = `지도에서 <b>${n}cm</b> → 실제 <b>${n * scale}m</b>`;
+        mr.innerHTML = `지도에서 <b>${n} cm</b> → 실제 <b>${n * scale} m</b>`;
         draw();
       },
       up() {
@@ -1189,13 +1305,13 @@ const Voice = (function () {
         if (S.measuredAt && S.measuredAt !== scale) S.rescaled = true;
         S.measuredAt = scale;
         if (n * scale === 500) S.five = true;
-        mr.innerHTML = `지도에서 <b>${n}cm</b> → 실제 <b>${n} × ${scale} = ${n * scale}m</b>${a && b ? ` (${SYM[a.k]} ↔ ${SYM[b.k]})` : ''}`;
+        mr.innerHTML = `지도에서 <b>${n} cm</b> → 실제 <b>${n} × ${scale} = ${n * scale} m</b>${a && b ? ` (${SYM[a.k]} ↔ ${SYM[b.k]})` : ''}`;
         update({ homeSchool: S.homeSchool, rescaled: S.rescaled, five: S.five });
       }
     });
     el.querySelectorAll('button[data-s]').forEach(b => b.onclick = () => {
       scale = +b.dataset.s; el.querySelectorAll('button[data-s]').forEach(x => x.classList.toggle('on', x === b));
-      if (tape) { const n = Math.abs(tape[2] - tape[0]) + Math.abs(tape[3] - tape[1]); mr.innerHTML = `같은 ${n}cm인데 축척이 바뀌니 실제 거리는 <b>${n * scale}m</b>!`; }
+      if (tape) { const n = Math.abs(tape[2] - tape[0]) + Math.abs(tape[3] - tape[1]); mr.innerHTML = `같은 ${n} cm인데 축척이 바뀌니 실제 거리는 <b>${n * scale} m</b>!`; }
       draw();
     });
     draw();
@@ -1207,12 +1323,12 @@ const Voice = (function () {
     { legs: [['북', 2], ['동', 2]], to: 'shop' }, { legs: [['남', 2], ['서', 2]], to: 'pond' }, { legs: [['동', 3], ['남', 3]], to: 'orch' },
     { legs: [['서', 3], ['남', 3]], to: 'rice' }, { legs: [['북', 3], ['서', 3]], to: 'mt' }
   ];
-  const legText = (legs, scale) => legs.map(([d, n]) => `<b>${d}쪽</b>으로 ${scale ? n * scale + 'm' : n + '칸'}`).join(', ');
+  const legText = (legs, scale) => legs.map(([d, n]) => `<b>${d}쪽</b>으로 ${scale ? n * scale + ' m' : n + '칸'}`).join(', ');
   function routeBoard(el, o) {
     el.innerHTML = STYLE + `<div class="card9">${o.card}</div><div class="mg-row"><div class="rb"></div></div>`;
     const rb = $('.rb', el), fx = cheer(el);
     let pos = o.start.slice(), walked = 0, locked = false;
-    const draw = () => { rb.innerHTML = mapSvg({ rot: o.rot || 0, char: pos, scale: o.scale, w: 520 }); fx.innerHTML = `걸은 거리: <b>${o.scale ? walked * o.scale + 'm' : walked + '칸'}</b>`; };
+    const draw = () => { rb.innerHTML = mapSvg({ rot: o.rot || 0, char: pos, scale: o.scale, w: 520 }); fx.innerHTML = `걸은 거리: <b>${o.scale ? walked * o.scale + ' m' : walked + '칸'}</b>`; };
     dirPad(el, d => {
       if (locked) return;
       const v = DIRV[d], np = [pos[0] + v[0], pos[1] + v[1]];
@@ -1269,7 +1385,7 @@ const Voice = (function () {
       missions: [
         { text: '우리 집에서 학교까지 재기', test: s => s.homeSchool },
         { text: '축척을 바꿔서 다시 재기', test: s => s.rescaled },
-        { text: '실제 거리가 꼭 500m인 곳 재기', test: s => s.five }
+        { text: '실제 거리가 꼭 500 m인 곳 재기', test: s => s.five }
       ] },
     { title: '길 안내 카드를 보고 토끼를 움직여 봐요.', play: playRoute,
       missions: [
@@ -1280,6 +1396,37 @@ const Voice = (function () {
   ];
 
   // ===== ① 보기 =====
+  // ── 움직이는 장면 ── ez: t(ms)가 a 에서 b 로 가는 동안 0 → 1 (천천히 떠나 천천히 닿는다). at: 글자·그림을 (x, y)에 놓고 키우거나 돌린다
+  const ez = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const at = (x, y, h, k = 1, r = 0, o = 1) => o <= 0 || k <= 0 ? '' : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)}) scale(${k.toFixed(3)})" opacity="${o.toFixed(2)}">${h}</g>`;
+  const pop = (x, y, h, k, s = 1) => at(x, y, h, s * (.5 + .5 * k), 0, k);   // 반 크기에서 커지며 나타난다
+  const em = (e, fs = 40) => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}">${e}</text>`;
+  const tx = (s, fs = 16, c = '#4a4036') => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${s}</text>`;
+  // reel: draw(t) 는 t(ms) 때의 그림. 다 끝난 모습 draw(T) 가 vis 이고, init 은 처음부터 거기까지 한 번 보여 준 뒤 멈춘다 (바깥 svg 는 그대로라 자리가 흔들리지 않는다)
+  const reel = (W, H, T, label, draw) => ({ vis: `<svg class="mp-rl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}" style="width:100%;max-width:${Math.round(W * 1.3)}px;height:auto;display:block">${draw(T)}</svg>`, init: el => {
+    const s = el.querySelector('.mp-rl'); if (!s || window.Move.still()) return;
+    s.style.animation = 'none'; s.innerHTML = draw(0); const t0 = performance.now();
+    (function f() { if (!s.isConnected) return; const t = Math.min(T, performance.now() - t0); s.innerHTML = draw(t); if (t < T) requestAnimationFrame(f); })();
+  } });
+  const inr = s => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');   // 다 그린 svg 의 속만
+  // 1: 나는 한 바퀴 돌아도 동·서·남·북 글자는 제자리에 있다. 그다음 동쪽에서 해가 떠오른다
+  const sc1 = reel(420, 400, 5600, '내가 한 바퀴 돌아도 동서남북은 그대로 있어요. 해가 떠오르는 쪽이 동쪽이에요', t => {
+    const g = ez(t, 300, 3300), s = ez(t, 3900, 5200);
+    return inr(bodySvg(360 * g)) + (s > 0 ? `<clipPath id="mp-c1"><rect width="420" height="400" rx="16"/></clipPath><g clip-path="url(#mp-c1)">` + at(460 - 78 * s, 210, `<circle r="31" fill="#ffd34d"/>` + [-85, -50, 50, 85].map(a => `<path d="M-39 0 H-51" stroke="#f0a81c" stroke-width="6" stroke-linecap="round" transform="rotate(${a})"/>`).join('')) + `</g>` + at(380, 210, tx('동', 26, '#1d4f8f')) + at(362, 290, tx('해가 떠요', 18, '#a35b00'), 1, 0, ez(t, 5100, 5400)) : '');
+  });
+  // 2: 방위표의 북이 가리키는 대로 화살표가 지도로 옮겨 온다 (방향은 그대로). 방위표를 치워도 지도의 위쪽이 북쪽이다
+  const MAP2 = inr(mapSvg({ rose: false }));
+  const sc2 = reel(600, 470, 6000, '방위표의 북이 가리키는 쪽이 북쪽이에요. 방위표가 없으면 지도의 위쪽을 북쪽으로 해요', t => {
+    const n = ez(t, 200, 700), a = ez(t, 1200, 2500), X = 540 - 295 * a, Y = 44 + 120 * a, k = .4 + .6 * a, off = ez(t, 3300, 3700), up = ez(t, 4100, 4500);
+    return MAP2 + `<g opacity="${(1 - .85 * off).toFixed(2)}">${rose(540, 50) + (n > 0 ? `<circle cx="540" cy="25" r="${(26 - 10 * n).toFixed(1)}" fill="none" stroke="#e2574c" stroke-width="4" opacity="${n.toFixed(2)}"/>` : '')}</g>` + (off > 0 ? `<g opacity="${off.toFixed(2)}"><circle cx="540" cy="50" r="33" fill="none" stroke="#998" stroke-width="3" stroke-dasharray="7 6"/>${at(540, 104, tx('없으면', 22, '#776'))}</g>` : '') +
+      (a > 0 ? at(X, Y, '<path d="M0 40 V-36 m-14 14 l14 -16 l14 16" fill="none" stroke="#e2574c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>', k) + at(202, 166, tx('북쪽', 24, '#c0392b'), 1, 0, ez(t, 2500, 2800)) : '') + pop(245, 34, `<rect x="-128" y="-23" width="256" height="46" rx="14" fill="#fff" stroke="#e2574c" stroke-width="4"/>` + tx('지도의 위쪽 = 북쪽', 25, '#c0392b'), up);
+  });
+  // 5: 지도에서 모르는 기호를 만나면 → 범례로 가서 같은 기호를 찾고 → 이름을 알아 온다 (두 번)
+  const MAP5 = inr(mapSvg({ legend: true, labels: false }));
+  const sc5 = reel(600, 470, 6000, '지도에서 모르는 기호를 범례에서 찾아 이름을 알아내요', t => MAP5 + [['pond', 145, 335, 142 + 6 * 30, 300], ['orch', 395, 385, 142 + 7 * 30, 3200]].map(([k, x, y, ly, s]) => {
+    const q = ez(t, s, s + 300), go = ez(t, s + 700, s + 1500), row = ez(t, s + 1500, s + 1700), back = ez(t, s + 1800, s + 2500);
+    return (q > 0 ? `<circle cx="${x}" cy="${y}" r="${(27 + 8 * (1 - q)).toFixed(1)}" fill="none" stroke="#e2574c" stroke-width="5" opacity="${q.toFixed(2)}"/>` : '') + (back < 1 ? pop(x + 34, y - 34, tx('?', 38, '#c0392b'), q * (1 - back)) : '') + (go > 0 && go < 1 ? sym(k, x + (506 - x) * go, y + (ly - y) * go, 1.3 - .6 * go) : '') +
+      (row > 0 ? `<rect x="490" y="${ly - 14}" width="100" height="28" rx="8" fill="none" stroke="#e2574c" stroke-width="4" opacity="${(row * (k === 'pond' && t > 3000 ? 1 - ez(t, 3000, 3300) : 1)).toFixed(2)}"/>` : '') + (back > 0 ? at(540 + (x - 540) * back, ly + (y - 46 - ly) * back, `<rect x="${k === 'pond' ? -34 : -42}" y="-17" width="${k === 'pond' ? 68 : 80}" height="34" rx="10" fill="#fff" stroke="#e2574c" stroke-width="3"/>` + at(k === 'pond' ? 0 : -2, 0, tx(SYM[k], 24, '#333')), .6 + .4 * back) : ''); }).join(''));
   const scenes = [
     { say: '친구에게 “오른쪽으로 가”라고 하면, 친구가 어느 쪽을 보고 있는지에 따라 가는 곳이 달라져요. <b>앞·뒤·왼쪽·오른쪽</b>은 내가 돌면 바뀌어요.',
       init: async el => {
@@ -1296,9 +1443,9 @@ const Voice = (function () {
       } },
     { say: '그래서 내가 돌아도 바뀌지 않는 방향 이름 <b>동·서·남·북</b>을 써요. 해가 떠오르는 쪽이 <b>동쪽</b>이에요.',
       check: { q: '북쪽을 보고 서면 오른손 쪽은 어느 방위일까요?', a: ['동쪽', '서쪽', '남쪽'], hint: '해가 떠오르는 쪽을 떠올리며, 북쪽을 보고 선 나를 그려 봐요.' },
-      vis: '' + bodySvg(0, { w: 340 }) },
+      ...sc1 },
     { say: '지도의 <b>방위표</b>에서 <b>북</b>이 가리키는 쪽이 북쪽이에요. 방위표가 없으면 지도의 <b>위쪽을 북쪽</b>으로 해요.',
-      vis: mapSvg({ w: 520 }) },
+      ...sc2 },
     { say: '지도를 돌려도 마을은 그대로라서, 학교는 여전히 집의 <b>북쪽</b>이에요. 지도가 돌아가 있으면 <b>방위표의 북</b>을 따라 읽어요.',
       check: { q: '방위표의 북이 지도의 오른쪽을 가리켜요. 지도의 오른쪽은 어느 방위일까요?', a: ['북쪽', '동쪽', '위쪽'], hint: '방위표의 북이 가리키는 쪽이 북쪽이에요.' },
       init: async el => {
@@ -1325,7 +1472,7 @@ const Voice = (function () {
         }
       } },
     { say: '어떤 기호가 무엇을 뜻하는지는 지도 한쪽의 <b>범례</b>에 모아 두어요. 기호는 지도마다 조금씩 다를 수 있어서, 처음 보는 기호는 범례를 보고 알아내요.',
-      vis: mapSvg({ legend: true, labels: false, w: 520 }) },
+      ...sc5 },
     { say: '실제 마을은 아주 커서 종이에 그대로 그릴 수 없어요. 그래서 실제 거리를 <b>똑같은 비율로 줄여서</b> 그려요.',
       init: async el => {
         const b = box(el);
@@ -1334,26 +1481,26 @@ const Voice = (function () {
             const s = 1 - k * .7;
             b.innerHTML = `<svg viewBox="0 0 520 260" width="520"><rect width="520" height="260" rx="16" fill="#f6f1e8"/>` +
               `<g transform="translate(260 130) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
-              `<text x="260" y="250" text-anchor="middle" font-size="16" font-weight="900" fill="#1d4f8f">${k < .95 ? '줄이는 중…' : '실제 100m → 지도에서 1cm'}</text></svg>`;
+              `<rect x="120" y="231" width="280" height="27" rx="13" fill="#f6f1e8" opacity=".94"/><text x="260" y="250" text-anchor="middle" font-size="16" font-weight="900" fill="#1d4f8f">${k < .95 ? '줄이는 중…' : '실제 100 m → 지도에서 1 cm'}</text></svg>`;
           })) return;
           await wait(2200); if (!el.isConnected) return;
         }
       } },
-    { say: '지도 아래의 막대는 지도에서 <b>1cm가 실제로 얼마</b>인지 알려 줘요. 1cm가 100m이면, 지도에서 3cm인 거리는 실제로 <b>300m</b>예요.',
-      check: { q: '1cm가 실제로 100m인 지도에서, 지도 위 5cm는 실제로 얼마일까요?', a: ['500m', '5m', '105m'], hint: '1cm마다 100m씩이에요. 5번 더하면?' },
+    { say: '지도 아래의 막대는 지도에서 <b>1 cm가 실제로 얼마</b>인지 알려 줘요. 1 cm가 100 m이면, 지도에서 3 cm인 거리는 실제로 <b>300 m</b>예요.',
+      check: { q: '1 cm가 실제로 100 m인 지도에서, 지도 위 5 cm는 실제로 얼마일까요?', a: ['500 m', '5 m', '105 m'], hint: '1 cm마다 100 m씩이에요. 5번 더하면?' },
       init: async el => {
         const b = box(el);
         while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ scale: 100, tape: [4, 3, 4, 3 - Math.round(3 * k)], w: 520, note: `우리 집 → 학교: ${Math.round(3 * k)}cm → ${Math.round(3 * k) * 100}m` }); })) return;
+          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ scale: 100, tape: [4, 3, 4, 3 - Math.round(3 * k)], w: 520, note: `우리 집 → 학교: ${Math.round(3 * k)} cm → ${Math.round(3 * k) * 100} m` }); })) return;
           await wait(2500); if (!el.isConnected) return;
         }
       } },
-    { say: '방위와 거리를 함께 말하면 누구나 똑같이 길을 찾아요. “우리 집에서 <b>북쪽으로 200m</b>, <b>동쪽으로 200m</b> 가면 가게예요.”',
+    { say: '방위와 거리를 함께 말하면 누구나 똑같이 길을 찾아요. “우리 집에서 <b>북쪽으로 200 m</b>, <b>동쪽으로 200 m</b> 가면 가게예요.”',
       init: async el => {
         const b = box(el), path = [[4, 3], [4, 2], [4, 1], [5, 1], [6, 1]];
         while (el.isConnected) {
           for (let i = 0; i < path.length; i++) {
-            b.innerHTML = mapSvg({ char: path[i], scale: 100, w: 520, note: i === 0 ? '출발!' : i <= 2 ? `북쪽으로 ${i * 100}m` : `동쪽으로 ${(i - 2) * 100}m${i === 4 ? ' → 가게 도착!' : ''}` });
+            b.innerHTML = mapSvg({ char: path[i], scale: 100, w: 520, note: i === 0 ? '출발!' : i <= 2 ? `북쪽으로 ${i * 100} m` : `동쪽으로 ${(i - 2) * 100} m${i === 4 ? ' → 가게 도착!' : ''}` });
             await wait(1000); if (!el.isConnected) return;
           }
           await wait(1500); if (!el.isConnected) return;
@@ -1420,24 +1567,24 @@ const Voice = (function () {
     ],
     scaleq: [
       // 숫자가 매번 바뀌는 문제 (mk)
-      { lv: [1], mk: () => { const n = R.int(2, 9); return { q: `1cm가 실제로 100m인 지도에서, 지도 위 ${n}cm는 실제로 얼마일까요?`, ok: `${n * 100}m`,
-        w: [[`${n}m`, '지도 위 길이를 그대로 쓰면 안 돼요. 1cm마다 실제로는 100m예요.'],
-          R.pick([[`${100 + n}m`, `더하는 것이 아니에요. 1cm가 100m이면 ${n}cm는 100m가 몇 번일까요?`], [`${n * 1000}m`, `0이 하나 더 붙었어요. 100m를 ${n}번 더하면 얼마일까요?`]])] }; } },
-      { lv: [2], mk: () => { const n = R.int(3, 9); return { q: `1cm가 실제로 50m인 지도에서, 지도 위 ${n}cm는 실제로 얼마일까요?`, ok: `${n * 50}m`,
-        w: [[`${n * 100}m`, '이 지도는 1cm가 100m가 아니라 <b>50m</b>예요. 축척을 다시 봐요.'],
-          R.pick([[`${50 + n}m`, `더하는 것이 아니에요. 50m가 ${n}번이에요.`], [`${n * 500}m`, `0이 하나 더 붙었어요. 50m를 ${n}번 더하면 얼마일까요?`]])] }; } },
-      { lv: [2, 3], mk: () => { const n = R.int(2, 6); return { q: `1cm가 실제로 200m인 지도에서, 실제로 ${n * 200}m인 길은 지도에서 몇 cm일까요?`, ok: `${n}cm`,
-        w: [R.pick([[`${n * 2}cm`, `1cm가 100m인 지도라면 ${n * 2}cm예요. 이 지도는 1cm가 200m예요.`], [`${n - 1}cm`, `지도 위 ${n - 1}cm는 실제로 ${(n - 1) * 200}m예요. 아직 모자라요.`]]),
-          [`${n * 200}cm`, '지도에는 실제 거리를 줄여서 그려요. 200m마다 1cm예요.']] }; } },
-      { lv: [3], q: '두 지도에 같은 길이 그려져 있어요. 한 지도는 1cm가 100m, 다른 지도는 1cm가 50m예요. 어느 지도에서 그 길이 더 길게 그려질까요?', ok: '1cm가 50m인 지도',
-        w: [['1cm가 100m인 지도', '1cm가 50m인 지도는 덜 줄여서 그렸어요. 같은 길을 그리려면 몇 cm가 필요할까요?'],
+      { lv: [1], mk: () => { const n = R.int(2, 9); return { q: `1 cm가 실제로 100 m인 지도에서, 지도 위 ${n} cm는 실제로 얼마일까요?`, ok: `${n * 100} m`,
+        w: [[`${n} m`, '지도 위 길이를 그대로 쓰면 안 돼요. 1 cm마다 실제로는 100 m예요.'],
+          R.pick([[`${100 + n} m`, `더하는 것이 아니에요. 1 cm가 100 m이면 ${n} cm는 100 m가 몇 번일까요?`], [`${n * 1000} m`, `0이 하나 더 붙었어요. 100 m를 ${n}번 더하면 얼마일까요?`]])] }; } },
+      { lv: [2], mk: () => { const n = R.int(3, 9); return { q: `1 cm가 실제로 50 m인 지도에서, 지도 위 ${n} cm는 실제로 얼마일까요?`, ok: `${n * 50} m`,
+        w: [[`${n * 100} m`, '이 지도는 1 cm가 100 m가 아니라 <b>50 m</b>예요. 축척을 다시 봐요.'],
+          R.pick([[`${50 + n} m`, `더하는 것이 아니에요. 50 m가 ${n}번이에요.`], [`${n * 500} m`, `0이 하나 더 붙었어요. 50 m를 ${n}번 더하면 얼마일까요?`]])] }; } },
+      { lv: [2, 3], mk: () => { const n = R.int(2, 6); return { q: `1 cm가 실제로 200 m인 지도에서, 실제로 ${n * 200} m인 길은 지도에서 몇 cm일까요?`, ok: `${n} cm`,
+        w: [R.pick([[`${n * 2} cm`, `1 cm가 100 m인 지도라면 ${n * 2} cm예요. 이 지도는 1 cm가 200 m예요.`], [`${n - 1} cm`, `지도 위 ${n - 1} cm는 실제로 ${(n - 1) * 200} m예요. 아직 모자라요.`]]),
+          [`${n * 200} cm`, '지도에는 실제 거리를 줄여서 그려요. 200 m마다 1 cm예요.']] }; } },
+      { lv: [3], q: '두 지도에 같은 길이 그려져 있어요. 한 지도는 1 cm가 100 m, 다른 지도는 1 cm가 50 m예요. 어느 지도에서 그 길이 더 길게 그려질까요?', ok: '1 cm가 50 m인 지도',
+        w: [['1 cm가 100 m인 지도', '1 cm가 50 m인 지도는 덜 줄여서 그렸어요. 같은 길을 그리려면 몇 cm가 필요할까요?'],
           ['두 지도에서 똑같아요', '줄인 정도가 다르면 지도 위 길이도 달라져요.']] }
     ]
   };
   const SOL = {
     dirq: () => `방위표가 없으면 지도의 <b>위쪽이 북쪽</b>이에요. 북쪽을 보고 서면 오른손이 <b>동쪽</b>, 왼손이 <b>서쪽</b>, 등 뒤가 <b>남쪽</b>이에요. 지도를 돌려도 실제 방위는 그대로예요.<div class="vis">${bodySvg(0, { w: 260 })}</div>`,
     symq: () => '기호는 모양을 닮게 만든 간단한 그림이에요. 무엇을 어떤 기호로 나타냈는지는 <b>범례</b>에 모아 두어요.',
-    scaleq: () => '<b>축척</b>은 지도에서 1cm가 실제로 얼마인지 알려 줘요. 지도 위 길이(cm) × 1cm의 실제 거리 = 실제 거리예요.'
+    scaleq: () => '<b>축척</b>은 지도에서 1 cm가 실제로 얼마인지 알려 줘요. 지도 위 길이(cm) × 1 cm의 실제 거리 = 실제 거리예요.'
   };
   function bankQ(type, lv) {
     const E = R.pick(BANK[type].filter(b => b.lv.includes(lv))), B = E.mk ? E.mk() : E;
@@ -1468,9 +1615,9 @@ const Voice = (function () {
   }
   function stepper(el, step, max) {
     const d = document.createElement('div'); d.className = 'step3';
-    d.innerHTML = `<button data-v="-1">−</button><span>0m</span><button data-v="1">+</button>`;
+    d.innerHTML = `<button data-v="-1">−</button><span>0 m</span><button data-v="1">+</button>`;
     let v = 0, locked = false;
-    d.querySelectorAll('button').forEach(b => b.onclick = () => { if (locked) return; v = clamp(v + step * +b.dataset.v, 0, max); $('span', d).textContent = v + 'm'; });
+    d.querySelectorAll('button').forEach(b => b.onclick = () => { if (locked) return; v = clamp(v + step * +b.dataset.v, 0, max); $('span', d).textContent = v + ' m'; });
     el.appendChild(d);
     return { get v() { return v; }, lock() { locked = true; } };
   }
@@ -1570,17 +1717,17 @@ const Voice = (function () {
         const Bp = via ? (() => { const e = via.legs.reduce((p, [d, n]) => [p[0] + DIRV[d][0] * n, p[1] + DIRV[d][1] * n], [4, 3]); return { c: e[0], r: e[1] }; })() : byKey(pair[1]);
         const judge = v => {
           if (v === ans) return { ok: true };
-          if (v === cells) return { ok: false, msg: '지도 위 칸 수(cm)를 그대로 썼어요. 1cm가 실제로 몇 m인지 <b>축척 막대</b>를 봐요.' };
-          if (v === cells * 100 && scale !== 100) return { ok: false, msg: `이 지도는 1cm가 100m가 아니라 <b>${scale}m</b>예요. 축척 막대를 다시 봐요.` };
-          return { ok: false, msg: `먼저 지도에서 몇 cm(몇 칸)인지 세어 봐요. 그다음 1cm마다 ${scale}m씩이에요.` };
+          if (v === cells) return { ok: false, msg: '지도 위 칸 수(cm)를 그대로 썼어요. 1 cm가 실제로 몇 m인지 <b>축척 막대</b>를 봐요.' };
+          if (v === cells * 100 && scale !== 100) return { ok: false, msg: `이 지도는 1 cm가 100 m가 아니라 <b>${scale} m</b>예요. 축척 막대를 다시 봐요.` };
+          return { ok: false, msg: `먼저 지도에서 몇 cm(몇 칸)인지 세어 봐요. 그다음 1 cm마다 ${scale} m씩이에요.` };
         };
         return {
           type, data: { ans, cells, scale }, judge,
           prompt: via ? `토끼가 우리 집에서 ${legText(via.legs)} 걸어 ${SYM[via.to]}에 갔어요. 실제로 <b>모두 몇 m</b>를 걸었을까요?`
             : `<b>${SYM[pair[0]]}</b>에서 <b>${SYM[pair[1]]}</b>까지 실제 거리는 몇 m일까요? 지도에서 재어 보고 −, + 로 맞춰 보세요.`,
-          solution: `지도에서 <b>${cells}cm</b>예요. 1cm가 실제로 ${scale}m이니까 ${cells} × ${scale} = <b>${ans}m</b>예요.`,
+          solution: `지도에서 <b>${cells} cm</b>예요. 1 cm가 실제로 ${scale} m이니까 ${cells} × ${scale} = <b>${ans} m</b>예요.`,
           custom: (el, submit) => withBtn(el, w => {
-            w.innerHTML = STYLE + `<div class="mg-row"><div>${mapSvg({ scale, w: 460, marks: [{ c: A.c, r: A.r }, { c: Bp.c, r: Bp.r, color: '#9fd0ff' }], labels: true })}</div></div><p class="tip">칸 하나가 지도에서 1cm예요.</p>`;
+            w.innerHTML = STYLE + `<div class="mg-row"><div>${mapSvg({ scale, w: 460, marks: [{ c: A.c, r: A.r }, { c: Bp.c, r: Bp.r, color: '#9fd0ff' }], labels: true })}</div></div><p class="tip">칸 하나가 지도에서 1 cm예요.</p>`;
             return stepper(w, scale, 2000);
           }, b => { if (!b.v) return '+ 를 눌러 실제 거리를 맞춰요.'; const r = judge(b.v); submit(r.ok, 'scale', r.msg); })
         };
@@ -1594,13 +1741,13 @@ const Voice = (function () {
           if (!walked) return { ok: false, msg: '방위 단추를 눌러 토끼를 움직여요.' };
           if (pos[0] === end[0] && pos[1] === end[1] && (lv === 1 || walked === total)) return { ok: true };
           if (pos[0] === end[0] && pos[1] === end[1]) return { ok: false, msg: '도착은 했지만 카드대로 걷지 않았어요. 카드에 적힌 방위와 거리대로만 움직여 봐요.' };
-          return { ok: false, msg: scale ? `한 칸은 실제로 ${scale}m예요. ${legText(R0.legs, scale)}는 몇 칸씩일까요? ↩ 처음 자리로 돌아가서 다시 해 봐요.` : '카드의 방위와 칸 수를 하나씩 따라가요. 방위표의 북은 위쪽이에요. ↩ 처음 자리로 돌아가 다시 해 봐요.' };
+          return { ok: false, msg: scale ? `한 칸은 실제로 ${scale} m예요. ${legText(R0.legs, scale)}는 몇 칸씩일까요? ↩ 처음 자리로 돌아가서 다시 해 봐요.` : '카드의 방위와 칸 수를 하나씩 따라가요. 방위표의 북은 위쪽이에요. ↩ 처음 자리로 돌아가 다시 해 봐요.' };
         };
         return {
           type, data: { end, total }, judge,
           prompt: '길 안내 카드대로 토끼를 움직여 보세요.',
-          solution: `${legText(R0.legs, scale)}${scale ? ` (한 칸 = ${scale}m)` : ''} → <b>${SYM[R0.to]}</b>에 도착해요.<div class="vis">${mapSvg({ char: end, marks: [{ c: 4, r: 3 }], w: 360 })}</div>`,
-          custom: (el, submit) => withBtn(el, w => routeBoard(w, { card: `🏠 우리 집에서 ${legText(R0.legs, scale)} 가요.${scale ? `<br><small>지도에서 한 칸은 실제로 ${scale}m예요.</small>` : ''}`, start: [4, 3], scale: scale || undefined }),
+          solution: `${legText(R0.legs, scale)}${scale ? ` (한 칸 = ${scale} m)` : ''} → <b>${SYM[R0.to]}</b>에 도착해요.<div class="vis">${mapSvg({ char: end, marks: [{ c: 4, r: 3 }], w: 360 })}</div>`,
+          custom: (el, submit) => withBtn(el, w => routeBoard(w, { card: `🏠 우리 집에서 ${legText(R0.legs, scale)} 가요.${scale ? `<br><small>지도에서 한 칸은 실제로 ${scale} m예요.</small>` : ''}`, start: [4, 3], scale: scale || undefined }),
             b => { if (!b.walked) return '방위 단추를 눌러 토끼를 움직여요.'; const r = judge(b.pos, b.walked); submit(r.ok, 'route', r.msg); })
         };
       }
@@ -1637,15 +1784,15 @@ const Voice = (function () {
           q: '지도에서 처음 보는 기호의 뜻을 알려면 어디를 볼까요?', a: ['범례', '방위표'], hint: '범례는 기호 사전이에요.' },
         sum: '지도에서는 땅 위의 것들을 간단한 <b>기호</b>로 나타내고, 기호의 뜻은 <b>범례</b>에 모아 두어요.' },
       { title: '줄여 그린 정도, 축척', scenes: [6, 7], activity: 3, types: ['scale', 'scaleq'],
-        why: { q: '왜 지도 위 1cm를 실제로 100m라고 할 수 있을까요?',
-          a: ['같은 비율로 줄여 그렸으니까', '지도 종이의 길이가 100m니까', '실제 땅의 1cm만 그렸으니까'],
-          hint: '축척을 바꿨을 때, 같은 3cm의 실제 거리는 어떻게 되었나요?', say: '실제 땅을 똑같은 비율로 줄여 그려서 1cm가 실제 거리를 나타내요.' },
-        promise: { what: '실제 거리를 지도에 줄여 그린 정도를 <b>축척</b>이라고 해요. 지도 아래 막대가 1cm의 실제 거리를 알려 줘요.',
-          tip: '📏 <b>축척</b> = 縮(줄일 축) + 尺(자 척) → <b>줄인 자</b>! “지도 cm × 1cm의 실제 거리 = 실제 거리.” <small>(縮尺이라는 한자의 뜻 그대로예요.)</small>',
+        why: { q: '왜 지도 위 1 cm를 실제로 100 m라고 할 수 있을까요?',
+          a: ['같은 비율로 줄여 그렸으니까', '지도 종이의 길이가 100 m니까', '실제 땅의 1 cm만 그렸으니까'],
+          hint: '축척을 바꿨을 때, 같은 3 cm의 실제 거리는 어떻게 되었나요?', say: '실제 땅을 똑같은 비율로 줄여 그려서 1 cm가 실제 거리를 나타내요.' },
+        promise: { what: '실제 거리를 지도에 줄여 그린 정도를 <b>축척</b>이라고 해요. 지도 아래 막대가 1 cm의 실제 거리를 알려 줘요.',
+          tip: '📏 <b>축척</b> = 縮(줄일 축) + 尺(자 척) → <b>줄인 자</b>! “지도 cm × 1 cm의 실제 거리 = 실제 거리.” <small>(縮尺이라는 한자의 뜻 그대로예요.)</small>',
           q: '실제 거리를 지도에 줄여 그린 정도를 무엇이라고 할까요?', a: ['축척', '범례'], hint: '줄인 자예요.' },
-        sum: '<b>축척</b>은 지도에서 1cm가 실제로 얼마인지 알려 줘요. 지도에서 잰 cm × 1cm의 실제 거리 = 실제 거리예요.' },
+        sum: '<b>축척</b>은 지도에서 1 cm가 실제로 얼마인지 알려 줘요. 지도에서 잰 cm × 1 cm의 실제 거리 = 실제 거리예요.' },
       { title: '방위와 거리로 길 찾기', scenes: [8], activity: 4, types: ['route'],
-        why: { q: '왜 “북쪽으로 200m, 동쪽으로 200m”처럼 말하면 누구나 같은 곳에 도착할까요?',
+        why: { q: '왜 “북쪽으로 200 m, 동쪽으로 200m”처럼 말하면 누구나 같은 곳에 도착할까요?',
           a: ['방향과 거리를 모두 알려 주니까', '누구나 걸음 빠르기가 같으니까', '누구나 같은 길만 걸을 수 있으니까'],
           hint: '길 안내 카드에는 무엇과 무엇이 적혀 있었나요?', say: '방위와 거리를 함께 알려 주면 누구나 똑같이 찾아가요.' },
         sum: '<b>방위</b>와 <b>거리</b>를 함께 말하면 누구나 같은 곳을 찾아가요. 지도에서는 방위표, 기호와 범례, 축척을 함께 읽어요.' }

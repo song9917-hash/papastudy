@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,6 +715,73 @@ const Voice = (function () {
   return api;
 })();
 
+// 우리 것 그림. 이모지에는 우리 궁궐, 한복, 떡이 없고 일본 성(🏯)·기모노(👘)·경단(🍡) 같은 남의 것만 있다.
+// 우리 역사와 문화를 말하는 자리에는 이 그림을 쓴다. 크기는 글자 크기를 따른다(1em).
+//   Pic.palace  궁궐        Pic.gate   성문(동대문·남대문)   Pic.hanbok 색동저고리와 치마   Pic.lamp   등잔
+//   Pic.burner  금동 대향로   Pic.lantern 청사초롱            Pic.bamboo 대나무            Pic.tteok  송편
+//   Pic.flags   만국기       Pic.clam   조개(두 장 껍데기. 🐚 는 소라라서 조개·바지락 자리에 쓰지 않는다)
+//   Pic.ogok 오곡밥   Pic.tteokguk 떡국   Pic.panok 판옥선   Pic.geobuk 거북선   Pic.waeseon 임진왜란 때 쳐들어온 배
+//   Pic.at(이름, x, y, 크기)   SVG 안에 놓을 때 (x, y 는 가운데)
+(function () {
+  const roof = (y, w, h, c = '#4b5a58') => `<path d="M${24 - w} ${y} Q${24 - w * .62} ${y - h * .35} ${24 - w * .5} ${y - h} H${24 + w * .5} Q${24 + w * .62} ${y - h * .35} ${24 + w} ${y} Q24 ${y - h * .28} ${24 - w} ${y}Z" fill="${c}"/><path d="M${24 - w * .5} ${y - h} H${24 + w * .5}" stroke="#2f3b3a" stroke-width="2" stroke-linecap="round"/>`;
+  const eave = (y, w) => `<path d="M${24 - w} ${y} H${24 + w}" stroke="#2f8f72" stroke-width="2.4"/>`;
+  const posts = (y, h, xs) => xs.map(x => `<rect x="${x - 1.3}" y="${y}" width="2.6" height="${h}" fill="#b5402f"/>`).join('');
+  const flame = (x, y, k = 1) => `<path d="M${x} ${y} q${4 * k} ${-5 * k} 0 ${-11 * k} q${-5 * k} ${6 * k} 0 ${11 * k}Z" fill="#f39a1f"/><path d="M${x} ${y} q${2 * k} ${-2.5 * k} 0 ${-6 * k} q${-2.4 * k} ${3 * k} 0 ${6 * k}Z" fill="#ffe27a"/>`;
+  const G = {
+    // 이층 기와지붕, 붉은 기둥, 돌로 쌓은 단
+    palace: roof(17, 16, 9) + eave(17.5, 11) + '<rect x="14" y="18" width="20" height="5" fill="#f3e4c4"/>' + posts(18, 5, [15, 21, 27, 33]) + roof(31, 22, 9) + eave(31.5, 16) +
+      '<rect x="9" y="32" width="30" height="9" fill="#f3e4c4"/><rect x="20.5" y="33.5" width="7" height="7.5" fill="#8a5a34"/>' + posts(32, 9, [10, 17.5, 30.5, 38]) + '<rect x="5" y="41" width="38" height="3" fill="#c9c6bd"/><rect x="2" y="44" width="44" height="3" fill="#b3b0a6"/>',
+    // 돌 성벽의 무지개문 위에 이층 문루
+    gate: roof(12, 14, 8) + eave(12.5, 10) + '<rect x="15" y="13" width="18" height="4" fill="#f3e4c4"/>' + posts(13, 4, [16, 21.4, 26.6, 32]) + roof(24, 19, 8) + eave(24.5, 14) + '<rect x="11" y="25" width="26" height="4" fill="#f3e4c4"/>' + posts(25, 4, [12, 18, 24, 30, 36]) +
+      '<path d="M3 47 V29 H45 V47Z" fill="#cbc7bb"/><path d="M3 35 H45 M3 41 H45 M10 29 V35 M22 29 V35 M36 29 V35 M7 35 V41 M41 35 V41 M11 41 V47 M37 41 V47" stroke="#a5a193" stroke-width="1"/><path d="M17 47 V40 a7 7 0 0 1 14 0 V47Z" fill="#4a3a2c"/>',
+    // 색동 소매 저고리, 고름, 치마
+    hanbok: '<path d="M16 22 L32 22 L42 46 Q24 49.5 6 46Z" fill="#d8455b"/><path d="M19 24 L14 46.8 M24 24 V48 M29 24 L34 46.8" stroke="#b5324a" stroke-width="1"/>' +
+      '<path d="M17 8 L3.5 20 L9 26.5 L18 19Z" fill="#fff"/><path d="M31 8 L44.5 20 L39 26.5 L30 19Z" fill="#fff"/>' +
+      [['#e2574c', 0], ['#f2c230', 1], ['#3f9b62', 2], ['#3f7fd6', 3]].map(([c, i]) => { const x = 14.6 - i * 3, y = 10.2 + i * 2.6; return `<path d="M${x} ${y} l5.4 6.6 l-2.3 2.2 l-5.6 -6.4Z" fill="${c}"/><path d="M${48 - x} ${y} l-5.4 6.6 l2.3 2.2 l5.6 -6.4Z" fill="${c}"/>`; }).join('') +
+      '<path d="M16.5 8 Q24 4 31.5 8 L33 22.5 Q24 25.5 15 22.5Z" fill="#ffe08a"/><path d="M20 6.4 L24.6 14 L29 6.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><path d="M24.6 14 q-4 1 -5 4 M24.6 14 L23 31 M24.6 14 L27.5 27" stroke="#8e2f63" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    // 나무 등잔대 위의 기름 등잔과 불꽃
+    lamp: flame(24, 15) + '<path d="M15 15.5 h18 q-2 6.5 -9 6.5 t-9 -6.5Z" fill="#e9e3d2" stroke="#a79f88" stroke-width="1.2"/><path d="M12 22.5 h24" stroke="#7a5230" stroke-width="3" stroke-linecap="round"/><path d="M24 23 V41" stroke="#8a5f3a" stroke-width="4"/><path d="M12 45.5 q0 -5 12 -5 t12 5Z" fill="#7a5230"/>',
+    // 봉황 꼭지, 산이 겹친 뚜껑, 연꽃 몸체, 용 받침
+    burner: '<path d="M24 8.5 q-5 -1.5 -6.5 -5 q4 1.2 5.4 1.2 q.6 -2.6 2.8 -2.4 l1.8 1 l-1.6 .6 q3.2 .4 5 -1.4 q-1.4 5 -5.6 6Z" fill="#d9a520" stroke="#8f6a12" stroke-width=".8"/><path d="M12 25 q0 -13 12 -16.5 q12 3.5 12 16.5Z" fill="#dca92a" stroke="#8f6a12" stroke-width="1.2"/><path d="M12.6 24.5 l4 -6 l3.6 6 l3.8 -7.5 l3.8 7.5 l3.6 -6 l4 6 M18 16.5 l2.6 -3.6 l2.6 3.6 M24.8 16.5 l2.6 -3.6 l2.6 3.6" fill="none" stroke="#8f6a12" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.5 25 h27" stroke="#8f6a12" stroke-width="2.4" stroke-linecap="round"/><path d="M12 26.2 h24 q-1 10 -12 10 t-12 -10Z" fill="#c9951e" stroke="#8f6a12" stroke-width="1.2"/><path d="M17 26.5 q-.6 6 3.4 9 M24 26.5 v9.6 M31 26.5 q.6 6 -3.4 9" stroke="#8f6a12" stroke-width="1" fill="none"/><path d="M24 36 q-3 3 0 5" stroke="#b5851a" stroke-width="3.4" fill="none"/><path d="M13 45.5 q2 -5.5 11 -4.5 q9 -1 11 4.5 q-5 -2.4 -11 -1 q-6 -1.4 -11 1Z" fill="#c9951e" stroke="#8f6a12" stroke-width="1"/>',
+    // 위는 붉고 아래는 푸른 비단 초롱
+    lantern: '<path d="M8 5 H30" stroke="#7a5230" stroke-width="2.6" stroke-linecap="round"/><path d="M24 5 V11" stroke="#7a5230" stroke-width="1.6"/><path d="M17 11 h14 l3 4 h-20Z" fill="#7a5230"/><rect x="14" y="15" width="20" height="13" fill="#e2453f"/><rect x="14" y="28" width="20" height="10" fill="#3565b8"/><path d="M20.6 15 V38 M27.4 15 V38" stroke="#fff" stroke-opacity=".45" stroke-width="1"/><path d="M14 38 h20 l-3 4 h-14Z" fill="#7a5230"/><path d="M24 42 v5" stroke="#e8b730" stroke-width="2.2" stroke-linecap="round"/>',
+    // 마디가 있는 대나무 두 줄기
+    bamboo: [[16, 46, '#5fa845'], [28, 46, '#74bb55']].map(([x, b, c]) => [0, 1, 2, 3].map(i => `<rect x="${x - 3}" y="${b - 11 - i * 11.4}" width="6" height="10.6" rx="1.4" fill="${c}"/><path d="M${x - 3.6} ${b - .2 - i * 11.4} h7.2" stroke="#3d7a2c" stroke-width="1.4"/>`).join('')).join('') +
+      [[31, 13, 1], [31, 25, 1], [13, 19, -1], [13, 31, -1]].map(([x, y, s]) => `<path d="M${x} ${y} q${s * 7} -7 ${s * 13} -4 q${s * -4} 6 ${s * -13} 4Z M${x} ${y} q${s * 8} 0 ${s * 11} 5 q${s * -7} 1.4 ${s * -11} -5Z" fill="#4b9636"/>`).join(''),
+    // 흰, 분홍, 쑥색 송편
+    tteok: '<ellipse cx="24" cy="38" rx="21" ry="6.5" fill="#d9c7a3"/><ellipse cx="24" cy="36.5" rx="21" ry="6.5" fill="#efe2c4"/>' +
+      [[14, 32, '#fdfaf2', '#cfc6b0'], [34, 32, '#8fb573', '#66894d'], [24, 22, '#f5b6c4', '#cf8497']].map(([x, y, c, d]) => `<path d="M${x - 10} ${y + 3} q1 -11 10 -11 t10 11 q-10 5 -20 0Z" fill="${c}" stroke="${d}" stroke-width="1.2"/><path d="M${x - 7} ${y + .5} q7 -5.5 14 0" fill="none" stroke="${d}" stroke-width="1.2"/>`).join(''),
+    // 줄에 매단 여러 나라 깃발 (지어낸 무늬)
+    flags: '<path d="M2 10 Q24 24 46 10" fill="none" stroke="#777" stroke-width="1.6"/>' + [[5, 12.4, '#e2574c', '#fff'], [15.4, 16.2, '#3f7fd6', '#ffe27a'], [25.8, 16.4, '#3f9b62', '#fff'], [36, 12.8, '#f2c230', '#e2574c']].map(([x, y, a, b], i) => `<g transform="translate(${x} ${y})"><rect width="8.6" height="14" fill="${a}"/>${i % 2 ? `<circle cx="4.3" cy="7" r="2.5" fill="${b}"/>` : `<rect y="4.7" width="8.6" height="4.6" fill="${b}"/>`}<rect width="8.6" height="14" fill="none" stroke="#0003" stroke-width=".8"/></g>`).join('')
+  };
+  // 부채꼴 조가비: 꼭지에서 퍼지는 골과 가장자리와 나란한 자란 줄
+  G.clam = '<path d="M24 40 C15 40 3 33 3 23 C3 13 12 7 24 7 C36 7 45 13 45 23 C45 33 33 40 24 40Z" fill="#e9c9a0" stroke="#8d6a45" stroke-width="1.8"/>' +
+    '<path d="M24 39 C17 38.5 9 32 9 24 C9 17 15.5 12.5 24 12.5 C32.5 12.5 39 17 39 24 C39 32 31 38.5 24 39Z M24 38.5 C19 38 14.5 32.5 14.5 26.5 C14.5 21.5 18.5 18.5 24 18.5 C29.5 18.5 33.5 21.5 33.5 26.5 C33.5 32.5 29 38 24 38.5Z" fill="none" stroke="#b98d5f" stroke-width="1.3"/>' +
+    '<path d="M24 39 L7 16 M24 39 L15 9 M24 39 V7.5 M24 39 L33 9 M24 39 L41 16" stroke="#c9a072" stroke-width="1"/><path d="M17.5 39 Q24 44.5 30.5 39 Q24 36 17.5 39Z" fill="#a67c52" stroke="#8d6a45" stroke-width="1.2"/>';
+  // 오곡밥: 잡곡 빛 밥에 콩, 팥, 조
+  G.ogok = '<path d="M7 25 Q9 9 24 8 Q39 9 41 25Z" fill="#c9998a"/>' + [[15, 19, '#3a2d2a'], [23, 13, '#8c2f2f'], [31, 17, '#3a2d2a'], [20, 21, '#e8c34a'], [27, 22, '#8c2f2f'], [35, 21.5, '#e8c34a'], [12, 23, '#e8c34a'], [28, 11.5, '#e8c34a'], [18, 14.5, '#e8c34a']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y}" rx="${c === '#e8c34a' ? 1.5 : 2.6}" ry="${c === '#e8c34a' ? 1.3 : 2}" fill="${c}"/>`).join('') +
+    '<path d="M4 24 H44 Q43 41 30 42 H18 Q5 41 4 24Z" fill="#f4f1ea" stroke="#9aa3ad" stroke-width="1.5"/><path d="M7 30 H41" stroke="#5b83b8" stroke-width="1.8"/>';
+  // 떡국: 어슷하게 썬 흰 떡, 달걀지단, 파
+  G.tteokguk = '<path d="M3 21 H45 Q44 40 30 42 H18 Q4 40 3 21Z" fill="#f4f1ea" stroke="#9aa3ad" stroke-width="1.5"/><path d="M7 30 H41" stroke="#5b83b8" stroke-width="1.8"/><ellipse cx="24" cy="20.5" rx="21" ry="9.5" fill="#f4f1ea" stroke="#9aa3ad" stroke-width="1.5"/><ellipse cx="24" cy="21" rx="18" ry="7.2" fill="#ecdcb4"/>' +
+    [[14, 20, -14], [22, 17.5, 12], [31, 18, -10], [19, 24, 8], [28, 23.5, -16], [36, 22, 14]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.6" ry="2.5" transform="rotate(${r} ${x} ${y})" fill="#fff" stroke="#cbbf9f" stroke-width=".9"/>`).join('') +
+    '<path d="M22 21 l6 -1.5 M25 22.5 l5 .6" stroke="#f0b429" stroke-width="1.8" stroke-linecap="round"/><path d="M15 23.5 l2 .4 M33 20.5 l2 -.4" stroke="#4f9a3f" stroke-width="1.8" stroke-linecap="round"/>';
+  const oars = (xs, d) => `<path d="${xs.map(x => `M${x} 38 l${d} 7`).join('')}" stroke="#6b4a2a" stroke-width="1.3" stroke-linecap="round"/>`;
+  // 판옥선: 바닥이 평평한 배에 한 층을 더 올리고 가운데 지휘대. 뱃머리는 오른쪽
+  G.panok = '<path d="M16 6 V26 M31 9 V26" stroke="#6b4a2a" stroke-width="1.5"/><path d="M9 7 H22 V19 H9Z M26 10 H37 V20 H26Z" fill="#e6cf9c" stroke="#a5834d" stroke-width="1"/><path d="M9 11 H22 M9 15 H22 M26 13.5 H37 M26 17 H37" stroke="#a5834d" stroke-width=".8"/>' +
+    '<path d="M20 22 h8 l1.5 -3 h-11Z" fill="#4b5a58"/><path d="M21 22 h6 v4 h-6Z" fill="#b5402f"/><rect x="5" y="25" width="38" height="7" fill="#b98552" stroke="#6b4a2a" stroke-width="1"/><path d="M12 25 v7 M19 25 v7 M26 25 v7 M33 25 v7" stroke="#6b4a2a" stroke-width=".9"/><path d="M3 32 H46 L41 41 H8Z" fill="#8f5f34" stroke="#6b4a2a" stroke-width="1"/>' + oars([13, 19, 25, 31, 37], -3);
+  // 거북선: 뾰족한 못이 솟은 둥근 덮개, 용머리. 뱃머리는 오른쪽
+  G.geobuk = '<path d="M5 30 Q9 16 23 16 Q37 16 40 30Z" fill="#5f7f4d" stroke="#3b5230" stroke-width="1.3"/><path d="M12 22 L34 22 M8 26.5 H38 M17 17.5 L15 30 M23 16 V30 M29 17.5 L31 30" stroke="#3b5230" stroke-width=".9"/><path d="M10 21 l-1.5 -4 l3.5 2.200Z M15.5 17.8 l-.6 -4.3 l3 3.200Z M22 16 l1 -4.5 l1 4.500Z M28 16.7 l2.5 -3.2 l0 4.200Z M34 19.5 l3.5 -2.2 l-1.6 4Z" fill="#d7dbe0" stroke="#777" stroke-width=".5"/>' +
+    '<path d="M39 31 Q40 22 42.5 20 L47 21.5 L46.5 24.5 L43.5 25 Q43 29 43 32Z" fill="#c9792f" stroke="#7a4416" stroke-width=".9"/><circle cx="43.7" cy="22" r=".9" fill="#222"/><path d="M42.6 20 l-2 -2.6" stroke="#7a4416" stroke-width="1.2" stroke-linecap="round"/><path d="M2 30 H44 L40 40 H8Z" fill="#8f5f34" stroke="#6b4a2a" stroke-width="1"/>' + [12, 19, 26, 33].map(x => `<circle cx="${x}" cy="34" r="1.5" fill="#2d2118"/>`).join('') + oars([13, 19, 25, 31, 37], -3).replace(/ 38/g, ' 37.5');
+  // 임진왜란 때 쳐들어온 배: 뾰족한 뱃머리는 왼쪽, 네모난 흰 돛 하나
+  G.waeseon = '<path d="M26 5 V28" stroke="#4a3a2c" stroke-width="1.6"/><path d="M16 7 H36 V24 H16Z" fill="#f7f7f4" stroke="#8d8d88" stroke-width="1"/><path d="M21 7 V24 M26 7 V24 M31 7 V24" stroke="#c4c4bd" stroke-width=".9"/><rect x="15" y="27" width="26" height="5" fill="#6d6257" stroke="#3f372f" stroke-width="1"/><path d="M20 27 v5 M25 27 v5 M30 27 v5 M35 27 v5" stroke="#3f372f" stroke-width=".9"/><path d="M1 28 L14 32 H45 L41 41 H13Z" fill="#574c42" stroke="#3f372f" stroke-width="1"/>' + oars([17, 23, 29, 35], 3).replace('#6b4a2a', '#3f372f');
+  const NAME = { palace: '궁궐', gate: '성문', hanbok: '한복', lamp: '등잔', burner: '금동 대향로', lantern: '청사초롱', bamboo: '대나무', tteok: '떡', flags: '만국기', clam: '조개', ogok: '오곡밥', tteokguk: '떡국', panok: '판옥선', geobuk: '거북선', waeseon: '왜선' };
+  const P = {};
+  Object.keys(G).forEach(k => { P[k] = `<svg class="pic" viewBox="0 0 48 48" role="img" aria-label="${NAME[k]}" style="width:1.15em;height:1.15em;vertical-align:-.22em;display:inline-block">${G[k]}</svg>`; });
+  P.at = (k, x, y, s) => `<svg x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" viewBox="0 0 48 48">${G[k]}</svg>`;
+  P.key = e => Object.keys(G).find(k => P[k] === e);   // 그림 문자열 → 이름 (이모지면 undefined). 이모지와 섞어 쓰는 SVG 그리기 함수에서
+  window.Pic = P;
+})();
+
 // 급수 한자 6급Ⅱ: 글자 속 조각. 단원 머리말에 lib=parts6,geup 을 적으면 글자를 만나는 장면과 풀이에서 조각마다 색이 들어온다.
 // 꼴: 글자: [{ at: 자리, c: '日'(조각 글자, 선택), t: '해'(이름), e: '🌞'(그림, 선택), k: '뜻' | '소리'(선택) }]
 //   at: '위' '아래' '왼쪽' '오른쪽' '모두' 또는 [왼, 위, 오른, 아래] % (먹이 묻은 자리 안에서). 여러 네모면 [[…], […]]. 겹치면 앞에 적은 조각이 이긴다.
@@ -717,6 +789,7 @@ const Voice = (function () {
 // 단원의 외우는 말(memo)에 나온 조각만 적는다. k 는 뜻을 맡은 조각·소리를 맡은 조각이라고 사전들이 똑같이 말하는 글자에서만 적는다.
 //   한 글자의 조각 이름은 서로 헷갈리지 않게 짓는다(‘한 사람 / 등을 맞댄 사람’ ✗ → ‘왼쪽 사람 / 오른쪽 사람’). “이 조각은 어디일까요?” 문제가 이 이름으로 묻는다.
 (function () {
+  const Pic = window.Pic;
   window.HanParts = Object.assign(window.HanParts || {}, {
     // geup6_1
     集: [{ at: [0, 0, 100, 60], c: '隹', t: '새', e: '🐦' }, { at: [0, 60, 100, 100], c: '木', t: '나무', e: '🌳' }],
@@ -728,7 +801,7 @@ const Voice = (function () {
     童: [{ at: [0, 0, 100, 40], c: '立', t: '서 있는 모습', e: '🧍' }, { o: 0, at: [0, 40, 100, 100], c: '里', t: '마을', e: '🏘️' }],
     科: [{ at: [0, 0, 50, 100], c: '禾', t: '벼', e: '🌾' }, { at: [50, 0, 100, 100], c: '斗', t: '곡식 재는 말', e: '🥣' }],
     題: [{ at: [55, 0, 100, 100], c: '頁', t: '머리', e: '🙂' }],
-    第: [{ at: [0, 0, 100, 35], c: '⺮', t: '대나무', e: '🎋' }, { at: [0, 35, 100, 100], t: '아우', e: '👦' }],
+    第: [{ at: [0, 0, 100, 35], c: '⺮', t: '대나무', e: Pic.bamboo }, { at: [0, 35, 100, 100], t: '아우', e: '👦' }],
     始: [{ at: [0, 0, 42, 100], c: '女', t: '여자', e: '👩' }],
     作: [{ at: [0, 0, 32, 100], c: '亻', t: '사람', e: '🧍' }],
     才: [{ at: [0, 15, 100, 30], t: '땅', e: '🟫' }, { at: '모두', t: '뚫고 나온 새싹', e: '🌱' }],
@@ -743,7 +816,7 @@ const Voice = (function () {
     弱: [{ at: '왼쪽', c: '弓', t: '왼쪽 활', e: '🏹' }, { at: '모두', c: '弓', t: '오른쪽 활', e: '🏹' }],
     功: [{ at: [0, 0, 42, 100], c: '工', t: '장인', e: '🛠️', k: '소리' }, { at: [42, 0, 100, 100], c: '力', t: '힘', e: '💪', k: '뜻' }],
     成: [{ at: [[47, 0, 100, 100], [24, 0, 100, 26], [28, 88, 47, 100]], c: '戈', t: '창', e: '🔱' }],
-    等: [{ at: [0, 0, 100, 28], c: '⺮', t: '대나무', e: '🎋' }],
+    等: [{ at: [0, 0, 100, 28], c: '⺮', t: '대나무', e: Pic.bamboo }],
     // geup6_3
     風: [{ at: [25, 30, 75, 90], c: '虫', t: '벌레', e: '🐛' }, { o: 0, at: '모두', t: '부푼 돛', e: '⛵' }],
     雪: [{ at: [0, 0, 100, 58], c: '雨', t: '비', e: '🌧️' }, { at: [0, 58, 100, 100], c: '彐', t: '빗자루', e: '🧹' }],
@@ -765,7 +838,7 @@ const Voice = (function () {
     分: [{ at: [0, 0, 100, 42], c: '八', t: '갈라지는 획', e: '👐' }, { o: 0, at: [0, 42, 100, 100], c: '刀', t: '칼', e: '🔪' }],
     部: [{ at: [62, 0, 100, 100], c: '阝', t: '고을', e: '🏘️' }],
     各: [{ at: [0, 0, 100, 51], c: '夂', t: '발', e: '🦶' }, { at: [0, 51, 100, 100], c: '口', t: '집', e: '🏠' }],
-    高: [{ at: [0, 0, 100, 20], t: '지붕', e: '🏠' }, { o: 0, at: '모두', t: '층층이 지은 집', e: '🏯' }],
+    高: [{ at: [0, 0, 100, 20], t: '지붕', e: '🏠' }, { o: 0, at: '모두', t: '층층이 지은 집', e: Pic.palace }],
     短: [{ at: [0, 0, 45, 100], c: '矢', t: '화살', e: '🏹' }, { at: [45, 0, 100, 100], c: '豆', t: '콩', e: '🫘' }],
     計: [{ at: [0, 0, 45, 100], c: '言', t: '말', e: '💬' }, { at: [45, 0, 100, 100], c: '十', t: '열', e: '🔟' }],
     // geup6_5
@@ -1682,7 +1755,7 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
   window.GeupLib = { PARTS, inkOf, rankOf, engine, typeBox, slotBoard, han, josa, addCss };
 })();
 
-//@ grade=공통 | subject=한자 | order=570 | label=6급 도전 | sub=6급 150자 모아 풀기 | area=급수 한자 6급 | lib=parts6,geup
+//@ grade=공통 | subject=한자 | order=570 | label=6급 도전 | sub=6급 150자 모아 풀기 | area=급수 한자 6급 | lib=pic,parts6,geup
 // 6급 도전: 새 글자는 없다. 6급Ⅱ ①~⑥과 6급 ①~⑥의 150자를 모아 푼다.   (자료 꼴과 함수는 src/lib/geup.js 맨 위 참고, 본보기는 src/geup7_t.js)
 // 무대: 6급 도장 여행. 열두 단원의 무대(학교 하루 → 운동회 → 날씨 신문 → 모양과 길이 → 우리 마을과 세계 → 방학 캠프 → 가족 모임 → 보건실 →
 //       하늘과 바다 그림 → 길 떠나기 → 학교 행사 → 할아버지의 옛 동산)를 돌며 도장을 모은다. 무대 이름은 앞 단원 머리말의 sub 그대로다.
@@ -1700,6 +1773,7 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
 // 정답이 둘로 보이지 않게: 150자를 한데 모으면 뜻이 가까운 글자·낱말이 보기로 함께 나올 수 있어서, make 에서 그런 보기가 나오면 다시 뽑는다
 //   (반대 글자 OPP_BAD, 뜻으로 묻는 한자 고르기 SYN, 닮은 글자 3단계 SIM_BAD, 낱말 뜻 MEAN_GRP). 그림 문제(pic)는 무대 안 글자끼리, 실마리가 보이는 1단계로만 낸다.
 (function () {
+  const Pic = window.Pic;
   const C = window.CHILD, GL = window.GeupLib, han = GL.han, josa = GL.josa;
 
   GL.addCss(`
@@ -1710,7 +1784,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .g6t-st b{font-size:16px;word-break:keep-all}
 .g6t-st small{font-size:14.5px;font-weight:700;color:#776;line-height:1.3;max-width:7.6em}
 .g6t-st.ok{background:#fff8ec;border-color:#e6c35a}
-.g6t-st.ok::after{content:'💮';position:absolute;top:-10px;right:-6px;font-size:32px;transform:rotate(14deg);animation:pop .4s both}
+.g6t-st.ok::after{content:'🏵️';position:absolute;top:-10px;right:-6px;font-size:32px;transform:rotate(14deg);animation:pop .4s both}
 .g6t-pouch{display:flex;justify-content:center;margin-top:10px}
 .g6t-pouch button:disabled{opacity:.45}
 .g6t-top{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,440px);font-size:17px;font-weight:800;color:#8a7f70}
@@ -1798,7 +1872,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { ch: '童', hun: '아이', eum: '동', huns: ['어린이'], m: '아이', vis: '🧒', fact: 0, memo: '마을(里) 위에 설 립(立)! 마을 앞에 서서 뛰노는 <b>아이</b>예요.', cue: '마을 앞에 서서 뛰노는 꼬마', hook: { w: '동화', at: 0, e: '🐰' }, look: '위에 설 립(立), 아래에 마을 리(里)가 있어요.', sim: ['重'] },
     { ch: '科', hun: '과목', eum: '과', m: '과목', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🌾<br>🥣</span>', fact: 1, memo: '벼(禾)를 말(斗)로 재어 종류대로 <b>나눴어요</b>. 공부를 종류대로 나눈 것이 <b>과목</b>!', cue: '벼를 재는 그릇', hook: { w: '과학', at: 0, e: '🔬' }, look: '왼쪽에 벼 화(禾), 오른쪽에 말 두(斗)가 있어요.' },
     { ch: '題', hun: '제목', eum: '제', m: '제목, 문제', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🏷️<br>📄</span>', fact: 1, memo: '오른쪽 頁은 <b>머리</b>를 그린 부품이에요. 題는 본디 이마라는 뜻. 글의 이마(맨 앞)에 붙는 것이 <b>제목</b>!', cue: '글의 맨 앞에 붙은 이름표', hook: { w: '숙제', at: 1, e: '📝' }, look: '왼쪽에 是, 오른쪽에 머리 혈(頁)이 있어요.' },
-    { ch: '第', hun: '차례', eum: '제', m: '차례', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🎋<br>1️⃣2️⃣3️⃣</span>', fact: 0, memo: '대나무(⺮) 아래에 아우 弟가 숨어 있어요. 형 다음 아우, 대나무 마디처럼 <b>차례</b>차례!', cue: '마디가 차례차례 이어진 대나무', hook: { w: '제일', at: 0, e: '🥇' }, look: '맨 위에 대나무 머리(⺮)가 있어요.', sim: ['弟'] },
+    { ch: '第', hun: '차례', eum: '제', m: '차례', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">' + Pic.bamboo + '<br>1️⃣2️⃣3️⃣</span>', fact: 0, memo: '대나무(⺮) 아래에 아우 弟가 숨어 있어요. 형 다음 아우, 대나무 마디처럼 <b>차례</b>차례!', cue: '마디가 차례차례 이어진 대나무', hook: { w: '제일', at: 0, e: '🥇' }, look: '맨 위에 대나무 머리(⺮)가 있어요.', sim: ['弟'] },
     { ch: '始', hun: '비로소', eum: '시', huns: ['처음', '시작'], m: '처음, 시작', vis: '🤱', fact: 0, memo: '왼쪽에 女(여자). 엄마가 아기를 낳으면 새 삶이 <b>비로소</b> 시작돼요!', cue: '엄마 품에 안긴 갓난아기', hook: { w: '시작', at: 0, e: '🏁' }, look: '왼쪽에 계집 녀(女), 오른쪽에 台가 있어요.' },
     { ch: '作', hun: '지을', eum: '작', huns: ['짓다', '만들'], m: '짓다, 만들다', vis: '🧑‍🔧', fact: 1, memo: '왼쪽에 사람(亻)! 사람이 뚝딱뚝딱 무엇을 <b>지어요</b>. 짓는다는 건 만든다는 말이에요.', cue: '뚝딱뚝딱 무엇을 만드는 사람', hook: { w: '작품', at: 0, e: '🖼️' }, look: '왼쪽에 사람(亻), 오른쪽에 乍가 있어요.', sim: ['昨'] },
     { ch: '才', hun: '재주', eum: '재', huns: ['재능'], m: '재주', vis: '🌱', fact: 1, memo: '땅(一)을 뚫고 올라오는 <b>새싹</b>을 그린 글자예요. 새싹 속에 숨은 힘처럼, 타고난 <b>재주</b>!', cue: '땅을 뚫고 올라오는 새싹', hook: { w: '천재', at: 1, e: '🌟' }, look: '가로획 하나를 갈고리 세로획과 삐침이 뚫고 지나요.' },
@@ -1814,7 +1888,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { ch: '弱', hun: '약할', eum: '약', huns: ['약하다', '약한'], m: '약하다', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🏹🏹<br>😮‍💨</span>', fact: 0, memo: '활(弓) 두 개의 줄이 <b>축</b> 늘어졌어요. 쏘아도 휘익… 힘이 없어 <b>약해요</b>!', cue: '줄이 축 늘어진 활 두 개', hook: { w: '약점', at: 0, e: '🎯' }, look: '弓 모양 두 개가 나란히 있고, 안에 점이 두 개씩 있어요.' },
     { ch: '功', hun: '공', eum: '공', huns: ['보람'], m: '공(애써 이룬 보람)', vis: '🏅', fact: 1, memo: '장인 공(工) + 힘 력(力)! 힘써 일해서 이뤄 낸 <b>보람</b>이에요. 工이 소리 ‘공’.', cue: '애써서 받은 메달', hook: { w: '성공', at: 1, e: '🎉' }, look: '왼쪽에 工(장인 공), 오른쪽에 力(힘 력)이 있어요.' },
     { ch: '成', hun: '이룰', eum: '성', huns: ['이루다'], m: '이루다', vis: '🚩', fact: 0, memo: '창(戈)을 꼭 쥐고 끝까지 버텼어요. 꼭대기에 깃발 꽂듯 해냈다, 다 <b>이뤘어요</b>!', cue: '꼭대기에 꽂은 깃발', hook: { w: '완성', at: 1, e: '🧩' }, look: '왼쪽 위에서 아래로 긴 삐침, 오른쪽에 창(戈) 모양이 있어요.' },
-    { ch: '等', hun: '무리', eum: '등', huns: ['등급'], m: '무리, 등수', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🎋<br>🥇🥈🥉</span>', fact: 0, memo: '대나무(⺮) 쪽을 키대로 가지런히 늘어놓아요. 같은 키끼리 한 <b>무리</b>, 1<b>등</b>, 2<b>등</b>!', cue: '키대로 늘어놓은 대나무 쪽', hook: { w: '일등', at: 1, e: '🥇' }, look: '맨 위에 대나무 머리(⺮), 아래에 寺가 있어요.', sim: ['第'] },
+    { ch: '等', hun: '무리', eum: '등', huns: ['등급'], m: '무리, 등수', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">' + Pic.bamboo + '<br>🥇🥈🥉</span>', fact: 0, memo: '대나무(⺮) 쪽을 키대로 가지런히 늘어놓아요. 같은 키끼리 한 <b>무리</b>, 1<b>등</b>, 2<b>등</b>!', cue: '키대로 늘어놓은 대나무 쪽', hook: { w: '일등', at: 1, e: '🥇' }, look: '맨 위에 대나무 머리(⺮), 아래에 寺가 있어요.', sim: ['第'] },
     // 3. geup6_3
     { ch: '風', hun: '바람', eum: '풍', m: '바람', vis: '⛵💨', fact: 0, memo: '바깥의 凡은 바람을 받아 부푼 <b>돛</b>, 안의 虫은 <b>벌레</b>. 돛이 부풀고 잠자던 벌레도 깨우는 <b>바람</b>이에요!', cue: '바람을 받아 부푼 돛', hook: { w: '선풍기', at: 1, e: '🌀' }, look: '바깥은 돛처럼 생긴 凡 모양이고, 안에 벌레 충(虫)이 들어 있어요.' },
     { ch: '雪', hun: '눈', eum: '설', huns: ['흰눈'], m: '눈(하늘에서 내리는 눈)', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🌧️<br>🧹</span>', fact: 1, memo: '위는 비 우(雨), 아래 彐는 <b>빗자루</b>가 줄어든 모양! 비처럼 하늘에서 내리고 빗자루로 쓸어 내는 <b>눈</b>이에요.', cue: '하늘에서 내려 빗자루로 쓸어 내는 것', hook: { w: '백설공주', at: 1, e: '👸' }, look: '위에 비 우(雨), 아래에 빗자루 모양 彐가 있어요.', sim: ['電'] },
@@ -1837,7 +1911,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { ch: '分', hun: '나눌', eum: '분', huns: ['나누다'], m: '나누다', vis: '🍰🔪', fact: 1, memo: '아래는 칼(刀), 위는 둘로 갈라지는 八! 칼로 둘로 갈라 <b>나눠요</b>.', cue: '칼로 가른 케이크', hook: { w: '분수', at: 0, e: '🍕' }, look: '위에 八, 아래에 칼 刀가 있어요.', sim: ['今', '公'] },
     { ch: '部', hun: '떼', eum: '부', huns: ['무리'], m: '떼(무리), 부분', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🏘️<br>🧩</span>', fact: 0, memo: '오른쪽 阝는 고을 읍(邑)이 줄어든 모양이에요. 고을을 여러 <b>떼</b>로 나눈 한 <b>부분</b>!', cue: '여러 떼로 나눈 고을', hook: { w: '전부', at: 1, e: '💯' }, look: '왼쪽에 立과 口, 오른쪽에 고을 阝가 붙었어요.' },
     { ch: '各', hun: '각각', eum: '각', m: '각각, 저마다', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">👣👣<br>🏠🏠</span>', fact: 0, memo: '발(夂)이 저마다 제 집(口)으로 들어가요. <b>각각</b> 자기 집으로!', cue: '저마다 제 집으로 가는 발자국', hook: { w: '각자', at: 0, e: '🙋' }, look: '위에 발 모양 夂, 아래에 口가 있어요.', sim: ['名'] },
-    { ch: '高', hun: '높을', eum: '고', huns: ['높다'], m: '높다', vis: '🏯', fact: 1, memo: '층층이 높이 지은 집, 누각을 그린 글자예요. 지붕 위로 쑥 <b>높아요</b>!', cue: '층층이 높이 지은 집', hook: { w: '최고', at: 1, e: '👍' }, look: '맨 위에 지붕(亠), 그 아래로 口와 冂이 층층이 쌓였어요.' },
+    { ch: '高', hun: '높을', eum: '고', huns: ['높다'], m: '높다', vis: Pic.palace, fact: 1, memo: '층층이 높이 지은 집, 누각을 그린 글자예요. 지붕 위로 쑥 <b>높아요</b>!', cue: '층층이 높이 지은 집', hook: { w: '최고', at: 1, e: '👍' }, look: '맨 위에 지붕(亠), 그 아래로 口와 冂이 층층이 쌓였어요.' },
     { ch: '短', hun: '짧을', eum: '단', huns: ['짧다'], m: '짧다', vis: '<svg viewBox="0 0 120 120" aria-hidden="true"><g stroke="#7a5230" stroke-width="5" stroke-linecap="round" fill="none"><line x1="30" y1="42" x2="88" y2="42"/><path d="M30 42 L20 32 M30 42 L20 52 M38 42 L28 32 M38 42 L28 52"/></g><path d="M86 30 L104 42 L86 54 Z" fill="#7a5230"/><ellipse cx="60" cy="86" rx="24" ry="16" fill="#c9a36b" stroke="#8a6a3a" stroke-width="3"/><path d="M48 84 Q60 94 72 84" stroke="#8a6a3a" stroke-width="3" fill="none"/></svg>', fact: 0, memo: '왼쪽에 화살(矢), 오른쪽에 콩(豆). 화살도 콩도 <b>짧아요</b>!', cue: '짤막한 화살과 동글동글 콩', hook: { w: '단발머리', at: 0, e: '💇' }, look: '왼쪽에 화살 矢, 오른쪽에 콩 豆가 있어요.', sim: ['知'] },
     { ch: '計', hun: '셀', eum: '계', huns: ['세다', '셈'], m: '세다', vis: '🗣️🔟', fact: 1, memo: '왼쪽은 말씀 언(言), 오른쪽은 열 십(十). 말로 하나부터 열까지 <b>세어요</b>!', cue: '소리 내어 열까지 세는 입', hook: { w: '시계', at: 1, e: '⏰' }, look: '왼쪽에 말씀 言, 오른쪽에 열 十이 있어요.', sim: ['記'] },
     { ch: '用', hun: '쓸', eum: '용', huns: ['쓰다'], m: '쓰다', vis: '🧰', fact: 0, memo: '칸칸이 나뉜 공구함이에요. 칸에서 도구를 꺼내 <b>써요</b>!', cue: '칸칸이 나뉜 공구함', hook: { w: '용돈', at: 0, e: '💰' }, look: '머리가 없고, 안쪽에 가로획 둘과 가운데 세로획이 있어요.', sim: ['月', '角'] },
@@ -1846,7 +1920,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { ch: '公', hun: '공평할', eum: '공', huns: ['공평하다', '공변될'], m: '공평하다, 모두의 것', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🍕<br>👫👫</span>', fact: 0, memo: '아래 厶는 ‘내 것’, 위의 八은 ‘나눔’! 내 것만 챙기지 않고 똑같이 나누면 <b>공평</b>해요.', cue: '여럿이 똑같이 나눈 피자', hook: { w: '공원', at: 0, e: '🌳', m: '누구나 쉬고 노는 동산' }, look: '위에 八(나눔), 아래에 厶가 있어요.' },
     { ch: '共', hun: '한가지', eum: '공', huns: ['함께', '같을', '한가지로'], m: '함께, 같다', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">📦<br>🙌</span>', fact: 1, memo: '아래는 <b>두 손</b>, 위는 들어 올린 물건! 여럿이 두 손으로 <b>함께</b> 받드는 모양이에요.', cue: '두 손으로 함께 받든 상자', hook: { w: '공동', at: 0, e: '🤝' }, look: '위에 卄 모양, 가로획 아래로 두 점이 벌어져 있어요.' },
     { ch: '社', hun: '모일', eum: '사', huns: ['모이다', '모임'], m: '모이다, 모임', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🙇🍎<br>⛰️</span>', fact: 1, memo: '왼쪽 示(礻)는 제사 상, 오른쪽은 흙(土)! 땅의 신께 제사 지내려고 사람들이 <b>모였어요</b>.', cue: '흙 앞에 차린 제사상', hook: { w: '회사', at: 1, e: '🏢' }, look: '왼쪽에 示(礻, 제사 상), 오른쪽에 흙 토(土)가 있어요.' },
-    { ch: '堂', hun: '집', eum: '당', huns: ['큰집'], m: '집, 큰 방', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🏯<br>🟫</span>', fact: 1, memo: '아래에 흙(土)! 흙을 높이 다진 터 위에 우뚝 세운 <b>큰 집</b>이에요.', cue: '높이 다진 흙 터 위의 큰 집', hook: { w: '식당', at: 1, e: '🍽️' }, look: '위에 尙 모양(작은 점 셋과 지붕), 아래에 흙 토(土)가 있어요.' },
+    { ch: '堂', hun: '집', eum: '당', huns: ['큰집'], m: '집, 큰 방', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">' + Pic.palace + '<br>🟫</span>', fact: 1, memo: '아래에 흙(土)! 흙을 높이 다진 터 위에 우뚝 세운 <b>큰 집</b>이에요.', cue: '높이 다진 흙 터 위의 큰 집', hook: { w: '식당', at: 1, e: '🍽️' }, look: '위에 尙 모양(작은 점 셋과 지붕), 아래에 흙 토(土)가 있어요.' },
     { ch: '業', hun: '업', eum: '업', huns: ['일'], m: '일, 하는 일', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🔨🪚🔧<br>🪵</span>', fact: 0, memo: '나무(木) 받침대 위에 연장을 가지런히 걸어 둔 <b>일터</b>! 날마다 하는 일이 <b>업</b>이에요.', cue: '나무 받침대에 가지런히 건 연장', hook: { w: '수업', at: 1, e: '🏫' }, look: '위에 业 모양이 겹겹이 있고, 아래에 나무 목(木)이 있어요.', sim: ['對'] },
     { ch: '利', hun: '이할', eum: '리', eum2: '이', huns: ['이롭다', '이로울', '이하다'], m: '이롭다', vis: '🔪🌾', fact: 1, memo: '왼쪽은 벼(禾), 오른쪽은 칼(刂)! 칼로 벼를 베어 거두니 <b>이로워요</b>.', cue: '칼로 베어 거둔 벼', hook: { w: '편리', at: 1, e: '👍' }, look: '왼쪽에 벼 화(禾), 오른쪽에 칼(刂)이 있어요.', sim: ['和', '科'] },
     { ch: '理', hun: '다스릴', eum: '리', eum2: '이', huns: ['다스리다', '이치'], m: '다스리다, 이치', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">💎<br>〰️</span>', fact: 1, memo: '왼쪽은 구슬 옥(王), 오른쪽 里는 소리 ‘리’! 구슬의 결을 따라 곱게 다듬어요. 그래서 <b>다스리다</b>, 이치.', cue: '결을 따라 곱게 다듬은 구슬', hook: { w: '요리', at: 1, e: '🍳' }, look: '왼쪽에 구슬 옥(王), 오른쪽에 마을 리(里)가 있어요.', sim: ['現', '球'] },
@@ -1894,7 +1968,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { ch: '強', hun: '강할', eum: '강', huns: ['강하다', '셀'], m: '강하다', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🏹<br>🪲</span>', fact: 0, memo: '활(弓)을 힘껏 당기는 장수풍뎅이(虫)! 작은 벌레도 활을 당길 만큼 <b>강해요</b>.', cue: '활을 당기는 장수풍뎅이', hook: { w: '강력', at: 0, e: '💪' }, look: '왼쪽에 활 궁(弓), 오른쪽에 口와 벌레 虫이 있어요.' },
     { ch: '失', hun: '잃을', eum: '실', huns: ['잃다'], m: '잃다', vis: '🖐️🎈', fact: 0, memo: '손(手) 모양 위로 무언가 쏙 빠져나가요. 손에 쥔 풍선을 놓쳐서 <b>잃어버려요</b>!', cue: '손에서 놓친 풍선', hook: { w: '실수', at: 0, e: '😅' }, look: '맨 위 왼쪽에 짧은 삐침이 하나 더 있어요.', sim: ['夫'] },
     { ch: '衣', hun: '옷', eum: '의', m: '옷', vis: '<svg viewBox="0 0 100 100"><path d="M34 14 L14 26 L6 56 L20 60 L26 42 L26 90 L74 90 L74 42 L80 60 L94 56 L86 26 L66 14 Z" fill="#f6c6d6" stroke="#b5627f" stroke-width="3" stroke-linejoin="round"/><path d="M34 14 L50 30 L66 14" fill="none" stroke="#b5627f" stroke-width="3"/><path d="M34 14 L62 58 M66 14 L46 46" fill="none" stroke="#8a3d5a" stroke-width="4" stroke-linecap="round"/></svg>', fact: 1, memo: '맨 위는 목둘레, 아래는 <b>옷깃</b>을 여민 윗옷 모양이에요. 한복 저고리처럼!', cue: '옷깃을 여민 윗옷', hook: { w: '상의', at: 1, e: '👕' }, look: '맨 위에 점(亠), 아래에 옷깃이 엇갈린 모양이에요.' },
-    { ch: '服', hun: '옷', eum: '복', m: '옷', vis: '🥋', fact: 0, memo: '오른쪽 아래에 손(又)! 손으로 띠를 꽉 묶어 입는 태권도 도<b>복</b>이에요. 몸에 입는 <b>옷</b>!', cue: '띠를 묶어 입는 태권도 옷', hook: { w: '한복', at: 1, e: '🎎' }, look: '왼쪽에 月, 오른쪽에 卩와 손(又)이 있어요.' },
+    { ch: '服', hun: '옷', eum: '복', m: '옷', vis: '🥋', fact: 0, memo: '오른쪽 아래에 손(又)! 손으로 띠를 꽉 묶어 입는 태권도 도<b>복</b>이에요. 몸에 입는 <b>옷</b>!', cue: '띠를 묶어 입는 태권도 옷', hook: { w: '한복', at: 1, e: Pic.hanbok }, look: '왼쪽에 月, 오른쪽에 卩와 손(又)이 있어요.' },
     // 9. geup6b_3
     { ch: '朝', hun: '아침', eum: '조', m: '아침', vis: '🌅🌙', fact: 0, memo: '풀숲(十·十) 사이로 해(日)가 떠오르는데, 달(月)은 아직 하늘에 남아 있어요. 해와 달이 함께 보이는 <b>아침</b>!', cue: '해가 뜨는데 달이 아직 남은 하늘', hook: { w: '조회', at: 0, e: '🏫', m: '아침 모임' }, look: '왼쪽에 十·日·十이 위아래로 쌓였고, 오른쪽에 달 月이 있어요.' },
     { ch: '晝', hun: '낮', eum: '주', m: '낮', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🖌️<br>☀️</span>', fact: 0, memo: '붓(聿) 아래에 해(日), 그 밑에 땅(一)! 해가 땅 위에 높이 떠 있는 <b>낮</b>이에요.', cue: '붓 아래 땅 위에 높이 뜬 해', hook: { w: '주야', at: 0, e: '🌗', m: '낮과 밤' }, look: '붓(聿) 아래가 日이고, 그 밑에 가로획이 하나 더 있어요.', sim: ['畫', '書'] },
@@ -1919,7 +1993,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { ch: '近', hun: '가까울', eum: '근', huns: ['가깝다', '가까운'], m: '가깝다', vis: '🏠👣🏠', fact: 1, memo: '辶 길을 조금만 가면 금방 도착! 斤이 소리 ‘근’을 알려 줘요. <b>가까울</b> 근, 근처의 근!', cue: '몇 걸음이면 닿는 옆집', hook: { w: '근처', at: 0, e: '📍' }, look: '辶 위에 도끼 근(斤)이 있어요. 획이 적고 가뿐해요.', sim: ['遠'] },
     { ch: '開', hun: '열', eum: '개', huns: ['열다'], m: '열다', vis: '🚪🙌', fact: 1, memo: '문(門) 안에서 <b>두 손</b>이 빗장을 들어 올려요. 덜컥, 문이 <b>열려요</b>!', cue: '두 손으로 빗장을 벗긴 대문', hook: { w: '개학', at: 0, e: '🏫' }, look: '門 안에 빗장(一)을 든 두 손(廾) 모양 幵이 있어요.', sim: ['間', '聞'] },
     { ch: '向', hun: '향할', eum: '향', huns: ['향하다'], m: '향하다', vis: '<span style="font-size:.62em;line-height:1.15;display:inline-block">🏠<br>☀️</span>', fact: 0, memo: '집(冂)에 창문(口)을 냈어요. 지붕 꼭지(丿)는 바람개비! 창문이 해 쪽을 <b>향해</b> 있어요.', cue: '해 쪽으로 창을 낸 집', hook: { w: '방향', at: 1, e: '🧭' }, look: '맨 위에 삐침(丿), 그 아래 冂 안에 口가 있어요.', sim: ['同'] },
-    { ch: '京', hun: '서울', eum: '경', m: '서울(나라의 으뜸 도시)', vis: '🏯', fact: 1, memo: '높은 터 위에 우뚝 선 <b>큰 집</b>을 그린 글자예요. 큰 집이 모인 나라의 으뜸 도시, <b>서울</b>!', cue: '높은 터 위에 우뚝 선 큰 집', hook: { w: '경부고속도로', at: 0, e: '🚗', m: '서울과 부산을 잇는 고속도로' }, look: '위에 亠, 가운데 口, 아래에 小 모양이 있어요.', sim: ['高'] },
+    { ch: '京', hun: '서울', eum: '경', m: '서울(나라의 으뜸 도시)', vis: Pic.palace, fact: 1, memo: '높은 터 위에 우뚝 선 <b>큰 집</b>을 그린 글자예요. 큰 집이 모인 나라의 으뜸 도시, <b>서울</b>!', cue: '높은 터 위에 우뚝 선 큰 집', hook: { w: '경부고속도로', at: 0, e: '🚗', m: '서울과 부산을 잇는 고속도로' }, look: '위에 亠, 가운데 口, 아래에 小 모양이 있어요.', sim: ['高'] },
     { ch: '郡', hun: '고을', eum: '군', m: '고을(군)', vis: '🏘️🌾', fact: 1, memo: '오른쪽 阝은 고을 읍(邑)이 줄어든 모양! <b>고을</b>을 나타내요. 왼쪽 君이 소리 ‘군’을 알려 줘요.', cue: '논밭 사이에 마을이 모인 시골 고을', hook: { w: '군청', at: 0, e: '🏛️' }, look: '왼쪽에 君, 오른쪽에 고을 읍(邑)이 줄어든 阝이 있어요.', sim: ['部'] },
     { ch: '區', hun: '구분할', eum: '구', huns: ['구분', '나눌', '구역'], m: '나누다, 구역', vis: '🍱', fact: 1, memo: '터진 상자(匚) 안에 물건(口口口)을 칸칸이 <b>나눠</b> 담았어요. 나눈 칸 하나가 <b>구역</b>!', cue: '칸칸이 나눠 담은 도시락', hook: { w: '구분', at: 0, e: '🗂️' }, look: '터진 네모(匚) 안에 口가 세 개 있어요.' },
     // 11. geup6b_5
@@ -2186,7 +2260,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { hj: '今日', r: '금일', m: '오늘', e: '📆', lv: 2 },
     { hj: '昨日', r: '작일', m: '어제', e: '🌇', lv: 2 },
     { hj: '現代', r: '현대', m: '지금 우리가 살고 있는 시대', e: '🏙️' },
-    { hj: '時代', r: '시대', m: '역사에서 나누어 본 어느 한 때', e: '🏯', lv: 2 },
+    { hj: '時代', r: '시대', m: '역사에서 나누어 본 어느 한 때', e: Pic.palace, lv: 2 },
     { hj: '出現', r: '출현', m: '숨어 있던 것이 모습을 드러냄', e: '🐳', lv: 2 },
     { hj: '北風', r: '북풍', m: '북쪽에서 불어오는 차가운 바람', e: '🌬️' },
     { hj: '白雪', r: '백설', m: '하얀 눈', e: '☃️' },
@@ -2199,7 +2273,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { hj: '今年', r: '금년', m: '지금 지나고 있는 이 해. 올해', e: '🗓️' },
     { hj: '現金', r: '현금', m: '지금 바로 쓸 수 있는 돈', e: '💵' },
     { hj: '代身', r: '대신', m: '남의 자리나 일을 맡아 함', e: '🔄' },
-    { hj: '新年', r: '신년', m: '새로 시작하는 해. 새해', e: '🎍' },
+    { hj: '新年', r: '신년', m: '새로 시작하는 해. 새해', e: '🌅' },
     { hj: '新聞', r: '신문', m: '새 소식을 모아 알려 주는 글', e: '📰' },
     // geup6_4
     { hj: '四角形', r: '사각형', m: '각이 네 개인 도형(네모)', e: '🟦' },
@@ -2345,7 +2419,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { hj: '強力', r: '강력', m: '힘이 아주 셈', e: '💪' },
     { hj: '失手', r: '실수', m: '조심하지 않아서 잘못함', e: '😅' },
     { hj: '上衣', r: '상의', m: '윗옷', e: '👕' },
-    { hj: '韓服', r: '한복', m: '우리나라의 전통 옷', e: '🎎' },
+    { hj: '韓服', r: '한복', m: '우리나라의 전통 옷', e: Pic.hanbok },
     // geup6b_3
     { hj: '朝會', r: '조회', m: '아침에 모두 모여 하는 모임', e: '🏫' },
     { hj: '朝夕', r: '조석', m: '아침과 저녁', e: '🌅', lv: 2 },
@@ -2355,7 +2429,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { hj: '夕陽', r: '석양', m: '저녁때 지는 해', e: '🌇' },
     { hj: '陽地', r: '양지', m: '볕이 잘 드는 땅', e: '🌤️', lv: 2 },
     { hj: '太平洋', r: '태평양', m: '세계에서 가장 넓은 바다', e: '🌏' },
-    { hj: '東洋', r: '동양', m: '아시아 쪽의 나라들', e: '🏯', lv: 2 },
+    { hj: '東洋', r: '동양', m: '아시아 쪽의 나라들', e: Pic.palace, lv: 2 },
     { hj: '銀行', r: '은행', m: '돈을 맡기고 찾는 곳', e: '🏦' },
     { hj: '銀色', r: '은색', m: '은처럼 하얗게 반짝이는 빛깔', e: '🥈' },
     { hj: '黃土', r: '황토', m: '누런 흙', e: '🟫' },
@@ -2479,7 +2553,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
     { n: '모양과 길이', e: '📐', chars: [...'角形線半分部各高短計用術'] },
     { n: '우리 마을과 세계', e: '🌏', chars: [...'公共社堂業利理信和對反界表'] },
     { n: '방학 캠프', e: '⛺', chars: [...'放幸注音樂意飮藥消果神省'] },
-    { n: '가족 모임', e: '🏮', chars: [...'親族孫李朴者愛禮待使多言'] },
+    { n: '가족 모임', e: Pic.lantern, chars: [...'親族孫李朴者愛禮待使多言'] },
     { n: '보건실', e: '🩺', chars: [...'頭目病醫苦感溫度強失衣服'] },
     { n: '하늘과 바다 그림', e: '🎨', chars: [...'朝晝夜陽太洋銀黃綠畫美英油'] },
     { n: '길 떠나기', e: '🧳', chars: [...'路行交通速遠近開向京郡區'] },
@@ -2528,13 +2602,13 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
         const bar = $('.g6t-top span', el), fc = $('.gp-fc', el), rcb = $('.gp-rcb', el);
         $('.g6t-top button', el).onclick = () => board();
         function draw() {
-          bar.textContent = `${name} · 남은 카드 ${cards.length}장`;
+          bar.innerHTML = `${name} · 남은 카드 ${cards.length}장`;
           fc.classList.remove('fl'); void fc.offsetWidth;
           if (!cards.length) {
             if (si < 0) pouch++; else stamps.add(si);
             fc.className = 'gp-fc end fl';
             fc.innerHTML = si < 0 ? '<div class="gp-pic">🎒</div><p><b>주머니가 가벼워졌어요!</b><br>가물가물하던 글자를 다시 떠올렸어요.</p>'
-              : `<div class="gp-pic">💮</div><p><b>${STAGES[si].n} 도장 쾅!</b><br>${hazy.size ? '가물가물했던 글자는 🎒 주머니에 넣어 두었어요.' : '하나도 막히지 않았어요.'}</p>`;
+              : `<div class="gp-pic">🏵️</div><p><b>${STAGES[si].n} 도장 쾅!</b><br>${hazy.size ? '가물가물했던 글자는 🎒 주머니에 넣어 두었어요.' : '하나도 막히지 않았어요.'}</p>`;
             rcb.innerHTML = '<button type="button" class="big">도장판으로 ▶</button>';
             $('button', rcb).onclick = () => board();
             st();

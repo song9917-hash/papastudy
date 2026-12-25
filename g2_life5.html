@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,6 +715,73 @@ const Voice = (function () {
   return api;
 })();
 
+// 우리 것 그림. 이모지에는 우리 궁궐, 한복, 떡이 없고 일본 성(🏯)·기모노(👘)·경단(🍡) 같은 남의 것만 있다.
+// 우리 역사와 문화를 말하는 자리에는 이 그림을 쓴다. 크기는 글자 크기를 따른다(1em).
+//   Pic.palace  궁궐        Pic.gate   성문(동대문·남대문)   Pic.hanbok 색동저고리와 치마   Pic.lamp   등잔
+//   Pic.burner  금동 대향로   Pic.lantern 청사초롱            Pic.bamboo 대나무            Pic.tteok  송편
+//   Pic.flags   만국기       Pic.clam   조개(두 장 껍데기. 🐚 는 소라라서 조개·바지락 자리에 쓰지 않는다)
+//   Pic.ogok 오곡밥   Pic.tteokguk 떡국   Pic.panok 판옥선   Pic.geobuk 거북선   Pic.waeseon 임진왜란 때 쳐들어온 배
+//   Pic.at(이름, x, y, 크기)   SVG 안에 놓을 때 (x, y 는 가운데)
+(function () {
+  const roof = (y, w, h, c = '#4b5a58') => `<path d="M${24 - w} ${y} Q${24 - w * .62} ${y - h * .35} ${24 - w * .5} ${y - h} H${24 + w * .5} Q${24 + w * .62} ${y - h * .35} ${24 + w} ${y} Q24 ${y - h * .28} ${24 - w} ${y}Z" fill="${c}"/><path d="M${24 - w * .5} ${y - h} H${24 + w * .5}" stroke="#2f3b3a" stroke-width="2" stroke-linecap="round"/>`;
+  const eave = (y, w) => `<path d="M${24 - w} ${y} H${24 + w}" stroke="#2f8f72" stroke-width="2.4"/>`;
+  const posts = (y, h, xs) => xs.map(x => `<rect x="${x - 1.3}" y="${y}" width="2.6" height="${h}" fill="#b5402f"/>`).join('');
+  const flame = (x, y, k = 1) => `<path d="M${x} ${y} q${4 * k} ${-5 * k} 0 ${-11 * k} q${-5 * k} ${6 * k} 0 ${11 * k}Z" fill="#f39a1f"/><path d="M${x} ${y} q${2 * k} ${-2.5 * k} 0 ${-6 * k} q${-2.4 * k} ${3 * k} 0 ${6 * k}Z" fill="#ffe27a"/>`;
+  const G = {
+    // 이층 기와지붕, 붉은 기둥, 돌로 쌓은 단
+    palace: roof(17, 16, 9) + eave(17.5, 11) + '<rect x="14" y="18" width="20" height="5" fill="#f3e4c4"/>' + posts(18, 5, [15, 21, 27, 33]) + roof(31, 22, 9) + eave(31.5, 16) +
+      '<rect x="9" y="32" width="30" height="9" fill="#f3e4c4"/><rect x="20.5" y="33.5" width="7" height="7.5" fill="#8a5a34"/>' + posts(32, 9, [10, 17.5, 30.5, 38]) + '<rect x="5" y="41" width="38" height="3" fill="#c9c6bd"/><rect x="2" y="44" width="44" height="3" fill="#b3b0a6"/>',
+    // 돌 성벽의 무지개문 위에 이층 문루
+    gate: roof(12, 14, 8) + eave(12.5, 10) + '<rect x="15" y="13" width="18" height="4" fill="#f3e4c4"/>' + posts(13, 4, [16, 21.4, 26.6, 32]) + roof(24, 19, 8) + eave(24.5, 14) + '<rect x="11" y="25" width="26" height="4" fill="#f3e4c4"/>' + posts(25, 4, [12, 18, 24, 30, 36]) +
+      '<path d="M3 47 V29 H45 V47Z" fill="#cbc7bb"/><path d="M3 35 H45 M3 41 H45 M10 29 V35 M22 29 V35 M36 29 V35 M7 35 V41 M41 35 V41 M11 41 V47 M37 41 V47" stroke="#a5a193" stroke-width="1"/><path d="M17 47 V40 a7 7 0 0 1 14 0 V47Z" fill="#4a3a2c"/>',
+    // 색동 소매 저고리, 고름, 치마
+    hanbok: '<path d="M16 22 L32 22 L42 46 Q24 49.5 6 46Z" fill="#d8455b"/><path d="M19 24 L14 46.8 M24 24 V48 M29 24 L34 46.8" stroke="#b5324a" stroke-width="1"/>' +
+      '<path d="M17 8 L3.5 20 L9 26.5 L18 19Z" fill="#fff"/><path d="M31 8 L44.5 20 L39 26.5 L30 19Z" fill="#fff"/>' +
+      [['#e2574c', 0], ['#f2c230', 1], ['#3f9b62', 2], ['#3f7fd6', 3]].map(([c, i]) => { const x = 14.6 - i * 3, y = 10.2 + i * 2.6; return `<path d="M${x} ${y} l5.4 6.6 l-2.3 2.2 l-5.6 -6.4Z" fill="${c}"/><path d="M${48 - x} ${y} l-5.4 6.6 l2.3 2.2 l5.6 -6.4Z" fill="${c}"/>`; }).join('') +
+      '<path d="M16.5 8 Q24 4 31.5 8 L33 22.5 Q24 25.5 15 22.5Z" fill="#ffe08a"/><path d="M20 6.4 L24.6 14 L29 6.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><path d="M24.6 14 q-4 1 -5 4 M24.6 14 L23 31 M24.6 14 L27.5 27" stroke="#8e2f63" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    // 나무 등잔대 위의 기름 등잔과 불꽃
+    lamp: flame(24, 15) + '<path d="M15 15.5 h18 q-2 6.5 -9 6.5 t-9 -6.5Z" fill="#e9e3d2" stroke="#a79f88" stroke-width="1.2"/><path d="M12 22.5 h24" stroke="#7a5230" stroke-width="3" stroke-linecap="round"/><path d="M24 23 V41" stroke="#8a5f3a" stroke-width="4"/><path d="M12 45.5 q0 -5 12 -5 t12 5Z" fill="#7a5230"/>',
+    // 봉황 꼭지, 산이 겹친 뚜껑, 연꽃 몸체, 용 받침
+    burner: '<path d="M24 8.5 q-5 -1.5 -6.5 -5 q4 1.2 5.4 1.2 q.6 -2.6 2.8 -2.4 l1.8 1 l-1.6 .6 q3.2 .4 5 -1.4 q-1.4 5 -5.6 6Z" fill="#d9a520" stroke="#8f6a12" stroke-width=".8"/><path d="M12 25 q0 -13 12 -16.5 q12 3.5 12 16.5Z" fill="#dca92a" stroke="#8f6a12" stroke-width="1.2"/><path d="M12.6 24.5 l4 -6 l3.6 6 l3.8 -7.5 l3.8 7.5 l3.6 -6 l4 6 M18 16.5 l2.6 -3.6 l2.6 3.6 M24.8 16.5 l2.6 -3.6 l2.6 3.6" fill="none" stroke="#8f6a12" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.5 25 h27" stroke="#8f6a12" stroke-width="2.4" stroke-linecap="round"/><path d="M12 26.2 h24 q-1 10 -12 10 t-12 -10Z" fill="#c9951e" stroke="#8f6a12" stroke-width="1.2"/><path d="M17 26.5 q-.6 6 3.4 9 M24 26.5 v9.6 M31 26.5 q.6 6 -3.4 9" stroke="#8f6a12" stroke-width="1" fill="none"/><path d="M24 36 q-3 3 0 5" stroke="#b5851a" stroke-width="3.4" fill="none"/><path d="M13 45.5 q2 -5.5 11 -4.5 q9 -1 11 4.5 q-5 -2.4 -11 -1 q-6 -1.4 -11 1Z" fill="#c9951e" stroke="#8f6a12" stroke-width="1"/>',
+    // 위는 붉고 아래는 푸른 비단 초롱
+    lantern: '<path d="M8 5 H30" stroke="#7a5230" stroke-width="2.6" stroke-linecap="round"/><path d="M24 5 V11" stroke="#7a5230" stroke-width="1.6"/><path d="M17 11 h14 l3 4 h-20Z" fill="#7a5230"/><rect x="14" y="15" width="20" height="13" fill="#e2453f"/><rect x="14" y="28" width="20" height="10" fill="#3565b8"/><path d="M20.6 15 V38 M27.4 15 V38" stroke="#fff" stroke-opacity=".45" stroke-width="1"/><path d="M14 38 h20 l-3 4 h-14Z" fill="#7a5230"/><path d="M24 42 v5" stroke="#e8b730" stroke-width="2.2" stroke-linecap="round"/>',
+    // 마디가 있는 대나무 두 줄기
+    bamboo: [[16, 46, '#5fa845'], [28, 46, '#74bb55']].map(([x, b, c]) => [0, 1, 2, 3].map(i => `<rect x="${x - 3}" y="${b - 11 - i * 11.4}" width="6" height="10.6" rx="1.4" fill="${c}"/><path d="M${x - 3.6} ${b - .2 - i * 11.4} h7.2" stroke="#3d7a2c" stroke-width="1.4"/>`).join('')).join('') +
+      [[31, 13, 1], [31, 25, 1], [13, 19, -1], [13, 31, -1]].map(([x, y, s]) => `<path d="M${x} ${y} q${s * 7} -7 ${s * 13} -4 q${s * -4} 6 ${s * -13} 4Z M${x} ${y} q${s * 8} 0 ${s * 11} 5 q${s * -7} 1.4 ${s * -11} -5Z" fill="#4b9636"/>`).join(''),
+    // 흰, 분홍, 쑥색 송편
+    tteok: '<ellipse cx="24" cy="38" rx="21" ry="6.5" fill="#d9c7a3"/><ellipse cx="24" cy="36.5" rx="21" ry="6.5" fill="#efe2c4"/>' +
+      [[14, 32, '#fdfaf2', '#cfc6b0'], [34, 32, '#8fb573', '#66894d'], [24, 22, '#f5b6c4', '#cf8497']].map(([x, y, c, d]) => `<path d="M${x - 10} ${y + 3} q1 -11 10 -11 t10 11 q-10 5 -20 0Z" fill="${c}" stroke="${d}" stroke-width="1.2"/><path d="M${x - 7} ${y + .5} q7 -5.5 14 0" fill="none" stroke="${d}" stroke-width="1.2"/>`).join(''),
+    // 줄에 매단 여러 나라 깃발 (지어낸 무늬)
+    flags: '<path d="M2 10 Q24 24 46 10" fill="none" stroke="#777" stroke-width="1.6"/>' + [[5, 12.4, '#e2574c', '#fff'], [15.4, 16.2, '#3f7fd6', '#ffe27a'], [25.8, 16.4, '#3f9b62', '#fff'], [36, 12.8, '#f2c230', '#e2574c']].map(([x, y, a, b], i) => `<g transform="translate(${x} ${y})"><rect width="8.6" height="14" fill="${a}"/>${i % 2 ? `<circle cx="4.3" cy="7" r="2.5" fill="${b}"/>` : `<rect y="4.7" width="8.6" height="4.6" fill="${b}"/>`}<rect width="8.6" height="14" fill="none" stroke="#0003" stroke-width=".8"/></g>`).join('')
+  };
+  // 부채꼴 조가비: 꼭지에서 퍼지는 골과 가장자리와 나란한 자란 줄
+  G.clam = '<path d="M24 40 C15 40 3 33 3 23 C3 13 12 7 24 7 C36 7 45 13 45 23 C45 33 33 40 24 40Z" fill="#e9c9a0" stroke="#8d6a45" stroke-width="1.8"/>' +
+    '<path d="M24 39 C17 38.5 9 32 9 24 C9 17 15.5 12.5 24 12.5 C32.5 12.5 39 17 39 24 C39 32 31 38.5 24 39Z M24 38.5 C19 38 14.5 32.5 14.5 26.5 C14.5 21.5 18.5 18.5 24 18.5 C29.5 18.5 33.5 21.5 33.5 26.5 C33.5 32.5 29 38 24 38.5Z" fill="none" stroke="#b98d5f" stroke-width="1.3"/>' +
+    '<path d="M24 39 L7 16 M24 39 L15 9 M24 39 V7.5 M24 39 L33 9 M24 39 L41 16" stroke="#c9a072" stroke-width="1"/><path d="M17.5 39 Q24 44.5 30.5 39 Q24 36 17.5 39Z" fill="#a67c52" stroke="#8d6a45" stroke-width="1.2"/>';
+  // 오곡밥: 잡곡 빛 밥에 콩, 팥, 조
+  G.ogok = '<path d="M7 25 Q9 9 24 8 Q39 9 41 25Z" fill="#c9998a"/>' + [[15, 19, '#3a2d2a'], [23, 13, '#8c2f2f'], [31, 17, '#3a2d2a'], [20, 21, '#e8c34a'], [27, 22, '#8c2f2f'], [35, 21.5, '#e8c34a'], [12, 23, '#e8c34a'], [28, 11.5, '#e8c34a'], [18, 14.5, '#e8c34a']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y}" rx="${c === '#e8c34a' ? 1.5 : 2.6}" ry="${c === '#e8c34a' ? 1.3 : 2}" fill="${c}"/>`).join('') +
+    '<path d="M4 24 H44 Q43 41 30 42 H18 Q5 41 4 24Z" fill="#f4f1ea" stroke="#9aa3ad" stroke-width="1.5"/><path d="M7 30 H41" stroke="#5b83b8" stroke-width="1.8"/>';
+  // 떡국: 어슷하게 썬 흰 떡, 달걀지단, 파
+  G.tteokguk = '<path d="M3 21 H45 Q44 40 30 42 H18 Q4 40 3 21Z" fill="#f4f1ea" stroke="#9aa3ad" stroke-width="1.5"/><path d="M7 30 H41" stroke="#5b83b8" stroke-width="1.8"/><ellipse cx="24" cy="20.5" rx="21" ry="9.5" fill="#f4f1ea" stroke="#9aa3ad" stroke-width="1.5"/><ellipse cx="24" cy="21" rx="18" ry="7.2" fill="#ecdcb4"/>' +
+    [[14, 20, -14], [22, 17.5, 12], [31, 18, -10], [19, 24, 8], [28, 23.5, -16], [36, 22, 14]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.6" ry="2.5" transform="rotate(${r} ${x} ${y})" fill="#fff" stroke="#cbbf9f" stroke-width=".9"/>`).join('') +
+    '<path d="M22 21 l6 -1.5 M25 22.5 l5 .6" stroke="#f0b429" stroke-width="1.8" stroke-linecap="round"/><path d="M15 23.5 l2 .4 M33 20.5 l2 -.4" stroke="#4f9a3f" stroke-width="1.8" stroke-linecap="round"/>';
+  const oars = (xs, d) => `<path d="${xs.map(x => `M${x} 38 l${d} 7`).join('')}" stroke="#6b4a2a" stroke-width="1.3" stroke-linecap="round"/>`;
+  // 판옥선: 바닥이 평평한 배에 한 층을 더 올리고 가운데 지휘대. 뱃머리는 오른쪽
+  G.panok = '<path d="M16 6 V26 M31 9 V26" stroke="#6b4a2a" stroke-width="1.5"/><path d="M9 7 H22 V19 H9Z M26 10 H37 V20 H26Z" fill="#e6cf9c" stroke="#a5834d" stroke-width="1"/><path d="M9 11 H22 M9 15 H22 M26 13.5 H37 M26 17 H37" stroke="#a5834d" stroke-width=".8"/>' +
+    '<path d="M20 22 h8 l1.5 -3 h-11Z" fill="#4b5a58"/><path d="M21 22 h6 v4 h-6Z" fill="#b5402f"/><rect x="5" y="25" width="38" height="7" fill="#b98552" stroke="#6b4a2a" stroke-width="1"/><path d="M12 25 v7 M19 25 v7 M26 25 v7 M33 25 v7" stroke="#6b4a2a" stroke-width=".9"/><path d="M3 32 H46 L41 41 H8Z" fill="#8f5f34" stroke="#6b4a2a" stroke-width="1"/>' + oars([13, 19, 25, 31, 37], -3);
+  // 거북선: 뾰족한 못이 솟은 둥근 덮개, 용머리. 뱃머리는 오른쪽
+  G.geobuk = '<path d="M5 30 Q9 16 23 16 Q37 16 40 30Z" fill="#5f7f4d" stroke="#3b5230" stroke-width="1.3"/><path d="M12 22 L34 22 M8 26.5 H38 M17 17.5 L15 30 M23 16 V30 M29 17.5 L31 30" stroke="#3b5230" stroke-width=".9"/><path d="M10 21 l-1.5 -4 l3.5 2.200Z M15.5 17.8 l-.6 -4.3 l3 3.200Z M22 16 l1 -4.5 l1 4.500Z M28 16.7 l2.5 -3.2 l0 4.200Z M34 19.5 l3.5 -2.2 l-1.6 4Z" fill="#d7dbe0" stroke="#777" stroke-width=".5"/>' +
+    '<path d="M39 31 Q40 22 42.5 20 L47 21.5 L46.5 24.5 L43.5 25 Q43 29 43 32Z" fill="#c9792f" stroke="#7a4416" stroke-width=".9"/><circle cx="43.7" cy="22" r=".9" fill="#222"/><path d="M42.6 20 l-2 -2.6" stroke="#7a4416" stroke-width="1.2" stroke-linecap="round"/><path d="M2 30 H44 L40 40 H8Z" fill="#8f5f34" stroke="#6b4a2a" stroke-width="1"/>' + [12, 19, 26, 33].map(x => `<circle cx="${x}" cy="34" r="1.5" fill="#2d2118"/>`).join('') + oars([13, 19, 25, 31, 37], -3).replace(/ 38/g, ' 37.5');
+  // 임진왜란 때 쳐들어온 배: 뾰족한 뱃머리는 왼쪽, 네모난 흰 돛 하나
+  G.waeseon = '<path d="M26 5 V28" stroke="#4a3a2c" stroke-width="1.6"/><path d="M16 7 H36 V24 H16Z" fill="#f7f7f4" stroke="#8d8d88" stroke-width="1"/><path d="M21 7 V24 M26 7 V24 M31 7 V24" stroke="#c4c4bd" stroke-width=".9"/><rect x="15" y="27" width="26" height="5" fill="#6d6257" stroke="#3f372f" stroke-width="1"/><path d="M20 27 v5 M25 27 v5 M30 27 v5 M35 27 v5" stroke="#3f372f" stroke-width=".9"/><path d="M1 28 L14 32 H45 L41 41 H13Z" fill="#574c42" stroke="#3f372f" stroke-width="1"/>' + oars([17, 23, 29, 35], 3).replace('#6b4a2a', '#3f372f');
+  const NAME = { palace: '궁궐', gate: '성문', hanbok: '한복', lamp: '등잔', burner: '금동 대향로', lantern: '청사초롱', bamboo: '대나무', tteok: '떡', flags: '만국기', clam: '조개', ogok: '오곡밥', tteokguk: '떡국', panok: '판옥선', geobuk: '거북선', waeseon: '왜선' };
+  const P = {};
+  Object.keys(G).forEach(k => { P[k] = `<svg class="pic" viewBox="0 0 48 48" role="img" aria-label="${NAME[k]}" style="width:1.15em;height:1.15em;vertical-align:-.22em;display:inline-block">${G[k]}</svg>`; });
+  P.at = (k, x, y, s) => `<svg x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" viewBox="0 0 48 48">${G[k]}</svg>`;
+  P.key = e => Object.keys(G).find(k => P[k] === e);   // 그림 문자열 → 이름 (이모지면 undefined). 이모지와 섞어 쓰는 SVG 그리기 함수에서
+  window.Pic = P;
+})();
+
 // 1·2학년 단원(g1_*, g2_*)이 함께 쓰는 작은 도구. 단원 머리말에 | lib=young 을 적으면 빌드가 단원 앞에 넣어 준다.
 // window.YoungLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
 //   const { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film } = window.YoungLib;
@@ -739,7 +811,7 @@ const Voice = (function () {
 .yk-frame i{display:grid;place-items:center;background:#fffaf2;border-radius:8px;font-style:normal;font-size:34px;line-height:1}
 .yk-frame.sm{grid-template-columns:repeat(5,36px);grid-auto-rows:36px;gap:3px;padding:4px}
 .yk-frame.sm i{font-size:24px;border-radius:6px}
-@media (max-width:420px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
+@media (max-width:480px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
 </style>`;
 
   // 받침: 낱말은 마지막 글자, 수는 한자어로 읽은 끝소리(3 → 삼 → 받침 있음)
@@ -851,7 +923,7 @@ const Voice = (function () {
 .jy-lg i{display:inline-block;width:16px;height:16px;border-radius:4px;border:2px solid var(--accent,#6f9a1a);vertical-align:-3px;margin-right:3px}
 .jy-lg i.f{background:var(--accent,#6f9a1a)}
 /* 좁은 화면(375 등): 칸을 1학년 손가락에 맞게 44×48 로 두고, 7칸 넘는 악보는 4칸씩 두 줄로 놓는다(한 줄에 44px 8칸이 들어가지 않는다). 2차 검수에서 고침 */
-@media (max-width:420px){.jy-sc:not(.sm) i,.jy-sc:not(.sm) button{width:44px;height:48px;font-size:22px}.jy-sc{gap:4px;padding:5px}
+@media (max-width:480px){.jy-sc:not(.sm) i,.jy-sc:not(.sm) button{width:44px;height:48px;font-size:22px}.jy-sc{gap:4px;padding:5px}
 .jy-sc:not(.sm):has(> :nth-child(7)){max-width:200px;row-gap:24px}}
 </style>`;
   const KIND = ['', 'clap', 'drum'];
@@ -965,7 +1037,7 @@ const Voice = (function () {
   window.JoyLib = { CSS, KIND, beat, score, legend, play, run, grid, same };
 })();
 
-//@ grade=2 | subject=생활 | order=50 | label=색과 무늬 | sub=흰색·검은색으로 밝기 바꾸기, 되풀이 무늬, 접어 찍기, 색동 | area=즐거운 생활 | lib=young,joy
+//@ grade=2 | subject=생활 | order=50 | label=색과 무늬 | sub=흰색·검은색으로 밝기 바꾸기, 되풀이 무늬, 접어 찍기, 색동 | area=즐거운 생활 | lib=pic,young,joy
 // 2학년 생활(즐거운 생활) · 색과 무늬. 설계: docs/superpowers/specs/2026-12-21-1·2학년-통합교과-design.md 3·4절.
 // - 빨강·노랑·파랑 섞기는 유치원 세상나라 y_color 에서 했다. 여기서는 흰색·검은색을 섞어 밝기를 바꾸는 것부터 간다(색 값은 y_color 와 같게).
 // - 섞은 색은 단원 안에서 셈한다: 물감 4방울에 흰색·검은색을 한 방울씩 더한 비율로 섞는다(실제 물감과 꼭 같지는 않고 견주기용).
@@ -974,6 +1046,7 @@ const Voice = (function () {
 //   설빔에 썼다는 말은 1차 검수에서 자료로 확인하지 못해 뺐다. '동동' 연상은 외우기용이고 말의 유래가 아니다.
 // 그림은 모두 직접 그린 칸·SVG 다. 인물은 "나·친구".
 (function () {
+  const Pic = window.Pic;
   const { CSS, P, say, film } = window.YoungLib;
   const reveal = e => { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 90) window.scrollBy({ top: r.bottom - innerHeight + 100, behavior: 'smooth' }); };
   const ST = CSS + `<style>
@@ -1018,7 +1091,7 @@ const Voice = (function () {
 .c5-sleeve{display:block;margin:0 auto}
 .c5-sleeve rect.st{cursor:pointer}
 .vis:has(> .c5-q){min-height:0;margin:4px 0}
-@media (max-width:420px){.c5-sl{flex-wrap:nowrap;gap:10px}.c5-sl .c5-col:first-child svg{width:110px;height:auto}.c5-strip i,.c5-strip button{width:36px;height:38px;font-size:18px}.c5-half i,.c5-half button{width:36px;height:36px}.c5-paper.sm .c5-half i{width:22px;height:22px}.c5-lad .sl{width:46px;height:46px}.c5-sleeve text{font-size:20px}}
+@media (max-width:480px){.c5-sl{flex-wrap:nowrap;gap:10px}.c5-sl .c5-col:first-child svg{width:110px;height:auto}.c5-strip i,.c5-strip button{width:36px;height:38px;font-size:18px}.c5-half i,.c5-half button{width:36px;height:36px}.c5-paper.sm .c5-half i{width:22px;height:22px}.c5-lad .sl{width:46px;height:46px}.c5-sleeve text{font-size:20px}}
 </style>`;
   if (typeof document !== 'undefined' && document.head && !document.getElementById('c5-css')) document.head.insertAdjacentHTML('beforeend', ST.replace(/<style>/g, '<style id="c5-css">'));
 
@@ -1042,7 +1115,7 @@ const Voice = (function () {
   const sleeve = (cols, o = {}) => {   // 색동 소매: 줄무늬 cols(PAL 번호, -1 은 흰 천)
     const n = cols.length, h = o.tap ? 48 : 26;   // o.tap: 누르는 소매(줄 높이가 손가락만큼)
     // 휴대폰: 소매 양옆 빈자리를 잘라 그림을 키우고(줄 속 모양 표시도 함께 커진다), 모양 표시는 CSS 로 조금 더 키운다
-    const ph = typeof window.matchMedia === 'function' && window.matchMedia('(max-width:420px)').matches;
+    const ph = typeof window.matchMedia === 'function' && window.matchMedia('(max-width:480px)').matches;
     return `<svg class="c5-sleeve" viewBox="${ph ? '27 0 206' : '0 0 260'} ${n * h + 70}" width="${o.w || 220}" role="img" aria-label="한복 소매">` +
       `<path d="M30 10 L230 10 L230 ${n * h + 30} Q130 ${n * h + 62} 30 ${n * h + 30} Z" fill="#fffaf0" stroke="#8a6a4a" stroke-width="3"/>` +
       cols.map((k, i) => `<rect${o.tap ? ` class="st" data-i="${i}"` : ''} x="32" y="${20 + i * h}" width="196" height="${h}" fill="${k < 0 ? '#fffaf0' : PAL[k][1]}" stroke="${k < 0 ? '#e5ddd0' : 'none'}"/>` +
@@ -1093,7 +1166,7 @@ const Voice = (function () {
       say: '접는 선 <b>바로 옆</b>에 칠한 물감은 펴 보면 반대쪽에서도 접는 선 바로 옆에 찍혀요. 맞닿은 자리에 묻으니까요.' },
     { vis: ST + `<div class="c5">${sleeve(SAEK)}</div>`,
       say: '여러 가지 색의 천을 줄줄이 이어 붙인 우리 무늬를 <b>색동</b>이라고 해요.' },
-    { vis: ST + `<div class="c5"><div class="c5-col">${sleeve([4, 1, 3, 2, 0, 4, 1], { w: 160 })}</div><div class="c5-col" style="font-size:60px">👘</div></div>`,
+    { vis: ST + `<div class="c5"><div class="c5-col">${sleeve([4, 1, 3, 2, 0, 4, 1], { w: 160 })}</div><div class="c5-col" style="font-size:60px">${Pic.hanbok}</div></div>`,
       say: '색동은 예부터 아이들 옷, 특히 돌 옷 저고리 소매에 많이 썼어요. 이 저고리를 <b>색동저고리</b>라고 해요.',
       check: { q: '여러 색 천을 이어 붙인 소매 무늬의 이름은?', a: ['색동', '물방울'] } }
   ];
@@ -1199,7 +1272,7 @@ const Voice = (function () {
           sv.querySelectorAll('rect.st').forEach(r => { r.addEventListener('click', () => {
             cols[+r.dataset.i] = pk; draw();
             const used = new Set(cols.filter(k => k >= 0)).size, full = cols.every(k => k >= 0);
-            msg.innerHTML = full ? (used >= 5 ? '알록달록 <b>색동 소매</b>가 됐어요! 👘' : '다 칠했어요. 색을 더 여러 가지로 바꿔 봐도 좋아요.') : `${cols.filter(k => k >= 0).length}줄을 칠했어요.`;
+            msg.innerHTML = full ? (used >= 5 ? '알록달록 <b>색동 소매</b>가 됐어요! ' + Pic.hanbok : '다 칠했어요. 색을 더 여러 가지로 바꿔 봐도 좋아요.') : `${cols.filter(k => k >= 0).length}줄을 칠했어요.`;
             if (full) { say(msg.textContent); reveal(msg); }
             update({ one: true, used, full });
           }); });
@@ -1330,7 +1403,7 @@ const Voice = (function () {
         const rnd = () => { let x; do { x = Array.from({ length: N }, () => R.pick(ks.concat(LV === 3 ? [] : [R.int(0, 3)]))); } while (periodic(x)); return x; };
         const wrongs = [rnd()];
         while (LV > 1 && wrongs.length < 2) { const x = rnd(); if (x.join() !== wrongs[0].join()) wrongs.push(x); }
-        if (LV === 3) { const near = right.slice(); const i = R.int(len, N - 1); near[i] = ks[(ks.indexOf(near[i]) + 1) % len]; if (!periodic(near)) wrongs[1] = near; }
+        if (LV === 3) { const near = right.slice(); const i = R.int(len, N - 1); near[i] = ks[(ks.indexOf(near[i]) + 1) % len]; if (!periodic(near) && near.join() !== wrongs[0].join()) wrongs[1] = near; }
         return { type,
           prompt: '도장을 <b>되풀이해</b> 찍은 띠는 어느 것일까요?', speak: '도장을 되풀이해 찍은 띠는 어느 것일까요?',
           choices: [{ html: strip(right), ok: 1 }].concat(wrongs.map(x => ({ html: strip(x), why: 'rand' }))),

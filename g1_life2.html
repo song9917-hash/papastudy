@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,6 +715,117 @@ const Voice = (function () {
   return api;
 })();
 
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
 // 1·2학년 단원(g1_*, g2_*)이 함께 쓰는 작은 도구. 단원 머리말에 | lib=young 을 적으면 빌드가 단원 앞에 넣어 준다.
 // window.YoungLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
 //   const { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film } = window.YoungLib;
@@ -739,7 +855,7 @@ const Voice = (function () {
 .yk-frame i{display:grid;place-items:center;background:#fffaf2;border-radius:8px;font-style:normal;font-size:34px;line-height:1}
 .yk-frame.sm{grid-template-columns:repeat(5,36px);grid-auto-rows:36px;gap:3px;padding:4px}
 .yk-frame.sm i{font-size:24px;border-radius:6px}
-@media (max-width:420px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
+@media (max-width:480px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
 </style>`;
 
   // 받침: 낱말은 마지막 글자, 수는 한자어로 읽은 끝소리(3 → 삼 → 받침 있음)
@@ -812,7 +928,7 @@ const Voice = (function () {
   window.YoungLib = { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film };
 })();
 
-//@ grade=1 | subject=생활 | order=20 | label=교실의 약속 | sub=복도에서는 걸어요, 쓴 물건은 제자리, 목소리 크기 0·1·2·3 | area=바른 생활 | lib=young
+//@ grade=1 | subject=생활 | order=20 | label=교실의 약속 | sub=복도에서는 걸어요, 쓴 물건은 제자리, 목소리 크기 0·1·2·3 | area=바른 생활 | lib=move,young
 // 1학년 생활(바른 생활) · 교실의 약속 — 교과서 주제 「학교」. 설계: docs/superpowers/specs/2026-12-21-1·2학년-통합교과-design.md
 // 유치원 마음·생활나라 y_manner(인사, 줄 서서 기다리기)를 이어받아, 약속이 "왜" 필요한지를 화면에서 직접 보게 한다.
 // - 복도에서 걷기: 뛰면 멈추는 데 더 많은 걸음이 든다(활동에서 걷기 1칸, 뛰기 3칸으로 단순하게 보여 준다. 실제 거리가 아니라 견주기용).
@@ -867,7 +983,7 @@ const Voice = (function () {
 .l2-places button.on{border-color:var(--accent);background:var(--soft)}
 .l2-face{font-size:34px}
 .vis:has(> .l2-q){min-height:0;margin:4px 0}
-@media (max-width:420px){.l2-dial{gap:6px}.l2-dial button{min-width:58px}.l2-hall{grid-template-columns:repeat(9,32px)}.l2-hall i{height:32px;font-size:22px}.l2-bin{min-width:62px}}
+@media (max-width:480px){.l2-dial{gap:6px}.l2-dial button{min-width:58px}.l2-hall{grid-template-columns:repeat(9,32px)}.l2-hall i{height:32px;font-size:22px}.l2-bin{min-width:62px}}
 </style>`;
   // 물음·왜 그럴까처럼 단원 그림이 없는 화면에서도 모양이 보이게, 스타일을 문서에 한 번 넣어 둔다
   if (typeof document !== 'undefined' && document.head && !document.getElementById('l2-css')) document.head.insertAdjacentHTML('beforeend', ST.replace('<style>', '<style id="l2-css">'));
@@ -885,11 +1001,61 @@ const Voice = (function () {
   const place = p => `<span class="l2-place"><b>${p[1]}</b>${p[0]}</span>`;
   const kid = (run, extra) => `<button type="button" class="l2-kid${extra || ''}">${run ? '🏃<i>💨</i>' : '🚶'}</button>`;
 
+  // ── 움직이는 장면 ── ez: t(ms)가 a 에서 b 로 가는 동안 0 → 1 (천천히 떠나 천천히 닿는다). at: 글자·그림을 (x, y)에 놓고 키우거나 돌린다
+  const ez = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const at = (x, y, h, k = 1, r = 0, o = 1) => o <= 0 || k <= 0 ? '' : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)}) scale(${k.toFixed(3)})" opacity="${o.toFixed(2)}">${h}</g>`;
+  const pop = (x, y, h, k, s = 1) => at(x, y, h, s * (.5 + .5 * k), 0, k);   // 반 크기에서 커지며 나타난다
+  const em = (e, fs = 40) => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}">${e}</text>`;
+  const tx = (s, fs = 16, c = '#4a4036') => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${s}</text>`;
+  // reel: draw(t) 는 t(ms) 때의 그림. 다 끝난 모습 draw(T) 가 vis 이고, init 은 처음부터 거기까지 한 번 보여 준 뒤 멈춘다 (바깥 svg 는 그대로라 자리가 흔들리지 않는다)
+  const reel = (W, H, T, label, draw) => ({ vis: ST + `<svg class="l2-rl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}" style="width:100%;max-width:${Math.round(W * 1.3)}px;height:auto;display:block">${draw(T)}</svg>`, init: el => {
+    const s = el.querySelector('.l2-rl'); if (!s || window.Move.still()) return;
+    s.style.animation = 'none'; s.innerHTML = draw(0); const t0 = performance.now();
+    (function f() { if (!s.isConnected) return; const t = Math.min(T, performance.now() - t0); s.innerHTML = draw(t); if (t < T) requestAnimationFrame(f); })();
+  } });
+  // pal: 발끝이 (0, 0) 인 아이. 얼굴 이모지, 옷 색, 다리 흔들기(도), 팔 각도(0 아래로, 90 옆으로, 170 위로)
+  const pal = (face, c, sw = 0, la = 12, ra = 12) => `<g stroke-linecap="round" fill="none"><path d="M-6 -20 V-3" stroke="#5a6478" stroke-width="8" transform="rotate(${sw.toFixed(1)} -6 -20)"/><path d="M6 -20 V-3" stroke="#5a6478" stroke-width="8" transform="rotate(${(-sw).toFixed(1)} 6 -20)"/>` +
+    `<path d="M-11 -42 V-24" stroke="${c}" stroke-width="7" transform="rotate(${la.toFixed(1)} -11 -42)"/><path d="M11 -42 V-24" stroke="${c}" stroke-width="7" transform="rotate(${(-ra).toFixed(1)} 11 -42)"/></g><rect x="-14" y="-48" width="28" height="31" rx="9" fill="${c}"/><g transform="translate(0 -64)">${em(face, 34)}</g>`;
+  // 0: 줄 선 아이들이 차례대로 들어가고, 교실마다 친구가 가득 찬다 → 여럿이 지내니 약속판이 걸린다
+  const sc0 = reel(340, 232, 6000, '아이들이 차례대로 학교에 들어가고 교실에 친구들이 가득해요. 함께 지키는 약속이 걸려요', t => {
+    const FACE = ['🧒', '👦', '👧', '😊', '😄', '🙂', '😀', '😃'], board = ez(t, 3900, 4300);
+    return `<path d="M118 44 L227 8 L336 44Z" fill="#c9743c"/><rect x="126" y="44" width="202" height="122" fill="#fbf1dc" stroke="#d8c39a" stroke-width="3"/><rect x="132" y="112" width="34" height="54" rx="4" fill="#8a5a2b"/><rect x="0" y="164" width="340" height="6" fill="#b9cf95"/>` +
+      FACE.map((f, i) => { const j = i < 4 ? i : i - 4, x = 152 + j * 48, y = i < 4 ? 72 : 118, k = i < 3 ? ez(t, 1150 + i * 700, 1450 + i * 700) : ez(t, 2750 + (i - 3) * 180, 3050 + (i - 3) * 180), xx = i < 4 ? x : 192 + j * 36;
+        return `<rect x="${xx - 16}" y="${y - 17}" width="32" height="34" rx="4" fill="#cfe9fb" stroke="#d8c39a" stroke-width="2"/>` + pop(xx, y, em(f, 25), k); }).join('') +
+      [0, 1, 2].map(i => { let x = 92 - 36 * i; for (let j = 0; j < i; j++) x += 36 * ez(t, 500 + 700 * j, 900 + 700 * j); const g = ez(t, 500 + 700 * i, 1150 + 700 * i), mv = g > 0 && g < 1; return at(x + 56 * g, 166, pal(FACE[i], ['#4f9fd8', '#e08a2e', '#8a5cc7'][i], mv ? 22 * Math.sin(t / 75) : 0), .85, 0, 1 - ez(t, 1050 + 700 * i, 1200 + 700 * i)); }).join('') +
+      `<g opacity="${board.toFixed(2)}"><rect x="6" y="178" width="328" height="50" rx="14" fill="#eef5dc" stroke="#6f9a1a" stroke-width="3"/>` + at(86, 203, tx('함께 지키는 약속', 17)) + `</g>` + ['🚶', '📦', '🔉'].map((e, i) => pop(198 + i * 48, 203, em(e, 30), ez(t, 4400 + i * 450, 4750 + i * 450))).join('');
+  });
+  // 3: 바닥에 섞여 있던 물건이 하나씩, 제 그림이 붙은 통을 찾아 들어간다
+  const sc3 = reel(340, 232, 5900, '가위, 연필, 크레파스, 자가 저마다 제 그림이 붙은 통으로 들어가요', t => {
+    const seat = [1, 3, 0, 2];
+    return `<rect x="2" y="172" width="336" height="56" rx="14" fill="#efe6d6"/><rect x="2" y="142" width="336" height="8" rx="4" fill="#c9a97a"/>` + THINGS.slice(0, 4).map(([n, e], i) => {
+      const x = 44 + i * 84, s = 600 + i * 1250, see = Math.sin(Math.PI * ez(t, s, s + 600)), k = ez(t, s + 450, s + 1100), fx = 44 + seat[i] * 84;
+      return at(fx + (x - fx) * k, 200 + (58 - 200) * k - 22 * Math.sin(Math.PI * k), em(e, 38), 1 + .15 * see) +
+        `<path d="M${x - 36} 62 H${x + 36} L${x + 31} 142 H${x - 31}Z" fill="#fffaf2" stroke="${k > .95 ? '#6f9a1a' : '#c9b89c'}" stroke-width="3"/>` + at(x, 92, `<rect x="-20" y="-19" width="40" height="38" rx="8" fill="#fff" stroke="#e0a400" stroke-width="2"/>` + em(e, 27), 1 + .22 * see) + at(x, 127, tx(n, 14)); }).join('');
+  });
+  // wave: (x, y)에서 오른쪽으로 r 만큼 간 소리 물결 한 줄 (h: 물결 높이의 끝)
+  const wave = (x, y, r, o, h = 44) => { const a = Math.min(h, r * .62); return o <= .02 || r < 3 ? '' : `<path d="M${(x + r - a * .35).toFixed(1)} ${(y - a).toFixed(1)} Q${(x + r + a * .35).toFixed(1)} ${y} ${(x + r - a * .35).toFixed(1)} ${(y + a).toFixed(1)}" fill="none" stroke="#6f9a1a" stroke-width="4" stroke-linecap="round" opacity="${o.toFixed(2)}"/>`; };
+  // 4: 0, 1, 2, 3 으로 갈수록 소리 물결이 더 멀리 있는 친구에게까지 닿는다
+  const sc4 = reel(340, 236, 6200, '목소리 0은 소리가 없고, 1은 짝에게, 2는 반 친구들에게, 3은 멀리 있는 친구에게까지 닿아요', t => VNAME.map((n, i) => {
+    const y = 30 + i * 59, s = 700 + i * 1300, on = ez(t, s, s + 300), reach = [0, 28, 94, 150][i], go = Math.min(1, Math.max(0, (t - s - 200) / 800)), ear = ez(t, s + 850, s + 1100);
+    const who = [[], [[206, '👧']], [[184, '🙂'], [229, '😊'], [276, '🙂']], [[318, '🙋']]][i];
+    return `<rect x="2" y="${y - 27}" width="336" height="54" rx="14" fill="${on > .5 ? '#f6faec' : '#faf8f4'}"/>` + at(22, y, tx(i, 28, '#4f7010'), 1 + .2 * Math.sin(Math.PI * on)) + [1, 2, 3].map(k => `<rect x="${34 + k * 8}" y="${y + 12 - 6 - k * 6}" width="6" height="${6 + k * 6}" rx="2" fill="${k <= i ? '#6f9a1a' : '#e5ddd0'}"/>`).join('') +
+      at(100, y, tx(n.replace(' 목소리', ''), 15)) + [0, 1, 2].slice(0, i).map(j => wave(158, y, Math.min(reach * (1 - j / i), go * reach), go > 0 ? 1 : 0, 20)).join('') + at(144, y, em(i ? (go > 0 && go < 1 ? '😮' : '😀') : on > .5 ? '🤫' : '🙂', 30)) +
+      who.map(([x, e]) => at(x, y, em(e, 28), 1 + .18 * Math.sin(Math.PI * ear))).join(''); }).join(''));
+  // 6: 작은 목소리 물결이 앞자리에서 사라져, 뒤에 앉은 친구는 귀를 기울여도 못 듣는다
+  const sc6 = reel(340, 196, 5600, '작은 목소리가 앞자리까지만 닿고 뒤에 앉은 친구에게는 닿지 않아요', t => {
+    const q = ez(t, 3300, 3700), hear = ez(t, 1100, 1500);
+    return `<rect x="2" y="4" width="336" height="150" rx="16" fill="#f4efe4"/><rect x="2" y="140" width="336" height="14" rx="7" fill="#dccdb2"/>` + at(44, 146, pal(t > 500 && t < 4300 && Math.sin(t / 130) > 0 ? '😮' : '🙂', '#e08a2e', 0, 12, 100), 1.1) + at(44, 26, tx('1', 24, '#4f7010')) + [1, 2, 3].map(k => `<rect x="${50 + k * 8}" y="${30 - k * 6}" width="6" height="${6 + k * 6}" rx="2" fill="${k <= 1 ? '#6f9a1a' : '#d5cdbf'}"/>`).join('') +
+      [0, 1, 2].map(i => { const k = (t - 500 - i * 1250) / 1250; return k <= 0 || k >= 1 ? '' : wave(66, 74, 14 + 78 * k, 1 - k) + wave(66, 74, 2 + 78 * k, (1 - k) * .7); }).join('') + [[26, .9], [46, .5], [66, .2]].map(([r, o], i) => wave(66, 74, r, o * ez(t, 4400 + i * 250, 4650 + i * 250))).join('') +
+      [[146, '😊'], [184, '😊']].map(p => at(p[0], 146, pal(hear > .5 ? p[1] : '🙂', '#4f9fd8'), .85)).join('') + [[270, 0], [310, 1]].map(p => at(p[0] - 5 * q, 146, pal(q > .5 ? '🤔' : '🙂', '#8a5cc7', 0, 12, 12), .85) + pop(p[0] + 2, 48, tx('?', 28, '#b4431f'), q)).join('') +
+      at(165, 176, tx('앞자리', 15)) + at(290, 176, tx('뒤: 잘 안 들려요', 15), 1, 0, ez(t, 3600, 4000));
+  });
+
   // ── ① 장면 ──────────────────────────────────────────
   const hallVis = `<div class="l2-hall"><i class="wall"></i><i class="wall"></i><i class="wall"></i><i class="wall"></i><i class="wall"></i><i class="wall"></i><i class="door">🚪</i><i class="wall"></i><i class="wall"></i>` +
     Array.from({ length: 9 }, () => '<i class="fl"></i>').join('') + '</div>';
   const scenes = [
-    { vis: ST + `<div class="l2"><div class="l2-col"><div class="l2-e">🏫</div><div class="l2-w">함께 지내는 곳</div></div><div class="l2-col"><div class="l2-e">🚶 📦 🔉</div><div class="l2-w">함께 지키는 <b>약속</b></div></div></div>`,
+    { ...sc0,
       say: '유치원에서 줄 서서 차례를 지켜 봤죠? 학교는 많은 친구가 함께 지내는 곳이라 <b>함께 지키는 약속</b>이 있어요.' },
     { vis: ST + `<div class="l2-q2">${hallVis}</div><div class="l2-w l2-t">복도를 걸어가요</div>`,
       say: '복도에는 교실 문이 많아요. 문에서 누가 나올지는 <b>나오기 전까지 안 보여요</b>.',
@@ -912,10 +1078,10 @@ const Voice = (function () {
         film(el, steps);
       },
       check: { q: '친구는 가위를 바로 찾았나요?', a: ['아니요, 여러 곳을 찾았어요', '네, 한 번에 찾았어요'] } },
-    { vis: ST + `<div class="l2"><div class="l2-shelf">${THINGS.slice(0, 4).map(x => `<div class="l2-bin"><span class="lab">${x[1]}</span><span class="in">${x[1]}</span><span style="font-size:14px">${x[0]}</span></div>`).join('')}</div></div>`,
+    { ...sc3,
       say: '물건마다 <b>집</b>이 있어요. 통에 붙은 그림이 그 물건의 집을 알려 줘요.',
       check: { q: '가위의 집은 어디일까요?', a: ['✂️ 그림이 붙은 통', '⚽ 그림이 붙은 통'] } },
-    { vis: ST + `<div class="l2">${[0, 1, 2, 3].map(n => `<div class="l2-col">${lv(n)}<div class="l2-w" style="font-size:15px">${VNAME[n]}</div></div>`).join('')}</div>`,
+    { ...sc4,
       say: '목소리에도 크기가 있어요. 조용히는 <b>0</b>, 소곤소곤 <b>1</b>, 발표 목소리 <b>2</b>, 운동장 목소리 <b>3</b>이에요.' },
     { vis: ST + `<div class="l2"><div class="l2-col"><div class="l2-e">🧒</div><span class="l2-v"></span></div><div class="l2-col"><div class="l2-e l2-f">😊📖 😊📖</div><div class="l2-w">도서관</div></div></div>`,
       say: '도서관에서 큰 목소리로 말하면 책 읽는 친구들이 <b>깜짝 놀라요</b>.',
@@ -925,7 +1091,7 @@ const Voice = (function () {
         film(el, [[1000, () => { v.innerHTML = lv(3); }], [700, () => { f.textContent = '😣📖 😣📖'; }]]);
       },
       check: { q: '도서관에서 책을 읽을 때는 몇 목소리일까요?', a: ['0', '3'] } },
-    { vis: ST + `<div class="l2"><div class="l2-col"><div class="l2-e">🙋</div><span class="l2-v">${lv(1)}</span></div><div class="l2-col"><div class="l2-e">🙂 🙂</div><div class="l2-e" style="font-size:38px">🤔 🤔</div><div class="l2-w">뒤에 앉은 친구: 잘 안 들려요</div></div></div>`,
+    { ...sc6,
       say: '발표할 때 너무 작게 말하면 뒤에 앉은 친구가 <b>잘 안 들려요</b>.',
       check: { q: '친구들 앞에서 발표할 때는 몇 목소리일까요?', a: ['2', '0'] } }
   ];

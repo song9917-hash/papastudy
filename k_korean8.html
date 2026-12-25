@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,7 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +729,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -975,11 +980,11 @@ const Voice = (function () {
 
   // 광고 (지어낸 물건). 사실 문장은 광고판의 표시(b)로 확인할 수 있다
   const ADS = [
-    { e: '🧃', n: '새콤 사과주스', b: [['ml', '한 병 300mL'], ['won', '1,500원'], ['pic', '🍎 사과 그림']], s: ['f1 한 병에 300mL가 들어 있어요.|ml', 'f1 한 병의 값은 1,500원이에요.|won', 'f1 병에 사과 그림이 그려져 있어요.|pic',
+    { e: '🧃', n: '새콤 사과주스', b: [['ml', '한 병 300 mL'], ['won', '1,500원'], ['pic', '🍎 사과 그림']], s: ['f1 한 병에 300 mL가 들어 있어요.|ml', 'f1 한 병의 값은 1,500원이에요.|won', 'f1 병에 사과 그림이 그려져 있어요.|pic',
       'o2 세상에서 [가장 맛있는] 주스예요!', 'o1 아침마다 [꼭 마셔야 해요]!', 'oN 하루에 {2병}씩 마시면 더 [좋아요]!', 'oS {사실은} 사과주스가 [제일 상큼해요]!'] },
-    { e: '✏️', n: '반짝 연필', b: [['cnt', '12자루 한 상자'], ['won', '3,000원'], ['len', '길이 17cm']], s: ['f1 한 상자에 연필 12자루가 들어 있어요.|cnt', 'f1 한 상자의 값은 3,000원이에요.|won', 'f1 연필 한 자루의 길이는 17cm예요.|len',
+    { e: '✏️', n: '반짝 연필', b: [['cnt', '12자루 한 상자'], ['won', '3,000원'], ['len', '길이 17 cm']], s: ['f1 한 상자에 연필 12자루가 들어 있어요.|cnt', 'f1 한 상자의 값은 3,000원이에요.|won', 'f1 연필 한 자루의 길이는 17 cm예요.|len',
       'o2 글씨가 [가장 예쁘게] 써지는 연필이에요!', 'o1 새 학기에는 이 연필을 [꼭 사야 해요]!', 'oS {사실은} 이 연필로 쓰면 공부가 더 [즐거워요]!'] },
-    { e: '🎒', n: '튼튼 책가방', b: [['pk', '앞주머니 4개'], ['g', '무게 600g'], ['col', '파란색']], s: ['f1 가방 앞에 주머니가 4개 있어요.|pk', 'f1 가방의 무게는 600g이에요.|g', 'f1 가방은 파란색이에요.|col',
+    { e: '🎒', n: '튼튼 책가방', b: [['pk', '앞주머니 4개'], ['g', '무게 600 g'], ['col', '파란색']], s: ['f1 가방 앞에 주머니가 4개 있어요.|pk', 'f1 가방의 무게는 600 g이에요.|g', 'f1 가방은 파란색이에요.|col',
       'o2 이 가방을 메면 누구나 [멋져 보여요]!', 'o2 메고 다니기 [정말 편한] 가방이에요!', 'oS {사실은} 파란색 가방이 [제일 예뻐요]!'] },
     { e: '🍦', n: '시원 아이스크림 가게', b: [['tm', '오전 10시 ~ 오후 8시'], ['fl', '맛 5가지'], ['won', '한 컵 2,000원']], s: ['f1 아이스크림 맛은 5가지예요.|fl', 'f1 오전 10시에 문을 열어요.|tm', 'f1 아이스크림 한 컵의 값은 2,000원이에요.|won',
       'o2 우리 동네에서 [가장 맛있는] 가게예요!', 'o1 더운 날에는 [꼭 들러야 해요]!', 'oN 일주일에 {3번}은 [와야 해요]!'] }
@@ -1050,9 +1055,9 @@ const Voice = (function () {
       `<rect x="10" y="112" width="580" height="50" rx="6" fill="#fff3c9" stroke="#c9a74a" stroke-width="2"/>${tk}` +
       `<g class="ob" data-ev="pen"><rect x="30" y="34" width="16" height="24" fill="#f49ac1"/><rect x="46" y="34" width="${pe - 74}" height="24" fill="#f6c343"/><polygon points="${pe - 28},34 ${pe},46 ${pe - 28},58" fill="#f1d9b0"/><polygon points="${pe - 8},43 ${pe},46 ${pe - 8},49" fill="#444"/></g>` +
       `<g class="ob" data-ev="cr"><rect x="30" y="72" width="${ce - 44}" height="20" rx="3" fill="#5b8fe0"/><polygon points="${ce - 14},72 ${ce},82 ${ce - 14},92" fill="#3f6fc0"/></g>` +
-      `<g class="ev" data-ev="pen"><line x1="${pe}" y1="46" x2="${pe}" y2="118" stroke="#d1477a" stroke-width="3" stroke-dasharray="5 4"/><rect x="${pe + 6}" y="8" width="64" height="24" rx="8" fill="#d1477a"/><text x="${pe + 38}" y="25" font-size="15" fill="#fff" text-anchor="middle" font-weight="800">${a}cm</text></g>` +
-      `<g class="ev" data-ev="cr"><line x1="${ce}" y1="82" x2="${ce}" y2="118" stroke="#2f6fd0" stroke-width="3" stroke-dasharray="5 4"/><rect x="${ce + 6}" y="70" width="64" height="24" rx="8" fill="#2f6fd0"/><text x="${ce + 38}" y="87" font-size="15" fill="#fff" text-anchor="middle" font-weight="800">${b}cm</text></g>` +
-      `<text x="30" y="24" font-size="15" fill="#998" font-weight="700">✏️ 연필</text><text x="${Math.max(ce + 80, 120)}" y="87" font-size="15" fill="#998" font-weight="700">🖍️ 크레파스</text></svg>`;
+      `<g class="ev" data-ev="pen"><line x1="${pe}" y1="46" x2="${pe}" y2="118" stroke="#d1477a" stroke-width="3" stroke-dasharray="5 4"/><rect x="${pe + 6}" y="8" width="64" height="24" rx="8" fill="#d1477a"/><text x="${pe + 38}" y="25" font-size="15" fill="#fff" text-anchor="middle" font-weight="800">${a} cm</text></g>` +
+      `<g class="ev" data-ev="cr"><line x1="${ce}" y1="82" x2="${ce}" y2="118" stroke="#2f6fd0" stroke-width="3" stroke-dasharray="5 4"/><rect x="${ce + 6}" y="70" width="64" height="24" rx="8" fill="#2f6fd0"/><text x="${ce + 38}" y="87" font-size="15" fill="#fff" text-anchor="middle" font-weight="800">${b} cm</text></g>` +
+      `<text x="30" y="24" font-size="15" fill="#998" font-weight="700">✏️ 연필</text><text x="${Math.max(ce + 80, 120)}" y="87" font-size="15" fill="#998" font-weight="700" stroke="#fff" stroke-width="6" stroke-linejoin="round" paint-order="stroke">🖍️ 크레파스</text></svg>`;
   }
   function calHTML(y, wx) {
     const first = new Date(y, 4, 1).getDay(), c5 = new Date(y, 4, 5).getDay();
@@ -1071,10 +1076,10 @@ const Voice = (function () {
     if (kind === 'ruler') {
       const a = R.int(7, 12), b = R.int(3, a - 3);
       return { kind, html: rulerSVG(a, b),
-        facts: [F(`f1 연필의 길이는 ${a}cm예요.|pen`, `자를 보니 연필 끝이 ${a}에 딱 맞아요. 누가 재어도 ${a}cm예요.`),
-          F(`f1 크레파스의 길이는 ${b}cm예요.|cr`, `자를 보니 크레파스 끝이 ${b}에 딱 맞아요. 누가 재어도 ${b}cm예요.`),
-          F('f1 크레파스는 연필보다 짧아요.|pen cr', `연필은 ${a}cm, 크레파스는 ${b}cm예요. 누가 재어도 크레파스가 더 짧아요.`)],
-        ops: ['o1 연필이 조금 더 [길면 좋겠어요].', 'o2 이 연필은 색깔이 [정말 예뻐요].', 'o2 크레파스로 그림을 그리는 것이 [가장 재미있어요].', 'oN 크레파스가 {10cm}쯤 [되면 더 좋겠어요].'].map(S) };
+        facts: [F(`f1 연필의 길이는 ${a} cm예요.|pen`, `자를 보니 연필 끝이 ${a}에 딱 맞아요. 누가 재어도 ${a} cm예요.`),
+          F(`f1 크레파스의 길이는 ${b} cm예요.|cr`, `자를 보니 크레파스 끝이 ${b}에 딱 맞아요. 누가 재어도 ${b} cm예요.`),
+          F('f1 크레파스는 연필보다 짧아요.|pen cr', `연필은 ${a} cm, 크레파스는 ${b} cm예요. 누가 재어도 크레파스가 더 짧아요.`)],
+        ops: ['o1 연필이 조금 더 [길면 좋겠어요].', 'o2 이 연필은 색깔이 [정말 예뻐요].', 'o2 크레파스로 그림을 그리는 것이 [가장 재미있어요].', 'oN 크레파스가 {10\u00a0cm}쯤 [되면 더 좋겠어요].'].map(S) };
     }
     if (kind === 'cal') {
       const y = R.pick([2026, 2027, 2028]), wd = W[new Date(y, 4, 5).getDay()];
@@ -1209,7 +1214,7 @@ const Voice = (function () {
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:740px;margin:0 auto;text-align:left}
 .cols h4{margin:0 0 6px;text-align:center;font-size:19px}
 .cols .srow{font-size:17px}
-.dex{max-width:420px;margin:0 auto;background:#fffdf6;border:3px solid #c9a74a;border-radius:14px;padding:8px 14px;text-align:left}
+.dex{max-width:480px;margin:0 auto;background:#fffdf6;border:3px solid #c9a74a;border-radius:14px;padding:8px 14px;text-align:left}
 .dex .dh{font-weight:900;color:#8a6a1a;font-size:17px;margin-bottom:4px}
 .dex .dr{display:flex;gap:12px;align-items:center;font-size:19px;line-height:1.6}
 .dex .de{font-size:56px}
@@ -1284,14 +1289,14 @@ const Voice = (function () {
   const whale = TOP[0];
   // 개념 1: 0~2 · 개념 2: 3~5 · 개념 3: 6~7 · 개념 4: 8~9 · 개념 5: 10~11
   const scenes = [
-    { vis: `<div style="width:100%"><div class="picw">${rulerSVG(7, 4)}</div><div class="bub b1 hide fadein">💬 “연필의 길이는 7cm예요.”</div></div>`,
-      say: '자로 재 보면 누구나 똑같이 7cm예요. 이렇게 <b>누구나 확인할 수 있는 것</b>을 <b>사실</b>이라고 해요.',
+    { vis: `<div style="width:100%"><div class="picw">${rulerSVG(7, 4)}</div><div class="bub b1 hide fadein">💬 “연필의 길이는 7 cm예요.”</div></div>`,
+      say: '자로 재 보면 누구나 똑같이 7 cm예요. 이렇게 <b>누구나 확인할 수 있는 것</b>을 <b>사실</b>이라고 해요.',
       init(el) {
         const b = $('.b1', el);
         film(el, [[500, () => b.classList.remove('hide')], [1300, () => showEv(el, 'pen')],
-          [900, () => { b.className = 'bub clear'; b.innerHTML = '💬 “연필의 길이는 7cm예요.”<br>🔍 자로 재 보니 연필 끝이 7에 딱! <b>누가 재어도 7cm</b>예요.'; }]]);
+          [900, () => { b.className = 'bub clear'; b.innerHTML = '💬 “연필의 길이는 7 cm예요.”<br>🔍 자로 재 보니 연필 끝이 7에 딱! <b>누가 재어도 7&nbsp;cm</b>예요.'; }]]);
       },
-      check: { q: '‘크레파스의 길이는 4cm예요.’는 어떻게 확인할 수 있을까요?', a: ['자로 재 보면 돼요', '친구들에게 맞는지 물어봐요', '확인할 수 없어요'], hint: '연필의 길이는 무엇으로 확인했나요?' } },
+      check: { q: '‘크레파스의 길이는 4 cm예요.’는 어떻게 확인할 수 있을까요?', a: ['자로 재 보면 돼요', '친구들에게 맞는지 물어봐요', '확인할 수 없어요'], hint: '연필의 길이는 무엇으로 확인했나요?' } },
     { vis: `<div style="width:100%;text-align:center">${calHTML(2027, { 1: '☀️', 2: '☀️', 3: '☁️', 4: '☔', 6: '☀️', 7: '☁️' })}<div class="bub b1 hide fadein"></div></div>`,
       say: '<b>실제로 있었던 일</b>도 사실이에요. 날씨 기록이나 달력을 보면 누구나 확인할 수 있어요.',
       init(el) {
@@ -1376,14 +1381,14 @@ const Voice = (function () {
           if (s.k === 'f') { row.classList.add('ok'); showEv(el, s.ev); } else { row.classList.add('opk'); row.classList.add('sgon'); row.querySelectorAll('.sg0').forEach(x => x.className = 'sg'); }
         }]));
       },
-      check: { q: '‘한 병에 300mL가 들어 있어요.’는 어떻게 확인할 수 있을까요?', a: ['병에 적힌 표시를 보면 돼요', '크게 쓰여 있으니 믿으면 돼요', '확인할 수 없어요'], hint: '광고판에서 노랗게 빛난 곳은 어디였나요?' } },
+      check: { q: '‘한 병에 300 mL가 들어 있어요.’는 어떻게 확인할 수 있을까요?', a: ['병에 적힌 표시를 보면 돼요', '크게 쓰여 있으니 믿으면 돼요', '확인할 수 없어요'], hint: '광고판에서 노랗게 빛난 곳은 어디였나요?' } },
     { vis: '<div style="width:100%"><div class="talk t1 hide fadein"><span class="who8">🙂</span><span class="sp">광고에 “세상에서 가장 맛있는 주스!”라고 <b>크게</b> 쓰여 있으니까 사실이겠지?</span></div>' +
         '<div class="bub b1 hide fadein"></div><div class="bub b2 hide fadein"></div></div>',
       say: '광고를 볼 때는 <b>사실</b>과 <b>파는 사람의 의견</b>을 가려 읽어요. 그래야 나에게 필요한지 스스로 판단할 수 있어요.',
       init(el) {
         const b1 = $('.b1', el), b2 = $('.b2', el);
         film(el, [[500, () => show(el, '.t1')], [1600, () => { b1.classList.remove('hide'); b1.className = 'bub fog'; b1.innerHTML = '💭 글씨가 커도 ‘가장 맛있는’은 <b>파는 사람의 생각</b>이에요. 내 입맛에는 다를 수 있어요.'; }],
-          [2200, () => { b2.classList.remove('hide'); b2.className = 'bub clear'; b2.innerHTML = '🔍 300mL, 1,500원처럼 <b>확인할 수 있는 사실</b>로 나에게 필요한지 따져 보고,<br>의견은 “정말 그럴까?” 하고 한 번 더 생각해요.'; }]]);
+          [2200, () => { b2.classList.remove('hide'); b2.className = 'bub clear'; b2.innerHTML = '🔍 300 mL, 1,500원처럼 <b>확인할 수 있는 사실</b>로 나에게 필요한지 따져 보고,<br>의견은 “정말 그럴까?” 하고 한 번 더 생각해요.'; }]]);
       },
       check: { q: '광고에 ‘가장 맛있는 주스예요!’가 아주 크게 쓰여 있어요. 이 문장은?', a: ['파는 사람의 의견', '크게 쓰여 있으니 사실'], hint: '‘가장 맛있다’는 누구의 생각일까요?' } }
   ];
@@ -1830,7 +1835,7 @@ const Voice = (function () {
     levels: true,
     concepts: [
       { title: '사실은 누구나 확인할 수 있어요', scenes: [0, 1, 2], activity: 0, types: ['picture'],
-        why: { q: '왜 ‘연필의 길이는 7cm예요.’는 사실일까요?', a: ['자로 재면 누구나 똑같이 확인할 수 있어서', '‘7cm’라는 숫자가 문장에 들어 있어서', '내 눈에도 연필이 그만큼 길어 보여서'],
+        why: { q: '왜 ‘연필의 길이는 7 cm예요.’는 사실일까요?', a: ['자로 재면 누구나 똑같이 확인할 수 있어서', '‘7 cm’라는 숫자가 문장에 들어 있어서', '내 눈에도 연필이 그만큼 길어 보여서'],
           hint: '🔍 확인 버튼을 눌렀을 때 그림에서 무엇이 빛났나요?', say: '누구나 똑같이 확인할 수 있으면 사실이에요.' },
         sum: '<b>사실</b>은 실제로 있었던 일이나 <b>누구나 확인할 수 있는 것</b>이에요. 자, 달력, 도감, 기록으로 확인해요.' },
       { title: '의견은 생각이나 느낌', scenes: [3, 4, 5], activity: 1, types: ['sort', 'same'],

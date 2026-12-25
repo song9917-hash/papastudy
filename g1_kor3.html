@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,6 +715,117 @@ const Voice = (function () {
   return api;
 })();
 
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
 // 1·2학년 단원(g1_*, g2_*)이 함께 쓰는 작은 도구. 단원 머리말에 | lib=young 을 적으면 빌드가 단원 앞에 넣어 준다.
 // window.YoungLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
 //   const { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film } = window.YoungLib;
@@ -739,7 +855,7 @@ const Voice = (function () {
 .yk-frame i{display:grid;place-items:center;background:#fffaf2;border-radius:8px;font-style:normal;font-size:34px;line-height:1}
 .yk-frame.sm{grid-template-columns:repeat(5,36px);grid-auto-rows:36px;gap:3px;padding:4px}
 .yk-frame.sm i{font-size:24px;border-radius:6px}
-@media (max-width:420px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
+@media (max-width:480px){.yk-pad{grid-template-columns:repeat(5,54px)}.yk-pad button{height:56px}.yk-frame{grid-template-columns:repeat(5,44px);grid-auto-rows:44px}.yk-frame i{font-size:28px}}
 </style>`;
 
   // 받침: 낱말은 마지막 글자, 수는 한자어로 읽은 끝소리(3 → 삼 → 받침 있음)
@@ -891,13 +1007,13 @@ const Voice = (function () {
   window.Kor12 = { CSS, CHO, JUNG, JONG, NAME, vname, jm, syl, split, lay, block, WORDS, say };
 })();
 
-//@ grade=1 | subject=국어 | order=30 | label=낱말이 모여 문장 | sub=낱말 카드를 이으면 문장, 누가·무엇을·어찌한다, 띄어 쓰기 | area=낱말과 문장 | lib=young,kor12
+//@ grade=1 | subject=국어 | order=30 | label=낱말이 모여 문장 | sub=낱말 카드를 이으면 문장, 누가·무엇을·어찌한다, 띄어 쓰기 | area=낱말과 문장 | lib=move,young,kor12
 // 1학년 국어 · 낱말이 모여 문장 — 유치원 한글나라 '낱말 읽기'(y_kor5)를 이어받아, 낱말을 이으면 문장 → 누가·무엇을·어찌한다 → 낱말 사이를 띄어 쓰기로 간다.
 // 띄어쓰기는 한글 맞춤법 제2항(문장의 각 단어는 띄어 씀)과 제41항(조사는 앞말에 붙여 씀)만 쓴다. 카드 하나 = 띄어 쓰는 한 덩어리(낱말 + 붙는 말 '가·를').
 // 국어 순서는 자유로워 "우유를 고양이가 마셔요"도 바른 문장이다. 그래서 카드 줄 세우기는 '하는 일(어찌한다) 카드가 맨 끝'과 '그림과 맞는 카드'만 본다.
 // 문장 부호(. ? !)는 다음 단원(g1_kor4)에서 다룬다. 여기서는 문장 끝에 마침표만 붙여 보이고 설명하지 않는다.
 (function () {
-  const { J, P, film } = window.YoungLib;
+  const { J, P, film } = window.YoungLib, M = window.Move;
   const { CSS, say } = window.Kor12;
   const reveal = e => { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 90) window.scrollBy({ top: r.bottom - innerHeight + 100, behavior: 'smooth' }); };
 
@@ -961,8 +1077,10 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
 .k3-sp button.last{cursor:default}
 .k3-sp .dot{font-size:30px;font-weight:900;padding:0 2px 6px}
 .k3-clap{font-size:22px;color:#c27c0e}
+.k3-pic .p,.k3-txt .w,.k3-txt .j,.k3-txt .k3-clap,.k3-w .f{display:inline-block}
+.k3-txt .j{color:var(--accent)}
 .vis:has(> .k3-q){min-height:0;margin:4px 0}
-@media (max-width:420px){.k3-card{font-size:22px;min-width:56px;padding:4px 8px}.k3-sp button{width:36px;font-size:26px}.k3-sp button.gap{margin-right:16px}.k3-sp button.gap::after{right:-17px;width:16px;font-size:13px}.k3-pic{font-size:48px}}
+@media (max-width:480px){.k3-card{font-size:22px;min-width:56px;padding:4px 8px}.k3-sp button{width:36px;font-size:26px}.k3-sp button.gap{margin-right:16px}.k3-sp button.gap::after{right:-17px;width:16px;font-size:13px}.k3-pic{font-size:48px}}
 </style>`;
   const card = (c, cls, tag) => `<span class="k3-card ${c.r}${cls ? ' ' + cls : ''}">${c.t}${tag ? `<span class="k3-tag" style="color:${RC[c.r]}">${ROLE[c.r]}</span>` : ''}</span>`;
   const line = (s, o) => `<div class="k3-line">${s.cards.map((c, i) => card(c, o && o.hide === i ? 'hide' : '', o && o.tag)).join('')}</div>`;
@@ -977,8 +1095,14 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
   // ── ① 장면 ──────────────────────────────────────────
   const S0 = sent(true, WHO[0], OBJ[0]);   // 고양이가 우유를 마셔요
   const scenes = [
-    { vis: ST + `<div class="k3"><div class="k3-col"><div class="k3-line"><span class="k3-card s">고양이</span></div><div class="k3-pic">🐱<span class="q">❓</span></div><div class="k3-w">고양이가… 무얼 할까요?</div></div></div>`,
-      say: '한글나라에서 낱말을 읽어 봤지요? ‘고양이’ 🐱. 그런데 <b>낱말 하나</b>만 보면 고양이가 <b>무엇을 하는지</b> 몰라요.' },
+    { vis: ST + `<div class="k3"><div class="k3-col"><div class="k3-line"><span class="k3-card s">고양이</span></div><div class="k3-pic"><span class="p">🐱</span><span class="q">❓</span></div><div class="k3-w">고양이가… 무얼 할까요?</div></div></div>`,
+      say: '한글나라에서 낱말을 읽어 봤지요? ‘고양이’ 🐱. 그런데 <b>낱말 하나</b>만 보면 고양이가 <b>무엇을 하는지</b> 몰라요.',
+      // 카드에서 고양이가 나온다. 그 옆이 잘까, 공을 찰까, 우유를 마실까 자꾸 바뀌다가 물음표로 남는다
+      init(el) {
+        const q = el.querySelector('.q'); M.fly(el, '.k3-pic .p', '.k3-card', { at: 500, ms: 900 }); M.show(el, q, { at: 1700 });
+        if (!M.still()) { q.style.width = q.offsetWidth + 'px'; q.style.textAlign = 'center'; ['💤', '⚽', '🥛', '❓'].forEach((x, i) => M.at(el, 2500 + i * 750, () => { q.textContent = x; M.mark(el, q); })); }
+        M.show(el, '.k3-w', { at: 5200 });
+      } },
     { vis: ST + `<div class="k3"><div class="k3-col"><div class="k3-line k3-l"></div><div class="k3-p"></div><div class="k3-w k3-t"></div></div></div>`,
       say: '낱말 카드를 하나씩 이어 봐요. 고양이가, 우유를, 마셔요. 이렇게 이어서 <b>생각이나 일을 알려 주는 말</b>을 <b>문장</b>이라고 해요.',
       init(el) {
@@ -989,9 +1113,20 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
           [1000, () => { step(3); t.innerHTML = '고양이가 우유를 마셔요. → <b>문장</b>'; }]]);
       },
       check: { q: '낱말 카드를 이어서 일을 알려 주는 말을 무엇이라고 할까요?', a: ['문장', '글자', '받침'] } },
-    { vis: ST + `<div class="k3"><div class="k3-col">${line(sent(false, WHO[3], null, ACT[0]))}<div class="k3-pic">🐻<span class="act">💤</span></div><div class="k3-w">곰이 자요.</div></div></div>`,
-      say: '카드 두 장으로도 문장이 돼요. ‘곰이’ ‘자요’. 곰이 <b>무엇을 하는지</b> 알 수 있지요?' },
-    { vis: ST + `<div class="k3"><div class="k3-col">${line(S0, { tag: 1 })}${picOf(S0)}</div></div>`,
+    { vis: ST + `<div class="k3"><div class="k3-col">${line(sent(false, WHO[3], null, ACT[0]))}<div class="k3-pic"><span class="p">🐻</span><span class="act">💤</span></div><div class="k3-w">곰이 자요.</div></div></div>`,
+      say: '카드 두 장으로도 문장이 돼요. ‘곰이’ ‘자요’. 곰이 <b>무엇을 하는지</b> 알 수 있지요?',
+      // '곰이'만 있을 때는 물음표. '자요' 카드가 와서 붙으면 물음표가 쿨쿨 자는 표시로 바뀌고 문장이 된다
+      init(el) {
+        const c = el.querySelectorAll('.k3-card'); M.show(el, []);
+        if (!M.still()) c[1].animate([{ transform: 'translateX(74px)', opacity: 0 }, { transform: 'translateX(60px)', opacity: 1, offset: .3 }, { transform: 'translateX(-4px)', offset: .9 }, { transform: 'none' }], { delay: 1300, duration: 1100, easing: 'ease-in-out', fill: 'backwards' });
+        M.turn(el, '.act', { at: 2900, before: '❓' }); M.show(el, '.k3-w', { at: 4000 });
+      } },
+    { vis: ST + `<div class="k3"><div class="k3-col">${line(S0, { tag: 1 })}<div class="k3-pic"><span class="p">🐱</span><span class="p">🥛</span><span class="p act">🥤</span></div></div></div>`,
+      // 그림의 고양이에서 '누가', 우유에서 '무엇을', 마시는 모양에서 '어찌한다'가 올라와 제 카드에 붙는다
+      init(el) {
+        const p = el.querySelectorAll('.k3-pic .p'), g = el.querySelectorAll('.k3-tag');
+        [0, 1, 2].forEach(i => { const t = 500 + i * 1700; M.mark(el, p[i], { at: t }); M.fly(el, g[i], p[i], { at: t + 500, ms: 900 }); });
+      },
       say: '문장 카드에는 일이 있어요. <b>누가</b> 했는지(고양이가), <b>무엇을</b>(우유를), <b>어찌한다</b>(마셔요).',
       check: { q: '‘고양이가’ 카드는 무엇을 알려 줄까요?', a: ['누가', '무엇을', '어찌한다'] } },
     { vis: ST + `<div class="k3"><div class="k3-col"><div class="k3-l"></div><div class="k3-p"></div><div class="k3-w k3-t"></div></div></div>`,
@@ -1023,7 +1158,13 @@ button.k3-card{cursor:pointer;touch-action:manipulation}
           [1800, () => { x.textContent = '아기가 방에 들어가요.'; p.textContent = '👶➡️🚪'; t.innerHTML = '바르게 띄어 써야 <b>뜻이 바로</b> 보여요'; }]]);
       },
       check: { q: '‘아기가 방에 들어가요.’는 어느 그림일까요?', a: ['👶➡️🚪', '🧸➡️👜'] } },
-    { vis: ST + `<div class="k3"><div class="k3-col"><div class="k3-txt">고양이가 <span class="k3-clap">👏</span> 우유를</div><div class="k3-w">‘고양이<b>가</b>’, ‘우유<b>를</b>’ → 붙여 써요</div></div></div>`,
+    { vis: ST + `<div class="k3"><div class="k3-col"><div class="k3-txt">고양이<span class="j">가</span> <span class="k3-clap">👏</span> 우유<span class="j">를</span></div><div class="k3-w">‘고양이<b class="f">가</b>’, ‘우유<b class="f">를</b>’ → 붙여 써요</div></div></div>`,
+      // '가'가 올라와 고양이 뒤에, '를'이 올라와 우유 뒤에 딱 붙는다. 띄우는 자리(👏)는 그 뒤에 생긴다
+      init(el) {
+        const j = el.querySelectorAll('.j'), f = el.querySelectorAll('.f');
+        [0, 1].forEach(i => { const t = 700 + i * 1700; M.mark(el, f[i], { at: t - 200 }); M.fly(el, j[i], f[i], { at: t + 300, ms: 900 }); M.mark(el, j[i], { at: t + 1250 }); });
+        M.show(el, '.k3-clap', { at: 4400, from: 'pop' });
+      },
       say: '‘고양이가’의 ‘가’, ‘우유를’의 ‘를’처럼 낱말 뒤에 <b>붙는 말</b>은 띄우지 않고 <b>붙여</b> 써요.',
       check: { q: '바르게 쓴 것은 어느 것일까요?', a: ['고양이가', '고양이 가'] } }
   ];

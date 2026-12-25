@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,6 +715,117 @@ const Voice = (function () {
   return api;
 })();
 
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
 // 6학년 과학 단원(g6_sci1 ~ g6_sci6)이 함께 쓰는 작은 도구. 단원 머리말에 lib=sci 를 적으면 빌드가 단원 앞에 넣어 준다.
 // window.SciLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
 //   const { wait, tween, KSTYLE, withBtn, sortQ, bankQ, guess } = window.SciLib;
@@ -735,8 +851,9 @@ const Voice = (function () {
     });
   }
   // 되풀이해서 움직이는 그림 (장면용). el 이 화면에서 사라지면 멈춘다
-  async function loop(el, ms, draw, hold) {
-    while (el.isConnected) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); }
+  async function loop(el, ms, draw, hold, times) {   // 두 번(또는 times 번) 보여 주고 끝 그림에서 멈춘다. 움직임을 줄인 기기에서는 끝 그림만
+    if (R.still() && !times) return void draw(1);
+    for (let i = 0; i < (times || 2); i++) { if (!await tween(el, ms, draw)) return; await wait(hold == null ? 1600 : hold); if (!el.isConnected) return; }
   }
   // 받침에 따라 조사 고르기: jo('뿌리', '은', '는') → '뿌리는'
   const jo = (w, a, b) => { const s = String(w).replace(/<[^>]+>/g, ''), c = s.charCodeAt(s.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
@@ -984,13 +1101,22 @@ const Voice = (function () {
   window.SciLib = { clamp, f1, wait, tween, loop, jo, eun, iga, eul, svg, dragSvg, KSTYLE, stage, cheer, withBtn, tapPick, orderPick, binSort, sortQ, orderQ, pickQ, bankQ, guess, bg, slider, numIn, onePick, oneQ, T, svgTap, rnd, spotQ };
 })();
 
-//@ grade=6 | subject=사회 | order=50 | label=지구촌 평화와 지속 가능한 미래 | sub=갈등과 평화, 국제기구와 비정부 기구, 지구 환경과 실천 | area=사회·문화 | lib=sci
+//@ grade=6 | subject=사회 | order=50 | label=지구촌 평화와 지속 가능한 미래 | sub=갈등과 평화, 국제기구와 비정부 기구, 지구 환경과 실천 | area=사회·문화 | lib=move,sci
 // 6학년 사회: 지구촌 평화와 지속 가능한 미래 (무대: 비둘기 우체부가 지구촌 마을 소식을 날라요)
 // 다툼의 예는 지어낸 두 마을(강 윗마을·아랫마을)로만 든다. 실제 나라 사이의 분쟁, 정치인·정당, 논쟁이 있는 정책, 통계 숫자는 다루지 않는다.
 // 국제기구는 국제 연합과 그 기구(유니세프·유네스코·세계 보건 기구), 비정부 기구는 국경 없는 의사회만 이름을 든다.
 (function () {
   const C = window.CHILD;
-  const { tween, loop, wait, jo, eun, iga, eul, KSTYLE, stage, cheer, sortQ, pickQ, bankQ, guess, slider, withBtn, numIn } = window.SciLib;
+  const { tween, loop, wait, jo, eun, iga, eul, KSTYLE, stage, cheer, sortQ, pickQ, bankQ, guess, slider, withBtn, numIn, svg, bg } = window.SciLib;
+
+  // ===== 장면을 움직이게 (머리말의 lib=move). SVG 안의 것은 그림의 눈금(user unit)으로 옮긴다. 끝 모습은 늘 vis 그대로 =====
+  const M = window.Move;
+  const mv = (el, x, fr, at, ms, ease) => { M.show(el, []); if (!M.still()) (typeof x === 'string' ? el.querySelectorAll(x) : [x]).forEach(n => n.animate(fr, { delay: at, duration: ms, easing: ease || 'ease-in-out', fill: 'backwards' })); return at + ms; };
+  const pop = (el, x, at, ms) => mv(el, x, [{ opacity: 0 }, { opacity: 1 }], at, ms || 400);
+  const go = (el, x, pts, at, ms) => mv(el, x, pts.map(p => ({ transform: `translate(${p[0]}px,${p[1]}px)` })).concat({ transform: 'none' }), at, ms);   // pts: 제자리에서 얼마나 떨어진 곳들을 거쳐 오나
+  const org = (el, x, o) => (typeof x === 'string' ? el.querySelectorAll(x) : [x]).forEach(n => { n.style.transformBox = 'fill-box'; n.style.transformOrigin = o || '50% 50%'; });
+  const grow = (el, x, at, ms) => { org(el, x, '50% 100%'); return mv(el, x, [{ transform: 'scaleY(0)' }, { transform: 'none' }], at, ms || 700); };   // 아래에서 위로 자란다
+  const E = (x, y, e, fs, flip) => `<g${flip ? ` transform="translate(${2 * x} 0) scale(-1 1)"` : ''}><text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}">${e}</text></g>`;   // 그림 글자. flip: 오른쪽을 보게 뒤집기
 
   const XSTYLE = '<style>' +
     '.gc-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-weight:800;text-align:center;font-size:15px;color:#444}.gc-row .e{font-size:40px;line-height:1.2}' +
@@ -1055,7 +1181,7 @@ const Voice = (function () {
   }
 
   // 휴대폰(420px 이하): 연못 그림 오른쪽 막대 밑 글자가 9px 아래로 작아져서 키운다. 768·1280 은 그대로
-  const PHONE_CSS = '@media (max-width:420px){.s5h{font-size:13px}}';
+  const PHONE_CSS = '@media (max-width:480px){.s5h{font-size:13px}}';
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${PHONE_CSS}</style>`);
   // ===== 그림: 연못 =====
   function pondSvg(n, hist) {
@@ -1070,37 +1196,126 @@ const Voice = (function () {
   }
 
   // ===== 장면 =====
+  const N = (x, y, t, fs, col) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="900" fill="${col || '#5a3a10'}">${t}</text>`;
+  const pan = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${c}"/>`;
+  const drop = (x, y, r) => `<path d="M${x} ${y - r * 1.7} C${x + r * .5} ${y - r} ${x + r} ${y - r * .4} ${x + r} ${y} A${r} ${r} 0 0 1 ${x - r} ${y} C${x - r} ${y - r * .4} ${x - r * .5} ${y - r} ${x} ${y - r * 1.7}Z" fill="#5aa9e6" stroke="#2a6f97" stroke-width="2"/>`;
+  const slide = (el, x, xs, at, ms) => mv(el, x, xs.map(v => ({ transform: `translateX(${v}px)` })), at, ms);   // 좌우로 오간다 (끝은 0)
+  // 비둘기가 마을마다 들러 소식을 놓고 간다
+  const VIL = [[48, 150], [142, 112], [238, 146], [326, 104]];
+  const postSvg = () => svg(380, 206, bg(380, 206, '#e3f0fa') + '<path d="M0 172 Q48 146 96 166 Q142 118 192 160 Q240 148 280 160 Q326 108 380 142 V190 Q380 206 364 206 H16 Q0 206 0 190Z" fill="#a9d694" stroke="#6fae69" stroke-width="2"/>' + VIL.map(([x, y], i) => E(x, y + 22, ['🏡', '🏠', '🛖', '🏘️'][i], 36) + '<g class="lt">' + E(x + 24, y - 6, '✉️', 20) + '</g>').join('') + '<g class="dv">' + E(318, 60, '🕊️', 38, 1) + '</g>');
+  // 다툼이 생기는 까닭 셋과 집을 떠나는 사람들
+  const quarSvg = () => svg(380, 262, pan(0, 0, 186, 126, '#e6f2fb') + pan(194, 0, 186, 126, '#f1f3e2') + pan(0, 134, 186, 128, '#f8efe0') + pan(194, 134, 186, 128, '#eceaf0') +
+    E(28, 74, '😠', 32) + E(158, 74, '😠', 32) + '<g class="wa"><path d="M50 62 H136" stroke="#b08a5a" stroke-width="4"/>' + drop(93, 68, 15) + '</g>' + N(93, 114, '함께 쓰는 강물', 15) +
+    '<rect x="206" y="40" width="162" height="46" rx="6" fill="#b9d99a" stroke="#6f9a4a" stroke-width="2"/><g class="fe"><path d="M287 32 V92 M279 44 H295 M279 60 H295 M279 76 H295" stroke="#8a5a2a" stroke-width="5" stroke-linecap="round"/></g>' + E(226, 74, '😠', 28) + E(348, 74, '😠', 28) + N(287, 114, '함께 쓰는 땅', 15) +
+    E(34, 226, '🧑', 36) + E(152, 226, '👩', 36) + '<g class="t1"><rect x="48" y="150" width="38" height="28" rx="9" fill="#fff" stroke="#c2703a" stroke-width="2.5"/><circle cx="67" cy="164" r="7" fill="#e08a3c"/></g><g class="t2"><rect x="100" y="150" width="38" height="28" rx="9" fill="#fff" stroke="#4a6fa8" stroke-width="2.5"/><rect x="112" y="157" width="14" height="14" fill="#4a7fc4"/></g><path class="zz" d="M95 186 l-8 12 h10 l-7 13" fill="none" stroke="#c2452d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' + N(93, 250, '서로 다른 생각', 15) +
+    '<path d="M202 228 H372" stroke="#b9b3c2" stroke-width="3"/><g class="hm">' + E(232, 224, '🏚️', 40) + '</g><g class="rf">' + E(302, 226, '👩', 32) + E(330, 226, '🧒', 26) + E(354, 226, '🧳', 22) + '</g>' + N(287, 250, '집을 떠난 난민', 15));
+  // 듣기 → 양보 → 약속 / 둘이서 어려우면 가운데서 돕는 사람
+  const peaceSvg = () => svg(380, 236, pan(0, 0, 246, 236, '#fbf6ec') + pan(254, 0, 126, 236, '#eaf1f8') + E(34, 118, '🧑', 40) + E(212, 118, '👩', 40) + '<g class="q1"><rect x="150" y="20" width="44" height="30" rx="9" fill="#f8c9c4" stroke="#b0564a" stroke-width="2.5"/><path d="M160 31 h24 M160 40 h15" stroke="#b0564a" stroke-width="3" stroke-linecap="round"/></g><g class="q2"><rect x="52" y="20" width="44" height="30" rx="9" fill="#cfe0f5" stroke="#4a6fa8" stroke-width="2.5"/><path d="M62 31 h24 M62 40 h15" stroke="#4a6fa8" stroke-width="3" stroke-linecap="round"/></g>' +
+    [0, 1, 2].map(i => drop(18 + i * 18, 150, 7)).join('') + [0, 1, 2].map(i => `<g class="gv">` + drop(194 + i * 18, 150, 7) + '</g>').join('') + '<g class="pa"><rect x="100" y="62" width="46" height="58" rx="4" fill="#fffdf4" stroke="#a8763e" stroke-width="3"/><path d="M109 76 h28 M109 87 h28" stroke="#b9a98a" stroke-width="3" stroke-linecap="round"/></g><path class="sg" d="M108 106 q5 -10 9 0 t9 0 t10 -2" fill="none" stroke="#c2452d" stroke-width="3" stroke-linecap="round"/>' +
+    '<g class="w1">' + N(42, 188, '들어 보기', 15) + '</g><g class="w2">' + N(123, 188, '양보하기', 15) + '</g><g class="w3">' + N(204, 188, '약속하기', 15) + '</g><path d="M80 183 h8 m-4 -4 l4 4 l-4 4 M160 183 h8 m-4 -4 l4 4 l-4 4" fill="none" stroke="#b08a5a" stroke-width="2.5" stroke-linecap="round"/>' +
+    N(317, 28, '둘이서 어려우면', 14, '#2c4a6a') + E(276, 132, '🧑', 32) + E(358, 132, '👩', 32) + '<g class="md">' + E(317, 104, '🧑‍⚖️', 38) + '</g><path class="ln" d="M302 112 Q292 116 288 108 M332 112 Q342 116 346 108" fill="none" stroke="#4a6fa8" stroke-width="3" stroke-linecap="round"/><g class="w4">' + N(317, 188, '중재 부탁하기', 15) + '</g>' + '<g class="w5">' + N(123, 218, '평화롭게 풀어요', 14, '#7a6440') + '</g>');
+  // 1945년: 큰 전쟁의 먹구름이 걷히고 나라마다 깃발을 들고 모인다. 깃발은 실제 나라의 것이 아니다
+  const FC = ['#e07a5f', '#5a9ad0', '#81b29a', '#f2b84b', '#9a7fc4', '#d9739a', '#6aa86a', '#c98a4a'], RING = Array.from({ length: 16 }, (_, i) => { const a = (i + .5) / 16 * 2 * Math.PI; return [190 + 150 * Math.cos(a), 118 + 74 * Math.sin(a)]; });
+  const unSvg = () => svg(380, 244, bg(380, 244, '#e6f1fa') + '<ellipse cx="190" cy="126" rx="150" ry="74" fill="#f7fbff" stroke="#a9c7de" stroke-width="3"/><g class="ub">' + E(190, 128, '🏛️', 62) + '</g>' + N(190, 152, '국제 연합(UN)', 17, '#1d4e6e') + N(190, 172, '본부: 뉴욕', 14, '#5a7a90') + RING.map(([x, y], i) => `<g class="fl"><path d="M${f1(x)} ${f1(y + 16)} V${f1(y - 14)}" stroke="#6b5a45" stroke-width="3" stroke-linecap="round"/><path d="M${f1(x + 1)} ${f1(y - 14)} h20 l-5 7 l5 7 h-20z" fill="${i === 7 ? '#fff' : FC[i % 8]}" stroke="#6b5a45" stroke-width="1.5"/>${i === 7 ? `<text x="${f1(x + 9)}" y="${f1(y - 2)}" text-anchor="middle" font-size="12">⭐</text>` : ''}</g>`).join('') + '<g class="cd" opacity="0">' + E(120, 74, '🌩️', 48) + E(260, 74, '🌩️', 48) + '</g><g class="yr">' + N(190, 28, '1945년', 18, '#a8401c') + '</g><g class="ko">' + N(48, 232, '⭐ 우리나라', 14, '#5a3a10') + '</g>');
+  // 평화 유지 활동(파란 헬멧)과 일을 나눠 맡은 세 기구
+  const helm = (x, y) => `<g><path d="M${x - 9} ${y} L${x - 7} ${y - 24} H${x + 7} L${x + 9} ${y}Z" fill="#8a9a6a" stroke="#56633e" stroke-width="2"/><circle cx="${x}" cy="${y - 34}" r="10" fill="#f6cfa8" stroke="#8a6a4a" stroke-width="1.5"/><path d="M${x - 4} ${y - 33} v1 M${x + 4} ${y - 33} v1" stroke="#2a1e14" stroke-width="2.6" stroke-linecap="round"/><path d="M${x - 13} ${y - 38} Q${x - 12} ${y - 53} ${x} ${y - 53} Q${x + 12} ${y - 53} ${x + 13} ${y - 38}Z" fill="#5aa9e6" stroke="#2a6f97" stroke-width="2"/></g>`;
+  const orgSvg = () => svg(380, 258, pan(0, 0, 380, 106, '#eef6e4') + E(46, 74, '🏘️', 44) + E(334, 74, '🏘️', 44) + '<path class="sp" opacity="0" d="M96 34 l14 10 l-10 8 l16 10 M284 34 l-14 10 l10 8 l-16 10" fill="none" stroke="#c2452d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><g class="pk">' + helm(156, 78) + helm(190, 78) + helm(224, 78) + '</g><path d="M14 80 H366" stroke="#a9c48c" stroke-width="3"/>' + N(190, 99, '평화 유지 활동', 15, '#3d5a22') + [['#fdeee0', '유니세프', '어린이'], ['#eee9f8', '유네스코', '교육·과학·문화'], ['#e2f3ee', '세계 보건 기구', '건강']].map(([c, n, r], i) => pan(i * 128, 114, 124, 144, c) + N(62 + i * 128, 226, n, 15) + N(62 + i * 128, 246, r, 14, '#6a5a40')).join('') +
+    '<g class="ch">' + E(62, 196, '🧒', 42) + '</g><g class="ha">' + E(36, 200, '🤲', 28) + E(88, 200, '🤲', 28) + '</g><g class="he">' + E(62, 146, '❤️', 22) + '</g>' + [['📚', 162, 158], ['🔬', 218, 158], ['🎭', 162, 200], ['🏛️', 218, 200]].map(([e, x, y]) => '<g class="cu">' + E(x, y, e, 30) + '</g>').join('') + '<g class="st">' + E(318, 160, '🩺', 36) + '</g><path class="hb" d="M268 188 H296 l7 -14 l10 26 l8 -18 l4 6 H368" fill="none" stroke="#d0453a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>');
+  // 시민들이 저마다 다른 곳에서 모여 함께 일한다
+  const CIT = ['👩‍⚕️', '🧑', '👨‍🔧', '👵', '👩‍🌾', '🧔'];
+  const ngoSvg = () => svg(380, 252, pan(0, 0, 380, 102, '#fbf0dc') + CIT.map((e, i) => '<g class="ci">' + E(90 + i * 40, 66, e, 38) + '</g>').join('') + N(190, 92, '시민들이 스스로 모여요', 15) + ['#e2f3ee', '#f6ead6', '#e6f2dc'].map((c, i) => pan(i * 128, 110, 124, 142, c) + N(62 + i * 128, 240, ['아픈 사람 치료', '집 짓기', '환경 지키기'][i], 15)).join('') +
+    '<path d="M22 212 H100 M28 212 V220 M94 212 V220" stroke="#7a8a9a" stroke-width="5" stroke-linecap="round"/><g class="sk" opacity="0">' + E(74, 206, '🤒', 36) + '</g><g class="ok">' + E(74, 206, '😊', 36) + '</g><g class="dc">' + E(34, 204, '👩‍⚕️', 36) + '</g><g class="h1"><rect x="162" y="176" width="56" height="42" fill="#f3dfb8" stroke="#8b6a45" stroke-width="3"/></g><g class="h2"><rect x="182" y="192" width="16" height="26" fill="#a8703a"/></g><g class="h3"><path d="M152 178 L190 144 L228 178Z" fill="#c2603a" stroke="#7a3a1c" stroke-width="3" stroke-linejoin="round"/></g><path d="M266 218 H372" stroke="#9ac07a" stroke-width="4"/>' + [286, 318, 350].map((x, i) => '<g class="tr">' + E(x, 216, '🌳', i === 1 ? 44 : 36) + '</g>').join(''));
+  // 작은 돈이 하나씩 모여 통이 가득 찬다 (모인 돈으로 무엇을 하는지는 활동에서)
+  const coin = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r || 9}" fill="#f2c33c" stroke="#a87a18" stroke-width="2.5"/>`;
+  const KID = ['🧒', '👧', '👦', '🧒', '👧', '👦'], PILE = [[190, 128], [172, 128], [208, 128], [181, 113], [199, 113], [190, 98]];
+  const fundSvg = () => svg(380, 236, bg(380, 236, '#eef5fb') + E(60, 58, '📰', 36) + N(60, 82, '소식에 관심', 14) + '<g class="cu2">' + E(302, 58, '🥁', 32) + E(338, 58, '🪘', 32) + '</g>' + N(320, 82, '다른 문화 존중', 14) + '<path d="M154 74 H226 V82 H222 V132 Q222 142 212 142 H168 Q158 142 158 132 V82 H154Z" fill="#fff" fill-opacity=".75" stroke="#7a9ab0" stroke-width="3"/>' + N(190, 38, '모금', 16, '#a8661f') + PILE.map(([x, y]) => `<g class="cn">${coin(x, y)}</g>`).join('') + KID.map((e, i) => E(40 + i * 60, 212, e, 38)).join('') + '<path d="M8 218 H372" stroke="#a9c0d0" stroke-width="3"/>');
+  // 바다: 나뭇잎은 썩어 없어지고 플라스틱은 남아, 다른 나라 바닷가까지 떠간다
+  const bottle = (x, y, r) => `<g transform="rotate(${r} ${x} ${y})"><rect x="${x - 7}" y="${y - 12}" width="14" height="26" rx="4" fill="#dff2fa" stroke="#3a7a9a" stroke-width="2.5"/><rect x="${x - 4}" y="${y - 20}" width="8" height="8" fill="#e5533d" stroke="#8a2a1c" stroke-width="1.5"/><path d="M${x - 7} ${y - 2} h14 v8 h-14z" fill="#5aa9e6"/></g>`;
+  const seaSvg = () => svg(380, 226, bg(380, 226, '#e6f3fa') + '<path d="M0 84 Q24 78 48 84 T96 84 T144 84 T192 84 T240 84 T288 84 T336 84 T380 84 V210 Q380 226 364 226 H16 Q0 226 0 210Z" fill="#7fbfe2"/><path d="M0 70 H44 Q66 80 78 108 Q50 128 0 132Z M380 70 H336 Q314 80 302 108 Q330 128 380 132Z" fill="#f0d9a0" stroke="#c9a65a" stroke-width="2"/>' + E(24, 72, '🏠', 30) + E(354, 72, '🛖', 30) + '<path d="M190 20 V210" stroke="#5a6a7a" stroke-width="3" stroke-dasharray="4 8" stroke-linecap="round"/>' + N(190, 16, '국경', 13, '#4a5a6a') + '<g class="lf" opacity="0">' + E(112, 118, '🍂', 28) + '</g><g class="bo">' + bottle(292, 104, 68) + '</g><g class="b2">' + bottle(146, 164, 50) + '</g><g class="tu">' + E(108, 186, '🐢', 40, 1) + '</g>' + N(96, 214, '다치는 바다 동물', 14, '#0f3f5e') + N(288, 150, '이어진 바다', 14, '#0f3f5e'));
+  // 숲: 한꺼번에 다 쓰면 미래에는 그루터기뿐 / 쓴 만큼 심으면 미래에도 숲
+  const stump = (x, y) => `<path d="M${x - 8} ${y} V${y - 9} H${x + 8} V${y}Z" fill="#a8743f" stroke="#6b4522" stroke-width="2"/><ellipse cx="${x}" cy="${y - 9}" rx="8" ry="3.4" fill="#e3bf8a" stroke="#6b4522" stroke-width="2"/>`;
+  const XS = [74, 104, 134, 164], XF = [246, 274, 302, 330];
+  const susSvg = () => svg(380, 268, pan(0, 28, 380, 112, '#f8ede2') + pan(0, 148, 380, 120, '#e8f4e0') + N(114, 20, '지금', 16) + N(298, 20, '미래', 16) + E(26, 96, '👧', 34) + E(26, 218, '👧', 34) + E(357, 96, '👶', 28) + E(357, 218, '👶', 28) + [100, 222].map((y, r) => `<path class="a${r}" d="M190 ${y - 14} H222 M212 ${y - 23} L223 ${y - 14} L212 ${y - 5}" fill="none" stroke="#a8661f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + '<path d="M56 100 H182 M232 100 H344" stroke="#c9a67a" stroke-width="3"/><path d="M56 224 H182 M232 224 H344" stroke="#9ac07a" stroke-width="3"/>' +
+    XS.map(x => stump(x, 100) + `<g class="u1" opacity="0">` + E(x, 98, '🌲', 40) + '</g>').join('') + XF.map(x => '<g class="f1">' + stump(x, 100) + '</g>').join('') + N(114, 126, '한꺼번에 다 쓰면', 14) + '<g class="n1">' + N(298, 126, '쓸 것이 없어요', 14, '#a8401c') + '</g>' +
+    XS.map((x, i) => i < 2 ? E(x, 222, '🌲', 40) : '<g class="sg2">' + E(x, 222, '🌱', 26) + '</g><g class="u2" opacity="0">' + E(x, 222, '🌲', 40) + '</g>').join('') + XF.map(x => '<g class="f2">' + E(x, 222, '🌲', 40) + '</g>').join('') + N(114, 252, '아껴 쓰고 심으면', 14) + '<g class="n2">' + N(298, 252, '계속 쓸 수 있어요', 14, '#2e6a2e') + '</g>');
+  // 내가 할 수 있는 일 넷
+  const doSvg = () => svg(380, 268, pan(0, 0, 186, 130, '#4d5670') + pan(194, 0, 186, 130, '#e6f2dc') + pan(0, 138, 186, 130, '#fbf0dc') + pan(194, 138, 186, 130, '#e8f0f8') +
+    '<rect class="gl" opacity="0" width="186" height="130" rx="14" fill="#ffeeb0"/><path d="M93 0 V20" stroke="#c9c4b4" stroke-width="3"/><path d="M76 36 Q78 20 93 20 Q108 20 110 36Z" fill="#c2703a" stroke="#5a2f14" stroke-width="2"/><circle cx="93" cy="40" r="7" fill="#9aa0ae" stroke="#3a4050" stroke-width="2"/><circle class="gl" opacity="0" cx="93" cy="40" r="8" fill="#fff3a0" stroke="#d9a020" stroke-width="2"/><rect x="138" y="34" width="34" height="64" fill="#8a6a4a" stroke="#3a2a1a" stroke-width="2.5"/><g class="kd">' + E(155, 96, '🧒', 30) + '</g><path d="M22 98 V72 H62 V98 M22 84 H62" fill="none" stroke="#c9a67a" stroke-width="5"/>' + `<text x="93" y="121" text-anchor="middle" font-size="15" font-weight="900" fill="#fff" stroke="#3a4050" stroke-width="3" paint-order="stroke">불 끄기</text>` +
+    '<path d="M202 98 H372" stroke="#a9c48c" stroke-width="3"/>' + E(222, 96, '🚗', 32) + E(348, 96, '🏪', 38) + '<g class="wk">' + E(302, 96, '🚶', 40, 1) + '</g>' + N(287, 121, '걸어가기', 15) +
+    '<g class="i1">' + E(76, 190, '🥕', 26) + '</g><g class="i2">' + E(108, 190, '🍞', 26) + '</g><path d="M74 192 Q74 170 93 170 Q112 170 112 192" fill="none" stroke="#7a5a2a" stroke-width="5"/><path d="M56 190 H130 L122 236 H64Z" fill="#d9a55a" stroke="#7a5a2a" stroke-width="3" stroke-linejoin="round"/>' + `<text x="93" y="259" text-anchor="middle" font-size="15" font-weight="900" fill="#5a3a10">장바구니</text>` +
+    '<path d="M262 156 V232 M262 198 H306 M306 198 V200" stroke="#a8703a" stroke-width="8" stroke-linecap="round" fill="none"/><g class="lg"><path d="M306 202 V232" stroke="#a8703a" stroke-width="8" stroke-linecap="round"/><path d="M299 208 h14" stroke="#4a5563" stroke-width="4" stroke-linecap="round"/></g><g class="wr">' + E(338, 216, '🔧', 32) + '</g>' + N(287, 259, '고쳐 쓰기', 15));
   const scenes = [
     { say: '🕊️ <b>비둘기 우체부</b>가 세계 여러 마을의 소식을 날라 와요. 오늘은 세계 사람들이 <b>다툼을 어떻게 평화롭게 풀고</b>, 지구를 <b>오래오래 함께 쓰려면</b> 무엇을 해야 하는지 알아봐요.',
-      vis: row([['🕊️', '비둘기 우체부'], ['🌍', '지구촌'], ['🤝', '평화'], ['🌱', '미래']]) },
+      vis: postSvg(),
+      init: el => {   // 비둘기가 마을마다 들르고, 들른 마을에 편지가 남는다
+        go(el, '.dv', [[-306, 66], [-262, 44], [-176, 4], [-80, 42]], 200, 4800); el.querySelectorAll('.lt').forEach((l, i) => { const t = [1400, 2600, 3800, 5000][i]; pop(el, l, t, 200); go(el, l, [[-8, -30]], t, 500); });
+      } },
     { say: '배와 비행기, 인터넷으로 세계는 아주 가까워졌어요. 먼 나라의 물건을 쓰고, 소식을 바로 들어요. 세계가 한 마을처럼 이어졌다고 해서 <b>지구촌</b>이라고 불러요.',
       init: async el => { const b = stage(el); await loop(el, 3000, t => { b.innerHTML = globe(t); }, 1200); },
       check: { q: '‘지구촌’이라는 말의 뜻은?', a: ['세계가 한 마을처럼 가까워요', '지구에 마을이 하나뿐이에요', '지구가 아주 작아졌어요'], hint: '“촌”은 마을이에요. 세계 사람들이 어떻게 이어졌는지 떠올려요.' } },
     { say: '가까워진 만큼 <b>다툼(갈등)</b>도 생겨요. 강물이나 땅처럼 <b>함께 써야 하는 것</b>을 서로 더 가지려 할 때, 생각이나 말, 믿는 종교가 달라 서로 오해할 때 그래요. 다툼이 커져 전쟁이 나면 많은 사람이 다치고, 살던 곳을 떠나야 하는 <b>난민</b>이 생겨요.',
-      vis: row([['💧', '함께 쓰는 강물'], ['🗺️', '함께 쓰는 땅'], ['💬', '서로 다른 생각'], ['🧳', '집을 떠난 난민']]) },
+      vis: quarSvg(),
+      init: el => {   // 물을 서로 당기고 → 땅의 울타리를 서로 밀고 → 생각이 부딪치고 → 살던 집이 무너져 길을 떠난다
+        slide(el, '.wa', [0, -14, 14, -12, 12, 0], 300, 1500); slide(el, '.fe', [0, -22, 22, -16, 16, 0], 1600, 1500);
+        pop(el, '.t1', 2900, 300); go(el, '.t1', [[-12, 0], [6, 0]], 2900, 800); pop(el, '.t2', 2900, 300); go(el, '.t2', [[12, 0], [-6, 0]], 2900, 800); pop(el, '.zz', 3500, 250);
+        pop(el, '.hm', 4000, 300); go(el, '.rf', [[-62, 0]], 4200, 1700); pop(el, '.rf', 4100, 250);
+      } },
     { say: '다툼은 <b>평화로운 방법</b>으로 풀어요. 서로의 이야기를 <b>들어 보고</b>, 조금씩 <b>양보</b>하고, 함께 지킬 <b>약속</b>을 정해요. 둘이서 풀기 어려우면 다른 사람에게 사이에서 도와 달라고(<b>중재</b>) 부탁해요.',
-      vis: row([['👂', '들어 보기'], ['🤲', '양보하기'], ['📜', '약속 정하기'], ['🧑‍⚖️', '중재 부탁하기']]),
+      vis: peaceSvg(),
+      init: el => {   // 말이 서로에게 건너간다 → 물을 여섯 다 가졌던 쪽이 셋을 건넨다 → 약속을 적고 이름을 쓴다 / 어려우면 도와줄 사람이 가운데로
+        pop(el, '.q1', 300, 150); go(el, '.q1', [[-130, 0]], 300, 1000); pop(el, '.q2', 700, 150); go(el, '.q2', [[130, 12]], 700, 1000); pop(el, '.w1', 1200, 300);
+        el.querySelectorAll('.gv').forEach((g, i) => go(el, g, [[-122, 0], [-60, -14]], 1700 + i * 350, 800)); pop(el, '.w2', 2700, 300); pop(el, '.pa', 3200, 400); M.draw(el, '.sg', { at: 3600, ms: 600 }); pop(el, '.w3', 4000, 300); pop(el, '.w5', 4300, 300);
+        pop(el, '.md', 4500, 200); go(el, '.md', [[0, -40]], 4500, 800); pop(el, '.ln', 5300, 300); pop(el, '.w4', 5300, 300);
+      },
       check: { q: '다툼을 평화롭게 푸는 방법은?', a: ['서로 듣고 양보해요', '힘센 쪽 뜻대로 정해요', '모른 척하고 피해요'], hint: '두 마을이 모두 웃으려면 어떻게 해야 할까요?' } },
     { say: '세계 사람들은 큰 전쟁이 끝난 뒤인 <b>1945년</b>, 다시는 그런 일이 없도록 <b>국제 연합(UN)</b>을 만들었어요. 세계의 거의 모든 나라가 회원이고, 우리나라도 회원이에요. 본부는 미국 뉴욕에 있어요. 이렇게 여러 나라가 함께 만든 단체를 <b>국제기구</b>라고 해요.',
-      vis: row([['🏛️', '국제 연합(UN)'], ['🗽', '본부: 뉴욕'], ['🌐', '거의 모든 나라가 회원']]) },
+      vis: unSvg(),
+      init: el => {   // 먹구름이 걷히고 → 나라들이 사방에서 깃발을 들고 와 둘러선다. 우리나라(⭐)도 함께
+        mv(el, '.cd', [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'none', offset: .5 }, { opacity: 0, transform: 'translateY(-34px)' }], 0, 1700, 'linear'); pop(el, '.yr', 1400, 400); pop(el, '.ub', 1500, 600);
+        el.querySelectorAll('.fl').forEach((f, i) => { const [x, y] = RING[i], k = (i * 7) % 16, t = i === 7 ? 4500 : 2100 + k * 140; pop(el, f, t, 200); go(el, f, [[(x - 190) * .3, (y - 118) * .5]], t, 1100); }); pop(el, '.ko', 5100, 400);
+      } },
     { say: '국제 연합은 다툼이 있던 곳에 가서 평화를 지키도록 돕는 <b>평화 유지 활동</b>을 해요. 우리나라 군인들도 함께해 왔어요. 국제 연합에는 일을 나눠 맡는 기구도 있어요. 어린이를 돕는 <b>유니세프</b>, 교육·과학·문화를 맡아 세계 유산을 정하는 <b>유네스코</b>, 사람들의 건강을 지키는 <b>세계 보건 기구</b>예요.',
-      vis: row([['🧒', '유니세프<br>어린이'], ['📚', '유네스코<br>교육·과학·문화'], ['🩺', '세계 보건 기구<br>건강']]),
+      vis: orgSvg(),
+      init: el => {   // 다투던 두 마을 사이에 파란 헬멧을 쓴 사람들이 들어서자 다툼이 멎는다 → 세 기구가 저마다 맡은 일을 한다
+        mv(el, '.sp', [{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], 0, 2300, 'linear'); mv(el, '.pk', [{ opacity: 0, transform: 'translateX(-60px)' }, { opacity: 1, transform: 'translateX(-40px)', offset: .3 }, { opacity: 1, transform: 'none' }], 500, 1300);
+        const h = el.querySelector('.ha').children; go(el, h[0], [[-10, 14]], 2400, 700); go(el, h[1], [[10, 14]], 2400, 700); pop(el, '.ha', 2400, 300); pop(el, '.he', 3000, 300); go(el, '.he', [[0, 14]], 3000, 500); el.querySelectorAll('.cu').forEach((c, i) => pop(el, c, 3500 + i * 300, 300)); go(el, '.st', [[0, -20]], 4800, 500); pop(el, '.st', 4800, 200); M.draw(el, '.hb', { at: 5100, ms: 900 });
+      },
       check: { q: '어린이를 돕는 국제 연합의 기구는?', a: ['유니세프', '유네스코', '세계 보건 기구'], hint: '세 기구가 맡은 일을 떠올려요. 교육·문화, 건강, 그리고 어린이!' } },
     { say: '정부가 아니라 <b>시민들이 스스로</b> 모여 만든 단체도 있어요. 이런 단체를 <b>비정부 기구</b>라고 해요. 의사들이 모여 나라를 넘어 아픈 사람을 치료하는 <b>국경 없는 의사회</b>처럼, 집을 지어 주고, 환경을 지키고, 어린이를 도와요.',
-      vis: row([['🙋🙋‍♀️🙋‍♂️', '시민들이 모여요'], ['🩺', '아픈 사람 치료'], ['🏠', '집 짓기'], ['🌳', '환경 지키기']]),
+      vis: ngoSvg(),
+      init: el => {   // 시민이 한 사람씩 스스로 걸어 나와 모인다 → 아픈 사람이 낫고, 집이 지어지고, 나무가 자란다
+        el.querySelectorAll('.ci').forEach((c, i) => { const t = 200 + [2, 0, 4, 1, 5, 3][i] * 250; pop(el, c, t, 200); go(el, c, [[i < 3 ? -70 : 70, i % 2 ? 24 : -16]], t, 900); });
+        go(el, '.dc', [[-26, 0]], 2500, 600); pop(el, '.dc', 2500, 200); mv(el, '.sk', [{ opacity: 1 }, { opacity: 1, offset: .93 }, { opacity: 0 }], 0, 3600, 'linear'); pop(el, '.ok', 3400, 300);
+        grow(el, '.h1', 3700, 500); pop(el, '.h2', 4200, 250); go(el, '.h3', [[0, -26]], 4400, 500); pop(el, '.h3', 4400, 200); el.querySelectorAll('.tr').forEach((n, i) => grow(el, n, 4900 + i * 200, 600));
+      },
       check: { q: '비정부 기구를 만든 사람들은?', a: ['뜻을 같이한 시민들', '여러 나라의 정부', '국제 연합의 회원국'], hint: '이름의 “비정부”는 정부가 “아니다”라는 뜻이에요.' } },
     { say: '어린이도 지구촌을 위해 할 수 있는 일이 있어요. 모금에 작은 돈을 보태고, 지구촌 소식에 관심을 가지고, 다른 나라의 문화를 존중해요. 한 사람의 힘은 작아도 <b>여럿이 모이면</b> 큰일을 해요.',
-      vis: row([['🪙', '모금에 보태기'], ['📰', '소식에 관심'], ['🤗', '다른 문화 존중']]) },
+      vis: fundSvg(),
+      init: el => {   // 아이마다 동전 하나씩 → 하나일 때는 바닥에 한 닢, 여럿이 모이자 통이 차오른다
+        el.querySelectorAll('.cn').forEach((c, i) => { const t = 300 + i * 750, dx = 40 + i * 60 - PILE[i][0], dy = 176 - PILE[i][1]; pop(el, c, t, 150); go(el, c, [[dx, dy], [0, 60 - PILE[i][1]]], t, 900); });
+      } },
     { say: '지구가 점점 더워지고 있어요(<b>기후 변화</b>). 석탄과 석유를 많이 태우면 나오는 기체가 <b>이불처럼</b> 지구를 덮어 열이 빠져나가지 못하게 해요. 그래서 빙하가 녹고, 바닷물이 높아지고, 심한 가뭄과 홍수가 늘어요.',
       init: async el => { const b = stage(el); await loop(el, 4000, t => { b.innerHTML = warm(t); }, 1400); },
       check: { q: '석탄과 석유를 많이 태우면 지구는?', a: ['점점 더워져요', '점점 추워져요', '그대로예요'], hint: '열을 가두는 이불을 덮으면 어떻게 될까요?' } },
     { say: '바다에 버려진 <b>플라스틱</b>은 잘 썩지 않아 아주 오래 남아요. 바닷새와 거북이 먹이로 알고 삼키기도 해요. 바다는 모두 이어져 있어서 쓰레기는 다른 나라 바닷가까지 가요. 환경 문제에는 <b>국경이 없어요</b>.',
-      vis: row([['🥤', '썩지 않는 플라스틱'], ['🐢', '다치는 바다 동물'], ['🌊', '이어진 바다']]) },
+      vis: seaSvg(),
+      init: el => {   // 바다에 떨어진 나뭇잎은 썩어 없어지지만 플라스틱은 그대로 → 국경을 넘어 다른 나라 바닷가까지 → 거북이 먹이로 알고 다가간다
+        mv(el, '.lf', [{ opacity: 1, transform: 'translateY(-36px)' }, { opacity: 1, transform: 'none', offset: .25 }, { opacity: 1, transform: 'none', offset: .45 }, { opacity: 0, transform: 'none' }], 200, 2300); mv(el, '.lf', [{ opacity: 0 }, { opacity: 0 }], 0, 200);
+        go(el, '.bo', [[-196, -34], [-196, 4], [-196, 4], [-196, 4], [-150, 10], [-100, 0], [-50, 10]], 200, 4600); pop(el, '.b2', 3400, 300); go(el, '.b2', [[0, -46]], 3400, 1100); pop(el, '.tu', 4100, 200); go(el, '.tu', [[-60, 14]], 4100, 1600);
+      } },
     { say: '숲의 나무, 바다의 물고기를 한꺼번에 다 써 버리면 미래 사람들은 쓸 것이 없어요. 지금 사람도 쓰고 <b>미래 사람도 계속 쓸 수 있게</b> 자연을 아끼며 발전하는 것을 <b>지속 가능한 발전</b>이라고 해요.',
-      vis: row([['👧', '지금의 우리'], ['➡️', ''], ['👶', '미래의 사람들']]),
+      vis: susSvg(),
+      init: el => {   // 위: 나무가 모두 베여 미래에는 그루터기뿐 / 아래: 둘만 쓰고 그 자리에 심으니 미래에도 숲
+        el.querySelectorAll('.u1').forEach((u, i) => mv(el, u, [{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], 0, 600 + i * 350, 'linear')); mv(el, '.a0', [{ clipPath: 'inset(-6px 100% -6px -6px)' }, { clipPath: 'inset(-6px)' }], 1900, 500); el.querySelectorAll('.f1').forEach(f => pop(el, f, 2400, 400)); pop(el, '.n1', 2600, 300);
+        el.querySelectorAll('.u2').forEach((u, i) => mv(el, u, [{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], 0, 3200 + i * 300, 'linear')); el.querySelectorAll('.sg2').forEach((g, i) => { pop(el, g, 3500 + i * 300, 200); grow(el, g, 3500 + i * 300, 500); }); mv(el, '.a1', [{ clipPath: 'inset(-6px 100% -6px -6px)' }, { clipPath: 'inset(-6px)' }], 4300, 500); el.querySelectorAll('.f2').forEach((f, i) => grow(el, f, 4800 + i * 120, 700)); pop(el, '.n2', 5400, 300);
+      },
       check: { q: '지속 가능한 발전은 누구를 생각하는 걸까요?', a: ['지금 사람과 미래 사람', '지금 살고 있는 사람만', '미래에 태어날 사람만'], hint: '오늘 숲과 물고기를 쓰는 사람 말고, 몇십 년 뒤에 쓸 사람도 떠올려요.' } },
     { say: '나도 할 수 있어요. 빈 방의 불을 끄고, 가까운 곳은 걸어가고, 장바구니를 쓰고, 물건을 고쳐 다시 써요. 여러 나라도 환경을 지키려고 함께 <b>약속</b>을 맺고 지켜요.',
-      vis: row([['💡', '불 끄기'], ['🚶', '걸어가기'], ['👜', '장바구니'], ['🔧', '고쳐 쓰기']]) }
+      vis: doSvg(),
+      init: el => {   // 아이가 방을 나가며 불이 꺼진다 → 차는 두고 걸어서 → 물건이 장바구니로 → 부러진 의자 다리를 붙인다
+        go(el, '.kd', [[-68, 0], [-68, 0]], 100, 1200); mv(el, '.gl', [{ opacity: 1 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 0, 1500, 'linear'); go(el, '.wk', [[-50, 0]], 1500, 1500);
+        [['.i1', 3000], ['.i2', 3500]].forEach(([k, t]) => { pop(el, k, t, 150); go(el, k, [[0, -34]], t, 600); }); mv(el, '.lg', [{ transform: 'translate(18px,14px)' }, { transform: 'translate(18px,14px)', offset: .9 }, { transform: 'none' }], 0, 4900, 'linear'); go(el, '.wr', [[24, -10], [0, 0], [6, -8], [0, 0], [6, -8]], 4500, 1300);
+      } }
   ];
 
   // ===== 활동 ① 강물 나누기 =====

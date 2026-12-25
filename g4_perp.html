@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,7 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +729,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -913,7 +918,7 @@ const Voice = (function () {
   // 받침에 따라 조사 고르기
   const has = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 > 0; };
   const jo = (w, a, b) => w + (has(w) ? a : b);
-  const cm = v => (Math.round(v * 10) / 10) + 'cm';
+  const cm = v => (Math.round(v * 10) / 10) + ' cm';
 
   // ── SVG 조각 ──
   const pt = P => `${n1(P[0])} ${n1(P[1])}`;
@@ -1169,7 +1174,7 @@ const Voice = (function () {
           let s = LN([0, 70], [520, 70], RED, 5) + LN([0, 230], [520, 230], RED, 5) + TX([20, 52], '가', RED) + TX([20, 212], '나', RED) +
             LN(A, B, p ? GREEN : ORANGE, 6) + DOT(A) + DOT(B);
           if (p) s += RM(B, 0, 90, 14);
-          s += TX(add(mid(A, B), [p ? 46 : (x > 260 ? 52 : -52), 0]), p ? '4cm' : '약 ' + cm(l), p ? GREEN : ORANGE, 19);
+          s += TX(add(mid(A, B), [p ? 46 : (x > 260 ? 52 : -52), 0]), p ? '4 cm' : '약 ' + cm(l), p ? GREEN : ORANGE, 19);
           box.innerHTML = cap(SV(520, 290, s), p ? '수직일 때 <b>가장 짧아요!</b>' : '비스듬하면 더 길어요');
         };
         while (el.isConnected) {
@@ -1183,11 +1188,11 @@ const Voice = (function () {
       check: { q: '평행선 사이의 거리는 어떤 선분의 길이일까요?', a: ['한 직선에서 다른 직선에 그은 수선의 길이', '두 직선 사이에 그은 가장 긴 선분의 길이', '두 직선 사이에 비스듬히 그은 선분의 길이'], hint: '가장 짧았던 선분은 평행선과 어떻게 만났나요?' },
       init: async el => {
         const box = stage(el);
-        const seg = (x, ghost) => LN([x, 70], [x, 230], GREEN, ghost ? 4 : 6, ghost ? 'stroke-opacity=".35"' : '') + (ghost ? '' : RM([x, 230], 0, 90, 14)) + TX([x + 34, 150], '4cm', GREEN, ghost ? 15 : 19);
+        const seg = (x, ghost) => LN([x, 70], [x, 230], GREEN, ghost ? 4 : 6, ghost ? 'stroke-opacity=".35"' : '') + (ghost ? '' : RM([x, 230], 0, 90, 14)) + TX([x + 34, 150], '4 cm', GREEN, ghost ? 15 : 19);
         const draw = x => {
           let s = LN([0, 70], [520, 70], RED, 5) + LN([0, 230], [520, 230], RED, 5) + TX([20, 52], '가', RED) + TX([20, 212], '나', RED);
           [110, 260].forEach(g => { if (x > g + 60) s += seg(g, 1); });
-          box.innerHTML = cap(SV(520, 290, s + seg(x)), '어디서 재어도 <b>4cm</b> · 평행선 사이의 거리');
+          box.innerHTML = cap(SV(520, 290, s + seg(x)), '어디서 재어도 <b>4 cm</b> · 평행선 사이의 거리');
         };
         while (el.isConnected) {
           draw(110); await wait(900);
@@ -1435,14 +1440,14 @@ const Voice = (function () {
     draw();
   }
 
-  // 평행선 사이에 선분을 대 보는 판. o: { tilt, D(px), S(1cm 의 px), a, b, dragA, snap, showLen, showPerp, onMove, onUp }
+  // 평행선 사이에 선분을 대 보는 판. o: { tilt, D(px), S(1 cm 의 px), a, b, dragA, snap, showLen, showPerp, onMove, onUp }
   function distBoard(el, o) {
     const W = 600, H = 320, svg = board(el, W, H), th = o.tilt || 0, w = u(th), nv = u(th + 90), C = [W / 2, H / 2];
     const top0 = add(C, nv, o.D / 2), bot0 = add(C, nv, -o.D / 2), LIM = 200;
     let a = o.a, b = o.b, act = null, locked = false;
     const P = () => add(top0, w, a), Q = () => add(bot0, w, b);
     // txt: 비스듬한데 거리와 같은 길이로 보이면 소수 둘째 자리까지 쓴다
-    const lenTxt = v => Math.abs(b - a) >= 0.5 && cm(v) === cm(o.D / o.S) ? v.toFixed(2) + 'cm' : cm(v);
+    const lenTxt = v => Math.abs(b - a) >= 0.5 && cm(v) === cm(o.D / o.S) ? v.toFixed(2) + ' cm' : cm(v);
     const st = () => ({ a, b, off: b - a, perp: Math.abs(b - a) < 0.5, len: Math.hypot(o.D, b - a) / o.S, txt: lenTxt(Math.hypot(o.D, b - a) / o.S), vert: Math.abs(P()[0] - Q()[0]) < 10 });
     function draw() {
       const A = P(), B = Q(), s0 = st(), g = s0.perp && o.showPerp;
@@ -1775,7 +1780,7 @@ const Voice = (function () {
         if (g) s += RM(sg.Q, th, th + 90, 13);
         const M = mid(sg.P, sg.Q);
         s += TX(add(M, w, -22), sg.mk, INK, 18);
-        if (showLen) s += TX(add(M, w, 30), sg.L + 'cm', g ? GREEN : ORANGE, 16);
+        if (showLen) s += TX(add(M, w, 30), sg.L + ' cm', g ? GREEN : ORANGE, 16);
       });
       return SV(W, H, s);
     };
@@ -1962,7 +1967,7 @@ const Voice = (function () {
         while ((start[0][0] === start[1][0] && start[0][1] === start[1][1]) || cross(sub(start[1], start[0]), v) === 0);
         const what = mode === 'any' ? '직선 가와 <b>평행한</b> 직선을 그어 보세요.'
           : mode === 'pt' ? '직선 가와 평행하고 <b>점 ㄱ을 지나는</b> 직선을 그어 보세요.'
-            : `직선 가와 평행하고, 가와의 거리가 <b>${k}cm</b>인 직선을 그어 보세요.<br><small>모눈 한 칸은 1cm예요.</small>`;
+            : `직선 가와 평행하고, 가와의 거리가 <b>${k} cm</b>인 직선을 그어 보세요.<br><small>모눈 한 칸은 1 cm예요.</small>`;
         const ex = mode === 'pt' ? [G, add(G, v)] : mode === 'dist' ? (v[1] === 0 ? [add(A, [0, A[1] - k >= 0 ? -k : k]), add(B, [0, A[1] - k >= 0 ? -k : k])] : [add(A, [A[0] - k >= 0 ? -k : k, 0]), add(B, [A[0] - k >= 0 ? -k : k, 0])])
           : (v[1] === 0 ? [add(A, [0, A[1] >= 2 ? -2 : 2]), add(B, [0, A[1] >= 2 ? -2 : 2])] : [add(A, [A[0] >= 2 ? -2 : 2, 0]), add(B, [A[0] >= 2 ? -2 : 2, 0])]);
         return {
@@ -1980,7 +1985,7 @@ const Voice = (function () {
               if (mode === 'pt' && cross(s, sub(G, P)) !== 0) return submit(false, 'pt', '평행은 맞아요! 그런데 <b>점 ㄱ을 지나야</b> 해요. 한쪽 끝을 점 ㄱ에 놓아 봐요.');
               if (mode === 'dist') {
                 const dd = Math.abs(cross(v, sub(P, A))) / Math.hypot(v[0], v[1]);
-                if (Math.abs(dd - k) > 0.01) return submit(false, 'dist', `평행은 맞아요! 그런데 가와의 거리가 <b>${Math.round(dd * 10) / 10}cm</b>예요. 가에서 <b>수직으로</b> 칸을 세어 봐요.`);
+                if (Math.abs(dd - k) > 0.01) return submit(false, 'dist', `평행은 맞아요! 그런데 가와의 거리가 <b>${Math.round(dd * 10) / 10} cm</b>예요. 가에서 <b>수직으로</b> 칸을 세어 봐요.`);
               }
               submit(true);
             };
@@ -2025,12 +2030,12 @@ const Voice = (function () {
           type, layout: 'row', noShuffle: true,
           prompt: (byLen ? '직선 가와 나는 서로 평행해요. <b>평행선 사이의 거리</b>는 몇 cm일까요?' : '직선 가와 나는 서로 평행해요. <b>평행선 사이의 거리</b>를 나타내는 선분은 어느 것일까요?'),
           visual: F.draw(byLen, false),
-          choices: (byLen ? F.list.slice().sort((x, y) => x.L - y.L) : F.list).map(s => ({ html: byLen ? s.L + 'cm' : '선분 ' + s.mk, ok: s.role === 'perp', why: s.role })),
+          choices: (byLen ? F.list.slice().sort((x, y) => x.L - y.L) : F.list).map(s => ({ html: byLen ? s.L + ' cm' : '선분 ' + s.mk, ok: s.role === 'perp', why: s.role })),
           feedback: {
             slant: '고른 선분은 평행선과 <b>비스듬하게</b> 만나요. 비스듬한 선분은 길이가 더 길어요. 거리는 평행선과 <b>직각으로</b> 만나는 선분으로 재요.',
             vert: '고른 선분은 세로로 <b>똑바로</b> 서 있지만, 평행선이 기울어져 있어서 평행선과 직각이 아니에요. 평행선과 직각으로 만나는 선분을 찾아요.'
           },
-          solution: `선분 ${ans.mk}${'①③'.includes(ans.mk) ? '은' : '는'} 평행선과 <b>직각</b>으로 만나요. 그래서 평행선 사이의 거리는 <b>${ans.L}cm</b>예요. 다른 선분은 모두 이보다 길어요.<div class="vis">${F.draw(true, true)}</div>`
+          solution: `선분 ${ans.mk}${'①③'.includes(ans.mk) ? '은' : '는'} 평행선과 <b>직각</b>으로 만나요. 그래서 평행선 사이의 거리는 <b>${ans.L} cm</b>예요. 다른 선분은 모두 이보다 길어요.<div class="vis">${F.draw(true, true)}</div>`
         };
       }
       case 'distNum': {
@@ -2039,12 +2044,12 @@ const Voice = (function () {
           const o = hor ? R.int(0, 1) : R.int(1, 2);
           const lines = X => hor ? LN(X([0, 1]), X([cols, 1]), RED, 5) + LN(X([0, 1 + k]), X([cols, 1 + k]), RED, 5)
             : LN(X([o, 0]), X([o, rows]), RED, 5) + LN(X([o + k, 0]), X([o + k, rows]), RED, 5);
-          const solL = X => hor ? LN(X([4, 1]), X([4, 1 + k]), GREEN, 5) + TX(add(X([4, 1 + k / 2]), [24, 0]), k + 'cm', GREEN) : LN(X([o, 3]), X([o + k, 3]), GREEN, 5) + TX(add(X([o + k / 2, 3]), [0, -16]), k + 'cm', GREEN);
+          const solL = X => hor ? LN(X([4, 1]), X([4, 1 + k]), GREEN, 5) + TX(add(X([4, 1 + k / 2]), [24, 0]), k + ' cm', GREEN) : LN(X([o, 3]), X([o + k, 3]), GREEN, 5) + TX(add(X([o + k / 2, 3]), [0, -16]), k + ' cm', GREEN);
           return {
             type,
-            prompt: '빨간 두 직선은 서로 평행해요. <b>평행선 사이의 거리</b>는 몇 cm일까요?<br><small>모눈 한 칸은 1cm예요.</small>',
+            prompt: '빨간 두 직선은 서로 평행해요. <b>평행선 사이의 거리</b>는 몇 cm일까요?<br><small>모눈 한 칸은 1 cm예요.</small>',
             visual: gridSvg(cols, rows, lines, 1.1),
-            solution: `한 직선에서 다른 직선까지 <b>수직으로</b> 칸을 세면 ${k}칸이에요. 그래서 <b>${k}cm</b>예요.<div class="vis">${gridSvg(cols, rows, X => lines(X) + solL(X), 1)}</div>`,
+            solution: `한 직선에서 다른 직선까지 <b>수직으로</b> 칸을 세면 ${k}칸이에요. 그래서 <b>${k} cm</b>예요.<div class="vis">${gridSvg(cols, rows, X => lines(X) + solL(X), 1)}</div>`,
             custom: (el, submit) => numAsk(el, submit, x => [x === k, x === k + 1 ? 'count' : 'other',
               x === k + 1 ? '<b>점</b>의 수를 세면 하나가 더 많아져요. 점과 점 사이의 <b>칸</b>을 세어요.'
                 : '한 직선에서 다른 직선까지 <b>수직으로</b>, 똑바로 가로질러 칸을 세어 봐요.'])
@@ -2059,13 +2064,13 @@ const Voice = (function () {
           const Q = pts.map(p), foot = p([dx, 0]);
           const fig = sol => SV(n1(W), n1(H), `<polygon points="${Q.map(pt).join(' ')}" fill="var(--soft)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` +
             LN(Q[0], Q[1], RED, 5) + LN(Q[2], Q[3], RED, 5) + LN(Q[3], foot, sol ? GREEN : INK, sol ? 5 : 2.5, sol ? '' : 'stroke-dasharray="7 5"') + RM(foot, 0, 90, 12) +
-            TX(add(mid(Q[0], Q[1]), [0, 20]), base + 'cm', INK, 17) + TX(add(mid(Q[0], Q[3]), [-30, 0]), s + 'cm', INK, 17) + TX(add(mid(Q[3], foot), [26, 0]), h + 'cm', sol ? GREEN : INK, 17));
+            TX(add(mid(Q[0], Q[1]), [0, 20]), base + ' cm', INK, 17) + TX(add(mid(Q[0], Q[3]), [-30, 0]), s + ' cm', INK, 17) + TX(add(mid(Q[3], foot), [26, 0]), h + ' cm', sol ? GREEN : INK, 17));
           const nm = '사각형';   // 사다리꼴·평행사변형이라는 이름은 다음 단원(사각형)에서 배운다
           return {
             type,
             prompt: `${nm}에서 빨간 두 변은 서로 평행해요. 두 변 사이의 <b>거리</b>는 몇 cm일까요?`,
             visual: fig(false),
-            solution: `두 변 사이에 <b>수직으로</b> 그은 점선의 길이가 거리예요. 비스듬한 변(${s}cm)은 거리가 아니에요. → <b>${h}cm</b><div class="vis">${fig(true)}</div>`,
+            solution: `두 변 사이에 <b>수직으로</b> 그은 점선의 길이가 거리예요. 비스듬한 변(${s} cm)은 거리가 아니에요. → <b>${h} cm</b><div class="vis">${fig(true)}</div>`,
             custom: (el, submit) => numAsk(el, submit, x => [x === h, x === s ? 'slant' : x === base || x === top ? 'side' : 'other',
               x === s ? '그 길이는 <b>비스듬한 변</b>의 길이예요. 평행선 사이의 거리는 두 변에 <b>수직인 선분</b>의 길이예요.'
                 : x === base || x === top ? '그 길이는 평행한 변 <b>자체의 길이</b>예요. 거리는 두 변 <b>사이</b>를 잇는 수선의 길이예요.'
@@ -2079,9 +2084,9 @@ const Voice = (function () {
           let s = '';
           ['가', '나', '다'].forEach((n, i) => { s += LN([20, y[i]], [W - 20, y[i]], RED, 5) + TX([W - 10, y[i] - 14], n, RED, 18); });
           const seg = (x, y1, y2, txt, c) => LN([x, y1], [x, y2], c, 4, c === GREEN ? '' : 'stroke-dasharray="7 5"') + RM([x, y2], 0, 90, 10) + TX([x + 32, (y1 + y2) / 2], txt, c, 17);
-          s += LN([60, y[0]], [60 + Math.sqrt(decoy * decoy - tot * tot) * sc, y[2]], ORANGE, 3) + TX([60 + Math.sqrt(decoy * decoy - tot * tot) * sc * (a >= b2 ? a / 2 : a + b2 / 2) / tot + 36, y[0] + (a >= b2 ? a / 2 : a + b2 / 2) * sc], decoy + 'cm', ORANGE, 16);
-          if (ask === 'sum') s += seg(260, y[0], y[1], a + 'cm', INK) + seg(380, y[1], y[2], b2 + 'cm', INK) + (sol ? seg(440, y[0], y[2], tot + 'cm', GREEN) : seg(440, y[0], y[2], '?', BLUE));
-          else s += seg(260, y[0], y[1], a + 'cm', INK) + seg(440, y[0], y[2], tot + 'cm', INK) + (sol ? seg(350, y[1], y[2], b2 + 'cm', GREEN) : seg(350, y[1], y[2], '?', BLUE));
+          s += LN([60, y[0]], [60 + Math.sqrt(decoy * decoy - tot * tot) * sc, y[2]], ORANGE, 3) + TX([60 + Math.sqrt(decoy * decoy - tot * tot) * sc * (a >= b2 ? a / 2 : a + b2 / 2) / tot + 36, y[0] + (a >= b2 ? a / 2 : a + b2 / 2) * sc], decoy + ' cm', ORANGE, 16);
+          if (ask === 'sum') s += seg(260, y[0], y[1], a + ' cm', INK) + seg(380, y[1], y[2], b2 + ' cm', INK) + (sol ? seg(440, y[0], y[2], tot + ' cm', GREEN) : seg(440, y[0], y[2], '?', BLUE));
+          else s += seg(260, y[0], y[1], a + ' cm', INK) + seg(440, y[0], y[2], tot + ' cm', INK) + (sol ? seg(350, y[1], y[2], b2 + ' cm', GREEN) : seg(350, y[1], y[2], '?', BLUE));
           return SV(W, H, s);
         };
         const ans = ask === 'sum' ? tot : b2;
@@ -2089,9 +2094,9 @@ const Voice = (function () {
           type,
           prompt: ask === 'sum' ? '직선 가, 나, 다는 서로 평행해요. <b>가와 다 사이의 거리</b>는 몇 cm일까요?' : '직선 가, 나, 다는 서로 평행해요. <b>나와 다 사이의 거리</b>는 몇 cm일까요?',
           visual: fig(false),
-          solution: (ask === 'sum' ? `가에서 다까지 수선을 그으면 나를 지나가요. ${a}cm와 ${b2}cm를 이어 붙이면 → ${a} + ${b2} = <b>${tot}cm</b>`
-            : `가에서 다까지 ${tot}cm 안에 가에서 나까지 ${a}cm가 들어 있어요. → ${tot} − ${a} = <b>${b2}cm</b>`) +
-            `<br>주황색 비스듬한 선분(${decoy}cm)은 거리가 아니에요.<div class="vis">${fig(true)}</div>`,
+          solution: (ask === 'sum' ? `가에서 다까지 수선을 그으면 나를 지나가요. ${a} cm와 ${b2} cm를 이어 붙이면 → ${a} + ${b2} = <b>${tot} cm</b>`
+            : `가에서 다까지 ${tot} cm 안에 가에서 나까지 ${a} cm가 들어 있어요. → ${tot} − ${a} = <b>${b2} cm</b>`) +
+            `<br>주황색 비스듬한 선분(${decoy} cm)은 거리가 아니에요.<div class="vis">${fig(true)}</div>`,
           custom: (el, submit) => numAsk(el, submit, x => [x === ans, x === decoy ? 'slant' : 'part',
             x === decoy ? '주황색 선분은 평행선과 <b>비스듬하게</b> 만나요. 거리는 평행선과 <b>수직인</b> 선분의 길이예요.'
               : ask === 'sum' ? (x === a || x === b2 ? '그건 두 직선 사이 거리 <b>하나</b>만이에요. 가에서 다까지 가려면 나를 지나가요. 두 수선을 이어 붙여 생각해 봐요.'

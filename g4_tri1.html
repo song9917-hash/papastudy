@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,7 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +729,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -987,7 +992,7 @@ const Voice = (function () {
     return [[0, 0], [s01, 0], [s20 * c, s20 * Math.sqrt(1 - c * c)]];
   };
   const withAngles = (a, o) => triSvg(fromAngles(a[0], a[1]), Object.assign({ angs: a.map(x => x + '°') }, o));
-  const withSides = (s, o) => triSvg(fromSides(s[0], s[1], s[2]), Object.assign({ sides: s.map(x => x + 'cm'), eq: s.map((x, i) => s.filter(y => y === x).length > 1) }, o));
+  const withSides = (s, o) => triSvg(fromSides(s[0], s[1], s[2]), Object.assign({ sides: s.map(x => x + ' cm'), eq: s.map((x, i) => s.filter(y => y === x).length > 1) }, o));
   const kindByAngle = a => { const m = Math.max(...a); return m < 90 ? '예각삼각형' : m === 90 ? '직각삼각형' : '둔각삼각형'; };
   // 네 각(A, B, C, D 순서)이 정해진 사각형 만들기. 안 되면 null
   function quadFrom(A, B, D) {
@@ -1030,7 +1035,7 @@ const Voice = (function () {
     let p = p0.map(q => q.slice()), active = -1, locked = false;
     const show = () => {
       const t = triInfo(p);
-      board.innerHTML = triDraw(p, W, H, { handles: !locked, eq: t.eq, sides: t.cm.map(x => x + 'cm'), angs: t.r.map(x => x + '°') });
+      board.innerHTML = triDraw(p, W, H, { handles: !locked, eq: t.eq, sides: t.cm.map(x => x + ' cm'), angs: t.r.map(x => x + '°') });
       if (onShow) onShow(t);
     };
     function snap(i, q) {
@@ -1135,7 +1140,7 @@ const Voice = (function () {
       `<polygon points="${FB} ${F} ${C}" fill="var(--soft)" stroke="#333" stroke-width="3" stroke-linejoin="round"/>` +
       `<polygon points="${ax.toFixed(1)},280 ${F} ${C}" fill="#f7b5ae" fill-opacity=".8" stroke="#333" stroke-width="3" stroke-linejoin="round"/>` +
       `<line x1="${C[0]}" y1="${C[1] - 16}" x2="${C[0]}" y2="296" stroke="#e2574c" stroke-width="2.5" stroke-dasharray="7 5"/>`;
-    s += text((FA[0] + C[0]) / 2 - 30, (280 + C[1]) / 2, t.ca + 'cm', '#333') + text((FB[0] + C[0]) / 2 + 30, (280 + C[1]) / 2, t.cb + 'cm', '#333') +
+    s += text((FA[0] + C[0]) / 2 - 30, (280 + C[1]) / 2, t.ca + ' cm', '#333') + text((FB[0] + C[0]) / 2 + 30, (280 + C[1]) / 2, t.cb + ' cm', '#333') +
       text(FA[0] - 22, 296, t.ra + '°', '#c0392b') + text(FB[0] + 22, 296, t.rb + '°', 'var(--accent)');
     if (handle) s += `<circle cx="${C[0]}" cy="${C[1]}" r="12" fill="var(--accent)" stroke="#fff" stroke-width="3"/>`;
     return `<svg width="480" height="310" viewBox="0 0 480 310">${s}</svg>`;
@@ -1159,12 +1164,12 @@ const Voice = (function () {
     if (t.can) {
       const T = [PA[0] + a * sc * Math.cos(rad(t.A)), y - a * sc * Math.sin(rad(t.A))];
       s += `<polygon points="${PA} ${PB} ${T.map(v => v.toFixed(1))}" fill="var(--soft)"/>` + stick(PA, PB, '#8a6d3b') + stick(PA, T, COL[1]) + stick(PB, T, COL[0]) +
-        text((PA[0] + T[0]) / 2 - 26, (y + T[1]) / 2, a + 'cm', COL[1]) + text((PB[0] + T[0]) / 2 + 26, (y + T[1]) / 2, b + 'cm', COL[0]) + text(260, y + 22, c + 'cm', '#8a6d3b') +
+        text((PA[0] + T[0]) / 2 - 26, (y + T[1]) / 2, a + ' cm', COL[1]) + text((PB[0] + T[0]) / 2 + 26, (y + T[1]) / 2, b + ' cm', COL[0]) + text(260, y + 22, c + ' cm', '#8a6d3b') +
         text(PA[0] - 24, y - 4, t.r[0] + '°', '#333', 15) + text(PB[0] + 24, y - 4, t.r[1] + '°', '#333', 15) + text(T[0], T[1] - 18, t.r[2] + '°', '#333', 15);
     } else {
       const k = rad(16), TA = [PA[0] + a * sc * Math.cos(k), y - a * sc * Math.sin(k)], TB = [PB[0] - b * sc * Math.cos(k), y - b * sc * Math.sin(k)];
       s += stick(PA, PB, '#8a6d3b') + stick(PA, TA, COL[1]) + stick(PB, TB, COL[0]) +
-        text(260, y + 22, c + 'cm', '#8a6d3b') + text(TA[0], TA[1] - 20, a + 'cm', COL[1]) + text(TB[0], TB[1] - 20, b + 'cm', COL[0]) +
+        text(260, y + 22, c + ' cm', '#8a6d3b') + text(TA[0], TA[1] - 20, a + ' cm', COL[1]) + text(TB[0], TB[1] - 20, b + ' cm', COL[0]) +
         text(260, 110, '끝이 만나지 못해요!', '#c0392b', 22);
     }
     s += `<circle cx="${PA[0]}" cy="${y}" r="6" fill="#333"/><circle cx="${PB[0]}" cy="${y}" r="6" fill="#333"/>`;
@@ -1190,8 +1195,8 @@ const Voice = (function () {
     { say: '자로 재어 보니 <b>두 변의 길이가 같아요</b>. 이런 삼각형을 <b>이등변삼각형</b>이라고 해요.<br>이름 속에 "두 변이 같다"는 뜻이 숨어 있어요. 조금 뒤에 풀어 볼게요!',
       init: frames([
         cap(triSvg(fromSides(4, 6, 6)), '🐜 개미가 세 변을 따라 걸으며 재어 볼게요'),
-        cap(triSvg(fromSides(4, 6, 6), { sides: ['4cm', '6cm', '6cm'] }), '4cm, 6cm, 6cm'),
-        cap(withSides([4, 6, 6]), '두 변이 6cm로 같아요 (초록 눈금)')]) },
+        cap(triSvg(fromSides(4, 6, 6), { sides: ['4 cm', '6 cm', '6 cm'] }), '4 cm, 6 cm, 6 cm'),
+        cap(withSides([4, 6, 6]), '두 변이 6 cm로 같아요 (초록 눈금)')]) },
     { say: '이등변삼각형을 반으로 접어 보면 왼쪽과 오른쪽이 <b>딱 겹쳐져요</b>.<br>그래서 같은 두 변 아래의 <b>두 각도 크기가 같아요</b>.',
       check: { q: '이등변삼각형에서 같은 두 변 아래의 한 각이 50°예요. 아래의 다른 한 각은?', a: ['50°', '80°', '130°'], hint: '반으로 접으면 딱 겹쳐지니까 아래의 두 각은 크기가 같아요.' },
       init: async el => {
@@ -1218,9 +1223,9 @@ const Voice = (function () {
       } },
     { say: '<b>세 변의 길이가 모두 같으면 정삼각형</b>이에요.<br>세 각도 모두 같아져서, 180°를 셋으로 나눈 <b>60°</b>씩이에요.',
       init: frames([
-        cap(triSvg(fromAngles(60, 60), { sides: ['5cm', '5cm', '5cm'], eq: [true, true, true] }), '세 변이 모두 5cm'),
-        cap(triSvg(fromAngles(60, 60), { sides: ['5cm', '5cm', '5cm'], angs: ['?', '?', '?'], eq: [true, true, true] }), '세 각도 똑같아요. 180° ÷ 3 = ?'),
-        cap(triSvg(fromAngles(60, 60), { sides: ['5cm', '5cm', '5cm'], angs: ['60°', '60°', '60°'], eq: [true, true, true] }), '세 변도 같고, 세 각도 60°로 같아요')], 1800) },
+        cap(triSvg(fromAngles(60, 60), { sides: ['5 cm', '5 cm', '5 cm'], eq: [true, true, true] }), '세 변이 모두 5 cm'),
+        cap(triSvg(fromAngles(60, 60), { sides: ['5 cm', '5 cm', '5 cm'], angs: ['?', '?', '?'], eq: [true, true, true] }), '세 각도 똑같아요. 180° ÷ 3 = ?'),
+        cap(triSvg(fromAngles(60, 60), { sides: ['5 cm', '5 cm', '5 cm'], angs: ['60°', '60°', '60°'], eq: [true, true, true] }), '세 변도 같고, 세 각도 60°로 같아요')], 1800) },
     { vis: cap(withSides([5, 5, 5]), '세 변이 같다 → 두 변도 같다'),
       say: '그럼 정삼각형은 이등변삼각형일까요? <b>맞아요!</b><br>세 변이 같으면 그 안에 "두 변이 같다"도 들어 있으니까요. 정삼각형은 <b>특별한 이등변삼각형</b>이에요.',
       check: { q: '정삼각형은 이등변삼각형이라고 할 수 있을까요?', a: ['할 수 있다', '할 수 없다'], hint: '세 변이 같으면 그 안에 "두 변이 같다"도 들어 있어요.' } },
@@ -1369,8 +1374,8 @@ const Voice = (function () {
       const f = +sl.value, t = foldInfo(C), done = f >= 98;
       board.innerHTML = foldSvg(C, f, true);
       $('#fn', el).innerHTML = !done ? `<span style="color:#998">끝까지 접으면 왼쪽과 오른쪽이 겹쳐질까요?</span>`
-        : t.iso ? `<span style="color:var(--accent)">딱 겹쳐요!</span> 두 변이 ${t.ca}cm로 같고, 아래의 두 각도 ${t.ra}°로 같아요.<br>→ <b>이등변삼각형</b>${t.equi ? ' <small>(어? 바닥까지 세 변이 모두 8cm예요!)</small>' : ''}`
-          : `어긋나요. 😵 두 변이 ${t.ca}cm, ${t.cb}cm로 달라요.<br>아래의 두 각도 ${t.ra}°, ${t.rb}°로 달라요.`;
+        : t.iso ? `<span style="color:var(--accent)">딱 겹쳐요!</span> 두 변이 ${t.ca} cm로 같고, 아래의 두 각도 ${t.ra}°로 같아요.<br>→ <b>이등변삼각형</b>${t.equi ? ' <small>(어? 바닥까지 세 변이 모두 8 cm예요!)</small>' : ''}`
+          : `어긋나요. 😵 두 변이 ${t.ca} cm, ${t.cb} cm로 달라요.<br>아래의 두 각도 ${t.ra}°, ${t.rb}°로 달라요.`;
       if (done) { F.folded = 1; if (t.iso) F.iso = 1; else F.not = 1; }
       update(F);
     };
@@ -1397,12 +1402,12 @@ const Voice = (function () {
     const F = {};
     let eqNow = false;
     const show = () => {
-      const [a, b, c] = ['sa', 'sb', 'sc'].map(id => { const v = +$('#' + id, el).value; $('#' + id + 'v', el).textContent = v + 'cm'; return v; });
+      const [a, b, c] = ['sa', 'sb', 'sc'].map(id => { const v = +$('#' + id, el).value; $('#' + id + 'v', el).textContent = v + ' cm'; return v; });
       const t = stickInfo(a, b, c);
       $('#sd', el).innerHTML = stickSvg(a, b, c);
       if (!t.can) {
         const s = [a, b, c].sort((x, y) => x - y);
-        $('#sn', el).innerHTML = `<p><b>삼각형이 안 돼요!</b></p><p>짧은 두 막대를 이어도 ${s[0]} + ${s[1]} = ${s[0] + s[1]}cm예요. 가장 긴 막대(${s[2]}cm)보다 <b>길어야</b> 끝이 만나요.</p>`;
+        $('#sn', el).innerHTML = `<p><b>삼각형이 안 돼요!</b></p><p>짧은 두 막대를 이어도 ${s[0]} + ${s[1]} = ${s[0] + s[1]} cm예요. 가장 긴 막대(${s[2]} cm)보다 <b>길어야</b> 끝이 만나요.</p>`;
         F.fail = 1;
       } else {
         $('#sn', el).innerHTML =
@@ -1495,9 +1500,9 @@ const Voice = (function () {
   ];
   const BUILD = {
     iso: { name: '이등변삼각형', test: t => t.iso, ex: () => withSides([6, 6, 4]),
-      cond: '두 변의 길이가 같다', hint: t => `지금 세 변은 ${t.cm.join('cm, ')}cm예요. <b>두 변의 길이가 같아지게</b> 꼭짓점을 천천히 끌어 봐요. 자석처럼 딱 붙는 곳이 있어요.` },
+      cond: '두 변의 길이가 같다', hint: t => `지금 세 변은 ${t.cm.join('cm, ')} cm예요. <b>두 변의 길이가 같아지게</b> 꼭짓점을 천천히 끌어 봐요. 자석처럼 딱 붙는 곳이 있어요.` },
     equi: { name: '정삼각형', test: t => t.equi, ex: () => withSides([5, 5, 5]),
-      cond: '세 변의 길이가 모두 같다', hint: t => `지금 세 변은 ${t.cm.join('cm, ')}cm예요. <b>세 변이 모두</b> 같아야 해요. 세 각이 모두 60°가 되는 곳을 찾아봐요.` },
+      cond: '세 변의 길이가 모두 같다', hint: t => `지금 세 변은 ${t.cm.join('cm, ')} cm예요. <b>세 변이 모두</b> 같아야 해요. 세 각이 모두 60°가 되는 곳을 찾아봐요.` },
     right: { name: '직각삼각형', test: t => t.kind === '직각삼각형', ex: () => withAngles([90, 35, 55]),
       cond: '한 각이 직각(90°)이다', hint: t => `가장 큰 각이 지금 <b>${Math.max(...t.r)}°</b>예요. 한 각이 딱 90°가 되어야 해요. 90° 근처에서는 자석처럼 붙어요.` },
     obtuse: { name: '둔각삼각형', test: t => t.kind === '둔각삼각형', ex: () => withAngles([30, 40, 110]),
@@ -1542,7 +1547,7 @@ const Voice = (function () {
       return R.shuffle(s.slice());
     });
     const want = shapes.map(s => eqT ? SIDE_KIND(s) === 'equi' : SIDE_KIND(s) !== 'scal');
-    const draw = (s, o) => triSvg(fromSides(s[0], s[1], s[2]), Object.assign({ w: 170, h: 150, sides: s.map(x => x + 'cm') }, o));
+    const draw = (s, o) => triSvg(fromSides(s[0], s[1], s[2]), Object.assign({ w: 170, h: 150, sides: s.map(x => x + ' cm') }, o));
     // 고른 번호들 → [맞았나, 착각 키, 설명]
     const judge = sel => {
       const pick = shapes.map((_, i) => sel.includes(i));
@@ -1643,7 +1648,7 @@ const Voice = (function () {
         return {
           type, layout: 'row', noShuffle: true,
           prompt: `이 삼각형은 <b>${name}</b>이라고 할 수 있을까요?`,
-          visual: triSvg(fromSides(s[0], s[1], s[2]), { sides: s.map(x => x + 'cm') }),
+          visual: triSvg(fromSides(s[0], s[1], s[2]), { sides: s.map(x => x + ' cm') }),
           choices: [{ html: '⭕ 할 수 있어요', ok: want, why: 'no' }, { html: '❌ 할 수 없어요', ok: !want, why: 'yes' }],
           feedback: {
             yes: `${name}의 조건은 "<b>${cond}</b>"예요. 세 변의 길이를 하나씩 견주어 봐요. ` +
@@ -1808,7 +1813,7 @@ const Voice = (function () {
           hint: '접었을 때 딱 겹쳐진 삼각형에서, 아래의 두 각은 어떻게 되었나요?', say: '반으로 접으면 딱 겹치니까 두 각이 같아요.' },
         promise: { what: '두 변의 길이가 같은 삼각형을 <b>이등변삼각형</b>이라고 불러요.',
           tip: '이름을 쪼개 봐요: <b>이</b>(二, 둘) · <b>등</b>(等, 같다) · <b>변</b>(邊)<br>→ "<b>둘이 같은 변</b>"! 두 변이 쌍둥이 옷을 입었어요 👯',
-          q: '세 변이 5cm, 5cm, 3cm인 삼각형의 이름은?', a: ['이등변삼각형', '정삼각형', '직각삼각형'], hint: '같은 변이 몇 개인가요? "둘이 같은 변"!' } },
+          q: '세 변이 5 cm, 5 cm, 3 cm인 삼각형의 이름은?', a: ['이등변삼각형', '정삼각형', '직각삼각형'], hint: '같은 변이 몇 개인가요? "둘이 같은 변"!' } },
       { title: '세 각을 모으면 일직선', scenes: [3], activity: 1, types: ['sum3'],
         sum: '삼각형의 세 각을 모으면 일직선이에요. 그래서 <b>세 각의 합은 언제나 180°</b>예요.',
         why: { q: '삼각형은 모양이 달라도 왜 세 각의 합이 <b>언제나 180°</b>일까요?',
@@ -1821,7 +1826,7 @@ const Voice = (function () {
           hint: '세 막대를 같게 했을 때 세 각은 서로 어땠나요? 세 각을 모두 더하면 몇 도였나요?', say: '180°를 똑같이 셋으로 나누면 60°예요.' },
         promise: { what: '세 변의 길이가 모두 같은 삼각형을 <b>정삼각형</b>이라고 불러요.',
           tip: '<b>정</b>(正)은 "바르다"는 뜻이에요. 세 변이 키를 딱 맞춰 바르게 선 삼각형!<br>"차렷! 🧍🧍🧍 셋 다 똑같이" 하면 정삼각형이에요.',
-          q: '세 변이 모두 4cm인 삼각형의 이름은?', a: ['정삼각형', '직각삼각형', '둔각삼각형'], hint: '셋 다 똑같이 "차렷!" 한 삼각형이에요.' } },
+          q: '세 변이 모두 4 cm인 삼각형의 이름은?', a: ['정삼각형', '직각삼각형', '둔각삼각형'], hint: '셋 다 똑같이 "차렷!" 한 삼각형이에요.' } },
       { title: '가장 큰 각이 이름을 정해요', scenes: [6, 7, 8], activity: 3, types: ['angle', 'build'],
         why: { q: '삼각형 이름을 붙일 때 왜 <b>가장 큰 각 하나</b>만 보면 될까요?',
           a: ['둔각이나 직각은 둘이 될 수 없으니까', '가장 큰 각이 가장 눈에 잘 띄니까', '작은 두 각은 언제나 똑같은 크기니까'],

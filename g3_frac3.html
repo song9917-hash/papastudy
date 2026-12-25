@@ -296,6 +296,8 @@ a.big.nextu{display:inline-flex;align-items:center;justify-content:center;text-a
 .count{color:#6f6a5e}
 .tip,.cards button small{color:#6f6a5e}
 @media (max-width:520px){.btns:has(.tts){gap:8px}.btns:has(.tts)>button{padding:12px 12px;font-size:17px;white-space:nowrap}.btns:has(.tts)>button.big{font-size:18px;flex:1 1 auto;min-width:0}.btns:has(.tts)>.tts{flex:none;padding:12px 10px;min-width:48px}}
+/* 움직임 줄이기를 켠 기기: 끝없이 도는 장식(해, 구름, 촛불)은 한 번만 돌고 제 모습으로 멈춘다 */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -536,7 +538,8 @@ const R = {
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
-  }
+  },
+  still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -642,7 +645,9 @@ const Voice = (function () {
       .replace(/(\d)\s*÷\s*(?=\d)/g, '$1 나누기 ').replace(/÷/g, ' 나누기 ')
       .replace(/\s*\+\s*/g, ' 더하기 ')
       .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 빼기 ')
-      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도').replace(/(\d)\s*cm\b/g, '$1센티미터').replace(/(\d)\s*mm\b/g, '$1밀리미터')
+      .replace(/\s*=\s*/g, ' 는 ').replace(/°/g, '도')
+      .replace(/([\d몇])\s*(cm|mm|km|m)([²³]?)(?![A-Za-z])/g, (_, n, u, p) => n + (n === '몇' && !p ? ' ' : '') + (p === '²' ? ' 제곱' : p === '³' ? ' 세제곱' : '') + { cm: '센티미터', mm: '밀리미터', km: '킬로미터', m: '미터' }[u])
+      .replace(/([\d몇])\s*(kg|mL|g|L)(?![A-Za-z])/g, (_, n, u) => n + (n === '몇' ? ' ' : '') + { kg: '킬로그램', mL: '밀리리터', g: '그램', L: '리터' }[u])
       .replace(/□\s*(?=네모)/g, '').replace(/□/g, ' 네모 ').replace(/[⊃⊂]/g, ' ').replace(/[→➜⇒]/g, ', ')
       .replace(/[\u{1F000}-\u{1FFFF}←-⯿️‍]/gu, ' ')
       .replace(/([A-Za-z])['’]([A-Za-z])/g, '$1\u0001$2')        // I'm, don't 의 작은따옴표는 남긴다
@@ -710,7 +715,7 @@ const Voice = (function () {
   return api;
 })();
 
-// 휴대폰(너비 420px 이하)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
+// 휴대폰(너비 480px 이하. 큰 휴대폰은 430~440 이다)에서 그림(SVG) 속 작은 글자를 읽을 수 있는 크기(11px)로 키운다. 단원 머리말에 lib=phonetext 만 적으면 저절로 된다.
 //   그림은 화면 너비에 맞춰 줄어드는데 그 안의 글자도 함께 줄어 5~8px 로 보이던 것을 고친다.
 //   - viewBox 와 도형의 자리는 그대로 둔다(끌기 좌표가 바뀌지 않는다). 글자의 크기와, 겹치거나 잘릴 때 글자의 자리만 조금 바꾼다.
 //   - 글자를 담은 이름표 상자(rect)는 글자가 커진 만큼만 넓힌다.
@@ -724,10 +729,10 @@ const Voice = (function () {
 //   넓은 화면에서는 아무 일도 하지 않는다. 고치면 이 lib 을 쓰는 단원을 모두 다시 검사한다.
 (function () {
   if (typeof window === 'undefined') return;
-  const small = () => !!window.matchMedia && window.matchMedia('(max-width:420px)').matches;
+  const small = () => !!window.matchMedia && window.matchMedia('(max-width:480px)').matches;
   window.PhoneText = { on: small, mv: (dx, dy, s) => small() ? `<g transform="translate(${dx} ${dy})">${s}</g>` : s };
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !window.matchMedia) return;
-  const MQ = window.matchMedia('(max-width:420px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
+  const MQ = window.matchMedia('(max-width:480px)'), GOAL = 11.1, NUM = /^[-−+±]?\d[\d.,:\/~ ]*\s*(°C?|℃|%|cm²?|mm|km|m²?|kg|g|mL|L|초|분|시|일|월|년|개|명|원|번|칸|배|층)?$/, EMOJI = /^[\p{Extended_Pictographic}\u200d\ufe0f\s]+$/u, PAD = 2;
   const last = new WeakMap();   // 움직이는 그림에서 글자 자리가 프레임마다 튀지 않게, 바로 앞에 고른 자리를 먼저 써 본다
   const hit = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const was = new WeakMap();    // 바꾸기 전 값. 그림이 바뀌면 되돌린 다음 처음부터 다시 맞춘다
@@ -989,7 +994,7 @@ const Voice = (function () {
         const x = f1(x0 + i * u);
         s += `<line x1="${x}" y1="${ry - 2}" x2="${x}" y2="${ry + (i % 5 === 0 ? 14 : 9)}" stroke="#6b5b2a" stroke-width="1.5"/>`;
         // 휴대폰(420px 이하): 그림이 0.6배로 줄어 자의 숫자가 7px 이 된다. 여기서 키우고 data-pt="off" 로 두어 phonetext 가 옆으로 옮기지 않게 한다
-        if (i % step === 0) s += `<text data-pt="off" x="${x}" y="${ry + 27}" text-anchor="middle" font-size="${typeof matchMedia === 'function' && matchMedia('(max-width:420px)').matches ? 17 : 12}" font-weight="700" fill="#6b5b2a">${i}</text>`;
+        if (i % step === 0) s += `<text data-pt="off" x="${x}" y="${ry + 27}" text-anchor="middle" font-size="${typeof matchMedia === 'function' && matchMedia('(max-width:480px)').matches ? 17 : 12}" font-weight="700" fill="#6b5b2a">${i}</text>`;
       }
     }
     if (o.sc != null) {
@@ -1098,19 +1103,19 @@ const Voice = (function () {
         ]);
       } },
     { vis: '<div></div>',
-      say: `<b>10cm</b> 리본을 똑같이 <b>5부분</b>으로 접으면 한 부분은 <b>2cm</b>예요.<br>그래서 <b>10cm의 ${frac(1, 5)}은 2cm</b>예요.`,
+      say: `<b>10 cm</b> 리본을 똑같이 <b>5부분</b>으로 접으면 한 부분은 <b>2 cm</b>예요.<br>그래서 <b>10 cm의 ${frac(1, 5)}은 2 cm</b>예요.`,
       init(el) {
         const S = stage(el), W = 520;
-        S.pic(ribbon(10, 5, { w: W, fl: 0, top: '10cm' }));
+        S.pic(ribbon(10, 5, { w: W, fl: 0, top: '10 cm' }));
         const steps = [];
-        for (let k = 1; k <= 4; k++) steps.push([k === 1 ? 1000 : 550, () => S.pic(ribbon(10, 5, { w: W, fl: k, top: '10cm' }))]);
+        for (let k = 1; k <= 4; k++) steps.push([k === 1 ? 1000 : 550, () => S.pic(ribbon(10, 5, { w: W, fl: k, top: '10 cm' }))]);
         steps.push([500, () => S.line('똑같이 5부분으로 접었어요')]);
-        steps.push([1300, () => { S.pic(ribbon(10, 5, { w: W, m: 1, lift: true, cutLabel: '2cm', top: '10cm' })); S.line('한 부분: 10 ÷ 5 = 2cm'); }]);
-        steps.push([1400, () => S.line(`10cm의 ${frac(1, 5)} = 2cm`, 'big')]);
+        steps.push([1300, () => { S.pic(ribbon(10, 5, { w: W, m: 1, lift: true, cutLabel: '2 cm', top: '10 cm' })); S.line('한 부분: 10 ÷ 5 = 2 cm'); }]);
+        steps.push([1400, () => S.line(`10 cm의 ${frac(1, 5)} = 2 cm`, 'big')]);
         seq(el, steps);
       },
-      check: { q: `10cm의 ${frac(3, 5)}은 몇 cm일까요?`, a: ['6cm', '3cm', '2cm'],
-        hint: '한 부분이 2cm예요. 그런 부분을 <b>3개</b> 가져오면 몇 cm일까요?' } }
+      check: { q: `10 cm의 ${frac(3, 5)}은 몇 cm일까요?`, a: ['6 cm', '3 cm', '2 cm'],
+        hint: '한 부분이 2 cm예요. 그런 부분을 <b>3개</b> 가져오면 몇 cm일까요?' } }
   ];
 
   // ── ② 만져 보기 ────────────────────────────────────
@@ -1241,7 +1246,7 @@ const Voice = (function () {
     const LS = [6, 8, 10, 12, 15, 20], W = 580;
     let L = 10, p = 5, m = 0, down = false;
     const divs = () => [...Array(L + 1).keys()].filter(x => x >= 2 && x <= 10 && L % x === 0);
-    el.innerHTML = `<div class="ctrl f3-lens">리본 ${LS.map(v => `<button class="ghost small" data-l="${v}">${v}cm</button>`).join('')}</div>` +
+    el.innerHTML = `<div class="ctrl f3-lens">리본 ${LS.map(v => `<button class="ghost small" data-l="${v}">${v} cm</button>`).join('')}</div>` +
       `<div class="ctrl"><span class="step">접기 <button class="ghost small" id="pm">－</button><b id="pv"></b><button class="ghost small" id="pp">＋</button></span></div>` +
       `<div class="f3-board" id="bd"></div><div class="f3-rd" id="rd"></div>` +
       `<p class="tip">빨간 가위를 좌우로 끌어 봐요. 접은 선에 자석처럼 붙어요.</p>`;
@@ -1250,10 +1255,10 @@ const Voice = (function () {
       el.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === L));
       $('#pv', el).textContent = `${p}부분`;
       const part = L / p, cm = part * m;
-      bd.innerHTML = ribbon(L, p, { w: W, m, lift: true, sc: cm, top: `${L}cm`, cutLabel: m ? `${cm}cm` : '' });
+      bd.innerHTML = ribbon(L, p, { w: W, m, lift: true, sc: cm, top: `${L} cm`, cutLabel: m ? `${cm} cm` : '' });
       $('#rd', el).innerHTML = m === 0
-        ? `한 부분 = ${L} ÷ ${p} = <b>${part}cm</b><small>가위를 끌어서 몇 부분을 잘라 내 봐요.</small>`
-        : `<span class="num">${L}cm의 ${frac(m, p)} = ${cm}cm</span><small>${p}부분 중 ${m}부분 · ${part}cm씩 ${m}부분 = ${part} × ${m} = ${cm}</small>`;
+        ? `한 부분 = ${L} ÷ ${p} = <b>${part} cm</b><small>가위를 끌어서 몇 부분을 잘라 내 봐요.</small>`
+        : `<span class="num">${L} cm의 ${frac(m, p)} = ${cm} cm</span><small>${p}부분 중 ${m}부분 · ${part} cm씩 ${m}부분 = ${part} × ${m} = ${cm}</small>`;
       update({ L, p, m, cm });
     }
     const move = e => {
@@ -1347,10 +1352,10 @@ const Voice = (function () {
       ] },
     { title: '리본을 똑같이 접고 가위로 잘라 봐요', play: playRibbon,
       missions: [
-        { text: `10cm의 ${frac(1, 5)} 잘라 내기`, test: s => s.L === 10 && s.p === 5 && s.m === 1 },
-        { text: `12cm의 ${frac(3, 4)} 잘라 내기`, test: s => s.L === 12 && s.p === 4 && s.m === 3 },
-        { text: `15cm의 ${frac(2, 3)} 잘라 내기`, test: s => s.L === 15 && s.p === 3 && s.m === 2 },
-        { text: '20cm 리본에서 딱 10cm 잘라 내기', test: s => s.L === 20 && s.cm === 10 }
+        { text: `10 cm의 ${frac(1, 5)} 잘라 내기`, test: s => s.L === 10 && s.p === 5 && s.m === 1 },
+        { text: `12 cm의 ${frac(3, 4)} 잘라 내기`, test: s => s.L === 12 && s.p === 4 && s.m === 3 },
+        { text: `15 cm의 ${frac(2, 3)} 잘라 내기`, test: s => s.L === 15 && s.p === 3 && s.m === 2 },
+        { text: '20 cm 리본에서 딱 10 cm 잘라 내기', test: s => s.L === 20 && s.cm === 10 }
       ] }
   ];
 
@@ -1384,13 +1389,13 @@ const Voice = (function () {
   // 수를 보고 생기는 착각 진단
   // unit: 개/장/명/cm, thing: 구슬/색종이/학생/길이, g: 묶음/부분
   function diagCount(v, G, unit = '개', thing = '구슬') {
-    const { N, d, per, n, ans } = G, g = unit === 'cm' ? '부분' : '묶음', Nu = N + unit, NuJ = Nu + ({ 개: '를', cm: '를', 장: '을', 명: '을' }[unit] || '을');
-    if (v === per && n > 1 && (per === n || per === d)) return `한 ${g}은 ${per}${unit}예요. 그런데 ${frac(n, d)}${P(n, '은', '는')} 한 ${g}이 아니라 <b>${n}${g}</b>이에요. ${per}${unit}씩 ${n}${g}이면?`.replace(/(장|명)예요/, '$1이에요');      // 한 묶음의 수와 분자(분모)가 같을 때: 어느 쪽으로 틀렸든 맞는 말
+    const { N, d, per, n, ans } = G, g = unit === 'cm' ? '부분' : '묶음', U = unit === 'cm' ? ' cm' : unit, Nu = N + U, NuJ = Nu + ({ 개: '를', cm: '를', 장: '을', 명: '을' }[unit] || '을');
+    if (v === per && n > 1 && (per === n || per === d)) return `한 ${g}은 ${per}${U}예요. 그런데 ${frac(n, d)}${P(n, '은', '는')} 한 ${g}이 아니라 <b>${n}${g}</b>이에요. ${per}${U}씩 ${n}${g}이면?`.replace(/(장|명)예요/, '$1이에요');      // 한 묶음의 수와 분자(분모)가 같을 때: 어느 쪽으로 틀렸든 맞는 말
     if (v === n && n !== ans) return `${frac(n, d)}의 ${J(n, '은', '는')} ${thing} 수가 아니라 <b>${g}의 수</b>예요. 한 ${g}이 몇 ${unit}인지 먼저 구해 봐요.`;
     if (v === d && d !== ans) return `분모 ${J(d, '을', '를')} 그대로 답했나요? 분모 ${J(d, '은', '는')} <b>${d}${g}으로 나눈다</b>는 뜻이에요. ${NuJ} ${d}${g}으로 나누면 한 ${g}은 몇 ${unit}일까요?`;
     if (v === N - d && N - d !== ans) return `${N}에서 ${J(d, '을', '를')} 뺐어요. 분수는 빼기가 아니라 <b>똑같이 나누기</b>예요. ${NuJ} ${d}${g}으로 나눠 봐요.`;
-    if (v === per && n > 1) return `한 ${g}(${per}${unit})만 구했어요. ${frac(n, d)}${P(n, '은', '는')} <b>${n}${g}</b>이에요. ${per}${unit}씩 ${n}${g}이면?`;
-    if (v === d * n && d * n !== ans) return `혹시 <b>${d}${unit}씩</b> 묶었나요? 분모 ${J(d, '은', '는')} 한 ${g}의 크기가 아니라 <b>${d}${g}으로</b> 나누라는 뜻이에요.`;
+    if (v === per && n > 1) return `한 ${g}(${per}${U})만 구했어요. ${frac(n, d)}${P(n, '은', '는')} <b>${n}${g}</b>이에요. ${per}${U}씩 ${n}${g}이면?`;
+    if (v === d * n && d * n !== ans) return `혹시 <b>${d}${U}씩</b> 묶었나요? 분모 ${J(d, '은', '는')} 한 ${g}의 크기가 아니라 <b>${d}${g}으로</b> 나누라는 뜻이에요.`;
     if (v === N - ans && N - ans !== ans) return `가져가고 <b>남은</b> 쪽을 구했어요. 분자 ${n}만큼의 ${g}을 세어야 해요.`;
     return `${NuJ} 먼저 <b>${d}${g}</b>으로 똑같이 나눠 봐요. 한 ${g}은 몇 ${unit}일까요? 그다음 ${n}${g}을 모아요.`;
   }
@@ -1612,10 +1617,10 @@ const Voice = (function () {
         const [L, p] = R.pick(LENS[LV].filter(([, q]) => q >= 3));
         const n = R.int(2, p - 1), part = L / p, ans = part * n;
         const G = { N: L, d: p, per: part, n, ans };
-        return inputQ(type, `리본 <b>${L}cm</b>의 ${frac(n, p)}${P(n, '은', '는')} 몇 cm일까요?`,
-          ribbon(L, p, { w: 480, ruler: false, top: `${L}cm` }), 'cm', ans, v => diagCount(v, G, 'cm', '길이'),
-          `① 분모 ${p} → 똑같이 <b>${p}부분</b>: ${L} ÷ ${p} = ${part}cm<br>② 분자 ${n} → <b>${n}부분</b>: ${part} × ${n} = <b>${ans}cm</b>` +
-          `<div class="vis" style="min-height:0">${ribbon(L, p, { w: 460, m: n, lift: true, cutLabel: ans + 'cm' })}</div>`);
+        return inputQ(type, `리본 <b>${L} cm</b>의 ${frac(n, p)}${P(n, '은', '는')} 몇 cm일까요?`,
+          ribbon(L, p, { w: 480, ruler: false, top: `${L} cm` }), 'cm', ans, v => diagCount(v, G, 'cm', '길이'),
+          `① 분모 ${p} → 똑같이 <b>${p}부분</b>: ${L} ÷ ${p} = ${part} cm<br>② 분자 ${n} → <b>${n}부분</b>: ${part} × ${n} = <b>${ans} cm</b>` +
+          `<div class="vis" style="min-height:0">${ribbon(L, p, { w: 460, m: n, lift: true, cutLabel: ans + ' cm' })}</div>`);
       }
       case 'cut': {
         const [L, p] = R.pick(LENS[LV]);
@@ -1623,18 +1628,18 @@ const Voice = (function () {
         const G = { N: L, d: p, per: part, n, ans };
         return {
           type,
-          prompt: `리본 <b>${L}cm</b>의 ${frac(n, p)}만큼 왼쪽부터 잘라 내요. 가위를 끌어서 놓아 보세요.`,
-          solution: `① 똑같이 ${p}부분 → 한 부분은 ${L} ÷ ${p} = ${part}cm<br>② ${n}부분 → ${part} × ${n} = <b>${ans}cm</b>에서 잘라요.` +
-            `<div class="vis" style="min-height:0">${ribbon(L, p, { w: 460, m: n, lift: true, cutLabel: ans + 'cm' })}</div>`,
+          prompt: `리본 <b>${L} cm</b>의 ${frac(n, p)}만큼 왼쪽부터 잘라 내요. 가위를 끌어서 놓아 보세요.`,
+          solution: `① 똑같이 ${p}부분 → 한 부분은 ${L} ÷ ${p} = ${part} cm<br>② ${n}부분 → ${part} × ${n} = <b>${ans} cm</b>에서 잘라요.` +
+            `<div class="vis" style="min-height:0">${ribbon(L, p, { w: 460, m: n, lift: true, cutLabel: ans + ' cm' })}</div>`,
           custom(el, submit) {
             let pos = 0, down = false, locked = false;
-            el.innerHTML = `<div class="f3-board" id="bd"></div><p class="tip" id="pt">가위를 좌우로 끌어요. 1cm 눈금마다 멈춰요.</p>` +
+            el.innerHTML = `<div class="f3-board" id="bd"></div><p class="tip" id="pt">가위를 좌우로 끌어요. 1 cm 눈금마다 멈춰요.</p>` +
               `<div class="center"><button class="big" id="ok">여기서 자르기 ✂️</button></div>`;
             const bd = $('#bd', el);
             const draw = () => {
-              let s = ribbon(L, p, { w: W, sc: pos, top: `${L}cm`, m: pos / part, cutLabel: pos ? pos + 'cm' : '' });
+              let s = ribbon(L, p, { w: W, sc: pos, top: `${L} cm`, m: pos / part, cutLabel: pos ? pos + ' cm' : '' });
               bd.innerHTML = s;
-              if (pos) $('#pt', el).textContent = `가위 위치: ${pos}cm`;
+              if (pos) $('#pt', el).textContent = `가위 위치: ${pos} cm`;
             };
             const mv = e => { const g = at(bd, e, W, 1), { x0, u } = ribX(W, L); pos = Math.max(0, Math.min(L, Math.round((g[0] - x0) / u))); draw(); };
             bd.onpointerdown = e => { if (locked) return; down = true; try { bd.setPointerCapture(e.pointerId); } catch (x) {} mv(e); };
@@ -1644,7 +1649,7 @@ const Voice = (function () {
               if (!pos || pos === L) { $('#pt', el).textContent = '가위를 리본 위로 끌어다 놓아요.'; return; }
               let msg = diagCount(pos, G, 'cm', '길이');
               if (pos === n && n !== ans && n !== part) msg = `${frac(n, p)}의 ${J(n, '은', '는')} cm가 아니라 <b>${n}부분</b>이에요. 접은 선을 따라 한 부분이 몇 cm인지 봐요.`;
-              submit(pos === ans, 'cut', `지금 ${pos}cm에서 잘랐어요. ` + msg);
+              submit(pos === ans, 'cut', `지금 ${pos} cm에서 잘랐어요. ` + msg);
             };
             draw();
             return { lock() { locked = true; $('#ok', el).disabled = true; } };
@@ -1673,8 +1678,8 @@ const Voice = (function () {
         sum: `① <b>분모만큼 묶음</b>으로 나누고(나눗셈) ② <b>분자만큼 묶음</b>을 모아요(곱셈). 15의 ${frac(2, 5)}: 15÷5=3, 3×2=6`,
         why: { q: `15의 ${frac(2, 5)}를 구할 때 왜 먼저 15 ÷ 5를 할까요?`, a: [`한 묶음이 몇 개인지 알아야 하니까`, `나누기는 언제나 먼저 하기로 했으니까`, `15 ÷ 5를 하면 바로 답이 나오니까`], hint: `묶음 활동에서 한 묶음의 구슬 수를 알고 나서 무엇을 했나요?`, say: `한 묶음을 알면 몇 묶음이든 셀 수 있어요.` } },
       { title: '길이도 똑같이 접어요', scenes: [7], activity: 4, types: ['cut'],
-        sum: `길이도 똑같이 접어 나눠요. 10cm의 ${frac(3, 5)}: 한 부분 2cm, 3부분이면 <b>6cm</b>.`,
-        why: { q: `10cm의 ${frac(1, 5)}은 왜 2cm일까요?`, a: [`2cm 5개를 이으면 10cm가 되니까`, `5cm 2개를 이으면 10cm가 되니까`, `10cm를 두 번 접으면 2cm가 되니까`], hint: `리본을 5부분으로 접었을 때, 한 부분은 자로 몇 cm였나요?`, say: `똑같이 접은 한 부분의 길이를 재요.` } }
+        sum: `길이도 똑같이 접어 나눠요. 10 cm의 ${frac(3, 5)}: 한 부분 2 cm, 3부분이면 <b>6 cm</b>.`,
+        why: { q: `10 cm의 ${frac(1, 5)}은 왜 2 cm일까요?`, a: [`2 cm 5개를 이으면 10 cm가 되니까`, `5 cm 2개를 이으면 10 cm가 되니까`, `10 cm를 두 번 접으면 2 cm가 되니까`], hint: `리본을 5부분으로 접었을 때, 한 부분은 자로 몇 cm였나요?`, say: `똑같이 접은 한 부분의 길이를 재요.` } }
     ],
     scenes, activities, make,
     practice: ['frac', 'how', 'trap', 'paintF', 'steps', 'count2', 'word', 'len', 'cut', 'count1'],
