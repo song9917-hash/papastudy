@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1014,12 +1014,10 @@ const Voice = (function () {
   const loop = steps => async el => {
     const box = stage(el); hold(box, ...steps.map(x => x[0]));
     if (R.still()) { box.innerHTML = steps[steps.length - 1][0]; return; }   // 움직임을 줄인 기기에서는 끝 그림만
-    for (let i = 0; i < 2; i++) {   // 두 번 보여 주고 끝 그림에서 멈춘다
-      for (const [html, ms] of steps) {
-        if (!el.isConnected) return;
-        box.innerHTML = html;
-        await wait(ms);
-      }
+    for (const [html, ms] of steps) {   // 한 번 보여 주고 끝 그림에서 멈춘다 (한 번 더 볼 때는 '다시 보기')
+      if (!el.isConnected) return;
+      box.innerHTML = html;
+      await wait(ms);
     }
   };
 
@@ -1154,7 +1152,7 @@ const Voice = (function () {
         [pv('30405', { groups: 2 }) + '<div class="bn-big">30405</div>', 1600],
         [pv('30405', { groups: 2, zero: true, hi: [3, 1] }) + '<div class="bn-big">천의 자리, 십의 자리가 비었어요 → <b>0</b></div>', 2000],
         [pv('30405', { groups: 2, zero: true }) + `<div class="bn-read">${readHTML('30405')}</div><div class="bn-sub">0인 자리는 읽지 않아요</div>`, 2200],
-        [pv('3405', { groups: 2 }) + '<div class="bn-big">0을 빼먹으면? <b>3405</b> = 삼천사백오 ❌</div><div class="bn-sub">다른 수가 돼 버려요!</div>', 2800]
+        [pv('3405', { groups: 2 }) + '<div class="bn-big">0을 빼먹으면? <b>3405</b> = 삼천사백오 ❌</div><div class="bn-sub">다른 수가 돼 버려요! 삼만 사백오는 <b>30405</b> ⭕</div>', 2800]
       ]) },
     { say: '"<b>이천삼백만</b>"은 <b>만이 2300개</b>라는 뜻이에요.<br>2300을 만 묶음에 넣고, 아래 네 자리(일 묶음)는 <b>0으로 채워요</b> → 23000000',
       check: { q: '"이천삼백만"을 쓸 때 2300 뒤에 0을 몇 개 붙일까요?', a: ['4개', '3개', '2개'], hint: '만 묶음 아래에는 천·백·십·일, 네 자리가 있어요. 그 네 자리를 모두 0으로 채워요.' },
@@ -1179,7 +1177,7 @@ const Voice = (function () {
         [pvRows(['98000', '120000'], { groups: 2, names: ['가', '나'], hi: [5] }) + '<div class="bn-big">가는 다섯 자리, 나는 <b>여섯 자리</b> → 🐢 나가 커요</div>', 2600],
         [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'] }) + '<div class="bn-big">자릿수가 같으면?</div>', 1600],
         [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'], hi: [7, 6, 5] }) + '<div class="bn-big">천만, 백만, 십만 자리는 비겼어요</div>', 1900],
-        [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'], hi: [4] }) + '<div class="bn-big">만의 자리에서 승부! 7 &lt; 9 → <b>나가 커요</b></div>', 3000]
+        [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'], hi: [4] }) + '<div class="bn-big">만의 자리에서 승부! 7 &lt; 9 → <b>나가 커요</b></div><div class="bn-sub">🐰 98000 &lt; 🐢 120000<br>자릿수가 많은 쪽이 커요</div>', 3000]
       ]) }
   ];
 
@@ -2346,6 +2344,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

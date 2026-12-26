@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1302,7 +1302,10 @@ const Voice = (function () {
     '.room button .e{font-size:36px;line-height:1.1;display:inline-block}.room button.sel{border-color:var(--accent);background:var(--soft)}.room button.done{border-color:#2e9e6a;background:#eef9f1}' +
     '.room .bar{width:80%;height:10px;border-radius:6px;background:#eee;overflow:hidden}.room .bar i{display:block;height:100%;width:0;background:#f5b400;transition:width .3s}' +
     '.room .tag{font-size:13px;font-weight:800;color:#2e7d32}.room button.go .e{animation:bob .5s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-8px) scale(1.08)}}' +
-    '.room button.off .e{filter:grayscale(1);opacity:.6}.room button.off .tag{color:#999}' +
+    '.room button.off .e{filter:grayscale(1);opacity:.6}.room button.off .tag{color:#6b6b6b}.det .tag{font-size:15px}' +
+    // 에너지 탐정: 휴대폰에서는 카드를 눕히고 이름 단추를 세 칸 두 줄로 놓아, 카드·이름·결과가 한 화면에 보인다
+    '@media(max-width:480px){.det button{min-height:72px;flex-flow:row wrap;justify-content:flex-start;align-content:center;gap:2px 6px;padding:5px 6px;font-size:16px;text-align:left}.det button .e{font-size:28px;width:32px}.det button .e+span{flex:1;min-width:0;word-break:keep-all}.det .tag{flex:0 0 100%;text-align:center;font-size:16px}.det .tag:empty{display:none}' +
+    '.sbtn.nm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 6px}.sbtn.nm button{padding:4px 2px;line-height:1.25}.nm .e{display:block}}' +
     '.flow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:10px 0;min-height:96px}' +
     '.flow .nd{min-width:84px;min-height:84px;border:3px solid #cfe6ee;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:15px;padding:4px 6px}' +
     '.flow .nd .e{font-size:34px}.flow .nd.q{border-style:dashed;color:#99a}.flow .ar{display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:800;color:#0b6f8c;max-width:110px;text-align:center}.flow .ar b{font-size:24px}' +
@@ -1313,13 +1316,13 @@ const Voice = (function () {
   const em = (x, y, e, fs) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" dominant-baseline="central" font-size="${fs || 30}">${e}</text>`;
 
   // ===== 에너지의 형태 =====
-  const FORM = {
-    heat: { n: '열에너지', e: '🔥', c: '#e4572e', hint: '뜨거운 물체가 가진 에너지' },
-    light: { n: '빛에너지', e: '💡', c: '#f5b400', hint: '빛을 내는 것이 가진 에너지' },
-    elec: { n: '전기 에너지', e: '🔌', c: '#2f6fd0', hint: '전기 기구를 움직이는 전기가 가진 에너지' },
-    chem: { n: '화학 에너지', e: '🍞', c: '#8a5cc7', hint: '음식, 연료, 건전지 속에 숨어 있는 에너지' },
-    kin: { n: '운동 에너지', e: '🏃', c: '#2e9e6a', hint: '움직이는 물체가 가진 에너지' },
-    pot: { n: '위치 에너지', e: '⛰️', c: '#0e8fb3', hint: '높은 곳에 있는 물체가 가진 에너지' }
+  const FORM = {   // c: 선과 그림의 빛깔, t: 옅은 바탕 위 글자의 빛깔(밝기 차이 4.5:1 이상)
+    heat: { n: '열에너지', e: '🔥', c: '#e4572e', t: '#b23b1e', hint: '뜨거운 물체가 가진 에너지' },
+    light: { n: '빛에너지', e: '💡', c: '#f5b400', t: '#8a6200', hint: '빛을 내는 것이 가진 에너지' },
+    elec: { n: '전기 에너지', e: '🔌', c: '#2f6fd0', t: '#2560b8', hint: '전기 기구를 움직이는 전기가 가진 에너지' },
+    chem: { n: '화학 에너지', e: '🍞', c: '#8a5cc7', t: '#7443b5', hint: '음식, 연료, 건전지 속에 숨어 있는 에너지' },
+    kin: { n: '운동 에너지', e: '🏃', c: '#2e9e6a', t: '#1f7a4f', hint: '움직이는 물체가 가진 에너지' },
+    pot: { n: '위치 에너지', e: '⛰️', c: '#0e8fb3', t: '#0b6f8c', hint: '높은 곳에 있는 물체가 가진 에너지' }
   };
   // [이름, 그림, 형태, 단계들]
   const THINGF = [
@@ -1492,31 +1495,31 @@ const Voice = (function () {
     const found = new Set();
     let cur = null;
     const tip = document.createElement('p'); tip.className = 'tip'; tip.innerHTML = '🔍 에너지 탐정이 되어 봐요! 그림 카드를 누르고, 아래에서 그 에너지의 이름을 눌러요.'; el.appendChild(tip);
-    const room = document.createElement('div'); room.className = 'room'; el.appendChild(room);
+    const room = document.createElement('div'); room.className = 'room det'; el.appendChild(room);
     const cards = items.map((it, i) => {
       const b = document.createElement('button');
       b.innerHTML = `<span class="e">${it[1]}</span><span>${it[0]}</span><span class="tag"></span>`;
       b.onclick = () => { if (g.need(fx)) return; if (b.classList.contains('done')) return; cur = i; cards.forEach(c => c.classList.toggle('sel', c === b)); fx.innerHTML = `“${it[0]}”에는 어떤 에너지가 있을까요? 아래에서 골라요.`; };
       room.appendChild(b); return b;
     });
-    const bt = document.createElement('div'); bt.className = 'sbtn'; el.appendChild(bt);
-    bt.innerHTML = Object.entries(FORM).map(([k, f]) => `<button data-k="${k}">${f.e} ${f.n}</button>`).join('');
+    const bt = document.createElement('div'); bt.className = 'sbtn nm'; el.appendChild(bt);
+    bt.innerHTML = Object.entries(FORM).map(([k, f]) => `<button data-k="${k}"><span class="e">${f.e}</span> ${f.n}</button>`).join('');
     bt.querySelectorAll('button').forEach(x => { x.onclick = () => {
       if (g.need(fx)) return;
       if (cur == null) { fx.innerHTML = '👆 먼저 위에서 그림 카드를 하나 눌러요.'; return; }
       const it = items[cur], k = x.dataset.k, b = cards[cur];
       if (k !== it[2]) { fx.innerHTML = `🤔 ${eun(FORM[k].n)} ${FORM[k].hint}예요. “${it[0]}”에 맞을까요?`; return; }
       b.classList.remove('sel'); b.classList.add('done'); b.style.borderColor = FORM[k].c;
-      $('.tag', b).innerHTML = `${FORM[k].e} ${FORM[k].n}`; $('.tag', b).style.color = FORM[k].c;
+      $('.tag', b).innerHTML = `${FORM[k].e} ${FORM[k].n}`; $('.tag', b).style.color = FORM[k].t;
       b.animate && b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 400 });
       found.add(k); S.forms = found.size;
       if (k === 'pot') S.pot = true;
-      if (cur === 7) demo.style.display = '';
+      if (cur === 7) { demo.style.display = ''; setTimeout(() => demo.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 900); }   // 휴대폰에서도 떨어뜨리는 단추까지 보이게
       fx.innerHTML = `🎯 맞아요! “${it[0]}”에는 <b>${FORM[k].n}</b>가 있어요. ${FORM[k].hint}예요.` + (k === 'pot' ? ' 떨어지면 다른 것을 움직일 수 있지요.' : '');
       cur = null; update(Object.assign({}, S));
     }; });
     // 높은 곳의 사과를 떨어뜨려 보기
-    const demo = document.createElement('div'); demo.style.display = 'none'; el.appendChild(demo);
+    const demo = document.createElement('div'); demo.style.cssText = 'display:none;scroll-margin-bottom:90px';
     demo.innerHTML = '<div class="bx"></div><div class="sbtn"><button>🍎 사과 떨어뜨려 보기</button></div>';
     const dbox = $('.bx', demo);
     const dsvg = (ay, rot) => {
@@ -1538,7 +1541,7 @@ const Voice = (function () {
       fx.innerHTML = '🍎 떨어진 사과가 나무 블록을 넘어뜨렸어요! 가만히 매달려 있어도, 높은 곳의 사과에는 다른 것을 움직일 수 있는 <b>위치 에너지</b>가 있었어요.';
       update(Object.assign({}, S));
     };
-    const fx = cheer(el);
+    const fx = cheer(el); el.appendChild(demo);   // 말은 이름 단추 바로 밑에, 사과 그림은 그다음에
   }
 
   function playCoaster(el, update) {
@@ -2583,6 +2586,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1726,6 +1726,8 @@ const Voice = (function () {
 .sg b{font-size:22px;letter-spacing:2px}
 .sg small{font-size:14px;color:#8a7f70;text-align:center}
 .sg.done{border-color:#5cb87f;background:#f1fbf4}
+/* 휴대폰: 안내판을 가로로 눕혀(왼쪽 그림과 낱말, 오른쪽 빈칸) 셋이 카드와 한 화면에 */
+@media (max-width:600px){.sgs.row{gap:8px}.sgs.row .sg{display:grid;grid-template-columns:1fr auto;align-items:center;justify-items:center;gap:0 10px;width:100%;box-sizing:border-box;padding:6px 10px}.sgs.row .sgw{grid-column:2;grid-row:1/4}.sgs.row .e{font-size:30px}.sgs.row .sg small{font-size:16px}.sgs.row .h7slot small{font-size:13px}}
 .pbs{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
 .bin{min-width:220px;border:3px dashed #cdbfa9;border-radius:18px;background:#fffdf8;padding:8px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .bin .bc{font-size:92px;font-weight:800;line-height:1.05}
@@ -1924,7 +1926,7 @@ const Voice = (function () {
     let filled = 0;
     const doneS = new Set();
     el.innerHTML = '<p class="tip">학교 안내판의 빈칸에 알맞은 한자 카드를 끌어다 놓아요. 빈칸 속 흐린 글자가 그 칸의 소리예요.</p>' +
-      `<div class="sgs">${SIGNS.map((s, si) => `<div class="sg"><span class="e">${s.e}</span><div class="sgw">${[...s.hj].map((c, k) => (s.pre.includes(k)
+      `<div class="sgs row">${SIGNS.map((s, si) => `<div class="sg"><span class="e">${s.e}</span><div class="sgw">${[...s.hj].map((c, k) => (s.pre.includes(k)
         ? `<div class="h7slot pre">${c}<small>${full(c)}</small></div>`
         : `<div class="h7slot" data-s="${si}" data-k="${k}"><span class="sy">${s.w[k]}</span></div>`)).join('')}</div><b>${s.w}</b><small>${s.m}</small></div>`).join('')}</div>` +
       `<div class="h7dock"><div class="h7tray">${['校', '門', '室', '敎'].map(c => `<button class="h7c" data-c="${c}" data-g="${c}">${c}<small>${full(c)}</small></button>`).join('')}</div>` +
@@ -2734,6 +2736,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

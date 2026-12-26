@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1362,7 +1362,7 @@ const Voice = (function () {
     o = o || {};
     const box = document.createElement('div'); box.className = 'bx'; host.appendChild(box);
     const N = 22;
-    let s = bg(420, 300, '#fdf6f4');
+    let s = bg(420, 296, '#fdf6f4') + '<g transform="translate(0 -22)">';   // 위의 빈 곳만큼 올려 그린다
     s += `<rect x="292" y="40" width="120" height="222" rx="22" fill="${SK}" stroke="${SKS}" stroke-width="3"/>`;
     const cells = [[318, 114], [350, 112], [338, 182], [314, 190], [356, 150], [322, 150]];
     s += cells.map(c => `<circle class="cl" cx="${c[0]}" cy="${c[1]}" r="11" fill="#e8d6cc" stroke="#d2b8a6" stroke-width="2"/>`).join('');
@@ -1371,7 +1371,9 @@ const Voice = (function () {
     for (let i = 0; i < N; i++) s += `<circle class="bd" r="6" fill="#e53935" stroke="#fff" stroke-width="1.5"/>`;
     s += `<g class="ht"><path d="${heartPath(110, 160, 1.5)}" fill="#e0475b" stroke="#a52a3c" stroke-width="3"/><path d="M90 140 Q104 128 112 144" stroke="#f59aa7" stroke-width="5" fill="none" stroke-linecap="round"/></g>`;
     s += LB(110, 250, '심장', 17) + LB(232, 66, '혈관 ➡', 15) + LB(232, 250, '⬅ 혈관', 15) + LB(352, 62, '온몸', 16) + LB(352, 246, '근육·뇌·뼈…', 12);
-    box.innerHTML = svg(420, 300, s, o.w);
+    // 점의 빛깔이 무엇인지, 그리고 폐에 들르는 길은 뺀 그림이라는 것을 밝힌다 (심장이 산소를 채운다고 여기지 않게)
+    s += dot([26, 280], 7, '#e53935') + LB(38, 285, '산소가 많은 혈액', 15, 'start') + dot([198, 280], 7, '#8e2442') + LB(210, 285, '산소를 나눠 준 혈액', 15, 'start') + LB(210, 308, '폐에 들러 산소를 다시 받는 길은 뺀 그림이에요.', 15, 'middle', '#666') + '</g>';
+    box.innerHTML = svg(420, 296, s, o.w);
     const sv = $('svg', box), bd = [...sv.querySelectorAll('.bd')], ht = $('.ht', sv), cl = [...sv.querySelectorAll('.cl')];
     const st = { v: 0, U: 0, total: 0, g: 0.5, beats: 0 };
     let sq = 0, autoT = 0, last = performance.now(), off = false;
@@ -1396,7 +1398,7 @@ const Voice = (function () {
     };
     const step = dt => {
       if (ctl.auto && !off) { autoT += dt; if (autoT >= 1 / ctl.auto) { autoT = 0; ctl.beat(); } }
-      st.v *= Math.exp(-dt * 1.0); if (st.v < 0.004) st.v = 0;
+      st.v *= Math.exp(-dt * 1.0); if (st.v < 0.02) st.v = 0;   // 화면에 '멈춤'이라고 나올 때(speedWord) 정말 멈춘다
       st.U = (st.U + st.v * dt) % 1; st.total += st.v * dt;
       st.g = clamp(st.g + (st.v * 0.9 - 0.05) * dt, 0, 1);
       if (sq > 0) sq = Math.max(0, sq - dt);
@@ -1405,7 +1407,7 @@ const Voice = (function () {
     };
     ctl.run = sec => { for (let i = 0; i < sec * 20; i++) step(0.05); };   // 움직임 줄이기: 그만큼 흐른 뒤의 모습
     draw(); requestAnimationFrame(frame);
-    svgTap(box, 420, 300, (x, y) => { if (o.tap && Math.hypot(x - 110, y - 160) < 70) o.tap(); });
+    svgTap(box, 420, 296, (x, y) => { if (o.tap && Math.hypot(x - 110, y - 138) < 70) o.tap(); });
     return ctl;
   }
   const speedWord = v => v < 0.02 ? '멈춤 ⏸️' : v < 0.15 ? '느리게 🐢' : v < 0.3 ? '보통 🚶' : '빠르게 🏃';
@@ -2652,6 +2654,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

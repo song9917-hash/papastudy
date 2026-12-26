@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1089,16 +1089,23 @@ const Voice = (function () {
     const n = Q.length, a = dirA(Q[i], Q[(i + 1) % n]), b = dirA(Q[i], Q[(i + n - 1) % n]), w = norm(b - a);
     return w <= 180 ? { s: a, w } : { s: b, w: 360 - w };
   }
+  const NARROW = 35;
   function wedge(c, s, w, r, color, label, dash) {
     const pt = t => (c[0] + r * Math.cos(rad(t))).toFixed(1) + ' ' + (c[1] - r * Math.sin(rad(t))).toFixed(1);
     let t = `<path d="M${c[0].toFixed(1)} ${c[1].toFixed(1)}L${pt(s)}A${r} ${r} 0 ${w > 180 ? 1 : 0} 0 ${pt(s + w)}Z" fill="${color}" ` +
       (dash ? `stroke="#b9a98f" stroke-width="1.5" stroke-dasharray="4 4"/>` : `fill-opacity=".88" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/>`);
-    if (label) {
+    if (label && w >= NARROW) {
       const m = s + w / 2, k = w < 45 ? 0.78 : 0.6;
       t += `<text x="${(c[0] + r * k * Math.cos(rad(m))).toFixed(1)}" y="${(c[1] - r * k * Math.sin(rad(m))).toFixed(1)}" text-anchor="middle" dominant-baseline="central" ` +
-        `font-size="13" font-weight="800" fill="#fff">${label}</text>`;
+        `font-size="${r > 60 ? 18 : 13}" font-weight="800" fill="#fff">${label}</text>`;
     }
     return t;
+  }
+  // 좁은 각은 조각 안에 글자가 들어가지 않아 잘리니, 조각 바로 바깥에 같은 색으로 쓴다
+  function outLabel(c, s, w, r, color, label) {
+    const m = rad(s + w / 2), d = r + (r > 60 ? 16 : 13);
+    return w >= NARROW ? '' : `<text x="${(c[0] + d * Math.cos(m)).toFixed(1)}" y="${(c[1] - d * Math.sin(m)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" ` +
+      `font-size="${r > 60 ? 18 : 14}" font-weight="800" fill="${color}" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${label}</text>`;
   }
   // o: { W, H, Q, C, r, st:[{t, from, pos}], order:[모은 순서], handles }
   function sumSvg(o) {
@@ -1108,19 +1115,19 @@ const Voice = (function () {
       : `<circle cx="${C[0]}" cy="${C[1]}" r="${r}" fill="none" stroke="#b9a98f" stroke-width="2.5" stroke-dasharray="7 6"/>`;
     s += `<polygon points="${o.Q.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="var(--soft)" stroke="#333" stroke-width="3" stroke-linejoin="round"/>`;
     const slot = {};
-    let acc = 0, top = '';
+    let acc = 0, top = '', out = '', outT = '';      // out·outT: 좁은 각의 글자 (다른 조각에 덮이지 않게 나중에 그린다)
     o.order.forEach(i => { slot[i] = acc; acc += cs[i].w; });
     o.Q.forEach((q, i) => {
       const T = o.st[i], lab = ra[i] + '°';
-      if (T.pos) { s += wedge(q, cs[i].s, cs[i].w, r, '#fff', '', 1); top += wedge(T.pos, cs[i].s, cs[i].w, r, COL[i], lab); }
+      if (T.pos) { s += wedge(q, cs[i].s, cs[i].w, r, '#fff', '', 1); top += wedge(T.pos, cs[i].s, cs[i].w, r, COL[i], lab); outT += outLabel(T.pos, cs[i].s, cs[i].w, r, COL[i], lab); }
       else if (T.t > 0) {
         const f = T.from || q, c = [f[0] + (C[0] - f[0]) * T.t, f[1] + (C[1] - f[1]) * T.t], ds = norm(slot[i] - cs[i].s + 180) - 180;
         s += wedge(q, cs[i].s, cs[i].w, r, '#fff', '', 1);
-        top += wedge(c, cs[i].s + ds * T.t, cs[i].w, r, COL[i], lab);
-      } else s += wedge(q, cs[i].s, cs[i].w, r, COL[i], lab);
+        top += wedge(c, cs[i].s + ds * T.t, cs[i].w, r, COL[i], lab); outT += outLabel(c, cs[i].s + ds * T.t, cs[i].w, r, COL[i], lab);
+      } else { s += wedge(q, cs[i].s, cs[i].w, r, COL[i], lab); out += outLabel(q, cs[i].s, cs[i].w, r, COL[i], lab); }
     });
     s += `<polygon points="${o.Q.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#333" stroke-width="3" stroke-linejoin="round"/>`;
-    s += top + `<circle cx="${C[0]}" cy="${C[1]}" r="4" fill="#333"/>`;
+    s += out + top + outT + `<circle cx="${C[0]}" cy="${C[1]}" r="4" fill="#333"/>`;
     if (o.handles) o.Q.forEach(q => { s += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="8" fill="#333" stroke="#fff" stroke-width="3"/>`; });
     return { svg: `<svg width="${o.W}" height="${o.H}" viewBox="0 0 ${o.W} ${o.H}">${s}</svg>`, ra };
   }
@@ -1300,7 +1307,7 @@ const Voice = (function () {
   // 활동 2: 각을 떼어 모으기 (삼각형 180°, 사각형 360°)
   // first: 처음 모양(3 또는 4). 삼각형 개념에서는 사각형 버튼을 숨긴다 (뒤 개념을 미리 보이지 않게)
   function playSum(el, update, first) {
-    const W = 520, H = 430, r = 50, F = {};
+    const W = 520, H = 430, r = innerWidth <= 480 ? 66 : 50, F = {};      // 휴대폰에서는 그림이 작아지니 각 조각을 크게 (꼭짓점 잡는 자리와 나눠 갖게)
     el.innerHTML =
       `<div class="ctrl"><button class="ghost small" id="m3"${first === 3 ? ' hidden' : ''}>삼각형</button><button class="ghost small" id="m4"${first === 3 ? ' hidden' : ''}>사각형</button><button class="ghost small" id="rs">↩ 각을 제자리로</button></div>` +
       `<div class="readout" id="sn" style="min-height:76px;font-size:21px"></div><div id="sb" class="drag"></div>` +
@@ -1317,7 +1324,7 @@ const Voice = (function () {
     const valid = P => {
       const n = P.length, cr = P.map((p, i) => { const a = sub(P[(i + 1) % n], p), b = sub(P[(i + 2) % n], P[(i + 1) % n]); return a[0] * b[1] - a[1] * b[0]; });
       if (!(cr.every(c => c > 0) || cr.every(c => c < 0))) return false;
-      if (P.some((p, i) => len(sub(P[(i + 1) % n], p)) < 110)) return false;
+      if (P.some((p, i) => len(sub(P[(i + 1) % n], p)) < 2 * r + 10)) return false;
       const w = P.map((p, i) => corner(P, i).w);
       return Math.min(...w) >= 18 && Math.max(...w) <= 162;
     };
@@ -1334,11 +1341,11 @@ const Voice = (function () {
     }
     const at = e => { const b = board.querySelector('svg').getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
     board.onpointerdown = e => {
-      // 꼭짓점과 각 조각이 같은 자리에 있어서 거리로 나눈다: 각의 안쪽은 꼭짓점 바로 곁만 꼭짓점, 바깥쪽은 화면에서 22px 까지 꼭짓점
+      // 꼭짓점과 각 조각이 같은 자리에 있어서 거리로 나눈다: 바깥쪽은 화면에서 22px 까지, 각의 안쪽은 19px 까지 꼭짓점 (어느 쪽으로 재어도 41px)
       const g = at(e), R = Math.max(15, 22 * W / board.querySelector('svg').getBoundingClientRect().width), n = Q.length, crs = (a, b) => a[0] * b[1] - a[1] * b[0];
       const vi = Q.reduce((m, q, i) => len(sub(q, g)) < len(sub(Q[m], g)) ? i : m, 0), a = sub(Q[(vi + n - 1) % n], Q[vi]), b = sub(Q[(vi + 1) % n], Q[vi]), p = sub(g, Q[vi]);
       const inner = !st[vi].t && !st[vi].pos && crs(a, p) * crs(a, b) > 0 && crs(p, b) * crs(a, b) > 0;
-      if (len(p) < (inner ? Math.max(15, R * .6) : R)) act = { v: vi };
+      if (len(p) < (inner ? R * .85 : R)) act = { v: vi };
       else {
         let best = -1, bd = r + 12;
         Q.forEach((q, i) => { if (st[i].t || st[i].pos) return; const d = len(sub(q, g)); if (d < bd) { bd = d; best = i; } });
@@ -2288,6 +2295,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

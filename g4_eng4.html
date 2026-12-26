@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1993,6 +1993,13 @@ const Voice = (function () {
 .e44-dr .st small{font-size:15px;color:#887}
 @media (max-width:600px){.e44-dr{padding:4px 8px;gap:4px 8px}.e44-dr .ph{flex:0 1 calc(100% - 52px);min-width:0;font-size:19px;flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}.e44-dr .nb{min-width:58px}.e44-dr .st{font-size:17px;gap:2px 6px}.e44-day{gap:6px}}
 .e44-dr.ch{border-color:var(--accent)}
+.e44-op,.e44-dt{display:none}
+/* 휴대폰: 고르는 일 하나만 펼치고, 나머지는 문장 한 줄로 접는다 (다섯 문장의 at 이 한눈에 보인다) */
+@media (max-width:600px){.e44-dt{display:block}.e44-dr .ph small,.e44-dr .st small{font-size:16px}
+  .e44-dr:not(.op){flex-wrap:nowrap;justify-content:flex-start;cursor:pointer;padding:3px 6px 3px 8px}
+  .e44-dr:not(.op)>.ph,.e44-dr:not(.op)>.e44-pm,.e44-dr:not(.op)>.e44-ck,.e44-dr:not(.op)>.nb,.e44-dr:not(.op) .st small,.e44-dr:not(.op) .st .en-sp{display:none}
+  .e44-dr:not(.op) .em{font-size:28px}.e44-dr:not(.op) .st{flex:1 1 0;min-width:0;justify-content:flex-start;text-align:left}
+  .e44-dr:not(.op) .e44-op{display:block;flex:none;min-height:44px;padding:4px 10px}}
 .e44-pd{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
 .e44-pd .em{font-size:72px;line-height:1}
 @media (max-width:700px){
@@ -2270,7 +2277,8 @@ const Voice = (function () {
       const hs = DAY.map(d => d[1]), changed = new Set();
       let ch = 0, played = false;
       el.innerHTML = `<div class="e44-day">${DAY.map((d, i) => `<div class="e44-dr" data-i="${i}"><span class="em">${DOk[d[0]][2]}</span><span class="ph">${d[0]}<small>${DOk[d[0]][1]}</small></span>` +
-        `<button type="button" class="e44-pm" data-d="-1" aria-label="한 시간 앞으로">−</button>${clock(d[1], 0, 'xs', { plain: 1 })}<span class="nb"></span><button type="button" class="e44-pm" data-d="1" aria-label="한 시간 뒤로">+</button><div class="st"></div></div>`).join('')}</div>` +
+        `<button type="button" class="e44-pm" data-d="-1" aria-label="한 시간 앞으로">−</button>${clock(d[1], 0, 'xs', { plain: 1 })}<span class="nb"></span><button type="button" class="e44-pm" data-d="1" aria-label="한 시간 뒤로">+</button><div class="st"></div><button type="button" class="ghost small e44-op" aria-label="${d[0]} 시각 바꾸기">바꾸기</button></div>`).join('')}</div>` +
+        '<p class="tip e44-dt">👆 다른 일을 누르면 그 일의 시각도 바꿀 수 있어요.</p>' +
         '<div class="center" style="margin-top:10px"><button type="button" class="big e44-all">▶ 내 하루 모두 듣기</button></div><div class="en-msg"></div>';
       const rows = [...el.querySelectorAll('.e44-dr')], msg = keep($('.en-msg', el));
       const sent = i => `I ${DAY[i][0]} at ${nw(hs[i])}.`;
@@ -2282,7 +2290,11 @@ const Voice = (function () {
         $('.st', r).innerHTML = `<span>I ${DAY[i][0]} at <b>${nw(hs[i])}</b>.</span>${spk(sent(i))}<small>${doKo(DAY[i][0], hs[i])}</small>`;
         r.classList.toggle('ch', changed.has(i));
       }
+      const open = i => rows.forEach((r, j) => r.classList.toggle('op', j === i));      // 휴대폰에서만 접히고 펼쳐진다
+      open(0);
       rows.forEach((r, i) => {
+        r.addEventListener('click', () => open(i));
+        $('.e44-op', r).onclick = () => { open(i); $('.e44-pm', r).focus({ preventScroll: true }); };      // 누른 단추가 접히며 사라지니 펼친 칸의 − 단추로 옮겨 준다
         r.querySelectorAll('.e44-pm').forEach(b => { b.onclick = () => {
           hs[i] = ((hs[i] - 1 + +b.dataset.d + 12) % 12) + 1;
           ch++; changed.add(i); draw(i); EL.say(sent(i));
@@ -2861,6 +2873,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

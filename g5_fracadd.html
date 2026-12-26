@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -766,14 +766,19 @@ const Voice = (function () {
       '.f5-guide{display:block;width:fit-content;max-width:100%;margin:8px auto 0;padding:4px 14px;border-radius:999px;background:#fff6d6;border:2px dashed #e0bd4f;color:#6b5a1f;font-size:17px;font-weight:700;text-align:center}' +
       '.f5-redo{color:#b0601a;font-weight:700}' +
       '.f5-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}.f5-btns button.on{border-color:var(--accent);background:var(--soft)}' +
-      '.f5-pz{display:flex;flex-direction:column;align-items:center;gap:4px}.f5-pz button{font-size:15px;padding:4px 10px}' +
+      '.f5-pz{display:flex;gap:8px;justify-content:center;min-height:64px;align-items:center}.f5-pz svg{min-width:0;height:auto}' +
+      '.f5-nw{display:inline-block;white-space:nowrap;margin:0 6px}' +
+      '.f5-un{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:8px}.f5-un .f5-ate{min-width:100px;min-height:52px;box-sizing:border-box}' +
       '.f5-loose{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;max-width:380px;min-height:70px;padding:8px;border:3px dashed #e5ddd0;border-radius:18px}' +
       '.f5-loose button{background:none;border:2px solid transparent;border-radius:10px;padding:2px;cursor:pointer;min-width:44px;min-height:44px}' +
       '.f5-loose button:hover{border-color:#e2574c;background:#fdeceb}' +
       '.f5-ate{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;min-height:64px;padding:6px 10px;border-radius:18px;background:#f6f1e8}' +
       '.f5-eat [data-s]{cursor:pointer}' +
       // 휴대폰: 이름은 윗줄에, － 막대 ＋ 는 한 줄에
-      '@media (max-width:520px){.f5-sl{gap:4px 6px}.f5-sl>span:first-child{flex-basis:100%;text-align:center}.f5-tr{flex:1 1 90px;width:auto;max-width:220px}}';
+      '@media (max-width:520px){.f5-sl{gap:4px 6px}.f5-sl>span:first-child{flex-basis:100%;text-align:center}.f5-tr{flex:1 1 90px;width:auto;max-width:220px}' +
+      // 휴대폰: 빼기 두 활동은 누르는 것과 결과가 한 화면에 보이게 촘촘히
+      '.f5-eat .f5-pics{gap:6px;flex-wrap:nowrap;min-height:0}.f5-eat .f5-op{font-size:28px}.f5-eat figure{min-width:0}' +
+      '.f5-bor .f5-btns{gap:6px;margin:4px 0}.f5-bor .f5-btns button{padding:4px 10px}.f5-bor .f5-q{margin:4px 0}.f5-bor .f5-loose{padding:4px}.f5-bor .f5-un button{padding:8px 10px}.f5-bor .f5-rd{font-size:20px}}';
     document.head.appendChild(st);
   }
 
@@ -1180,21 +1185,25 @@ const Voice = (function () {
   const BORROW = [{ w: 3, n: 1, d: 4, tw: 1, tn: 2, td: 3 }, { w: 2, n: 1, d: 6, tw: 0, tn: 1, td: 2 }, { w: 4, n: 1, d: 3, tw: 2, tn: 3, td: 4 }];
   function playBorrow(el, update) {
     let C, L, cut, W, Pc, took, hist, msg = '', id = 0, split = false, acted = false;
-    el.innerHTML = presetBtns(BORROW, c => `${amt(c.w, c.n, c.d)} − ${amt(c.tw, c.tn, c.td)}`) +
-      `<div class="f5-q" id="eq" style="font-size:28px"></div><div class="center"><button class="ghost small" id="ct">✂ 조각 크기 맞추기</button></div>` +
-      `<div class="vis" style="min-height:140px;gap:14px"><div id="wh" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"></div><div class="f5-loose" id="ls"></div></div>` +
-      `<div class="center"><span class="tag">덜어 낸 접시</span><div class="f5-ate" id="ate"></div><button class="ghost small" id="un" style="margin-top:6px">↩ 하나 되돌리기</button></div>` +
-      `<div class="f5-rd" id="rd"></div><p class="tip">✂ 쪼개기: 온전한 판을 조각으로 · 🍽 덜기: 판을 통째로 · 조각을 누르면 한 조각을 덜어요.</p>`;
+    el.innerHTML = `<div class="f5-bor">` + presetBtns(BORROW, c => `${amt(c.w, c.n, c.d)} − ${amt(c.tw, c.tn, c.td)}`) +
+      `<div class="f5-q"><span id="eq" style="font-size:28px"></span><button class="ghost small" id="ct">✂ 조각 크기 맞추기</button></div>` +
+      `<div class="vis" style="min-height:140px;gap:14px"><div><div class="f5-pz" id="wh"></div>` +
+      `<div class="f5-btns"><button class="ghost small" data-cut>✂ 한 판 쪼개기</button><button class="ghost small" data-eat>🍽 한 판 덜기</button></div></div><div class="f5-loose" id="ls"></div></div>` +
+      `<p class="tip">조각을 누르면 한 조각을 덜어요.</p>` +
+      `<div class="f5-un"><span class="tag">덜어 낸 접시</span><div class="f5-ate" id="ate"></div><button class="ghost small" id="un">↩ 되돌리기</button></div>` +
+      `<div class="f5-rd" id="rd"></div></div>`;
     function load(c, k) { C = c; id = k; L = lcm(c.d, c.td); cut = false; W = c.w; Pc = c.n; took = 0; hist = []; split = false; markPreset(el, k); }
     function show() {
+      const R0 = innerWidth <= 640 ? 34 : 42;      // 판과 조각의 반지름은 늘 같다 (휴대폰에서는 판 넷이 한 줄에)
       const d = cut ? L : C.d, T = C.tw * L + C.tn * L / C.td, start = C.w * L + C.n * L / C.d;
       $('#eq', el).innerHTML = `${amt(C.w, C.n, C.d)} − ${amt(C.tw, C.tn, C.td)} = ${cut && took === T ? `<span style="color:${ACC}">${tidy(start - T, L)}</span>` : '?'}`;
-      $('#ct', el).disabled = cut;
-      $('#wh', el).innerHTML = W ? Array.from({ length: W }, () => `<div class="f5-pz">${whole(92)}<div><button class="ghost small" data-cut>✂ 쪼개기</button> <button class="ghost small" data-eat>🍽 덜기</button></div></div>`).join('') : '<p class="tip">온전한 판이 없어요</p>';
-      $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc title="한 조각 덜기">${piece(d)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
+      $('#ct', el).hidden = cut;      // 맞춘 뒤에는 할 일이 끝난 단추라 접는다
+      $('#wh', el).innerHTML = W ? whole(R0 * 2 + 8).repeat(W) : '<p class="tip">온전한 판이 없어요</p>';
+      el.querySelectorAll('[data-cut],[data-eat]').forEach(b => { b.disabled = !W; });
+      $('#ls', el).innerHTML = Pc ? Array.from({ length: Pc }, () => `<button data-pc title="한 조각 덜기">${piece(d, CA, R0)}</button>`).join('') : '<span class="tip">조각이 없어요</span>';
       $('#ate', el).innerHTML = took ? `<b style="font-size:22px">${cut ? tidy(took, L) : '?'}</b>` : '<span class="tip">아직 없어요</span>';
       $('#un', el).disabled = !hist.length;
-      let r = cut ? `덜어 낼 양: ${amt(C.tw, C.tn, C.td)} = ${C.tw ? mx(C.tw, C.tn * L / C.td, L) : frac(C.tn * L / C.td, L)} · 남은 것: <span class="num">${tidy(W * L + Pc, L)}</span>`
+      let r = cut ? `<span class="f5-nw">덜어 낼 양: ${amt(C.tw, C.tn, C.td)} = ${C.tw ? mx(C.tw, C.tn * L / C.td, L) : frac(C.tn * L / C.td, L)}</span> <span class="f5-nw">남은 것: <span class="num">${tidy(W * L + Pc, L)}</span></span>`
         : `<small>덜어 낼 조각(${frac(1, C.td)})과 가진 조각(${frac(1, C.d)})의 크기가 달라요. 먼저 ✂ 조각 크기를 맞춰요.</small>`;
       if (cut && took === T) r += `<small style="color:${ACC}">✔ 딱 맞게 덜었어요! ${amt(C.w, C.n, C.d)} − ${amt(C.tw, C.tn, C.td)} = ${tidy(start - T, L)}</small>`;
       else if (cut && took > T) r += `<small style="color:${RED}">너무 많이 덜었어요. ↩로 되돌려 봐요.</small>`;
@@ -1212,7 +1221,7 @@ const Voice = (function () {
         acted = true; show(); return;
       }
       if (t.id === 'ct') { if (!cut) { cut = true; Pc = Pc * L / C.d; msg = `✂ 조각을 모두 ${L}조각짜리로 맞췄어요.`; } }
-      else if (t.dataset.cut != null) { if (!cut) msg = '😵 먼저 ✂ 조각 크기를 맞춰요.'; else { W--; Pc += L; split = true; hist.push('cut'); msg = `✂ 한 판을 쪼갰더니 ${frac(1, L)} 조각이 <b>${L}개</b>! (1 = ${frac(L, L)})`; } }
+      else if (t.dataset.cut != null) { if (!cut) msg = '😵 먼저 ✂ 조각 크기를 맞춰요.'; else { W--; Pc += L; split = true; hist.push('cut'); msg = `✂ 한 판을 쪼갰더니 ${frac(1, L)} 조각이 <b>${L}개</b>! <span class="f5-nw">(1 = ${frac(L, L)})</span>`; } }
       else if (t.dataset.eat != null) { if (!cut) msg = '😵 먼저 ✂ 조각 크기를 맞춰요.'; else { W--; took += L; hist.push('eatW'); } }
       else if (t.dataset.pc != null) { if (!cut) msg = '😵 덜어 낼 조각과 크기가 달라요. 먼저 ✂ 조각 크기를 맞춰요.'; else { Pc--; took++; hist.push('eatP'); } }
       else if (t.id === 'un' && hist.length) { const h = hist.pop(); if (h === 'cut') { W++; Pc -= L; } else if (h === 'eatW') { W++; took -= L; } else { Pc++; took--; } }
@@ -2027,6 +2036,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

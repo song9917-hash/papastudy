@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -964,6 +964,7 @@ const Voice = (function () {
   }
 
   function film(el, steps) {
+    if (R.still()) return steps.forEach(s => s[1]());      // 움직임 줄이기: 마지막 모습을 바로 보여 준다
     let i = 0;
     (function next() {
       if (!el.isConnected || i >= steps.length) return;
@@ -1140,6 +1141,7 @@ const Voice = (function () {
     let hl = null;
     const draw = () => { bb.innerHTML = boardSVG(st, G, { hl }); };
     const fly = (k, j) => {
+      if (R.still()) { st.pile[k]--; st.tr[j][k]++; draw(); return; }
       const n = st.pile[k], [fx, fy] = G.pile(k, n - 1, n), m = st.tr[j][k], [tx2, ty2] = G.tray(j, k, m, m + 1), sc = SZ.tray[k][1] / SZ.pile[k][1];
       st.pile[k]--; draw();
       bf.insertAdjacentHTML('beforeend', `<g class="d2-fly" style="transform:translate(${f1(fx)}px,${f1(fy)}px)">${piece(k, 0, 0, 0)}</g>`);
@@ -1153,33 +1155,38 @@ const Voice = (function () {
     kinds.forEach(k => {
       const n = sim[k], q = Math.floor(n / p), r = n % p;
       if (!n) {
-        say(1000, `${NM[k]}${NI[k]} 하나도 없어요.`);
+        say(900, `${NM[k]}${NI[k]} 하나도 없어요.`);
         steps.push([900, () => { setQ(el, k, started ? 0 : null); tx.innerHTML += started ? ` 몫의 ${PL[k]}의 자리에 <b>0</b>을 써요.` : ''; }]);
         return;
       }
+      const rest = r && k < 2;      // 남아서 풀 것
       if (!q) {
-        say(1000, `${NM[k]} <b>${n}개</b>, 친구는 <b>${p}명</b>. 한 명에 하나씩도 <b>못 줘요!</b>`);
+        say(steps.length ? 1000 : 500, `${NM[k]} <b>${n}개</b>, 친구는 <b>${p}명</b>. 한 명에 하나씩도 <b>못 줘요!</b>`);
         const s0 = started;
-        steps.push([2300, () => { setQ(el, k, s0 ? 0 : null); tx.innerHTML = s0 ? `${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리에 <b>0</b>`
+        steps.push([1500, () => { setQ(el, k, s0 ? 0 : null); if (rest) { hl = { k, n: r }; draw(); } tx.innerHTML = s0 ? `${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리에 <b>0</b>`
           : `${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리는 <b>비워요</b>`; }]);
       } else {
-        say(900, `${NM[k]} <b>${n}개</b>를 ${p}명에게 하나씩 돌아가며 줘요.`);
-        for (let t = 0; t < q * p; t++) steps.push([!t ? 900 : t < p ? 280 : 100, () => fly(k, t % p)]);   // 첫 바퀴는 천천히, 그다음 바퀴는 빠르게
-        steps.push([500, () => { setQ(el, k, q); tx.innerHTML = `한 명에 ${NM[k]} <b>${q}개</b>씩!` + (r ? ` <b>${r}개</b>가 남았어요.` : ''); }]);
+        steps.push([!steps.length ? 500 : sim[k] > st.pile[k] ? 1700 : 1300, () => { hl = null; draw(); tx.innerHTML = `${NM[k]} <b>${n}개</b>를 ${p}명에게 하나씩 돌아가며 줘요.`; }]);
+        // 맨 처음 한 바퀴는 한 명씩 천천히, 그다음부터는 한 바퀴(한 명에 하나씩)를 한꺼번에
+        for (let t = 0; t < q; t++) {
+          if (!started && !t) for (let j = 0; j < p; j++) steps.push([j ? 260 : 700, () => fly(k, j)]);
+          else steps.push([t ? 280 : 500, () => { for (let j = 0; j < p; j++) fly(k, j); }]);
+        }
+        steps.push([400, () => { setQ(el, k, q); if (rest) { hl = { k, n: r }; draw(); }
+          tx.innerHTML = `한 명에 ${NM[k]} <b>${q}개</b>씩!` + (rest ? ` 남은 <b>${r}개</b>는 <b>풀어요!</b>` : r ? ` <b>${r}개</b>가 남았어요.` : ''); }]);
         started = true;
       }
-      if (r && k < 2) {
+      if (rest) {
         const before = sim[k + 1];
-        steps.push([1500, () => { hl = { k, n: r }; draw(); tx.innerHTML = `남은 ${NM[k]} ${r}개는 버리지 않아요. <b>풀어요!</b>`; }]);
-        steps.push([1300, () => { st.pile[k] -= r; st.pile[k + 1] += 10 * r; hl = { k: k + 1, n: 10 * r }; draw();
-          tx.innerHTML = `${NM[k]} ${r}개 → ${NM[k + 1]} <b>${10 * r}개</b>` + (before ? `. 원래 있던 ${before}개와 합치면 <b>${before + 10 * r}개</b>` : ''); }]);
-        steps.push([1600, () => { hl = null; draw(); }]);
+        // 남은 것을 푸는 대목은 읽고 볼 틈을 넉넉히 둔다 (글도 짧게)
+        steps.push([1500, () => { st.pile[k] -= r; st.pile[k + 1] += 10 * r; hl = { k: k + 1, n: 10 * r }; draw();
+          tx.innerHTML = `${NM[k]} ${r}개 → ${NM[k + 1]} <b>${10 * r}개</b>` + (before ? `<br>원래 있던 ${before}개와 합쳐 <b>${before + 10 * r}개</b>` : ''); }]);
         sim[k + 1] += 10 * r;
       } else if (r) {
         steps.push([900, () => { hl = { k: 2, n: r }; draw(); tx.innerHTML = `낱개 <b>${r}개</b>는 ${p}명에게 똑같이 줄 수 없어요 → <b>나머지</b>`; }]);
       }
     });
-    steps.push([1500, () => { tx.innerHTML = (o.end || '') + `<span class="d2-big">${N} ÷ ${p} = ${rs(Math.floor(N / p), N % p)}</span>`; }]);
+    steps.push([N % p ? 1500 : 700, () => { tx.innerHTML = (o.end || '') + `<span class="d2-big">${N} ÷ ${p} = ${rs(Math.floor(N / p), N % p)}</span>`; }]);
     draw();
     film(el, steps);
   }
@@ -2283,6 +2290,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

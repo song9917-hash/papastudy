@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -1456,11 +1456,11 @@ const Voice = (function () {
   ];
 
   // ===== ① 보기 =====
-  const loopScene = (ms, fn, rest) => async el => {
+  const loopScene = (ms, fn, rest, times = 2) => async el => {
     const b = box(el);
-    const draw = k => { b.innerHTML = fn(k); };   // 두 번 보여 주고 끝 그림에서 멈춘다. 움직임을 줄인 기기에서는 끝 그림만
+    const draw = k => { b.innerHTML = fn(k); };   // 두 번(또는 times 번) 보여 주고 끝 그림에서 멈춘다. 움직임을 줄인 기기에서는 끝 그림만
     if (R.still()) return void draw(1);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < times; i++) {
       if (!await tween(el, ms, draw)) return;
       if (rest) { await wait(rest); if (!el.isConnected) return; }
     }
@@ -1473,7 +1473,7 @@ const Voice = (function () {
   const go = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };   // a초에서 b초 사이에 0 → 1
   const scenes = [
     { say: '우주 탐험선 반디호가 출발해요! 태양과, 태양 둘레를 도는 행성들을 통틀어 <b>태양계</b>라고 해요. 태양계의 행성은 모두 <b>여덟 개</b>예요.',
-      init: loopScene(12000, k => orbitSvg(k * 12, -1).html) },
+      init: loopScene(12000, k => orbitSvg(k * 12, -1).html, 0, 1) },   // 내내 도는 그림이라 한 번이면 된다
     { say: '태양에 가까운 것부터 <b>수성, 금성, 지구, 화성, 목성, 토성, 천왕성, 해왕성</b>이에요. 우리가 사는 지구는 세 번째예요.',
       check: { q: '지구는 태양에서 몇 번째 행성일까요?', a: ['세 번째', '첫 번째', '다섯 번째'], hint: '수성, 금성, 그다음이에요.' },
       // 탐험선이 태양에서 출발해 바깥으로 날아가며, 지나가는 차례대로 행성에 불이 켜지고 이름과 차례가 붙는다. 마지막에 지구로 눈길이 간다
@@ -1510,7 +1510,7 @@ const Voice = (function () {
     { say: '북쪽 하늘의 별들은 밤새 <b>북극성</b> 둘레를 빙 돌아요. 북극성은 거의 제자리에 있어서, 언제 봐도 <b>북쪽</b>을 알려 줘요.',
       check: { q: '밤새 거의 같은 자리에 있어서 북쪽을 알려 주는 별은?', a: ['북극성', '북두칠성의 손잡이 끝 별', '밤하늘에서 가장 밝은 별'], hint: '다른 별들이 빙 돌 때 가운데에 가만히 있던 별이에요.' },
       // 도는 쪽(시계 반대 방향)은 화살표로 남겨, 멈춘 그림에서도 북극성 둘레를 도는 것이 보이게 한다
-      init: loopScene(9000, k => northSvg(k * Math.PI * .9, { lines: 1, cas: 1, showP: 1, names: 1, nDec: 6 }).html.replace('</svg>', '<path d="M372 247 A78 78 0 0 0 372 153 M390 160 L372 153 L369 172 M248 153 A78 78 0 0 0 248 247 M230 240 L248 247 L251 228" fill="none" stroke="#ffab91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></svg>'), 800) }
+      init: loopScene(9000, k => northSvg(k * Math.PI * .9, { lines: 1, cas: 1, showP: 1, names: 1, nDec: 6 }).html.replace('</svg>', '<path d="M372 247 A78 78 0 0 0 372 153 M390 160 L372 153 L369 172 M248 153 A78 78 0 0 0 248 247 M230 240 L248 247 L251 228" fill="none" stroke="#ffab91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></svg>'), 0, 1) }
   ];
 
   // ===== 문제 =====
@@ -2208,6 +2208,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

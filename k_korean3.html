@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -946,6 +946,10 @@ const Voice = (function () {
 .sol p{margin:6px 0}
 .tbl3{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;max-width:660px;margin:0 auto;font-size:18px;text-align:left;align-items:center}
 .tbl3 b{color:#d1477a;font-size:20px}
+/* 휴대폰: 소리가 같은 낱말 활동. 줄을 낮추고, 낱말 카드와 알림 글을 나란히 두어 문장이 더 많이 보이게 */
+@media (max-width:600px){.wbtns:has(~ .hw){display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}.wbtns:has(~ .hw) button{min-height:44px;padding:0;font-size:18px;position:relative}.wbtns:has(~ .hw) button.done::after{content:"✔";position:absolute;right:-3px;top:-9px}@media (max-width:380px){.wbtns:has(~ .hw){grid-template-columns:repeat(4,1fr)}}
+.hw .hrow{margin:5px 0;padding:4px 8px;gap:6px}.hw .hrow .wsn{font-size:18px;line-height:1.55}.hw .hrow .hp{min-width:72px;width:72px;font-size:14px;line-height:1.3}.hw .hrow .slot{min-width:58px;min-height:44px;font-size:20px;padding:0 6px}.hw .hrow .mp{min-width:0;min-height:0;font-size:38px;line-height:1.1}.hw .hrow .mp svg{width:46px;height:auto}
+.hdock{display:flex;align-items:center;gap:6px;background:#f6f1e8;border-radius:14px;padding:4px 6px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.hdock .htr{flex:none;margin:0;padding:0;min-height:0;box-shadow:none}.hdock .wmsg{flex:1;margin:0;line-height:1.45;padding:6px 8px}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -990,14 +994,17 @@ const Voice = (function () {
             const dragged = !!g, t = dragged && hitOf(o.targets(), ev);
             fin();
             if (t) { clear(); o.drop(c, t); return; }
-            if (!dragged) { if (sel === c) clear(); else { clear(); sel = c; c.classList.add('sel'); } }
+            if (dragged) return;
+            // 고른 카드가 있을 때 다른 칸에 든 카드를 누르면, 그 카드를 새로 고르지 않고 그 칸에 놓는다 (놓는 일은 바로 뒤의 click 이 한다)
+            const box = x => o.targets().find(b => !b.classList.contains('wtr') && b.contains(x)), at = sel && box(c);
+            if (sel === c) clear(); else if (!at || at === box(sel)) { clear(); sel = c; c.classList.add('sel'); }
           };
           c.onpointercancel = fin;
         };
       },
       target(t) {
         t.addEventListener('click', e => {
-          if (!sel || locked() || (e.target.closest && e.target.closest('.wc,.mcd'))) return;
+          if (!sel || locked() || (e.target.closest && e.target.closest('.wc,.mcd') === sel)) return;
           const c = sel; clear(); o.drop(c, t);
         });
       }
@@ -2069,6 +2076,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

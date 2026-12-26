@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -914,6 +914,10 @@ const Voice = (function () {
 .fx-g button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .fx-g button.bad{background:#fdeceb;border-color:${RED};color:${RED}}
 .fx-g button:disabled{cursor:default}
+.fx-pg{display:flex;justify-content:center;gap:8px;margin:8px auto}
+.fx-pg button{flex:1;max-width:150px;min-height:52px;border:2px solid #ddd3c4;border-radius:12px;background:#fff;font-size:18px;font-weight:800;line-height:1.25;cursor:pointer;color:#2b2b2b;padding:2px 6px}
+.fx-pg button.on{border-color:var(--accent);background:var(--soft)}
+.fx-pg small{display:block;font-size:16px;font-weight:700;color:#776}
 @media (max-width:580px){.fx-g{grid-template-columns:repeat(5,52px)}.fx-g button{width:52px}}   /* 휴대폰: 한 줄 10칸(505px)이 넘쳐서 5칸씩. 5의 배수는 여전히 한 줄로 서요 */
 @media (max-width:640px){#qh:has(.fx-g):not(:has(.fb.sol))>.q{position:sticky;top:0;z-index:2;background:#fff;padding:4px 0}#qh:has(.fx-g) .fx-g{gap:4px 5px;margin:4px auto}}   /* 휴대폰: 수판이 길어도 물음(어떤 수의 배수인지)이 위에 남아 있게 */
 .fx-in{font-size:28px;font-weight:800;width:120px;padding:8px 10px;border-radius:14px;border:3px solid #e5ddd0;text-align:center;margin:0 6px}
@@ -1423,16 +1427,37 @@ table.fx-lad td.hl{background:#fff3c4;border-radius:6px}
     return {
       type, prompt: CSS + prompt, solution,
       custom(el, submit) {
-        el.innerHTML = `<div class="fx-g" id="g"></div><div class="fx-msg" id="tipx"></div><div class="center"><button class="big" id="okb">확인</button></div><p class="tip">수를 누르면 골라지고, 다시 누르면 빠져요.</p>`;
+        // 휴대폰에서 수가 60개를 넘으면 두 쪽으로 나눠 물음·수판·확인 단추가 한 화면에 보이게
+        const two = max > 60 && innerWidth <= 580, seen = [true, !two];
+        let pg = 0;
+        el.innerHTML = `<div class="fx-g" id="g"></div>${two ? '<div class="fx-pg" id="pgs"></div>' : ''}<div class="fx-msg" id="tipx"></div><div class="center"><button class="big" id="okb">확인</button></div><p class="tip">수를 누르면 골라지고, 다시 누르면 빠져요.</p>`;
         const on = new Set();
         let locked = false;
+        // 누를 때마다 단추를 새로 만들지 않고 모습만 바꾼다 (글자판으로 고르는 자리를 잃지 않고, 고른 것을 화면 읽기도 안다)
+        const tabs = two ? ['1 ~ 50', `51 ~ ${max}`].map((t, i) => {
+          const b = document.createElement('button');
+          b.innerHTML = `${t}<small></small>`; $('#pgs', el).append(b);
+          b.onclick = () => { pg = i; seen[i] = true; $('#tipx', el).textContent = ''; draw();
+            // 새 쪽의 첫 줄이 물음 바로 밑에 보이게 올려 준다
+            const q = el.parentNode.querySelector('.q'), up = $('#g', el).getBoundingClientRect().top - (q ? q.offsetHeight : 0) - 6;
+            if (up < 0) scrollBy({ top: up, behavior: R.still() ? 'auto' : 'smooth' }); };
+          return b;
+        }) : [];
+        const count = () => tabs.forEach((b, i) => {
+          const n = [...on].filter(v => (v > 50) === (i === 1)).length;
+          b.className = i === pg ? 'on' : ''; b.setAttribute('aria-pressed', i === pg);
+          $('small', b).textContent = n ? `${n}개 골랐어요` : i === pg ? '보는 중' : '눌러서 보기';
+        });
         const draw = () => {
-          $('#g', el).innerHTML = Array.from({ length: max }, (_, i) => i + 1).map(v => `<button data-v="${v}" class="${on.has(v) ? 'on' : ''}">${v}</button>`).join('');
-          $('#g', el).querySelectorAll('button').forEach(b => { b.onclick = () => { if (locked) return; const v = +b.dataset.v; if (on.has(v)) on.delete(v); else on.add(v); $('#tipx', el).textContent = ''; draw(); }; });
+          count();
+          $('#g', el).innerHTML = Array.from({ length: max }, (_, i) => i + 1).filter(v => !two || (v > 50) === (pg === 1)).map(v => `<button data-v="${v}" class="${on.has(v) ? 'on' : ''}" aria-pressed="${on.has(v)}">${v}</button>`).join('');
+          $('#g', el).querySelectorAll('button').forEach(b => { b.onclick = () => { if (locked) return; const v = +b.dataset.v; if (on.has(v)) on.delete(v); else on.add(v);
+            b.classList.toggle('on', on.has(v)); b.setAttribute('aria-pressed', on.has(v)); $('#tipx', el).textContent = ''; count(); }; });
         };
         $('#okb', el).onclick = () => {
           if (locked) return;
           if (!on.size) { $('#tipx', el).textContent = '수를 골라요.'; return; }
+          if (!seen[1]) { $('#tipx', el).textContent = `51부터 ${max}까지의 수도 살펴봐요.`; return; }
           const pick = [...on].sort((a, b) => a - b);
           if (pick.length === R0.size && pick.every(v => R0.has(v))) return submit(true);
           const g = diag(pick);
@@ -2218,6 +2243,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -4653,12 +4653,10 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
   const loop = steps => async el => {
     const box = stage(el); hold(box, ...steps.map(x => x[0]));
     if (R.still()) { box.innerHTML = steps[steps.length - 1][0]; return; }   // 움직임을 줄인 기기에서는 끝 그림만
-    for (let i = 0; i < 2; i++) {   // 두 번 보여 주고 끝 그림에서 멈춘다
-      for (const [html, ms] of steps) {
-        if (!el.isConnected) return;
-        box.innerHTML = html;
-        await wait(ms);
-      }
+    for (const [html, ms] of steps) {   // 한 번 보여 주고 끝 그림에서 멈춘다 (한 번 더 볼 때는 '다시 보기')
+      if (!el.isConnected) return;
+      box.innerHTML = html;
+      await wait(ms);
     }
   };
 
@@ -4793,7 +4791,7 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
         [pv('30405', { groups: 2 }) + '<div class="bn-big">30405</div>', 1600],
         [pv('30405', { groups: 2, zero: true, hi: [3, 1] }) + '<div class="bn-big">천의 자리, 십의 자리가 비었어요 → <b>0</b></div>', 2000],
         [pv('30405', { groups: 2, zero: true }) + `<div class="bn-read">${readHTML('30405')}</div><div class="bn-sub">0인 자리는 읽지 않아요</div>`, 2200],
-        [pv('3405', { groups: 2 }) + '<div class="bn-big">0을 빼먹으면? <b>3405</b> = 삼천사백오 ❌</div><div class="bn-sub">다른 수가 돼 버려요!</div>', 2800]
+        [pv('3405', { groups: 2 }) + '<div class="bn-big">0을 빼먹으면? <b>3405</b> = 삼천사백오 ❌</div><div class="bn-sub">다른 수가 돼 버려요! 삼만 사백오는 <b>30405</b> ⭕</div>', 2800]
       ]) },
     { say: '"<b>이천삼백만</b>"은 <b>만이 2300개</b>라는 뜻이에요.<br>2300을 만 묶음에 넣고, 아래 네 자리(일 묶음)는 <b>0으로 채워요</b> → 23000000',
       check: { q: '"이천삼백만"을 쓸 때 2300 뒤에 0을 몇 개 붙일까요?', a: ['4개', '3개', '2개'], hint: '만 묶음 아래에는 천·백·십·일, 네 자리가 있어요. 그 네 자리를 모두 0으로 채워요.' },
@@ -4818,7 +4816,7 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
         [pvRows(['98000', '120000'], { groups: 2, names: ['가', '나'], hi: [5] }) + '<div class="bn-big">가는 다섯 자리, 나는 <b>여섯 자리</b> → 🐢 나가 커요</div>', 2600],
         [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'] }) + '<div class="bn-big">자릿수가 같으면?</div>', 1600],
         [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'], hi: [7, 6, 5] }) + '<div class="bn-big">천만, 백만, 십만 자리는 비겼어요</div>', 1900],
-        [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'], hi: [4] }) + '<div class="bn-big">만의 자리에서 승부! 7 &lt; 9 → <b>나가 커요</b></div>', 3000]
+        [pvRows(['52370000', '52390000'], { groups: 2, names: ['가', '나'], hi: [4] }) + '<div class="bn-big">만의 자리에서 승부! 7 &lt; 9 → <b>나가 커요</b></div><div class="bn-sub">🐰 98000 &lt; 🐢 120000<br>자릿수가 많은 쪽이 커요</div>', 3000]
       ]) }
   ];
 
@@ -6008,11 +6006,12 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
       } },
     { say: '각도는 <b>각도기</b>로 재요. 중심은 꼭짓점에, 밑금은 한 변에 맞춰요.<br>그 변이 가리키는 <b>0에서 출발</b>해 다른 변까지 읽어요 → <b>60°</b>',
       init: async el => {
-        const box = stage(el), o = { W: 460, H: 250, V: [230, 225], L: 190, d1: 0, deg: 60 };
+        // 비스듬한 각도기(반지름 160)가 처음부터 끝까지 그림 안에 다 들어오는 크기
+        const box = stage(el), o = { W: 500, H: 272, V: [280, 225], L: 190, d1: 0, deg: 60 };
         const show = (p, text) => { box.innerHTML = cap(pScene(Object.assign({}, o, p)), text); };
-        show({ c: [110, 150], rot: 25 }, '각도기를 가져와요'); await wait(900);
-        if (!await tween(el, 0, 1, 1400, k => show({ c: [110 + 120 * k, 150 + 75 * k], rot: 25 }, '① 중심을 꼭짓점에'))) return; await wait(900);
-        if (!await tween(el, 25, 0, 1200, r => show({ rot: r }, '② 밑금을 한 변에 딱!'))) return; await wait(900);
+        show({ c: [164, 164], rot: 15 }, '각도기를 가져와요'); await wait(900);
+        if (!await tween(el, 0, 1, 1400, k => show({ c: [164 + 116 * k, 164 + 61 * k], rot: 15 }, '① 중심을 꼭짓점에'))) return; await wait(900);
+        if (!await tween(el, 15, 0, 1200, r => show({ rot: r }, '② 밑금을 한 변에 딱!'))) return; await wait(900);
         show({ zero: 'right' }, '③ 변이 가리키는 0을 찾아요 (빨간 동그라미)'); await wait(1500);
         if (!await tween(el, 0, 60, 2200, d => show({ zero: 'right', sweep: d }, `0에서 출발 → ${Math.floor(d / 10) * 10}`))) return;
         show({ zero: 'right', sweep: 60 }, '다른 변이 가리키는 눈금 → <b style="color:var(--accent)">60°</b>');
@@ -6020,11 +6019,11 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
     { say: '눈금이 <b>두 줄</b>이라 헷갈리죠? 비법은 <b>"0에서 출발"</b>!<br>변이 왼쪽에 있으면 <b>왼쪽 0</b>에서 시작하는 줄(검은 숫자)을 읽어요 → <b>60°</b>',
       check: { q: '각도기 눈금은 어디에서부터 읽을까요?', a: ['변이 가리키는 0에서부터', '언제나 오른쪽 0에서부터', '가운데 눈금 90에서부터'], hint: '비법은 "0에서 출발"이었어요. 그 0은 어느 쪽에 있었나요?' },
       init: async el => {
-        const box = stage(el), o = { W: 460, H: 250, V: [230, 225], L: 190, d1: 120, deg: 60 };
+        const box = stage(el), o = { W: 500, H: 272, V: [220, 225], L: 190, d1: 120, deg: 60 };
         const show = (p, text) => { box.innerHTML = cap(pScene(Object.assign({}, o, p)), text); };
-        show({ c: [340, 150], rot: -25 }, '이번에는 변이 왼쪽에 있어요'); await wait(900);
-        if (!await tween(el, 0, 1, 1400, k => show({ c: [340 - 110 * k, 150 + 75 * k], rot: -25 }, '① 중심을 꼭짓점에'))) return; await wait(700);
-        if (!await tween(el, -25, 0, 1200, r => show({ rot: r }, '② 밑금을 한 변에 딱!'))) return; await wait(900);
+        show({ c: [336, 164], rot: -15 }, '이번에는 변이 왼쪽에 있어요'); await wait(900);
+        if (!await tween(el, 0, 1, 1400, k => show({ c: [336 - 116 * k, 164 + 61 * k], rot: -15 }, '① 중심을 꼭짓점에'))) return; await wait(700);
+        if (!await tween(el, -15, 0, 1200, r => show({ rot: r }, '② 밑금을 한 변에 딱!'))) return; await wait(900);
         show({ zero: 'left' }, '③ 변이 가리키는 0은 왼쪽에 있어요'); await wait(1500);
         if (!await tween(el, 0, 60, 2200, d => show({ zero: 'left', sweep: d }, `왼쪽 0에서 출발 → ${Math.floor(d / 10) * 10}`))) return;
         show({ zero: 'left', sweep: 60 }, '바깥 줄(검은 숫자)로 → <b style="color:var(--accent)">60°</b>');
@@ -9479,16 +9478,23 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
     const n = Q.length, a = dirA(Q[i], Q[(i + 1) % n]), b = dirA(Q[i], Q[(i + n - 1) % n]), w = norm(b - a);
     return w <= 180 ? { s: a, w } : { s: b, w: 360 - w };
   }
+  const NARROW = 35;
   function wedge(c, s, w, r, color, label, dash) {
     const pt = t => (c[0] + r * Math.cos(rad(t))).toFixed(1) + ' ' + (c[1] - r * Math.sin(rad(t))).toFixed(1);
     let t = `<path d="M${c[0].toFixed(1)} ${c[1].toFixed(1)}L${pt(s)}A${r} ${r} 0 ${w > 180 ? 1 : 0} 0 ${pt(s + w)}Z" fill="${color}" ` +
       (dash ? `stroke="#b9a98f" stroke-width="1.5" stroke-dasharray="4 4"/>` : `fill-opacity=".88" stroke="#333" stroke-width="1.5" stroke-linejoin="round"/>`);
-    if (label) {
+    if (label && w >= NARROW) {
       const m = s + w / 2, k = w < 45 ? 0.78 : 0.6;
       t += `<text x="${(c[0] + r * k * Math.cos(rad(m))).toFixed(1)}" y="${(c[1] - r * k * Math.sin(rad(m))).toFixed(1)}" text-anchor="middle" dominant-baseline="central" ` +
-        `font-size="13" font-weight="800" fill="#fff">${label}</text>`;
+        `font-size="${r > 60 ? 18 : 13}" font-weight="800" fill="#fff">${label}</text>`;
     }
     return t;
+  }
+  // 좁은 각은 조각 안에 글자가 들어가지 않아 잘리니, 조각 바로 바깥에 같은 색으로 쓴다
+  function outLabel(c, s, w, r, color, label) {
+    const m = rad(s + w / 2), d = r + (r > 60 ? 16 : 13);
+    return w >= NARROW ? '' : `<text x="${(c[0] + d * Math.cos(m)).toFixed(1)}" y="${(c[1] - d * Math.sin(m)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" ` +
+      `font-size="${r > 60 ? 18 : 14}" font-weight="800" fill="${color}" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${label}</text>`;
   }
   // o: { W, H, Q, C, r, st:[{t, from, pos}], order:[모은 순서], handles }
   function sumSvg(o) {
@@ -9498,19 +9504,19 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
       : `<circle cx="${C[0]}" cy="${C[1]}" r="${r}" fill="none" stroke="#b9a98f" stroke-width="2.5" stroke-dasharray="7 6"/>`;
     s += `<polygon points="${o.Q.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="var(--soft)" stroke="#333" stroke-width="3" stroke-linejoin="round"/>`;
     const slot = {};
-    let acc = 0, top = '';
+    let acc = 0, top = '', out = '', outT = '';      // out·outT: 좁은 각의 글자 (다른 조각에 덮이지 않게 나중에 그린다)
     o.order.forEach(i => { slot[i] = acc; acc += cs[i].w; });
     o.Q.forEach((q, i) => {
       const T = o.st[i], lab = ra[i] + '°';
-      if (T.pos) { s += wedge(q, cs[i].s, cs[i].w, r, '#fff', '', 1); top += wedge(T.pos, cs[i].s, cs[i].w, r, COL[i], lab); }
+      if (T.pos) { s += wedge(q, cs[i].s, cs[i].w, r, '#fff', '', 1); top += wedge(T.pos, cs[i].s, cs[i].w, r, COL[i], lab); outT += outLabel(T.pos, cs[i].s, cs[i].w, r, COL[i], lab); }
       else if (T.t > 0) {
         const f = T.from || q, c = [f[0] + (C[0] - f[0]) * T.t, f[1] + (C[1] - f[1]) * T.t], ds = norm(slot[i] - cs[i].s + 180) - 180;
         s += wedge(q, cs[i].s, cs[i].w, r, '#fff', '', 1);
-        top += wedge(c, cs[i].s + ds * T.t, cs[i].w, r, COL[i], lab);
-      } else s += wedge(q, cs[i].s, cs[i].w, r, COL[i], lab);
+        top += wedge(c, cs[i].s + ds * T.t, cs[i].w, r, COL[i], lab); outT += outLabel(c, cs[i].s + ds * T.t, cs[i].w, r, COL[i], lab);
+      } else { s += wedge(q, cs[i].s, cs[i].w, r, COL[i], lab); out += outLabel(q, cs[i].s, cs[i].w, r, COL[i], lab); }
     });
     s += `<polygon points="${o.Q.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#333" stroke-width="3" stroke-linejoin="round"/>`;
-    s += top + `<circle cx="${C[0]}" cy="${C[1]}" r="4" fill="#333"/>`;
+    s += out + top + outT + `<circle cx="${C[0]}" cy="${C[1]}" r="4" fill="#333"/>`;
     if (o.handles) o.Q.forEach(q => { s += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="8" fill="#333" stroke="#fff" stroke-width="3"/>`; });
     return { svg: `<svg width="${o.W}" height="${o.H}" viewBox="0 0 ${o.W} ${o.H}">${s}</svg>`, ra };
   }
@@ -9690,7 +9696,7 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
   // 활동 2: 각을 떼어 모으기 (삼각형 180°, 사각형 360°)
   // first: 처음 모양(3 또는 4). 삼각형 개념에서는 사각형 버튼을 숨긴다 (뒤 개념을 미리 보이지 않게)
   function playSum(el, update, first) {
-    const W = 520, H = 430, r = 50, F = {};
+    const W = 520, H = 430, r = innerWidth <= 480 ? 66 : 50, F = {};      // 휴대폰에서는 그림이 작아지니 각 조각을 크게 (꼭짓점 잡는 자리와 나눠 갖게)
     el.innerHTML =
       `<div class="ctrl"><button class="ghost small" id="m3"${first === 3 ? ' hidden' : ''}>삼각형</button><button class="ghost small" id="m4"${first === 3 ? ' hidden' : ''}>사각형</button><button class="ghost small" id="rs">↩ 각을 제자리로</button></div>` +
       `<div class="readout" id="sn" style="min-height:76px;font-size:21px"></div><div id="sb" class="drag"></div>` +
@@ -9707,7 +9713,7 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
     const valid = P => {
       const n = P.length, cr = P.map((p, i) => { const a = sub(P[(i + 1) % n], p), b = sub(P[(i + 2) % n], P[(i + 1) % n]); return a[0] * b[1] - a[1] * b[0]; });
       if (!(cr.every(c => c > 0) || cr.every(c => c < 0))) return false;
-      if (P.some((p, i) => len(sub(P[(i + 1) % n], p)) < 110)) return false;
+      if (P.some((p, i) => len(sub(P[(i + 1) % n], p)) < 2 * r + 10)) return false;
       const w = P.map((p, i) => corner(P, i).w);
       return Math.min(...w) >= 18 && Math.max(...w) <= 162;
     };
@@ -9724,11 +9730,11 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
     }
     const at = e => { const b = board.querySelector('svg').getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
     board.onpointerdown = e => {
-      // 꼭짓점과 각 조각이 같은 자리에 있어서 거리로 나눈다: 각의 안쪽은 꼭짓점 바로 곁만 꼭짓점, 바깥쪽은 화면에서 22px 까지 꼭짓점
+      // 꼭짓점과 각 조각이 같은 자리에 있어서 거리로 나눈다: 바깥쪽은 화면에서 22px 까지, 각의 안쪽은 19px 까지 꼭짓점 (어느 쪽으로 재어도 41px)
       const g = at(e), R = Math.max(15, 22 * W / board.querySelector('svg').getBoundingClientRect().width), n = Q.length, crs = (a, b) => a[0] * b[1] - a[1] * b[0];
       const vi = Q.reduce((m, q, i) => len(sub(q, g)) < len(sub(Q[m], g)) ? i : m, 0), a = sub(Q[(vi + n - 1) % n], Q[vi]), b = sub(Q[(vi + 1) % n], Q[vi]), p = sub(g, Q[vi]);
       const inner = !st[vi].t && !st[vi].pos && crs(a, p) * crs(a, b) > 0 && crs(p, b) * crs(a, b) > 0;
-      if (len(p) < (inner ? Math.max(15, R * .6) : R)) act = { v: vi };
+      if (len(p) < (inner ? R * .85 : R)) act = { v: vi };
       else {
         let best = -1, bd = r + 12;
         Q.forEach((q, i) => { if (st[i].t || st[i].pos) return; const d = len(sub(q, g)); if (d < bd) { bd = d; best = i; } });
@@ -27660,6 +27666,13 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .e44-dr .st small{font-size:15px;color:#887}
 @media (max-width:600px){.e44-dr{padding:4px 8px;gap:4px 8px}.e44-dr .ph{flex:0 1 calc(100% - 52px);min-width:0;font-size:19px;flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}.e44-dr .nb{min-width:58px}.e44-dr .st{font-size:17px;gap:2px 6px}.e44-day{gap:6px}}
 .e44-dr.ch{border-color:var(--accent)}
+.e44-op,.e44-dt{display:none}
+/* 휴대폰: 고르는 일 하나만 펼치고, 나머지는 문장 한 줄로 접는다 (다섯 문장의 at 이 한눈에 보인다) */
+@media (max-width:600px){.e44-dt{display:block}.e44-dr .ph small,.e44-dr .st small{font-size:16px}
+  .e44-dr:not(.op){flex-wrap:nowrap;justify-content:flex-start;cursor:pointer;padding:3px 6px 3px 8px}
+  .e44-dr:not(.op)>.ph,.e44-dr:not(.op)>.e44-pm,.e44-dr:not(.op)>.e44-ck,.e44-dr:not(.op)>.nb,.e44-dr:not(.op) .st small,.e44-dr:not(.op) .st .en-sp{display:none}
+  .e44-dr:not(.op) .em{font-size:28px}.e44-dr:not(.op) .st{flex:1 1 0;min-width:0;justify-content:flex-start;text-align:left}
+  .e44-dr:not(.op) .e44-op{display:block;flex:none;min-height:44px;padding:4px 10px}}
 .e44-pd{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
 .e44-pd .em{font-size:72px;line-height:1}
 @media (max-width:700px){
@@ -27937,7 +27950,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       const hs = DAY.map(d => d[1]), changed = new Set();
       let ch = 0, played = false;
       el.innerHTML = `<div class="e44-day">${DAY.map((d, i) => `<div class="e44-dr" data-i="${i}"><span class="em">${DOk[d[0]][2]}</span><span class="ph">${d[0]}<small>${DOk[d[0]][1]}</small></span>` +
-        `<button type="button" class="e44-pm" data-d="-1" aria-label="한 시간 앞으로">−</button>${clock(d[1], 0, 'xs', { plain: 1 })}<span class="nb"></span><button type="button" class="e44-pm" data-d="1" aria-label="한 시간 뒤로">+</button><div class="st"></div></div>`).join('')}</div>` +
+        `<button type="button" class="e44-pm" data-d="-1" aria-label="한 시간 앞으로">−</button>${clock(d[1], 0, 'xs', { plain: 1 })}<span class="nb"></span><button type="button" class="e44-pm" data-d="1" aria-label="한 시간 뒤로">+</button><div class="st"></div><button type="button" class="ghost small e44-op" aria-label="${d[0]} 시각 바꾸기">바꾸기</button></div>`).join('')}</div>` +
+        '<p class="tip e44-dt">👆 다른 일을 누르면 그 일의 시각도 바꿀 수 있어요.</p>' +
         '<div class="center" style="margin-top:10px"><button type="button" class="big e44-all">▶ 내 하루 모두 듣기</button></div><div class="en-msg"></div>';
       const rows = [...el.querySelectorAll('.e44-dr')], msg = keep($('.en-msg', el));
       const sent = i => `I ${DAY[i][0]} at ${nw(hs[i])}.`;
@@ -27949,7 +27963,11 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
         $('.st', r).innerHTML = `<span>I ${DAY[i][0]} at <b>${nw(hs[i])}</b>.</span>${spk(sent(i))}<small>${doKo(DAY[i][0], hs[i])}</small>`;
         r.classList.toggle('ch', changed.has(i));
       }
+      const open = i => rows.forEach((r, j) => r.classList.toggle('op', j === i));      // 휴대폰에서만 접히고 펼쳐진다
+      open(0);
       rows.forEach((r, i) => {
+        r.addEventListener('click', () => open(i));
+        $('.e44-op', r).onclick = () => { open(i); $('.e44-pm', r).focus({ preventScroll: true }); };      // 누른 단추가 접히며 사라지니 펼친 칸의 − 단추로 옮겨 준다
         r.querySelectorAll('.e44-pm').forEach(b => { b.onclick = () => {
           hs[i] = ((hs[i] - 1 + +b.dataset.d + 12) % 12) + 1;
           ch++; changed.add(i); draw(i); EL.say(sent(i));
@@ -28362,7 +28380,18 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
       { q: 'cloud는 무엇일까요?', a: ['구름', '바람', '눈'], hint: '☁️ 카드의 낱말을 봐요.' }),
     E.sc.build('rainy', '<b>rain</b>(비) 끝에 <b>y</b>를 붙이면 <b>rainy</b>, ‘비가 오는’ 날씨가 돼요!',
       { q: 'rainy는 어떤 날씨일까요?', a: ['비가 오는', '해가 쨍쨍한', '바람이 부는'], hint: 'rain은 ‘비’예요. 거기에 y가 붙었어요.' }),
-    E.sc.row(['sunny', 'cloudy', 'snowy', 'windy'], 'sun → <b>sunny</b>, cloud → <b>cloudy</b>, snow → <b>snowy</b>, wind → <b>windy</b>. 모두 끝에 y가 붙었어요.')
+    Object.assign(E.sc.row(['sunny', 'cloudy', 'snowy', 'windy'], 'sun → <b>sunny</b>, cloud → <b>cloudy</b>, snow → <b>snowy</b>, wind → <b>windy</b>. 모두 끝에 y가 붙었어요.'), {
+      init(el) {   // 카드마다 sun·cloud·snow·wind 로 있다가, y 가 하나씩 내려와 붙으면 뜻도 날씨로 바뀐다 (sun 은 그때 n 이 하나 더 생긴다)
+        const cs = [...el.querySelectorAll('.en-card')];
+        Move.show(el, cs, { gap: 130 });
+        ['sunny', 'cloudy', 'snowy', 'windy'].forEach((w, i) => {
+          const [base, y] = cs[i].querySelectorAll('.en-p'), t = 1500 + i * 950;
+          y.style.display = 'inline-block';
+          anim(y, [{ opacity: 0, transform: 'translateY(-46px) scale(1.5)' }, { opacity: 1, transform: 'translateY(-40px) scale(1.5)', offset: .35 }, { opacity: 1, transform: 'none' }], t, 650);
+          Move.turn(el, cs[i].querySelector('.ko'), { at: t + 500, before: WXk[w][5] });
+          if (w === 'sunny') Move.turn(el, base, { at: t + 300, before: 'sun' });
+        });
+      } })
   ];
   const scenes1 = [
     { vis: `${tv('snowy', 1)}<div class="e45-talk">${bub('🐿️', 'How\'s the weather?', '날씨가 어때요?', 1)}${bub('🐻', 'It\'s snowy.', '눈이 와요.')}</div>`,
@@ -36168,7 +36197,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     let s = '';
     if (k === 'mtn') {
       s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#dbeccb"/>`;
-      s += mtn(x - w * 0.05, y + h * 0.72, w * 0.62, h * 0.55, '#6fa864') + mtn(x + w * 0.35, y + h * 0.72, w * 0.7, h * 0.66, '#5f9e52') + mtn(x + w * 0.15, y + h * 0.8, w * 0.5, h * 0.36, '#86bd74');
+      // 산자락이 칸 밖(옆 마을·흰 테두리)으로 삐져나오지 않게 칸 안에서만 그린다
+      s += `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">` + mtn(x - w * 0.05, y + h * 0.72, w * 0.62, h * 0.55, '#6fa864') + mtn(x + w * 0.35, y + h * 0.72, w * 0.7, h * 0.66, '#5f9e52') + mtn(x + w * 0.15, y + h * 0.8, w * 0.5, h * 0.36, '#86bd74') + '</svg>';
       for (let i = 0; i < 5; i++) s += tree(x + w * (0.1 + i * 0.2), y + h * (0.9 - (i % 2) * 0.06));
     } else if (k === 'field') {
       s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f1f7dc"/>`;
@@ -36665,10 +36695,12 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     s += em(p[0], 262, '🚂', 34);
     return svg(W, H, s, 0, 's4mp');
   };
+  // 말려서 네모나게 만든 김 두 장. 그림 글자(이모지)에 김이 없어 직접 그리고 이름을 적는다
+  const kimPic = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-12" y="-17" width="30" height="30" rx="2" fill="#3d5a45" stroke="#1c2f24" stroke-width="1.5" transform="rotate(8)"/><path d="M-17 -13 L-6 -14 L4 -13 L14 -14 L13 -2 L14 15 L2 14 L-8 15 L-17 14 L-16 2Z" fill="#24402f" stroke="#142219" stroke-width="1.5" stroke-linejoin="round"/><path d="M-14 -9 h4 M9 -10 h3 M-14 11 h5 M7 11 h4" stroke="#5d8268" stroke-width="1.6" stroke-linecap="round"/><text x="-1.5" y="9" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">김</text></g>`;
   const twoPic = (a, b, la, lb, ea, eb) => {
     let s = bg(520, 240, '#fff') + zoneArt(a, 8, 36, 248, 196) + zoneArt(b, 264, 36, 248, 196);
     s += t(132, 26, la, { f: 16 }) + t(388, 26, lb, { f: 16 });
-    ea.forEach((e, i) => { s += `<circle cx="${50 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + G('k4-a' + i, e === 'clam' ? Pic.at('clam', 50 + i * 80, 196, 30) : em(50 + i * 80, 206, e, 28)); });
+    ea.forEach((e, i) => { s += `<circle cx="${50 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + G('k4-a' + i, e === 'kim' ? kimPic(50 + i * 80, 196) : em(50 + i * 80, 206, e, 28)); });
     eb.forEach((e, i) => { s += `<circle cx="${306 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + G('k4-b' + i, em(306 + i * 80, 206, e, 28)); });
     if (a === 'sea') s += H0('k4-fs', em(50, 200, '🐟', 26));
     return svg(520, 240, s, 0, 's4tw');
@@ -36687,7 +36719,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
         mv('.k4-em2', wipe, 3500, 900, L); mv('.k4-rc', [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 4000, 500, { gap: 200, org: '50% 100%' }); mv('.k4-sb', popIn, 5000, 450);
       }) },
     { say: '<b>물결 마을</b> 사람들은 <b>바다</b>에서 고기를 잡고 굴과 김을 길러요. <b>솔숲 마을</b> 사람들은 <b>산</b>에서 나무를 베고 버섯과 약초를 길러요. 이렇게 둘레의 자연을 이용해 일하며 사는 마을을 <b>촌락</b>이라고 해요.',
-      vis: twoPic('sea', 'mtn', '🐟 물결 마을', '⛰️ 솔숲 마을', ['🎣', '🦪', 'clam'], ['🪵', '🍄', '🌿']),
+      vis: twoPic('sea', 'mtn', '🐟 물결 마을', '⛰️ 솔숲 마을', ['🎣', '🦪', 'kim'], ['🪵', '🍄', '🌿']),
       init: el => act(el, mv => {        // 물결 마을 것은 바다에서, 솔숲 마을 것은 산과 숲에서 나온다
         const got = (x, y) => [Object.assign({ opacity: 0 }, XY(x, y + 14, .6)), Object.assign({ opacity: 1, offset: .3 }, XY(x, y, 1.1)), Object.assign({ opacity: 1, offset: .5 }, XY(x, y, 1.1)), { opacity: 1, transform: 'none' }];
         mv('.k4-a0', [T0, { transform: 'rotate(-24deg)' }, { transform: 'rotate(10deg)' }, T0], 300, 900);
@@ -37253,6 +37285,9 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     '.say{border:2px solid #e5ddd0;border-radius:14px;background:#fff;padding:8px 10px;margin:8px auto;max-width:540px}' +
     '.say .q{font-size:16px;font-weight:800;color:#c0392b;margin-bottom:6px}.say.ok .q{color:#2e7d32}' +
     '.say .o{display:flex;flex-direction:column;gap:6px}.say .o button{min-height:46px;border:2px solid #ddd3c4;background:#fff;border-radius:12px;padding:6px 10px;font-size:15px;font-weight:700;color:#444;cursor:pointer;text-align:left}' +
+    // 휴대폰: 사는 곳 카드는 눕혀서 석 줄로, 고칠 말은 지금 고칠 것 하나만 펼친다 (닫힌 것은 누르면 펼쳐진다)
+    '@media(max-width:480px){.envs{flex-direction:column;gap:8px}.envs button{flex:none;width:100%;max-width:none;min-height:52px;position:relative;padding:8px 8px 8px 74px;font-size:16px;text-align:left}.envs button .e{position:absolute;left:8px;top:7px;width:60px;font-size:26px;text-align:center}.envs button .r{margin-top:2px;min-height:0}' +
+    '.says .say:not(.now){cursor:pointer;padding:10px}.says .say:not(.now) .q{margin:0}.says .say:not(.now) .o{display:none}.says .say:not(.now):not(.ok) .q::after{content:" ▾"}}' +
     '.agv{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.agv>div{flex:1 1 140px;min-width:0;max-width:200px;box-sizing:border-box;border:2px solid #e5ddd0;border-radius:12px;padding:6px;background:#fff;font-size:14px;font-weight:700;color:#444;text-align:left}' +
     '.agv b{display:block;text-align:center;color:var(--accent);font-size:16px}.agv i{font-style:normal;letter-spacing:-2px}' +
     '</style>';
@@ -37446,8 +37481,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     ['🎉 처음 듣는 명절을 소개하는 친구에게', '“그런 명절은 재미없어.”', ['“처음 들어 봐! 어떻게 보내는지 궁금해.”', '“우리 명절만 진짜 명절이야.”']]
   ];
   function playCulture(el, update) {
-    el.innerHTML = KSTYLE + XSTYLE + '<p class="tip">① 사는 곳의 자연을 눌러, 즐겨 먹는 음식이 왜 다른지 봐요.</p><div class="envs"></div><p class="tip">② 빨간 말을, 친구를 존중하는 말로 고쳐 봐요.</p><div class="says"></div>';
-    const fx = cheer(el), envs = $('.envs', el), says = $('.says', el);
+    el.innerHTML = KSTYLE + XSTYLE + '<p class="tip">① 사는 곳의 자연을 눌러, 즐겨 먹는 음식이 왜 다른지 봐요.</p><div class="envs"></div><div class="efx"></div><p class="tip">② 빨간 말을, 친구를 존중하는 말로 고쳐 봐요.</p><div class="says"></div>';
+    const efx = cheer($('.efx', el)), fx = cheer(el), envs = $('.envs', el), says = $('.says', el);   // 결과 말은 누른 것 바로 밑에 하나씩
     const seen = new Set(), fixed = new Set();
     const S = { env: 0, fix: 0 };
     ENVS.forEach(a => {
@@ -37457,14 +37492,16 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
         seen.add(a[0]); b.classList.add('sel');
         $('.r', b).innerHTML = `${a[3]}<br>${a[4]}`;
         S.env = seen.size;
-        fx.innerHTML = seen.size === 3 ? '사는 곳의 자연이 다르니 기르는 곡식과 즐겨 먹는 음식도 달라요. 어느 쪽이 더 좋은 게 아니라 <b>다를 뿐</b>이에요.' : `${a[2]}에서는 ${a[3].replace('요', '서')} ${a[4].replace(/^\S+ /, '')}`;
+        efx.innerHTML = seen.size === 3 ? '사는 곳의 자연이 다르니 기르는 곡식과 즐겨 먹는 음식도 달라요. 어느 쪽이 더 좋은 게 아니라 <b>다를 뿐</b>이에요.' : `${a[2]}에서는 ${a[3].replace('요', '서')} ${a[4].replace(/^\S+ /, '')}`;
         update(Object.assign({}, S));
       };
       envs.appendChild(b);
     });
+    const open = d => says.querySelectorAll('.say').forEach(x => x.classList.toggle('now', x === d));   // 휴대폰에서 펼쳐 둘 말
     SAYS.forEach((a, i) => {
       const d = document.createElement('div');
-      d.className = 'say';
+      d.className = i ? 'say' : 'say now';
+      d.addEventListener('click', () => { if (!fixed.has(i)) open(d); });
       d.innerHTML = `<div class="q">${a[0]}: ${a[1]}</div><div class="o">${R.shuffle([0, 1]).map(j => `<button data-j="${j}">${a[2][j]}</button>`).join('')}</div>`;
       d.querySelectorAll('button').forEach(b => { b.onclick = () => {
         if (fixed.has(i)) return;
@@ -37472,6 +37509,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
         fixed.add(i); d.classList.add('ok');
         $('.q', d).innerHTML = `${a[0]}: ${a[2][0]} 🤝`;
         $('.o', d).remove();
+        open(says.querySelector('.say:not(.ok)'));
         S.fix = fixed.size;
         fx.innerHTML = fixed.size === 3 ? '🎉 세 말을 모두 고쳤어요! 다른 것은 틀린 것이 아니에요. 궁금해하고 존중해요.' : '좋아요! 다른 점을 궁금해하는 말이에요.';
         update(Object.assign({}, S));
@@ -41119,6 +41157,8 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .sg b{font-size:22px;letter-spacing:2px}
 .sg small{font-size:14px;color:#8a7f70;text-align:center}
 .sg.done{border-color:#5cb87f;background:#f1fbf4}
+/* 휴대폰: 안내판을 가로로 눕혀(왼쪽 그림과 낱말, 오른쪽 빈칸) 셋이 카드와 한 화면에 */
+@media (max-width:600px){.sgs.row{gap:8px}.sgs.row .sg{display:grid;grid-template-columns:1fr auto;align-items:center;justify-items:center;gap:0 10px;width:100%;box-sizing:border-box;padding:6px 10px}.sgs.row .sgw{grid-column:2;grid-row:1/4}.sgs.row .e{font-size:30px}.sgs.row .sg small{font-size:16px}.sgs.row .h7slot small{font-size:13px}}
 .pbs{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
 .bin{min-width:220px;border:3px dashed #cdbfa9;border-radius:18px;background:#fffdf8;padding:8px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .bin .bc{font-size:92px;font-weight:800;line-height:1.05}
@@ -41317,7 +41357,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
     let filled = 0;
     const doneS = new Set();
     el.innerHTML = '<p class="tip">학교 안내판의 빈칸에 알맞은 한자 카드를 끌어다 놓아요. 빈칸 속 흐린 글자가 그 칸의 소리예요.</p>' +
-      `<div class="sgs">${SIGNS.map((s, si) => `<div class="sg"><span class="e">${s.e}</span><div class="sgw">${[...s.hj].map((c, k) => (s.pre.includes(k)
+      `<div class="sgs row">${SIGNS.map((s, si) => `<div class="sg"><span class="e">${s.e}</span><div class="sgw">${[...s.hj].map((c, k) => (s.pre.includes(k)
         ? `<div class="h7slot pre">${c}<small>${full(c)}</small></div>`
         : `<div class="h7slot" data-s="${si}" data-k="${k}"><span class="sy">${s.w[k]}</span></div>`)).join('')}</div><b>${s.w}</b><small>${s.m}</small></div>`).join('')}</div>` +
       `<div class="h7dock"><div class="h7tray">${['校', '門', '室', '敎'].map(c => `<button class="h7c" data-c="${c}" data-g="${c}">${c}<small>${full(c)}</small></button>`).join('')}</div>` +
@@ -67446,6 +67486,10 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .sol p{margin:6px 0}
 .tbl3{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;max-width:660px;margin:0 auto;font-size:18px;text-align:left;align-items:center}
 .tbl3 b{color:#d1477a;font-size:20px}
+/* 휴대폰: 소리가 같은 낱말 활동. 줄을 낮추고, 낱말 카드와 알림 글을 나란히 두어 문장이 더 많이 보이게 */
+@media (max-width:600px){.wbtns:has(~ .hw){display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}.wbtns:has(~ .hw) button{min-height:44px;padding:0;font-size:18px;position:relative}.wbtns:has(~ .hw) button.done::after{content:"✔";position:absolute;right:-3px;top:-9px}@media (max-width:380px){.wbtns:has(~ .hw){grid-template-columns:repeat(4,1fr)}}
+.hw .hrow{margin:5px 0;padding:4px 8px;gap:6px}.hw .hrow .wsn{font-size:18px;line-height:1.55}.hw .hrow .hp{min-width:72px;width:72px;font-size:14px;line-height:1.3}.hw .hrow .slot{min-width:58px;min-height:44px;font-size:20px;padding:0 6px}.hw .hrow .mp{min-width:0;min-height:0;font-size:38px;line-height:1.1}.hw .hrow .mp svg{width:46px;height:auto}
+.hdock{display:flex;align-items:center;gap:6px;background:#f6f1e8;border-radius:14px;padding:4px 6px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.hdock .htr{flex:none;margin:0;padding:0;min-height:0;box-shadow:none}.hdock .wmsg{flex:1;margin:0;line-height:1.45;padding:6px 8px}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -67490,14 +67534,17 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
             const dragged = !!g, t = dragged && hitOf(o.targets(), ev);
             fin();
             if (t) { clear(); o.drop(c, t); return; }
-            if (!dragged) { if (sel === c) clear(); else { clear(); sel = c; c.classList.add('sel'); } }
+            if (dragged) return;
+            // 고른 카드가 있을 때 다른 칸에 든 카드를 누르면, 그 카드를 새로 고르지 않고 그 칸에 놓는다 (놓는 일은 바로 뒤의 click 이 한다)
+            const box = x => o.targets().find(b => !b.classList.contains('wtr') && b.contains(x)), at = sel && box(c);
+            if (sel === c) clear(); else if (!at || at === box(sel)) { clear(); sel = c; c.classList.add('sel'); }
           };
           c.onpointercancel = fin;
         };
       },
       target(t) {
         t.addEventListener('click', e => {
-          if (!sel || locked() || (e.target.closest && e.target.closest('.wc,.mcd'))) return;
+          if (!sel || locked() || (e.target.closest && e.target.closest('.wc,.mcd') === sel)) return;
           const c = sel; clear(); o.drop(c, t);
         });
       }
@@ -68271,7 +68318,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .sc .n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#f3e6d3;color:#8a6a4a;font-size:15px;font-weight:900;margin-top:2px}
 .sc .tx{flex:1}
 .sc.tap{cursor:pointer}
-.sc.tap:hover{background:#fbf3e6}
+@media (hover:hover){.sc.tap:not(.main):hover{background:#fbf3e6}}
 .sc.on{border-color:#d1477a;background:#fbe3ec}
 .sc.main{background:#fff1a8;border-color:#e0b43a}
 .sc.main .n{background:#e0b43a;color:#fff}
@@ -68283,7 +68330,17 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .sc .bt{display:flex;gap:4px;flex:none}
 .sc .bt button{border:2px solid #e5ddd0;background:#fff;border-radius:10px;font-size:16px;padding:2px 6px;min-width:44px;min-height:44px;cursor:pointer;font-weight:700;color:#555;white-space:nowrap}
 .sc .bt button.on{border-color:#d1477a;background:#fbe3ec}
-@media (max-width:600px){.sc:has(.bt){flex-wrap:wrap;row-gap:2px}.sc .bt{width:100%;justify-content:flex-end;gap:8px}.bdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.bdock .bask,.bdock .bub{box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .bub{font-size:17px;padding:8px 12px;margin-top:4px}.bdock .bask .it{font-size:16px}.bdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}#qh .vis .pa{padding:6px 10px;margin:4px auto}#qh .vis .pa .ttl{margin-bottom:0}#qh .vis .sc{font-size:18px;line-height:1.5;padding:2px 4px;margin:1px 0;gap:6px}#qh .vis .sc .n{width:24px;height:24px;font-size:13px}}
+.slim4{display:none}
+.tl4{gap:6px}
+.tab4{display:flex;gap:6px;max-width:680px;margin:8px auto}
+.txw.one .pa:not(.cur){display:none}
+.tl4 button,.tab4 button{flex:1;min-height:46px;padding:2px 4px;border:2px solid #e5ddd0;border-radius:12px;background:#fff;font-size:16px;font-weight:800;color:#555;cursor:pointer;white-space:nowrap}
+.tl4 button{border-color:#e9b9cb;color:#2b2b2b}
+.tl4 button.off{opacity:.5}
+.tab4 button.on{border-color:#d1477a;background:#fbe3ec;color:#2b2b2b}
+.tab4 button.ok{background:#fff1a8;border-color:#e0b43a;color:#5f4a10}
+.tab4 button.ok.on{border-color:#d1477a}
+@media (max-width:600px){.bdock{position:sticky;bottom:72px;z-index:3;background:#fff;padding-top:2px}.bdock .bask,.bdock .bub{box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .bub{font-size:17px;padding:8px 12px;margin-top:4px}.bdock .bask .it{font-size:16px}.bdock .wmsg{font-size:17px;min-height:0;margin-top:6px;padding:6px 10px}#qh .vis .pa{padding:6px 10px;margin:4px auto}#qh .vis .pa .ttl{margin-bottom:0}#qh .vis .sc{font-size:18px;line-height:1.5;padding:2px 4px;margin:1px 0;gap:6px}#qh .vis .sc .n{width:24px;height:24px;font-size:13px}}
 .bub{border-radius:18px;padding:10px 16px;font-size:20px;text-align:center;margin:8px auto;max-width:640px;background:#f6f1e8;min-height:50px;transition:background .3s}
 .bub.clear{background:#e6f7ec;color:#17683a;font-weight:800}
 .bub.fog{background:#efeaf5;color:#6b5a86}
@@ -68329,6 +68386,15 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .txw .pa{margin:0 auto;width:100%}
 .tbl4{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;max-width:680px;margin:0 auto;font-size:18px;text-align:left;align-items:center}
 .tbl4 b{color:#d1477a;font-size:20px}
+/* 휴대폰: 누르는 것과 그 결과가 한 화면에 보이게 (활동 1 은 단추 셋을 한 줄로, 문제는 보기를 낮게) */
+@media (max-width:600px){.wide4{display:none}span.slim4{display:inline}div.slim4{display:flex}.tab4{margin:6px 0;gap:5px}.tab4 button{padding:2px}.txw.one .pa .ttl{display:none}.bask:has(.bi:empty){min-height:0;padding:6px 14px}.bask:has(.bi:empty) h4{margin:0}.bdock.rd{position:static}
+#play .pa{padding:6px 8px}#play .sc{font-size:18px;line-height:1.5;padding:5px 8px}#play .sc .n{width:26px;height:26px;margin-top:0}
+.ph .sc .bt{display:none}.ph .sc{cursor:pointer;min-height:44px;align-items:center}.bdock:has(.tl4){padding-top:6px;border-radius:12px 12px 0 0;box-shadow:0 -4px 10px rgba(0,0,0,.08)}.bdock .tl4 ~ .bub{box-shadow:none;min-height:42px;margin-top:6px}
+.ph .sc.cur{border-color:#d1477a;box-shadow:0 0 0 2px #f6c3d6}
+#play .wc.ch{font-size:17px;padding:6px 8px}#play .wtr,#qh .wtr{margin-top:8px;gap:6px;padding:6px}.crown{padding:8px 6px 8px;gap:6px}.br4{min-height:52px}.trunk{min-height:62px}
+#qh:has(.vis .pa) .choices{gap:9px;margin-top:8px}#qh:has(.vis .pa) .choice{font-size:18px;line-height:1.4;padding:7px 12px;min-height:46px;text-wrap:balance}#qh .vis:has(.pa){min-height:0;margin:6px 0}
+/* 여러 문단 글: 휴대폰에서는 문장 번호를 빼고 진짜 문단처럼 이어 쓴다 */
+#qh .txw .pa{padding:5px 10px 6px;margin:0;font-size:17px;line-height:1.5}#qh .txw .pa .ttl{display:inline-block;font-size:16px;line-height:1.3;padding:0 7px;border-radius:8px;background:#f3e6d3;color:#7a5c3e;margin:0 6px 0 0}#qh .txw .sc{display:inline;border:0;padding:0;margin:0;background:none;font-size:17px;line-height:1.5}#qh .txw .sc .n{display:none}#qh .txw .sc::after{content:' '}#qh .txw .sc .tx{font-size:17px;line-height:1.5}#qh .txw .sc.main .tx{background:#fff1a8;box-shadow:0 2px 0 #e0b43a;-webkit-box-decoration-break:clone;box-decoration-break:clone}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -68372,14 +68438,17 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
             const dragged = !!g, t = dragged && hitOf(o.targets(), ev);
             fin();
             if (t) { clear(); o.drop(c, t); return; }
-            if (!dragged) { if (sel === c) clear(); else { clear(); sel = c; c.classList.add('sel'); } }
+            if (dragged) return;
+            // 고른 카드가 있을 때 다른 칸에 든 카드를 누르면, 그 카드를 새로 고르지 않고 그 칸에 놓는다 (놓는 일은 바로 뒤의 click 이 한다)
+            const box = x => o.targets().find(b => !b.classList.contains('wtr') && b.contains(x)), at = sel && box(c);
+            if (sel === c) clear(); else if (!at || at === box(sel)) { clear(); sel = c; c.classList.add('sel'); }
           };
           c.onpointercancel = fin;
         };
       },
       target(t) {
         t.addEventListener('click', e => {
-          if (!sel || locked() || (e.target.closest && e.target.closest('.wc'))) return;
+          if (!sel || locked() || (e.target.closest && e.target.closest('.wc') === sel)) return;
           const c = sel; clear(); o.drop(c, t);
         });
       }
@@ -68482,17 +68551,21 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 
   // 활동 1: 문장을 가려 보고, 하나만 남겨 보며 중심 문장 찾기
   function actHide(el, update) {
-    el.innerHTML = '<p class="tip">🙈로 문장을 가려 보고, 🔦로 그 문장만 남겨 봐요. 무슨 이야기인지 알 수 있는지 아래 말풍선을 보세요.<br>중심 문장을 찾았으면 👑를 눌러요.</p>' +
-      '<div class="ph"></div><div class="bdock"><div class="bub"></div><div class="wmsg"></div></div><div class="center" style="margin-top:8px"><button class="ghost small nx">다른 문단 ▶</button></div>';
+    el.innerHTML = '<p class="tip"><span class="wide4">🙈로 문장을 가려 보고, 🔦로 그 문장만 남겨 봐요. 무슨 이야기인지 알 수 있는지 아래 말풍선을 보세요.<br>중심 문장을 찾았으면 👑를 눌러요.</span><span class="slim4">문장을 하나 누른 다음 🙈로 가리거나 🔦로 그것만 남겨 봐요. 무슨 이야기인지 알 수 있나요? 중심 문장을 찾았으면 👑!</span></p>' +
+      '<div class="ph"></div><div class="bdock"><div class="tl4 slim4"><button data-a="h">🙈 가리기</button><button data-a="o">🔦 이것만</button><button data-a="k">👑 중심 문장</button></div><div class="bub"></div><div class="wmsg"></div></div><div class="center" style="margin-top:8px"><button class="ghost small nx">다른 문단 ▶</button></div>';
     const bub = $('.bub', el), msg = $('.wmsg', el), next = rotator(), st = { hidMain: 0, onlyMain: 0, found: 0, notFirst: 0 };
+    const tools = [...el.querySelectorAll('.tl4 button')];
     function round() {
       const p = next(), hid = p.s.map(() => false);
-      let solved = false;
+      let solved = false, cur = -1;   // cur: 휴대폰에서 고른 문장 (단추 셋이 문장마다 있지 않고 말풍선 위에 한 줄로 있다)
       $('.ph', el).innerHTML = paraHTML(p.s, { extra: i => `<span class="bt"><button data-a="h" data-i="${i}">🙈</button><button data-a="o" data-i="${i}">🔦</button><button data-a="k" data-i="${i}">👑</button></span>` });
       const S = el.querySelectorAll('.ph .sc');
-      msg.className = 'wmsg'; msg.innerHTML = '어느 문장이 문단 전체를 말해 줄까요?';
+      const ask = () => { msg.className = 'wmsg'; msg.innerHTML = '어느 문장이 문단 전체를 말해 줄까요?'; };
+      ask();
       function draw() {
-        S.forEach((x, i) => { x.classList.toggle('hid', hid[i]); x.querySelector('[data-a="h"]').textContent = hid[i] ? '👀' : '🙈'; });
+        S.forEach((x, i) => { x.classList.toggle('hid', hid[i]); x.querySelector('[data-a="h"]').textContent = hid[i] ? '👀' : '🙈'; x.classList.toggle('cur', i === cur); });
+        tools[0].textContent = hid[cur] ? '👀 보기' : '🙈 가리기';
+        tools.forEach(b => b.classList.toggle('off', cur < 0));
         const vis = hid.map((h, i) => (h ? -1 : i)).filter(i => i >= 0);
         if (!vis.length) { bub.className = 'bub fog'; bub.innerHTML = '🙈 모두 가렸어요. 아무것도 알 수 없어요!'; return; }
         if (!hid[p.m]) {
@@ -68504,10 +68577,10 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
             : '🤔 자세한 이야기들은 있는데… 이 이야기들을 하나로 묶어 주는 문장이 가려졌어요. 문단이 무슨 이야기인지 한 문장으로 말하기 어려워요.';
         }
       }
-      bub.className = 'bub'; bub.innerHTML = '문장을 가리거나 하나만 남겨 보세요.';
-      el.querySelectorAll('.ph .bt button').forEach(b => {
-        b.onclick = () => {
-          const i = +b.dataset.i, a = b.dataset.a;
+      draw();
+      bub.className = 'bub'; bub.innerHTML = '<span class="wide4">문장을 가리거나 하나만 남겨 보세요.</span><span class="slim4">👆 먼저 위에서 문장을 하나 눌러 골라요.</span>';
+      const act = (i, a) => {
+          if (a !== 'k' && !solved) ask();   // 다시 살펴보기 시작하면 앞의 알림 글은 거둔다
           if (a === 'h') { hid[i] = !hid[i]; if (hid[p.m] && i === p.m) st.hidMain = 1; }
           else if (a === 'o') { hid.forEach((_, k) => { hid[k] = k !== i; }); if (i === p.m) st.onlyMain = 1; else st.hidMain = 1; }
           else {
@@ -68523,8 +68596,20 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
           }
           draw();
           update(Object.assign({}, st));
+      };
+      el.querySelectorAll('.ph .bt button').forEach(b => { b.onclick = () => act(+b.dataset.i, b.dataset.a); });
+      S.forEach((x, i) => {
+        x.onclick = () => {
+          if (cur < 0) { const t = $('.bub .slim4', el); if (t) t.innerHTML = `${i + 1}번을 골랐어요. 이제 🙈나 🔦를 눌러 봐요.`; if (!solved) ask(); }
+          cur = i; S.forEach((y, k) => y.classList.toggle('cur', k === i)); tools[0].textContent = hid[i] ? '👀 보기' : '🙈 가리기'; tools.forEach(b => b.classList.remove('off'));
         };
+        // 좁은 화면에서는 문장이 단추 구실을 하니 글자판으로도 고를 수 있게
+        if (window.matchMedia && matchMedia('(max-width:600px)').matches) { x.tabIndex = 0; x.setAttribute('role', 'button'); x.onkeydown = e => { if (e.target === x && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); x.click(); } }; }
       });
+      tools.forEach(b => { b.onclick = () => {
+        if (cur < 0) { msg.className = 'wmsg bad'; msg.innerHTML = '먼저 위에서 문장을 하나 눌러 골라요.'; return; }
+        act(cur, b.dataset.a);
+      }; });
     }
     $('.nx', el).onclick = round;
     round();
@@ -68631,7 +68716,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 
   // 활동 4: 문단마다 중심 문장을 모아 글 전체의 중심 생각 찾기
   function actWhole(el, update) {
-    el.innerHTML = '<p class="tip">문단마다 <b>중심 문장</b>을 눌러 바구니에 모아요. 다 모으면 글 전체의 중심 생각 카드를 찾아 맨 아래 칸에 끌어다 놓아요.</p>' +
+    el.innerHTML = '<p class="tip">문단마다 <b>중심 문장</b>을 눌러 바구니에 모아요.<span class="wide4"> 다 모으면 글 전체의 중심 생각 카드를 찾아 칸에 끌어다 놓아요.</span></p>' +
       '<div class="wh"></div><div class="wmsg"></div><div class="center nx" style="margin-top:8px"></div>';
     const msg = $('.wmsg', el), st = { baskets: 0, texts: 0 };
     let bag = [];
@@ -68639,13 +68724,22 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
       if (!bag.length) bag = R.shuffle(TX);
       const T = bag.pop(), got = T.P.map(() => false);
       let done = false;
-      $('.wh', el).innerHTML = `<div class="txw">${T.P.map((p, k) => paraHTML(p.s, { tap: 1, title: `문단 ${k + 1}` })).join('')}</div>` +
+      $('.wh', el).innerHTML = `<div class="tab4">${T.P.map((p, k) => `<button data-k="${k}">문단 ${k + 1}</button>`).join('')}<button data-k="all">전체</button></div><div class="txw one">${T.P.map((p, k) => paraHTML(p.s, { tap: 1, title: `문단 ${k + 1}` })).join('')}</div>` +
         `<div class="bdock"><div class="bask"><h4>🧺 중심 문장 바구니</h4><div class="bi"></div></div></div><div class="fin"></div>`;
-      // 휴대폰에서는 바구니와 알림 글을 화면 아래(단추 줄 위)에 붙여, 문단을 내려 읽으면서도 바구니가 보이게 한다
-      if (window.matchMedia && matchMedia('(max-width:600px)').matches) $('.bdock', el).appendChild(msg); else el.insertBefore(msg, $('.nx', el));
+      $('.bdock', el).appendChild(msg);   // 알림 글은 바구니 바로 밑에 (휴대폰에서는 둘 다 화면 아래에 붙는다)
       $('.nx', el).innerHTML = '';
       msg.className = 'wmsg'; msg.innerHTML = `글의 제목: <b>${T.e} ${T.t}</b>. 문단 1부터 중심 문장을 찾아봐요.`;
-      const pas = el.querySelectorAll('.wh .pa');
+      const pas = el.querySelectorAll('.wh .pa'), tabs = el.querySelectorAll('.tab4 button');
+      // 문단을 하나씩 펴 본다: 누르는 문장과 바구니, 알림 글이 한 화면에 보이게. '전체'를 누르면 글 전체를 이어 읽을 수 있다. view: 문단 번호 / 'all' / -1(모두 접음)
+      let view = 0;
+      const open = k => {
+        view = k;
+        $('.txw', el).classList.toggle('one', k !== 'all'); pas.forEach((x, i) => x.classList.toggle('cur', i === k));
+        $('.bdock', el).classList.toggle('rd', k === 'all' && !got.includes(false));   // 다 모은 뒤 글 전체를 읽을 때는 바구니가 글을 가리지 않게
+        tabs.forEach((b, i) => { const on = i === k || (k === 'all' && i === got.length); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (i < got.length) { b.classList.toggle('ok', got[i]); b.textContent = `문단 ${i + 1}${got[i] ? ' ✓' : ''}`; } });
+      };
+      tabs.forEach((b, i) => { const k = i < got.length ? i : 'all'; b.onclick = () => open(view === k && !got.includes(false) ? -1 : k); });
+      open(0);
       pas.forEach((pa, k) => pa.querySelectorAll('.sc').forEach((x, i) => {
         x.onclick = () => {
           if (got[k] || done) return;
@@ -68653,7 +68747,9 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
             got[k] = true; x.classList.add('main');
             $('.bi', el).insertAdjacentHTML('beforeend', `<div class="it">🔸 ${T.P[k].s[i]}</div>`);
             msg.className = 'wmsg good'; msg.innerHTML = `문단 ${k + 1}의 중심 문장을 바구니에 담았어요!`;
-            if (!got.includes(false)) { st.baskets++; finale(); }
+            open(view === 'all' ? 'all' : k);
+            if (!got.includes(false)) { st.baskets++; setTimeout(() => { if (x.isConnected) { open(-1); finale(); } }, 900); }
+            else setTimeout(() => { if (x.isConnected && view === k) open(got.indexOf(false)); }, 1300);
           } else {
             shake(x); msg.className = 'wmsg bad'; msg.innerHTML = `문단 ${k + 1}에서 이 문장만 남기면 문단 전체가 보이나요? 다른 문장들이 설명하고 있는 문장을 찾아봐요.`;
           }
@@ -69127,6 +69223,10 @@ b.hl,.hl{color:#d1477a}
 .hide{opacity:0}
 .fadein{transition:opacity .6s}
 .sol p{margin:6px 0}
+/* 휴대폰: 뜻 번호 활동. 낱말 단추를 두 줄로, 사전을 낮게 해서 문장 카드와 사전이 한 화면에 보이게 */
+@media (max-width:600px){.sact .tip{font-size:16px;line-height:1.5}.sact .wbtns{gap:5px}.sact .wbtns button{min-width:44px;min-height:44px;padding:2px 7px;font-size:18px;position:relative}.sact .wbtns button.done::after{content:"✔";position:absolute;right:-3px;top:-9px}
+.sact .str{padding:6px;gap:5px;min-height:20px}.sact .str:empty{display:none}.sact .str .wc.sc{min-height:44px;padding:7px 10px}
+.sact .ew{margin-top:6px}.sact .ent{padding:4px 8px}.sact .ent h4{font-size:21px;line-height:1.4;margin:0}.sact .sn{min-height:48px;margin:4px 0;padding:3px 8px}.sact .sn .no{font-size:21px;line-height:1.5}.sact .sn .ge{font-size:23px;line-height:1.4}.sact .sn .gl{font-size:17px;line-height:1.5;padding-top:3px}.sact .sn .ex{font-size:16px;line-height:1.45}.sact .wmsg{margin-top:6px;min-height:0;padding:7px 10px;line-height:1.5}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -70256,7 +70356,8 @@ b.hl,.hl{color:#d1477a}
       can: () => !locked,
       move: ev => hl(zone(ev)),
       end: () => hl(null),
-      tap: () => { if (pos[i] >= 0) place(i, -1); else { sel = sel === i ? -1 : i; render(); } if (o.onCardTap) o.onCardTap(i); },
+      // 다른 카드를 고른 채 카드가 든 칸을 누르면, 든 카드를 빼지 않고 고른 카드를 그 칸에 놓는다
+      tap: () => { if (sel >= 0 && sel !== i && pos[i] >= 0) return place(sel, pos[i]); if (pos[i] >= 0) place(i, -1); else { sel = sel === i ? -1 : i; render(); } if (o.onCardTap) o.onCardTap(i); },
       drop: ev => { const z = zone(ev); if (z) place(i, z.dataset.drop === 't' ? -1 : +z.dataset.drop); }
     }));
     TG.forEach((t, k) => t.addEventListener('click', e => {
@@ -72179,6 +72280,8 @@ b.hl,.hl{color:#d1477a}
 .meter i{display:block;height:100%;width:0;background:#2e9e5b;transition:width .8s}
 @media (max-width:640px){.cg{grid-template-columns:repeat(7,40px)}.cd small{font-size:9px}.bks,.cols{grid-template-columns:1fr}}
 @media (max-width:480px){.cal{display:block;max-width:330px;margin:0 auto;padding:6px 4px}.cg{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}.cd small{font-size:11px;word-break:break-all}}
+/* 휴대폰: 바구니 활동. 빈 바구니는 낮게(담으면 늘어난다), 대상 그림은 글과 한 줄로 */
+@media (max-width:640px){.bh .big8,.bh .big8 + .center{display:inline-block;vertical-align:middle}.bh .big8{font-size:34px!important;line-height:1.2;margin:0 8px 0 0}.bh{text-align:center}.bh .bks{gap:6px;margin-top:4px}.bh .bk{min-height:78px;padding:4px 7px 8px}.bh .bk h4{margin:0 0 3px;font-size:18px;line-height:1.4}.bh .bk .bl{gap:4px}.bh .wtr{margin-top:6px;padding:6px;gap:5px}.bh .wtr:empty{display:none}.bh .wc{min-height:44px;font-size:16px;line-height:1.4;padding:8px 9px}.bh ~ .wmsg{margin-top:6px;min-height:0;padding:7px 10px;font-size:17px;line-height:1.5}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -72223,14 +72326,17 @@ b.hl,.hl{color:#d1477a}
             const dragged = !!g, t = dragged && hitOf(o.targets(), ev);
             fin();
             if (t) { clear(); o.drop(c, t); return; }
-            if (!dragged) { if (sel === c) clear(); else { clear(); sel = c; c.classList.add('sel'); } }
+            if (dragged) return;
+            // 고른 카드가 있을 때 다른 칸에 든 카드를 누르면, 그 카드를 새로 고르지 않고 그 칸에 놓는다 (놓는 일은 바로 뒤의 click 이 한다)
+            const box = x => o.targets().find(b => !b.classList.contains('wtr') && b.contains(x)), at = sel && box(c);
+            if (sel === c) clear(); else if (!at || at === box(sel)) { clear(); sel = c; c.classList.add('sel'); }
           };
           c.onpointercancel = fin;
         };
       },
       target(t) {
         t.addEventListener('click', e => {
-          if (!sel || locked() || (e.target.closest && e.target.closest('.wc'))) return;
+          if (!sel || locked() || (e.target.closest && e.target.closest('.wc') === sel)) return;
           const c = sel; clear(); o.drop(c, t);
         });
       }
@@ -72885,11 +72991,13 @@ b.hl,.hl{color:#d1477a}
     when: '봄바람이 살랑이는 오후', where: '연못가',
     ev: ['거북이 생일 초대장을 썼어요.', '거북이 걸음이 느려서 초대장을 한 장밖에 나눠 주지 못했어요.', '개구리가 초대장을 대신 나눠 주었어요.', '거북이 개구리에게 “고마워!” 하고 말했어요.'],
     desc: '거북은 등딱지가 단단해요.', notin: '거북이 생일 케이크를 혼자 다 먹었어요.' };
-  const S3 = { lv: 3, e: '☂️', t: '노란 우산의 모험',
+  // 노란 우산 (이모지 우산은 보라색이라 이야기와 다르다)
+  const UMB = '<svg viewBox="0 0 40 40" role="img" aria-label="노란 우산" style="width:1.15em;height:1.15em;vertical-align:-.2em"><path d="M20 6V33q0 4 4 4t4-4" fill="none" stroke="#7a5230" stroke-width="2.6" stroke-linecap="round"/><path d="M3 22Q4 6 20 5Q36 6 37 22Q32.5 17.5 28.5 22Q24.5 17.5 20 22Q15.5 17.5 11.5 22Q7.5 17.5 3 22Z" fill="#ffd23f" stroke="#c98a00" stroke-width="1.8" stroke-linejoin="round"/><path d="M20 5Q12 11 11.5 22M20 5Q28 11 28.5 22" fill="none" stroke="#c98a00" stroke-width="1.3"/></svg>';
+  const S3 = { lv: 3, e: UMB, t: '노란 우산의 모험',
     p: ['장마가 시작된 어느 여름날, 학교 현관 {우산꽂이}에 주인 없는 {노란 우산}이 홀로 꽂혀 있었어요. “오늘은 누가 나를 데려가 줄까?” {노란 우산}이 중얼거렸어요.',
       '수업이 끝나자 비가 쏟아지기 시작했어요. 우산을 챙기지 못한 {친구}가 {가방}을 머리에 인 채 발을 동동 굴렀어요. {노란 우산}은 몸을 살짝 기울여 {친구} 쪽으로 톡 쓰러졌어요.',
       '{친구}는 “어, 우산이 있네!” 하며 {노란 우산}을 활짝 펴 들었어요. {노란 우산}은 빗방울을 통통 튕기며 신나게 {친구}네 집까지 따라갔어요.'],
-    cast: { '노란 우산': { k: 'o', e: '☂️', act: '“오늘은 누가 나를 데려가 줄까?” 하고 중얼거리고, 몸을 기울여 친구 쪽으로 쓰러져요' }, 친구: { k: 'c', e: '🧑', act: '발을 동동 구르고, 우산을 활짝 펴 들어요' } },
+    cast: { '노란 우산': { k: 'o', e: UMB, act: '“오늘은 누가 나를 데려가 줄까?” 하고 중얼거리고, 몸을 기울여 친구 쪽으로 쓰러져요' }, 친구: { k: 'c', e: '🧑', act: '발을 동동 구르고, 우산을 활짝 펴 들어요' } },
     things: { 우산꽂이: { e: '🧺' }, 가방: { e: '🎒', note: '머리 위에 있었지만 친구가 이고 있었던 거예요. 스스로 움직이지 않아요.' } },
     when: '장마가 시작된 어느 여름날', where: '학교 현관',
     ev: ['수업이 끝나자 비가 쏟아지기 시작했어요.', '우산이 없는 친구가 발을 동동 굴렀어요.', '노란 우산이 친구 쪽으로 톡 쓰러졌어요.', '친구가 노란 우산을 활짝 펴 들었어요.', '노란 우산이 친구네 집까지 신나게 따라갔어요.'],
@@ -73113,6 +73221,7 @@ b.hl,.hl{color:#d1477a}
 .wtr{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;min-height:60px;padding:8px;background:#f6f1e8;border-radius:16px;touch-action:none;max-width:760px;margin-left:auto;margin-right:auto}
 .over{outline:4px solid #f2b84b;outline-offset:2px}
 .k9bd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:760px;margin:8px auto 0}
+.gh{display:none}
 .k9bd.two{grid-template-columns:1fr 1fr}
 .k9bd.col{grid-template-columns:1fr}
 .k9bin{border:3px dashed #e3a9bf;border-radius:16px;background:#fff;min-height:120px;padding:6px;display:flex;flex-direction:column;gap:6px;touch-action:none;transition:background .3s,border-color .3s}
@@ -73201,6 +73310,15 @@ b.hl,.hl{color:#d1477a}
 .solo{max-width:680px;margin:6px auto;text-align:left;font-size:17px}
 .solo div{background:#fff;border:2px solid #e9b9cb;border-radius:10px;padding:4px 10px;margin:3px 0}
 @media (max-width:640px){.k9bd{grid-template-columns:1fr;gap:6px}.k9tri{grid-template-columns:1fr}.solc{grid-template-columns:1fr}.k9bd .k9bin{min-height:52px;flex-direction:row;align-items:center;padding:4px 6px}.k9bd .k9bin .bh{flex:none;width:70px;font-size:16px}.k9bin .bb{min-height:40px}.wtr{margin-top:8px;gap:6px}.k9row .pp{min-width:0}.k9row:has(.pp){flex-wrap:nowrap;gap:6px}.pic{min-height:84px;padding:6px 8px}.pic .deco{font-size:24px;letter-spacing:1px}.pic .pn{font-size:17px}}
+/* 휴대폰: 글과 놓을 칸과 카드가 한 화면에 보이게. 카드를 다 놓아야 누를 수 있는 '확인'은 그때 나타난다 */
+@media (max-width:640px){#qh .vis:has(.k9s,.k9row){min-height:0;margin:6px 0}#qh .vis .k9s{padding:6px 12px;margin:0 auto;font-size:17px;line-height:1.55}#qh .vis .k9s p{margin:2px 0}
+#qh .bd ~ .btns:has(.go:disabled){display:none}
+/* 그 전에는 화면 아래에 한 줄로 무엇을 하면 되는지 알려 준다 (답을 낸 뒤에는 없앤다) */
+#ans .gh:has(~ .btns .go:disabled){display:block;position:sticky;bottom:0;z-index:4;margin:6px -14px 0;padding:8px 6px 10px;background:#fff;text-align:center;font-size:16px;line-height:1.4;font-weight:700;color:#8a6a4a;box-shadow:0 -4px 10px rgba(0,0,0,.06)}#ans:has(~ #qb:not(:empty)) .gh{display:none!important}
+#qh .wtr{padding:6px;gap:5px;min-height:38px}#qh .wtr .wc,#qh .k9bin .wc{display:flex;align-items:center;font-size:16px;line-height:1.4;padding:5px 8px}
+#qh .k9bd{gap:5px;margin-top:6px}#qh .k9bd.col .k9bin{min-height:50px;padding:0 3px}#qh .k9bd.col .k9bin .bh{width:70px;font-size:16px}#qh .k9bd.col .k9bin.full{padding:3px}
+#qh .k9bd.srt{grid-template-columns:1fr 1fr}#qh .k9bd.srt .k9bin{flex-direction:column;align-items:stretch;gap:2px;min-height:76px}#qh .k9bd.srt .k9bin:nth-child(3){grid-column:1/-1;min-height:70px}#qh .k9bd.srt .bh{width:auto}#qh .k9bd.two .k9bin{flex-direction:column;align-items:stretch;gap:2px;min-height:76px}#qh .k9bd.two .bh{width:auto}#qh .k9bd.two .bh small{display:inline;font-size:14px;margin-left:4px}#qh .k9bd.srt .bh small{display:inline;font-size:14px;margin-left:5px}
+.swh .k9s,#ans .k9s{padding:4px 6px;font-size:18px;line-height:1.4}.swh .k9l,#ans .k9l{display:flex;align-items:center;min-height:44px;padding:2px 8px;margin:1px 0}.swh .k9l.first{min-height:36px}.swh .pic{min-height:76px;padding:4px 8px}.swh ~ .wmsg{position:sticky;bottom:76px;z-index:3;min-height:0;padding:7px 10px;margin-top:6px;font-size:17px;box-shadow:0 -4px 10px rgba(0,0,0,.08)}}
 `;
   if (typeof document !== 'undefined' && document && document.head) document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
@@ -73214,6 +73332,8 @@ b.hl,.hl{color:#d1477a}
   };
   const shake = x => { x.classList.remove('wshake'); void x.offsetWidth; x.classList.add('wshake'); };
   const goBtn = '<div class="btns end"><button class="big go" disabled>확인</button></div>';
+  // 휴대폰에서만 보인다: 카드를 다 놓아야 '확인'이 나타나는 문제에서, 그 전에 무엇을 하면 되는지
+  const goHint = x => `<p class="gh">${x || '아래 카드를 모두 놓으면'} <b>확인</b> 단추가 나와요</p>`;
   const show = (el, s) => { const x = $(s, el); if (x) x.classList.remove('hide'); };
 
   // ===== 이야기 글 그리기 =====
@@ -73261,14 +73381,17 @@ b.hl,.hl{color:#d1477a}
             const dragged = !!g, t = dragged && hitOf(o.targets(), ev);
             fin();
             if (t) { clear(); o.drop(c, t); return; }
-            if (!dragged) { if (sel === c) clear(); else { clear(); sel = c; c.classList.add('sel'); } }
+            if (dragged) return;
+            // 고른 카드가 있을 때 다른 칸에 든 카드를 누르면, 그 카드를 새로 고르지 않고 그 칸에 놓는다 (놓는 일은 바로 뒤의 click 이 한다)
+            const box = x => o.targets().find(b => !b.classList.contains('wtr') && b.contains(x)), at = sel && box(c);
+            if (sel === c) clear(); else if (!at || at === box(sel)) { clear(); sel = c; c.classList.add('sel'); }
           };
           c.onpointercancel = fin;
         };
       },
       target(t) {
         t.addEventListener('click', e => {
-          if (!sel || locked() || (e.target.closest && e.target.closest('.wc'))) return;
+          if (!sel || locked() || (e.target.closest && e.target.closest('.wc') === sel)) return;
           const c = sel; clear(); o.drop(c, t);
         });
       }
@@ -73360,7 +73483,7 @@ b.hl,.hl{color:#d1477a}
       } },
     { vis: '<div class="k9tri"><div class="c3 hide fadein a1"><div class="big">🙋</div><b>사람</b><div>나, 동생, 친구</div></div>' +
         '<div class="c3 hide fadein a2"><div class="big">🐿️</div><b>동물</b><div>다람쥐, 개미, 까치</div></div>' +
-        '<div class="c3 hide fadein a3"><div class="big">☂️</div><b>물건</b><div>노란 우산, 몽당연필, 눈사람</div><div class="sp hide fadein a4">☂️ “오늘은 누가 나를 데려가 줄까?”</div></div></div>',
+        '<div class="c3 hide fadein a3"><div class="big">' + UMB + '</div><b>물건</b><div>노란 우산, 몽당연필, 눈사람</div><div class="sp hide fadein a4">' + UMB + ' “오늘은 누가 나를 데려가 줄까?”</div></div></div>',
       say: '사람만 인물이 아니에요. <b>동물</b>이나 <b>물건</b>도 이야기 속에서 사람처럼 말하고 움직이면 인물이에요.',
       init(el) { film(el, [[400, () => show(el, '.a1')], [900, () => show(el, '.a2')], [900, () => show(el, '.a3')], [1000, () => show(el, '.a4')]]); },
       check: { q: '“오늘은 누가 나를 데려가 줄까?” 하고 중얼거린 노란 우산은 인물일까요?', a: ['네, 스스로 말하니까 인물이에요', '아니요, 사람이 아니니까 인물이 아니에요'],
@@ -73529,7 +73652,8 @@ b.hl,.hl{color:#d1477a}
       }
       w.s.forEach((x, i) => { L(i).textContent = x[0]; });
       draw();
-      $('.nx', el).innerHTML = '<button class="ghost small">다른 이야기 ▶</button>'; $('.nx button', el).onclick = round;
+      $('.nx', el).innerHTML = '<button class="ghost small">다른 이야기 ▶</button>';
+      $('.nx button', el).onclick = () => { round(); const y = $('.swtop', el).getBoundingClientRect().top; if (y < 8) window.scrollBy({ top: y - 12, behavior: 'smooth' }); };   // 새 이야기의 배경 단추가 화면 위로 숨어 있지 않게
       msg.className = 'wmsg'; msg.innerHTML = `지금 배경은 <b>${PIC[cur].n}</b>${P(PIC[cur].n, '이에요/예요')}. 다른 배경 단추를 눌러 보세요.`;
       host.querySelectorAll('.bgb').forEach(b => {
         b.onclick = () => {
@@ -73548,7 +73672,7 @@ b.hl,.hl{color:#d1477a}
           if (ver[i] && ver[i] !== cur) {
             l.classList.add('bad'); shake(l);
             ver[i] = cur;
-            setTimeout(() => { l.classList.remove('bad'); l.classList.add('ok'); l.textContent = verOf(w, x, cur); }, 700);
+            setTimeout(() => { l.classList.remove('bad'); l.classList.add('ok'); l.textContent = verOf(w, x, ver[i]); }, 700);
             st.fixed++;
             if (!left()) {
               st.clean++; if (w.time) st.time++;
@@ -73735,10 +73859,10 @@ b.hl,.hl{color:#d1477a}
             '<p>인물은 스스로 말하고 움직이는 누구, 배경은 언제·어디서, 사건은 일어난 일이에요.</p>',
           custom(el, submit) {
             let locked = false, v = null;
-            el.innerHTML = '<div class="bd"></div>' + goBtn;
+            el.innerHTML = '<div class="bd"></div>' + goHint() + goBtn;
             const go = $('.go', el);
             board($('.bd', el), items.map(x => x.h), [{ k: 'cast', html: '🧑 인물<small>누가</small>' }, { k: 'bg', html: '🗺️ 배경<small>언제·어디서</small>' }, { k: 'ev', html: '💥 사건<small>무슨 일</small>' }],
-              { locked: () => locked, change(x) { v = x; go.disabled = x.some(y => y == null); } });
+              { cls: 'srt', locked: () => locked, change(x) { v = x; go.disabled = x.some(y => y == null); } });
             go.onclick = () => {
               const bad = items.map((x, i) => (v[i] !== x.k ? x : null)).filter(Boolean);
               if (!bad.length) return submit(true);
@@ -73761,7 +73885,7 @@ b.hl,.hl{color:#d1477a}
           solution: `${storyHTML(st, { bg: 1, sm: 1 }).replace(/bgx w/g, 'bgx w on').replace(/bgx p/g, 'bgx p on')}<p>🕐 언제(시간적 배경): <b>${st.when}</b><br>📍 어디서(공간적 배경): <b>${st.where}</b></p>`,
           custom(el, submit) {
             let locked = false, v = null;
-            el.innerHTML = '<div class="bd"></div>' + goBtn;
+            el.innerHTML = '<div class="bd"></div>' + goHint('두 칸을 모두 채우면') + goBtn;
             const go = $('.go', el);
             board($('.bd', el), items.map(x => x.h), [{ k: 'when', html: '🕐 언제<small>시간적 배경</small>', one: 1 }, { k: 'where', html: '📍 어디서<small>공간적 배경</small>', one: 1 }],
               { cls: 'two', locked: () => locked, change(x) { v = x; go.disabled = !(x.includes('when') && x.includes('where')); } });
@@ -73835,7 +73959,7 @@ b.hl,.hl{color:#d1477a}
           solution: solOrder(ev, '처음', '끝') + '<p>앞의 일이 까닭이 되어 뒤의 일이 일어나요. “그래서”로 이어 읽으면 차례가 자연스러워요.</p>',
           custom(el, submit) {
             let locked = false, v = null;
-            el.innerHTML = `<p class="tip">${st.e} 인물: ${castN(st).join(', ')}</p><div class="bd"></div>` + goBtn;
+            el.innerHTML = `<p class="tip">${st.e} 인물: ${castN(st).join(', ')}</p><div class="bd"></div>` + goHint() + goBtn;
             const go = $('.go', el);
             board($('.bd', el), mx.map(i => ev[i]), lab.map((x, i) => ({ k: String(i), html: x, one: 1 })), { cls: 'col', locked: () => locked, change(x) { v = x; go.disabled = x.some(y => y == null); } });
             go.onclick = () => {
@@ -73855,7 +73979,7 @@ b.hl,.hl{color:#d1477a}
           solution: `${textBox(f.cue.reduce((s, c) => s.replace(c, `<span class="cue on">${c}</span>`), f.s))}<p>노랗게 칠한 말이 때를 알려 줘요. 일어난 차례는:</p>${solOrder(f.ev, '가장 먼저', '가장 나중')}`,
           custom(el, submit) {
             let locked = false, v = null;
-            el.innerHTML = '<div class="bd"></div>' + goBtn;
+            el.innerHTML = '<div class="bd"></div>' + goHint() + goBtn;
             const go = $('.go', el);
             board($('.bd', el), mx.map(i => f.ev[i]), lab.map((x, i) => ({ k: String(i), html: x, one: 1 })), { cls: 'col', locked: () => locked, change(x) { v = x; go.disabled = x.some(y => y == null); } });
             go.onclick = () => {
@@ -78035,10 +78159,16 @@ b.hl,.hl{color:#d1477a}
     { say: '막대자석을 실에 매달아 가만히 두면, 빙글빙글 돌다가 늘 <b>남쪽과 북쪽</b>을 가리키며 멈춰요.<br>이때 북쪽을 가리키는 끝이 N극이에요.',
       init: async el => {
         const b = box(el);
+        // 위에서 보면 실은 한가운데 점으로만 보인다. 어떻게 매달았는지는 왼쪽 작은 그림(옆에서 본 모습)이 보여 준다
+        const knot = (x, y) => `<circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="#8a7f70" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="2.5" fill="#8a7f70"/>`;
+        const hang = knot(210, 140) + knot(318, 140) + `<text x="332" y="145" font-size="14" font-weight="700" fill="#665">실 묶은 곳</text>` +
+          `<rect x="10" y="84" width="98" height="104" rx="12" fill="#fff" stroke="#cfd9e6" stroke-width="2"/><text x="59" y="102" text-anchor="middle" font-size="13" font-weight="700" fill="#665">옆에서 본 모습</text>` +
+          `<path d="M39 112h40" stroke="#8a7f70" stroke-width="5" stroke-linecap="round"/><path d="M59 112v44" stroke="#8a7f70" stroke-width="2"/><text x="66" y="139" font-size="13" font-weight="700" fill="#665">실</text>` +
+          `<g transform="translate(23 156) scale(.4)">${barMag(0, 0, 180, 40, false)}</g>`;
         const draw = a => {
           const s = `<rect width="420" height="260" rx="18" fill="#eef4fb"/><text x="210" y="26" text-anchor="middle" font-size="16" font-weight="900" fill="#3f7fd6">⬆ 북쪽</text>` +
-            `<line x1="210" y1="40" x2="210" y2="120" stroke="#999" stroke-width="2"/><text x="210" y="250" text-anchor="middle" font-size="15" font-weight="800" fill="#998">⬇ 남쪽 (위에서 내려다본 모습)</text>` +
-            `<g transform="rotate(${f1(a)} 210 140)">${barMag(120, 120, 180, 40, false)}</g>`;
+            `<text x="210" y="250" text-anchor="middle" font-size="15" font-weight="800" fill="#998">⬇ 남쪽 (위에서 내려다본 모습)</text>` +
+            `<g transform="rotate(${f1(a)} 210 140)">${barMag(120, 120, 180, 40, false)}</g>` + hang;
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
         for (const last of R.twice(el)) {
@@ -84046,6 +84176,8 @@ window.LESSON = (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();

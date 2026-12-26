@@ -208,9 +208,9 @@ a.home:active{transform:translateY(1px)}
 .cstrip .n{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border-radius:50%;background:#eee6da;font-size:14px}
 .cstrip button.on .n{background:var(--accent);color:#fff}
 .cstrip button.done .n{background:#cfeeda;color:#17683a}
-/* 잠긴 '다음' 버튼의 까닭 */
-.ghint{display:none;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
-.btns:has(#next:disabled) + .ghint{display:block}
+/* 잠긴 '다음' 버튼의 까닭. 사라져도 자리는 남긴다: 맨 아래까지 내린 채 활동을 처음 끌 때 화면이 밀려 손가락이 빗나가지 않게 */
+.ghint{visibility:hidden;text-align:right;margin:8px 4px 0;font-size:17px;font-weight:700;color:#8a6d1a}
+.btns:has(#next:disabled) + .ghint{visibility:visible}
 /* 좁은 화면(휴대폰): 윗부분을 줄여 내용이 바로 보이게 */
 @media (max-width:700px){
   #app{padding:10px 10px 32px}
@@ -986,7 +986,8 @@ const Voice = (function () {
     let s = '';
     if (k === 'mtn') {
       s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#dbeccb"/>`;
-      s += mtn(x - w * 0.05, y + h * 0.72, w * 0.62, h * 0.55, '#6fa864') + mtn(x + w * 0.35, y + h * 0.72, w * 0.7, h * 0.66, '#5f9e52') + mtn(x + w * 0.15, y + h * 0.8, w * 0.5, h * 0.36, '#86bd74');
+      // 산자락이 칸 밖(옆 마을·흰 테두리)으로 삐져나오지 않게 칸 안에서만 그린다
+      s += `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">` + mtn(x - w * 0.05, y + h * 0.72, w * 0.62, h * 0.55, '#6fa864') + mtn(x + w * 0.35, y + h * 0.72, w * 0.7, h * 0.66, '#5f9e52') + mtn(x + w * 0.15, y + h * 0.8, w * 0.5, h * 0.36, '#86bd74') + '</svg>';
       for (let i = 0; i < 5; i++) s += tree(x + w * (0.1 + i * 0.2), y + h * (0.9 - (i % 2) * 0.06));
     } else if (k === 'field') {
       s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f1f7dc"/>`;
@@ -1483,10 +1484,12 @@ const Voice = (function () {
     s += em(p[0], 262, '🚂', 34);
     return svg(W, H, s, 0, 's4mp');
   };
+  // 말려서 네모나게 만든 김 두 장. 그림 글자(이모지)에 김이 없어 직접 그리고 이름을 적는다
+  const kimPic = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-12" y="-17" width="30" height="30" rx="2" fill="#3d5a45" stroke="#1c2f24" stroke-width="1.5" transform="rotate(8)"/><path d="M-17 -13 L-6 -14 L4 -13 L14 -14 L13 -2 L14 15 L2 14 L-8 15 L-17 14 L-16 2Z" fill="#24402f" stroke="#142219" stroke-width="1.5" stroke-linejoin="round"/><path d="M-14 -9 h4 M9 -10 h3 M-14 11 h5 M7 11 h4" stroke="#5d8268" stroke-width="1.6" stroke-linecap="round"/><text x="-1.5" y="9" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">김</text></g>`;
   const twoPic = (a, b, la, lb, ea, eb) => {
     let s = bg(520, 240, '#fff') + zoneArt(a, 8, 36, 248, 196) + zoneArt(b, 264, 36, 248, 196);
     s += t(132, 26, la, { f: 16 }) + t(388, 26, lb, { f: 16 });
-    ea.forEach((e, i) => { s += `<circle cx="${50 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + G('k4-a' + i, e === 'clam' ? Pic.at('clam', 50 + i * 80, 196, 30) : em(50 + i * 80, 206, e, 28)); });
+    ea.forEach((e, i) => { s += `<circle cx="${50 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + G('k4-a' + i, e === 'kim' ? kimPic(50 + i * 80, 196) : em(50 + i * 80, 206, e, 28)); });
     eb.forEach((e, i) => { s += `<circle cx="${306 + i * 80}" cy="196" r="24" fill="#fff" opacity=".85"/>` + G('k4-b' + i, em(306 + i * 80, 206, e, 28)); });
     if (a === 'sea') s += H0('k4-fs', em(50, 200, '🐟', 26));
     return svg(520, 240, s, 0, 's4tw');
@@ -1505,7 +1508,7 @@ const Voice = (function () {
         mv('.k4-em2', wipe, 3500, 900, L); mv('.k4-rc', [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], 4000, 500, { gap: 200, org: '50% 100%' }); mv('.k4-sb', popIn, 5000, 450);
       }) },
     { say: '<b>물결 마을</b> 사람들은 <b>바다</b>에서 고기를 잡고 굴과 김을 길러요. <b>솔숲 마을</b> 사람들은 <b>산</b>에서 나무를 베고 버섯과 약초를 길러요. 이렇게 둘레의 자연을 이용해 일하며 사는 마을을 <b>촌락</b>이라고 해요.',
-      vis: twoPic('sea', 'mtn', '🐟 물결 마을', '⛰️ 솔숲 마을', ['🎣', '🦪', 'clam'], ['🪵', '🍄', '🌿']),
+      vis: twoPic('sea', 'mtn', '🐟 물결 마을', '⛰️ 솔숲 마을', ['🎣', '🦪', 'kim'], ['🪵', '🍄', '🌿']),
       init: el => act(el, mv => {        // 물결 마을 것은 바다에서, 솔숲 마을 것은 산과 숲에서 나온다
         const got = (x, y) => [Object.assign({ opacity: 0 }, XY(x, y + 14, .6)), Object.assign({ opacity: 1, offset: .3 }, XY(x, y, 1.1)), Object.assign({ opacity: 1, offset: .5 }, XY(x, y, 1.1)), { opacity: 1, transform: 'none' }];
         mv('.k4-a0', [T0, { transform: 'rotate(-24deg)' }, { transform: 'rotate(10deg)' }, T0], 300, 900);
@@ -2253,6 +2256,8 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
         lis[i].classList.add('ok'); S.mdone[ai + ':' + i] = 1; save(); log('mission', { a: ai, i });
       });
     });
+    // 활동의 결과 말이 바뀌면 화면 읽기가 알려 주게 (단원이 따로 정하지 않은 것만)
+    $('#play').querySelectorAll('.cheer,.so-msg,.lf-msg,.ge-msg').forEach(d => { if (!d.closest('[aria-live]')) d.setAttribute('aria-live', 'polite'); });
     $('#prev').onclick = () => o.onPrev();
     $('#next').onclick = () => o.onNext();
     if (o.after) o.after();
