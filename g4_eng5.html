@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1972,6 +1975,11 @@ const Voice = (function () {
 .e45-sky .lf{font-size:26px;left:0;animation:e45leaf 2.6s linear infinite}
 .e45-sky .ln{height:3px;border-radius:2px;background:rgba(255,255,255,.85);left:0;animation:e45blow 1.6s linear infinite}
 .e45-sky .big{font-size:60px;left:50%;top:50%;margin:-30px 0 0 -30px}
+/* 설명 장면(#vis)에서만 5.5~9초 움직이고 쉰다. 비·눈·바람은 5.5초 뒤 저마다 떨어지던 자리(--n)에 멈춰, 멈춘 그림에도 날씨가 보인다 */
+#vis .e45-sky .sun{animation-iteration-count:1}
+#vis .e45-sky .cl{animation-iteration-count:1;animation-fill-mode:forwards}
+#vis .e45-sky .dr,#vis .e45-sky .sn,#vis .e45-sky .lf,#vis .e45-sky .ln{animation-iteration-count:var(--n);animation-fill-mode:forwards}
+@media (prefers-reduced-motion:reduce){.e45-sky .dr,.e45-sky .sn,.e45-sky .lf,.e45-sky .ln{animation-play-state:paused}}
 @keyframes e45spin{to{transform:rotate(360deg)}}
 @keyframes e45drift{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
 @keyframes e45fall{0%{top:0;opacity:0}12%{opacity:1}88%{opacity:1}100%{top:calc(100% - 20px);opacity:0}}
@@ -2069,11 +2077,12 @@ const Voice = (function () {
   // 하늘. kind 가 날씨 낱말이 아니면(바탕 낱말) 그 그림 하나만 크게
   function sky(kind) {
     let s = '';
+    const d = (late, dur) => `animation-delay:-${late}s;--n:${((5.5 + late) / dur).toFixed(3)}`;   // --n: 5.5초 뒤 멈출 때까지 도는 횟수
     if (kind === 'sunny') s = '<i class="sun">☀️</i>';
     else if (kind === 'cloudy') s = '<i class="cl" style="left:6%;top:22px">☁️</i><i class="cl" style="left:40%;top:8px;animation-delay:-2s">☁️</i><i class="cl" style="left:64%;top:52px;animation-delay:-4s">☁️</i><i class="cl" style="left:22%;top:70px;animation-delay:-1s">☁️</i>';
-    else if (kind === 'rainy') { s = '<i class="cl" style="left:8%;top:0">☁️</i><i class="cl" style="left:55%;top:0;animation-delay:-3s">☁️</i>'; for (let i = 0; i < 14; i++) s += `<i class="dr" style="left:${3 + i * 6.8}%;animation-delay:-${(i * 0.37) % 0.9}s"></i>`; }
-    else if (kind === 'snowy') { s = '<i class="cl" style="left:30%;top:0">☁️</i>'; for (let i = 0; i < 13; i++) s += `<i class="sn" style="left:${2 + i * 7.3}%;animation-delay:-${(i * 0.71) % 3.2}s">❄</i>`; }
-    else if (kind === 'windy') { for (let i = 0; i < 4; i++) s += `<i class="lf" style="top:${14 + i * 32}px;animation-delay:-${i * 0.65}s">🍃</i>`; for (let i = 0; i < 4; i++) s += `<i class="ln" style="top:${30 + i * 30}px;width:${40 + i * 12}px;animation-delay:-${i * 0.4}s"></i>`; }
+    else if (kind === 'rainy') { s = '<i class="cl" style="left:8%;top:0">☁️</i><i class="cl" style="left:55%;top:0;animation-delay:-3s">☁️</i>'; for (let i = 0; i < 14; i++) s += `<i class="dr" style="left:${3 + i * 6.8}%;${d((i * 0.37) % 0.9, 0.9)}"></i>`; }
+    else if (kind === 'snowy') { s = '<i class="cl" style="left:30%;top:0">☁️</i>'; for (let i = 0; i < 13; i++) s += `<i class="sn" style="left:${2 + i * 7.3}%;${d((i * 0.71) % 3.2, 3.2)}">❄</i>`; }
+    else if (kind === 'windy') { for (let i = 0; i < 4; i++) s += `<i class="lf" style="top:${14 + i * 32}px;${d(i * 0.65, 2.6)}">🍃</i>`; for (let i = 0; i < 4; i++) s += `<i class="ln" style="top:${30 + i * 30}px;width:${40 + i * 12}px;${d(i * 0.4, 1.6)}"></i>`; }
     else if (WXk[kind]) s = `<i class="big">${WXk[kind][6]}</i>`;
     return `<div class="e45-sky k-${kind}" role="img" aria-label="${WXk[kind] ? (WXk[kind][0] === kind ? WXk[kind][1] + ' 하늘' : WXk[kind][5]) : '하늘'}">${s}</div>`;
   }

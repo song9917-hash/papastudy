@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1018,6 +1021,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1203,7 +1207,7 @@ const Voice = (function () {
   function sugarCup(cx, by, wml, c, tom, w = 130, plain) {
     const h = wml * .75, surf = by - h;
     let s = water(cx, by, w, h) + (plain ? '' : water(cx, by, w, h, '#9a5a1c', Math.min(.8, c * .1))) + beaker(cx, by, w, 190);
-    if (tom) s += tomato(cx, c < 2 ? by - 17 : surf + 10 - Math.min(c - 2, 4) * 6);
+    if (tom) s += tomato(cx, c < 2 ? by - 17 : Math.min(by - 17, surf + 28 - Math.min(c - 2, 4) * 6));   // 가장 진해도 몸의 반 넘게 물에 잠긴다 (물 밖에 떠 있지 않는다)
     return s;
   }
   const LIM = { alum: { 10: 1, 30: 2, 50: 4, 70: 8 }, salt: { 10: 6, 30: 6, 50: 6, 70: 6 } }, SN = { alum: '백반', salt: '소금' };
@@ -1326,7 +1330,7 @@ const Voice = (function () {
       if (a >= 2 || b >= 2) S.float = true;
       if (wm[0] !== wm[1] && a === b && a > 0) S.same = true;
       if ((sp[0] < sp[1] && a > b) || (sp[1] < sp[0] && b > a)) { S.trick = true; pr.reveal(0, '설탕이 더 적어도 물이 적으면 더 진할 수 있어요.'); }
-      fx.innerHTML = !sp[0] && !sp[1] ? '' : a === b ? '두 컵의 <b>진하기가 같아요</b>. 색도 같고, 방울토마토가 물 위로 올라온 만큼도 같아요.' : `<b>${a > b ? '왼쪽' : '오른쪽'}</b>이 더 진해요. ${Math.max(a, b) >= 2 ? '색이 더 짙고, 방울토마토가 물 위로 더 많이 올라와요.' : '색이 더 짙어요. 방울토마토는 아직 가라앉아 있어요. 더 진하게 만들어 볼까요?'}`;
+      fx.innerHTML = !sp[0] && !sp[1] ? '' : a === b ? '두 컵의 <b>진하기가 같아요</b>. 색도 같고, 방울토마토가 떠오른 높이도 같아요.' : `<b>${a > b ? '왼쪽' : '오른쪽'}</b>이 더 진해요. ${Math.max(a, b) >= 2 ? '색이 더 짙고, 방울토마토가 더 높이 떠올라요.' : '색이 더 짙어요. 방울토마토는 아직 가라앉아 있어요. 더 진하게 만들어 볼까요?'}`;
       update(Object.assign({}, S));
     };
     el.querySelectorAll('button[data-w]').forEach(b => b.onclick = () => { const [i, v] = b.dataset.w.split(':'); wm[+i] = +v; draw(); judge(); });
@@ -1401,10 +1405,13 @@ const Voice = (function () {
   const go = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };   // a초에서 b초 사이에 0 → 1
   const scenes = [
     { say: '숲속 너구리 사장의 음료 가게예요. 물에 설탕을 넣고 저으면 설탕 알갱이가 점점 작아지다가 보이지 않게 돼요. 설탕이 물에 <b>골고루 섞인</b> 거예요.',
-      init: loopScene(4500, k => dissolveSvg({ kind: 'sugar', p: clamp(k * 1.3 - .15, 0, 1), spoon: k > .1 && k < .9 ? [280 + Math.cos(k * 30) * 60, 200 + Math.sin(k * 30) * 30] : null })) },
+      init: loopScene(4500, k => dissolveSvg({ kind: 'sugar', p: clamp(k * 1.3 - .15, 0, 1), spoon: k > .1 && k < .9 ? [280 + Math.cos(k * 30) * 60, 200 + Math.sin(k * 30) * 30] : null }).replace('</svg>', (k > .9 ? T(280, 196, '골고루 섞였어요', 18, '#0e8fb3') : '') + '</svg>')) },
     { say: '밀가루는 저어도 물이 뿌옇고, 가만히 두면 바닥에 가라앉아요. 설탕물은 맑고, 오래 두어도 가라앉는 것이 없어요.',
       check: { q: '오래 두어도 가라앉는 것 없이 골고루 섞여 있는 것은?', a: ['설탕물', '밀가루를 탄 물', '흙탕물'], hint: '가만히 두었을 때 바닥에 무엇이 쌓였는지 떠올려요.' },
-      init: loopScene(5000, k => dissolveSvg({ kind: 'flour', p: clamp(k * 2.5, 0, 1), wait: clamp((k - .5) * 2.2, 0, 1) })) },
+      init: loopScene(5000, k => {   // 밀가루와 설탕을 똑같이 젓고 똑같이 가만히 둔다: 한쪽만 가라앉는다
+        const p = clamp(k * 2.5, 0, 1), wt = clamp((k - .5) * 2.2, 0, 1);
+        return svg(560, 300, BG(560, 300) + ['flour', 'sugar'].map((kind, i) => dissolveIn({ kind, p, wait: wt }, 150 + i * 260, 236, 190, 96) + beaker(150 + i * 260, 236, 190, 166) + T(150 + i * 260, 44, `${SUB[kind].emo} ${SUB[kind].n}`, 20, '#555') + (wt >= 1 ? T(150 + i * 260, 270, ['바닥에 가라앉았어요', '맑고 그대로예요'][i], 18, ['#8a6a2c', '#0e8fb3'][i]) : '')).join(''));
+      }) },
     { say: '손님 다람쥐가 물었어요. “설탕이 안 보이는데, 없어진 거 아니에요?” 너구리 사장은 저울을 꺼냈어요. 녹이기 전과 뒤의 무게를 견줘 보면 알 수 있대요.',
       init: loopScene(4500, k => scaleSvg({ g: 20, stage: k < .25 ? 0 : 1, p: clamp((k - .35) * 2, 0, 1), read: 170 })) },
     { say: '같은 양의 물에 설탕을 많이 녹일수록 더 달고 색도 짙어요. 용액이 진한 정도를 <b>진하기</b>라고 해요. (실험실의 용액은 맛보지 않아요. 색으로 견줘요.)',
@@ -1422,10 +1429,15 @@ const Voice = (function () {
       check: { q: '방울토마토가 가장 높이 뜬 컵의 설탕물은?', a: ['가장 진해요', '가장 묽어요', '진하기를 알 수 없어요'], hint: '진한 용액일수록 방울토마토가 어떻게 된다고 했나요?' },
       init: loopScene(3500, k => svg(560, 250, BG(560, 250) + [0, 3, 6].map((c, i) => sugarCup(120 + i * 160, 200, 100, c * Math.min(1, k * 1.5), true, 110, true) + T(120 + i * 160, 228, `설탕 ${c}숟가락`, 15, '#555')).join(''))) },
     { say: '백반은 과학 실험에 쓰는 하얀 가루예요. 물에 백반을 계속 넣었더니 어느 순간부터 녹지 않고 바닥에 남았어요. 물이 녹일 수 있는 양에는 <b>끝</b>이 있어요.',
-      init: async el => { const b = box(el); while (el.isConnected) { for (let n = 0; n <= 5; n++) { b.innerHTML = limitSvg({ sub: 'alum', t: 30, n }); await wait(900); if (!el.isConnected) return; } await wait(1200); } } },
+      init: async el => { const b = box(el); for (const last of R.twice(el)) { for (let n = 0; n <= 5; n++) { b.innerHTML = limitSvg({ sub: 'alum', t: 30, n }); if (last && n === 5) return; await wait(900); if (!el.isConnected) return; } await wait(1200); } } },
     { say: '물을 데우면 남아 있던 백반이 녹아요. 따뜻한 물일수록 백반이 <b>더 많이</b> 녹아요. 거꾸로 식히면, 다 못 녹게 된 백반이 알갱이로 다시 나타나요.',
       check: { q: '바닥에 남은 백반을 더 녹이려면 어떻게 할까요?', a: ['물을 데워요', '그대로 오래 기다려요', '물을 차갑게 식혀요'], hint: '따뜻한 물과 차가운 물 가운데 어느 쪽에 백반이 더 많이 녹나요?' },
-      init: async el => { const b = box(el); while (el.isConnected) { for (const t of [30, 50, 70, 50, 30, 10]) { b.innerHTML = limitSvg({ sub: 'alum', t, n: 6 }); await wait(1100); if (!el.isConnected) return; } } } }
+      init: async el => { const b = box(el); 
+        // 데웠다 식히기를 한 번 보여 주고, 데운 물과 식힌 물을 나란히 두고 쉰다 (백반의 양은 둘 다 6숟가락)
+        for (const t of [30, 50, 70, 50, 30, 10]) { b.innerHTML = limitSvg({ sub: 'alum', t, n: 6 }); await wait(t === 70 || t === 10 ? 1900 : 1100); if (!el.isConnected) return; }
+        const cup = (t, x) => `<svg x="${x}" y="24" width="240" height="222" viewBox="90 36 240 240">${limitSvg({ sub: 'alum', t, n: 6 }).replace(/^<svg[^>]*>|<\/svg>$|<text[^>]*>♨️<\/text>/g, '')}</svg>` + T(x + 120, 30, `${t > 50 ? '♨️ ' : ''}${t} ℃`, 20, '#d0453a');
+        b.innerHTML = svg(560, 300, BG(560, 300) + cup(70, 20) + cup(10, 300) + T(140, 272, '데우면 더 많이 녹아요', 16, '#0e8fb3') + T(420, 272, '식히면 알갱이로 나타나요', 16, '#b8860b') + T(280, 140, '↔', 26, '#888'));
+      } }
   ];
 
   // ===== 문제 =====

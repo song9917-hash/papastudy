@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -4997,8 +5000,8 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
 
 ;REG.push(window.LESSON);
 
-//@ grade=2 | subject=수학 | order=30 | label=덧셈과 뺄셈 | sub=받아올림·받아내림, 덧셈과 뺄셈의 관계, □ 구하기 | area=수와 연산 | lib=young
-// 2학년 · 덧셈과 뺄셈 — 1학년 받아올림 있는 (몇)+(몇)을 이어받아 두 자리 수의 받아올림·받아내림, 덧셈과 뺄셈의 관계, □가 있는 식으로 간다.
+//@ grade=2 | subject=수학 | order=30 | label=덧셈과 뺄셈 | sub=받아올림·받아내림, 덧셈과 뺄셈의 관계, □ 구하기, 세 수의 계산 | area=수와 연산 | lib=young
+// 2학년 · 덧셈과 뺄셈 — 1학년 받아올림 있는 (몇)+(몇)을 이어받아 두 자리 수의 받아올림·받아내림, 덧셈과 뺄셈의 관계, □가 있는 식, 세 수의 계산으로 간다.
 // 3학년 g3_addsub(세 자리 수)의 바로 앞 단계. 십 막대(파랑)와 낱개(초록), 세로셈의 작은 숫자를 같은 색으로 잇는다.
 (function () {
   const { CSS, keypad, J, P, say, film } = window.YoungLib;
@@ -5061,6 +5064,31 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
 .as-q .as-bal{transform:scale(.72);transform-origin:top center;height:150px;margin-bottom:-10px}
 .as-story{display:flex;gap:10px;align-items:center;justify-content:center;font-size:40px;flex-wrap:wrap}
 .as-story .n{font-size:28px;font-weight:900;background:#fff;border:3px solid #e5ddd0;border-radius:12px;padding:2px 10px}
+.as-road{position:relative;width:min(520px,calc(100vw - 92px));height:150px;margin:0 auto;border-bottom:8px solid #8d8d95}
+.as-road .stop{position:absolute;bottom:0;transform:translateX(-50%);display:grid;justify-items:center;font-size:34px;line-height:1}
+.as-road .stop small{font-size:17px;font-weight:800;white-space:nowrap;background:#fff;border:2px solid #e5ddd0;border-radius:10px;padding:4px 8px;margin-bottom:4px}
+.as-road .stop small.dn{color:#b3372f}.as-road .stop small.up{color:#1d6fb8}
+.as-road .stop.now small{background:#fff3c4;border-color:#e0a800}
+.as-road .bus{position:absolute;bottom:-4px;transform:translateX(-50%);display:grid;justify-items:center;transition:left .8s ease-in-out;z-index:1}
+.as-road .bus i{font-style:normal;font-size:52px;line-height:1;transform:scaleX(-1)}   /* 버스 그림은 왼쪽을 본다 → 오른쪽으로 달리게 뒤집는다 */
+.as-road .bus b{background:var(--accent);color:#fff;border-radius:12px;padding:2px 10px;font-size:21px;line-height:1.3;white-space:nowrap}
+.as-road.far .stop{bottom:62px}   /* 버스가 정류장 앞(아래)을 지나간다 */
+.as-road.far{height:176px}
+.as-st{display:grid;gap:4px;justify-items:center;font-size:32px;font-weight:900;line-height:1.3}
+.as-st div{min-height:46px;white-space:nowrap}
+.as-st u{text-decoration:none;border-bottom:5px solid #e0a800;padding:0 4px}
+.as-st b{color:var(--accent)}
+.as-two{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.as-two>div{border:3px solid #e5ddd0;border-radius:18px;padding:10px 16px;background:#fff;font-size:26px;font-weight:900;text-align:center;line-height:1.5;min-width:210px}
+.as-two>div.ok{border-color:#2f9a4f}.as-two>div.no{border-color:#d0463b}
+.as-two h4{margin:0;font-size:18px}.as-two small{display:block;font-size:17px;font-weight:700}
+.as-mk{display:flex;gap:6px;align-items:center;justify-content:center;font-size:34px;font-weight:900;margin:6px 0}
+.as-mk button{min-width:62px;height:64px;padding:0 8px;border:3px dashed #cbbfa9;border-radius:16px;background:#fff;font:inherit;color:#2b2b2b;cursor:pointer;touch-action:manipulation}
+.as-mk button.op{min-width:56px}
+.as-mk button.on{border-style:solid;border-color:var(--accent);background:var(--soft)}
+.as-tray{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.as-tray button{min-width:62px;height:62px;padding:0 10px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:30px;font-weight:900;color:#2b2b2b;cursor:pointer;touch-action:manipulation}
+.as-tray button:disabled{opacity:.3}
 @media (max-width:520px){.as-v{font-size:36px}.as-v .r{grid-template-columns:34px repeat(var(--n),40px)}.as-v .yk-box{width:36px;height:48px;font-size:30px}
 .as-mat{grid-template-columns:auto 1fr 1fr}.as-blk{--u:6px}.as-bal{transform:scale(.85);transform-origin:top center;height:180px}.as-eq{font-size:28px}.as-eq .yk-box{width:38px;height:50px;font-size:30px}.as-fam{font-size:23px}}
 @media (max-width:380px){.as-bal{transform:scale(.72);height:154px}}   /* 360 휴대폰: 접시까지 400px 인 저울이 카드 안에 들게 (글자는 12px 위) */
@@ -5099,6 +5127,15 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
     return `<div class="as-bal"><div class="post"></div><div class="foot"></div><div class="beam" style="transform:rotate(${tilt * 8}deg)">` +
       `<div class="pan l"><span class="bag">👝<b>${bagTxt}</b></span>${ms(k, gone)}</div><div class="pan r">${ms(c, gone)}</div></div></div>`;
   }
+
+  // 세 수의 계산: 버스가 정류장 두 곳을 지난다. at 0 떠나기 전, 1 첫 정류장, 2 둘째 정류장. q 는 [a, 기호, b, 기호, c]
+  const sg = o => o === '-' ? '−' : '+', cal = (x, o, y) => o === '-' ? x - y : x + y;
+  const busAt = (q, at) => at === 0 ? q[0] : at === 1 ? cal(q[0], q[1], q[2]) : cal(cal(q[0], q[1], q[2]), q[3], q[4]);
+  const stopHtml = (o, n, x, now) => `<span class="stop${now ? ' now' : ''}" style="left:${x}%"><small class="${o === '-' ? 'dn' : 'up'}">${o ? `${n}명 ${o === '-' ? '내려요' : '타요'}` : '?'}</small>🚏</span>`;
+  const road = (q, at) => `<div class="as-road far">${stopHtml(q[1], q[2], 43, at === 1)}${stopHtml(q[3], q[4], 82, at === 2)}<span class="bus" style="left:${[12, 43, 82][at]}%"><b>${busAt(q, at)}명</b><i>🚌</i></span></div>`;
+  // 앞에서부터 두 번에 나눠 하는 셈. n 줄까지 보인다 (1 식, 2 앞의 두 수, 3 답)
+  const steps3 = (q, n) => { const m = busAt(q, 1), pair = `${q[0]} ${sg(q[1])} ${q[2]}`; return `<div class="as-st"><div>${n > 1 ? `<u>${pair}</u>` : pair} ${sg(q[3])} ${q[4]}</div><div>${n > 1 ? `${n > 2 ? `<u>${m} ${sg(q[3])} ${q[4]}</u>` : `<b>${m}</b> ${sg(q[3])} ${q[4]}`}` : ''}</div><div>${n > 2 ? `<b>${busAt(q, 2)}</b>` : ''}</div></div>`; };
+  const BUS = [42, '-', 15, '+', 8];
 
   // ── ① 장면 ──────────────────────────────────────────
   const scenes = [
@@ -5197,6 +5234,23 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
         film(el, [[1000, () => { ww.innerHTML = '남은 쿠키 9개, 먹은 쿠키 6개'; }],
           [1500, () => { st.innerHTML = '🍪'.repeat(15); ww.innerHTML = '다시 모으면 처음 쿠키'; }],
           [1300, () => { eq.innerHTML = '9 + 6 = <b>15</b> → □ = 15'; ww.innerHTML = '처음에 <b>15</b>개 있었어요'; }]]);
+      } },
+    { vis: ST + `<div class="as-col"><div id="as-rd">${road(BUS, 2)}</div><div id="as-s3">${steps3(BUS, 3)}</div></div>`,
+      say: '버스에 42명이 있었어요. 15명이 내리고, 8명이 탔어요. <b>일어난 차례대로</b> 계산하면 35명이에요.',
+      init(el) {
+        const rd = el.querySelector('#as-rd'), s3 = el.querySelector('#as-s3'), go = at => { const b = rd.querySelector('.bus'); b.style.left = [12, 43, 82][at] + '%'; rd.querySelectorAll('.stop').forEach((x, i) => x.classList.toggle('now', i === at - 1)); };
+        rd.innerHTML = road(BUS, 0); s3.innerHTML = steps3(BUS, 1);
+        film(el, [[1000, () => go(1)], [1000, () => { rd.querySelector('.bus b').textContent = '27명'; s3.innerHTML = steps3(BUS, 2); }],
+          [1600, () => go(2)], [1000, () => { rd.querySelector('.bus b').textContent = '35명'; s3.innerHTML = steps3(BUS, 3); }]]);
+      },
+      check: { q: '42 − 15 + 8에서 가장 먼저 할 계산은?', a: ['42 − 15', '15 + 8', '42 + 8'], hint: '버스에서 가장 먼저 일어난 일은 무엇이었나요?' } },
+    { vis: ST + `<div class="as-two"><div class="ok"><h4>⭕ 앞에서부터</h4>42 − 15 = 27<br>27 + 8 = <b>35</b><small>15명이 내리고, 8명이 탔어요</small></div><div class="no"><h4>❌ 뒤의 두 수 먼저</h4>15 + 8 = 23<br>42 − 23 = <b>19</b><small>23명이 모두 내린 셈이에요</small></div></div>`,
+      say: '뒤의 15 + 8을 먼저 하면, 새로 탄 8명까지 <b>내린 셈</b>이 돼요. 그래서 <b>앞에서부터 차례로</b> 계산해요.',
+      init(el) {
+        const [ok, no] = el.querySelectorAll('.as-two>div');
+        if (R.still()) return;
+        no.style.opacity = 0; no.style.transition = ok.style.transition = 'opacity .5s'; ok.style.opacity = .15;
+        film(el, [[300, () => { ok.style.opacity = 1; }], [2200, () => { no.style.opacity = 1; }]]);
       } }
   ];
 
@@ -5338,6 +5392,43 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
         { text: '저울을 수평으로 만들기', test: s => s.wins >= 1 },
         { text: '양쪽에서 같은 수만큼 빼 보기', test: s => s.cut },
         { text: '새 문제에서도 수평 만들기', test: s => s.wins >= 2 }
+      ] },
+    { title: '정류장마다 몇 명이 타고 내릴지 정해 봐요. 세 수의 식이 만들어져요.',
+      play(el, update) {
+        let q, at, trips = 0, diff = 0, k = 0;
+        const FROM = [42, 35, 51, 38], CH = [[[15, 6], [9, 8]], [[17, 8], [6, 14]], [[24, 9], [8, 13]], [[19, 7], [5, 16]]];   // 정류장마다 [내릴 수, 탈 수]
+        el.innerHTML = ST + `<div id="as-rd"></div><div class="as-ctl" id="as-pk"></div><div id="as-s3"></div><div class="as-sum" id="as-sm"></div>` +
+          `<div class="as-ctl"><button type="button" class="big" id="as-bk">뒤의 두 수를 먼저 하면?</button><button type="button" class="ghost" id="as-nw">새 버스</button></div>`;
+        const $ = s => el.querySelector(s), S = () => ({ trips, diff, at });
+        const picks = () => { const c = CH[k % CH.length][at]; $('#as-pk').innerHTML = at > 1 ? '' : `<button type="button" class="big" data-o="-">${c[0]}명 내려요</button><button type="button" class="big" data-o="+">${c[1]}명 타요</button>`;
+          $('#as-pk').querySelectorAll('button').forEach(b => { b.onclick = () => stop(b.dataset.o, c[b.dataset.o === '-' ? 0 : 1]); }); };
+        const eq = () => at === 0 ? `${q[0]}` : at === 1 ? `<u>${q[0]} ${sg(q[1])} ${q[2]}</u>` : '';
+        const start = () => { q = [FROM[k % FROM.length], '', 0, '', 0]; at = 0; $('#as-rd').innerHTML = road(q, 0); $('#as-s3').innerHTML = `<div class="as-st"><div>${eq()}</div><div></div><div></div></div>`; $('#as-sm').innerHTML = `버스에 <b>${q[0]}명</b>이 있어요. 첫 정류장에서는?`; $('#as-bk').disabled = true; picks(); };
+        const stop = (o, n) => {
+          at++; q[at * 2 - 1] = o; q[at * 2] = n; const now = busAt(q, at);
+          const st = $('#as-rd').querySelectorAll('.stop')[at - 1]; st.outerHTML = stopHtml(o, n, [43, 82][at - 1], true);
+          const b = $('#as-rd .bus'); b.style.left = [12, 43, 82][at] + '%'; b.querySelector('b').textContent = now + '명';
+          if (at === 1) { $('#as-rd').querySelectorAll('.stop')[0].classList.add('now'); $('#as-s3').innerHTML = `<div class="as-st"><div>${eq()}</div><div><b>${now}</b></div><div></div></div>`; $('#as-sm').innerHTML = `이제 <b>${now}명</b>이에요. 다음 정류장에서는?`; say(`이제 ${now}명이에요`); }
+          else { $('#as-rd').querySelectorAll('.stop')[0].classList.remove('now'); trips++; $('#as-s3').innerHTML = steps3(q, 3); $('#as-sm').innerHTML = `앞에서부터 차례로 계산하니 <b>${now}명</b>. 버스에 탄 사람과 같아요!`; $('#as-bk').disabled = false; say(`모두 ${now}명이에요`); }
+          picks(); update(S());
+        };
+        $('#as-bk').onclick = () => {
+          const [a, o1, b, o2, c] = q, r = cal(b, o2, c), ans = busAt(q, 2);
+          let m;
+          if (r < 0) m = `${b} − ${c}${P(c, '은', '는')} 뺄 수가 없어요. 뒤에서부터는 못 할 때도 있어요.`;
+          else { const w = cal(a, o1, r), h = `${b} ${sg(o2)} ${c} = ${r}, ${a} ${sg(o1)} ${r} = <b>${w}</b>. `;
+            if (w === ans) m = h + '이번에는 답이 같아요. <b>앞에 빼기가 있을 때</b>도 해 볼까요?';
+            else { diff++; m = h + `버스에는 ${ans}명인데 달라요! ` + (o2 === '+' ? `새로 탄 ${c}명까지 내린 셈이 됐어요.` : `나중에 내린 ${c}명을 탔다고 센 셈이에요.`); } }
+          $('#as-sm').innerHTML = m; say(m.replace(/<[^>]*>/g, '').replace(/−/g, '빼기').replace(/\+/g, '더하기').replace(/(\d+) =/g, (_, n) => J(n, '은', '는'))); update(S());
+          const sm = $('#as-sm'); if (sm.scrollIntoView) sm.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        };
+        $('#as-nw').onclick = () => { k++; start(); update(S()); };
+        start();
+      },
+      missions: [
+        { text: '정류장 두 곳을 지나 세 수의 식 만들기', test: s => s.trips >= 1 },
+        { text: '뒤의 두 수를 먼저 해서 답이 달라지는 버스 찾기', test: s => s.diff >= 1 },
+        { text: '새 버스로 한 번 더 달리기', test: s => s.trips >= 2 }
       ] }
   ];
 
@@ -5378,6 +5469,16 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
     ['📚', '동화책을 어제 {a}쪽, 오늘 {b}쪽 읽었어요. 모두 몇 쪽 읽었을까요?', '+', '쪽'],
     ['🐟', '어항에 금붕어가 {a}마리, 열대어가 {b}마리 있어요. 금붕어는 열대어보다 몇 마리 더 많을까요?', '-', '마리'],
     ['🍬', '사탕이 {a}개 있었는데, 친구에게 {b}개를 받았어요. 사탕은 모두 몇 개일까요?', '+', '개']
+  ];
+
+  // 이야기 → □ 가 있는 식. form: add □+b=c, add2 b+□=c, sub □−b=c
+  const MK = [
+    ['add', '👝', '주머니에 구슬이 있었어요. {b}개를 더 넣었더니 {c}개가 되었어요.', '개', '더 넣은 것'],
+    ['add', '🐣', '마당에 병아리가 있었어요. {b}마리가 더 와서 {c}마리가 되었어요.', '마리', '더 온 것'],
+    ['add2', '📖', '동화책을 어제 {b}쪽 읽었어요. 오늘 몇 쪽을 더 읽어서 모두 {c}쪽이 되었어요.', '쪽', '오늘 읽은 것'],
+    ['add2', '🌷', '꽃이 {b}송이 피어 있었어요. 몇 송이가 더 피어서 {c}송이가 되었어요.', '송이', '더 핀 것'],
+    ['sub', '🍪', '접시에 쿠키가 있었어요. {b}개를 먹었더니 {c}개가 남았어요.', '개', '먹은 것'],
+    ['sub', '🎈', '풍선이 있었어요. {b}개가 터져서 {c}개가 남았어요.', '개', '터진 것']
   ];
 
   function make(type, level) {
@@ -5448,6 +5549,35 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
               : ['check', '찾은 수를 □에 넣어 식이 맞는지 계산해 봐요.'],
           solution: ST + (form === 'sub' ? `${c} + ${b} = <b>${x}</b><br>확인: ${x} − ${b} = ${c} ✔` : `<div class="as">${LV === 1 ? balance(String(x), b, c, 0, b) : ''}</div>${c} − ${b} = <b>${x}</b><br>확인: ${form === 'add' ? `${x} + ${b}` : `${b} + ${x}`} = ${c} ✔`) });
       }
+      case 'mkbox': {
+        const [form, ic, tx, unit, ch] = R.pick(LV === 1 ? MK.filter(m => m[0] !== 'sub') : MK);
+        let b, c, x;
+        do { b = LV === 3 ? R.int(12, 39) : R.int(3, 9); x = LV === 3 ? R.int(12, 49) : LV === 2 ? R.int(8, 19) : R.int(3, 9); if (form === 'sub') { c = x; x = b + c; } else c = x + b; } while (b === c || b === x || c === x);
+        const plus = form !== 'sub', want = form === 'add2' ? [b, '+', '□', c] : ['□', plus ? '+' : '-', b, c], show = w => `${w[0]} ${sg(w[1])} ${w[2]} = ${w[3]}`, t = tx.replace('{b}', `<b>${b}</b>`).replace('{c}', `<b>${c}</b>`), v = y => y === '□' ? x : y;
+        const chip = (k, y) => `<span class="n" style="font-size:22px"><small style="font-size:16px">${k}</small> ${y}</span>`;
+        return { type, prompt: `${ic} ${t}<br>모르는 수를 □로 해서 식을 만들어요.`, speak: `${tx.replace('{b}', b).replace('{c}', c)} 모르는 수를 네모로 해서, 카드를 눌러 식을 만들어요.`,
+          solution: ST + `<div class="as-story">${chip('처음', want[0] === '□' ? '□' : b + unit)}${chip(ch, `${sg(want[1])} ${want[2] === '□' ? '□' : b + unit}`)}${chip('지금', c + unit)}</div>일어난 차례대로 쓰면 <b>${show(want)}</b>`,
+          custom(el, submit) {
+            const cards = R.shuffle(['□', b, c]), put = [null, null, null]; let op = '', locked = false;
+            el.innerHTML = ST + `<div class="as-mk"><button type="button" data-s="0" aria-label="첫째 칸"></button><button type="button" class="op" data-s="op" aria-label="기호 칸"></button><button type="button" data-s="1" aria-label="둘째 칸"></button><span>=</span><button type="button" data-s="2" aria-label="답 칸"></button></div>` +
+              `<div class="as-tray">${cards.map((y, i) => `<button type="button" data-c="${i}">${y}</button>`).join('')}<span style="display:inline-flex;gap:10px"><button type="button" data-o="+">+</button><button type="button" data-o="-">−</button></span></div><div class="as-sum" id="as-nt"></div><div class="as-ctl"><button type="button" class="big" id="as-ok" disabled>확인</button></div>`;
+            const nt = el.querySelector('#as-nt'), ok = el.querySelector('#as-ok');
+            const draw = () => { put.forEach((i, s) => { const z = el.querySelector(`[data-s="${s}"]`); z.textContent = i == null ? '' : cards[i]; z.classList.toggle('on', i != null); });
+              const z = el.querySelector('[data-s="op"]'); z.textContent = op ? sg(op) : ''; z.classList.toggle('on', !!op);
+              el.querySelectorAll('[data-c]').forEach(n => { n.disabled = locked || put.includes(+n.dataset.c); }); ok.disabled = locked || !op || put.includes(null); };
+            el.querySelectorAll('[data-c]').forEach(n => { n.onclick = () => { const s = put.indexOf(null); if (locked || s < 0) return; put[s] = +n.dataset.c; nt.innerHTML = ''; draw(); }; });
+            el.querySelectorAll('[data-o]').forEach(n => { n.onclick = () => { if (locked) return; op = n.dataset.o; nt.innerHTML = ''; draw(); }; });
+            el.querySelectorAll('[data-s]').forEach(n => { n.onclick = () => { if (locked) return; if (n.dataset.s === 'op') op = ''; else put[n.dataset.s] = null; draw(); }; });
+            ok.onclick = () => {
+              const [p, q, r] = put.map(i => cards[i]), right = op === want[1] && r === c && (plus || p === '□');
+              if (!right && cal(v(p), op, v(q)) === v(r)) { nt.innerHTML = '맞는 식이에요! 이번에는 <b>이야기가 일어난 차례대로</b> 써 봐요. 처음 → 바뀐 것 → 지금'; return; }   // 값은 맞는데 꼴만 다르면 틀린 것으로 세지 않는다
+              submit(right, right ? 'ok' : r === '□' ? 'end' : op !== want[1] ? 'op' : 'place', right ? '' : r === '□' ? '□는 답을 쓰는 자리가 아니라 <b>모르는 수</b>의 자리예요. 이야기에서 몇인지 말해 주지 않은 것은 무엇인가요?'
+                : op !== want[1] ? (plus ? '더 생겨서 수가 <b>늘어났어요</b>. 늘어나는 이야기의 기호는 무엇일까요?' : '없어져서 수가 <b>줄어들었어요</b>. 줄어드는 이야기의 기호는 무엇일까요?')
+                  : '이야기를 처음부터 따라가요. <b>처음 → 바뀐 것 → 지금</b> 차례로 카드를 놓아요.');
+            };
+            draw(); return { lock() { locked = true; draw(); } };
+          } };
+      }
       case 'story': {
         const [ic, tx, op, unit] = R.pick(STORY);
         let a, b;
@@ -5462,17 +5592,17 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
           solution: ST + `${op === '+' ? '모두 합쳐요 → 덧셈' : '덜어 내요(견줘요) → 뺄셈'}<br><b>${a} ${op === '+' ? '+' : '−'} ${b} = ${ans}</b> → ${ans}${unit}` });
       }
       case 'three': {
-        let a, b, c, ans, wrong, form;
-        if (LV === 1) { a = R.int(10, 30); b = R.int(3, 9); c = R.int(2, 9); form = '++'; ans = a + b + c; wrong = -1; }
-        else if (LV === 2) { a = R.int(20, 50); b = R.int(11, 30); c = R.int(5, Math.min(40, a + b - 5)); form = '+-'; ans = a + b - c; wrong = a + b + c; }
-        else { a = R.int(40, 90); b = R.int(11, 30); c = R.int(11, 30); form = '-+'; ans = a - b + c; wrong = a - (b + c); }
-        const ops = form.split('').map(x => x === '+' ? '+' : '−');
-        const eq = `${a} ${ops[0]} ${b} ${ops[1]} ${c}`, mid = form[0] === '+' ? a + b : a - b;
-        return padQ({ type, ans, prompt: `<b>${eq}</b>${P(c, '은', '는')} 얼마일까요? 앞에서부터 차례로 계산해요.`, speak: `${eq.replace(/\+/g, '더하기').replace(/−/g, '빼기')}${P(c, '은', '는')} 얼마일까요? 앞에서부터 차례로 계산해요.`,
-          visual: '', minLen: 3, len: 3,
-          diag: v => v === wrong ? ['order', form === '-+' ? `뒤의 두 수를 먼저 더했어요. <b>앞에서부터</b> 차례로: 먼저 ${a} − ${b}, 그다음 ${c}${P(c, '을', '를')} 더해요.` : '기호를 다시 봐요. 빼기 기호가 있는 수는 빼요.']
-            : v === mid ? ['half', `${eq.split(' ').slice(0, 3).join(' ')}까지만 했어요. 남은 ${c}도 계산해요.`] : ['calc', '앞의 두 수를 먼저 계산하고, 그 답에 세 번째 수를 계산해요.'],
-          solution: ST + `<div class="as-eq">${a} ${ops[0]} ${b} = ${mid}</div><div class="as-eq">${mid} ${ops[1]} ${c} = <b>${ans}</b></div>앞에서부터 차례로 → <b>${ans}</b>` });
+        let a, b, c, form;
+        if (LV === 1) { form = R.pick(['-+', '-+', '++']); b = R.int(3, 8); c = R.int(2, 7); a = R.int(b + c + 1, 20); }   // 버스 그림이 있고 수가 작다
+        else if (LV === 2) { form = R.pick(['+-', '-+']); a = R.int(35, 50); b = R.int(11, 20); c = R.int(5, 14); }
+        else { form = R.pick(['-+', '--']); a = R.int(60, 90); b = R.int(18, 29); c = R.int(11, 17); }
+        const q = [a, form[0], b, form[1], c], mid = busAt(q, 1), ans = busAt(q, 2), back = cal(a, form[0], cal(b, form[1], c)), eq = `${a} ${sg(form[0])} ${b} ${sg(form[1])} ${c}`;
+        const sign = [a + b + c, a + b - c, a - b + c, a - b - c].filter(v => v !== ans && v !== back);
+        return padQ({ type, ans, prompt: `<b>${eq}</b>${P(c, '은', '는')} 얼마일까요?`, speak: `${eq.replace(/\+/g, '더하기').replace(/−/g, '빼기')}${P(c, '은', '는')} 얼마일까요? 숫자를 눌러요.`,
+          visual: LV === 1 ? qv(road(q, 0)) : '', minLen: LV === 1 ? 2 : 3,
+          diag: v => v === back && back !== ans ? ['order', `뒤의 두 수를 먼저 계산했어요. ${form[1] === '+' ? `새로 탄 ${c}명까지 내린 셈` : `나중에 내린 ${c}명을 탔다고 센 셈`}이 돼요. <b>앞에서부터</b> 버스를 따라가 봐요.`]
+            : v === mid ? ['half', `앞의 두 수까지만 했어요. 아직 둘째 정류장이 남았어요. ${c}도 계산해요.`] : sign.includes(v) ? ['sign', '기호를 다시 봐요. <b>+</b>는 타는 것, <b>−</b>는 내리는 것이에요.'] : ['calc', '앞의 두 수를 먼저 계산하고, 그 답에 셋째 수를 계산해요.'],
+          solution: ST + steps3(q, 3) + `앞에서부터 차례로 → <b>${ans}</b>` });
       }
     }
   }
@@ -5503,15 +5633,19 @@ gp-han[plain].all .al{opacity:0}gp-han[plain] .gp-pt{opacity:0}gp-han[plain] .gp
         sum: '<b>13 + 8 = 21</b>이면 <b>21 − 8 = 13</b>, <b>21 − 13 = 8</b>. 더한 것을 빼면 처음으로 돌아가요.',
         why: { q: '13+8=21이면 왜 21−8은 13일까요?', a: ['더했던 8개를 다시 빼니까', '빼기는 큰 수부터 쓰니까', '13이 세 수의 가운데 수니까'],
           hint: '구슬 활동에서 파란 구슬을 숨기면 무엇이 남았나요?', say: '더했던 것을 다시 빼면 처음 수가 남아요.' } },
-      { title: '□는 거꾸로 생각해요', scenes: [8, 9], activity: 3, types: ['box'],
+      { title: '□는 거꾸로 생각해요', scenes: [8, 9], activity: 3, types: ['box', 'mkbox'],
         sum: '<b>□ + 8 = 15</b>이면 15 − 8로 □를 찾아요. <b>□ − 6 = 9</b>이면 9 + 6으로 찾아요.',
         why: { q: '□ + 8 = 15에서 왜 15 − 8을 하면 □를 알까요?', a: ['15에서 8을 빼면 □만 남아서', '큰 수에서는 늘 빼야 해서', '8과 15를 더하면 너무 커서'],
-          hint: '저울 양쪽에서 8개씩 뺐을 때, 왼쪽에는 무엇만 남았나요?', say: '전체에서 아는 수를 빼면 모르는 수가 남아요.' } }
+          hint: '저울 양쪽에서 8개씩 뺐을 때, 왼쪽에는 무엇만 남았나요?', say: '전체에서 아는 수를 빼면 모르는 수가 남아요.' } },
+      { title: '세 수는 앞에서부터 차례로', scenes: [10, 11], activity: 4, types: ['three'],
+        sum: '<b>42 − 15 + 8</b>은 앞에서부터 차례로! 42 − 15 = 27, 27 + 8 = <b>35</b>.',
+        why: { q: '42−15+8에서 왜 15+8을 먼저 하면 안 될까요?', a: ['새로 탄 8명까지 내린 셈이 돼서', '15+8이 더 어려운 계산이라서', '큰 수부터 써야 하는 식이라서'],
+          hint: '버스에서 8명은 탔나요, 내렸나요?', say: '일어난 차례대로, 앞에서부터 계산해요.' } }
     ],
     scenes, activities, make,
-    practice: ['add', 'add', 'sub', 'sub', 'family', 'box', 'story', 'three', 'story', 'box'],
+    practice: ['add', 'add', 'sub', 'sub', 'family', 'box', 'mkbox', 'three', 'story', 'three', 'story'],
     test: ['add', 'sub', 'add', 'sub', 'family', 'box', 'story', 'three'],
-    typeNames: { add: '받아올림이 있는 덧셈', sub: '받아내림이 있는 뺄셈', family: '덧셈과 뺄셈의 관계', box: '□의 값 구하기', story: '이야기를 식으로 풀기', three: '세 수의 계산' }
+    typeNames: { add: '받아올림이 있는 덧셈', sub: '받아내림이 있는 뺄셈', family: '덧셈과 뺄셈의 관계', box: '□의 값 구하기', mkbox: '이야기를 □가 있는 식으로', story: '이야기를 식으로 풀기', three: '세 수의 계산' }
   };
 })();
 
@@ -32423,6 +32557,8 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .a-fly{animation:k23-fly 2s ease-in-out infinite}.a-wiggle{animation:k23-wiggle 1.4s ease-in-out infinite alternate}.a-toddle{animation:k23-toddle .9s ease-in-out infinite alternate}
 .a-float{animation:k23-float 3s ease-in-out infinite alternate}.a-spin{animation:k23-spin 1.6s linear infinite}.a-nod{animation:k23-nod 1.6s ease-in-out infinite}
 .a-stride{animation:k23-stride 1.8s steps(4) infinite alternate}
+/* 설명 장면(#vis)에서만 6~8초 움직이고 쉰다. 활동·문제에서는 계속 움직인다 */
+#vis .a-hop{animation-iteration-count:9;animation-fill-mode:forwards}#vis .a-crawl{animation-iteration-count:1.5;animation-fill-mode:forwards}#vis .a-twinkle{animation-iteration-count:11;animation-fill-mode:forwards}
 @media (prefers-reduced-motion:reduce){[class*="a-"]{animation-duration:3s}}
 @media (max-width:480px){.k23-sent{font-size:23px}.k23-slot{min-width:92px;font-size:22px}.k23-word{font-size:28px}}
 </style>`;
@@ -32758,6 +32894,9 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .k24-fast{animation:k24-go .9s linear infinite}.k24-slow{animation:k24-go 6s linear infinite}
 .k24-high{animation:k24-hi .8s ease-in-out infinite}.k24-low{animation:k24-lo .8s ease-in-out infinite}
 .k24-big{font-size:96px}.k24-small{font-size:30px}
+.k24-lane{position:absolute;left:0;right:0;top:0;height:50%}.k24-lane.lo{top:50%;border-top:3px dashed #e0d5c4}.k24-lane small{position:absolute;left:8px;top:2px;font-size:15px;font-weight:800;color:#6a6258}
+.k24-lane .k24-e{position:absolute;left:4px;bottom:8px;font-size:38px;transform:scaleX(-1);animation:k24-run 2.4s linear both}
+@keyframes k24-run{to{left:var(--to)}}
 .k24-up{animation:k24-go 3s linear infinite;position:relative;top:-38px}.k24-down{animation:k24-go 3s linear infinite;position:relative;top:40px}
 @keyframes k24-go{0%{transform:translateX(-110px) scaleX(var(--f,1))}100%{transform:translateX(110px) scaleX(var(--f,1))}}
 @keyframes k24-hi{0%,100%{transform:translateY(42px)}50%{transform:translateY(-40px)}}
@@ -32792,7 +32931,11 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
         const s = el.querySelector('.k24-s'), x = el.querySelector('.k24-x');
         const set = m => { s.innerHTML = howOf(HOW[0], m === '빨리' ? 'fast' : 'slow'); x.innerHTML = `자동차가 <b>${m}</b> 달려요.`; };
         set('빨리');
-        film(el, [[2200, () => set('천천히')], [3200, () => set('빨리')]]);
+        film(el, [[2200, () => set('천천히')], [3200, () => {   // 같은 때 출발해 같은 때 멈춘다: 빨리 달린 차는 저만큼, 천천히 달린 차는 조금. 이 그림에서 쉰다
+          const lane = (w, to, c) => `<div class="k24-lane ${c}"><small>${w}</small><span class="k24-e" style="--to:${to}">${HOW[0].e}</span></div>`;
+          s.innerHTML = lane('빨리', 'calc(100% - 50px)', '') + lane('천천히', '26%', 'lo');
+          x.innerHTML = '자동차가 <b>빨리</b>, <b>천천히</b> 달려요.';
+        }]]);
       } },
     { vis: ST + `<div class="k24">${HOW[2].pair.map(([w, m]) => `<div class="k24-col"><div class="k24-stage" style="width:160px">${howOf(HOW[2], m)}</div><div class="k24-ph">아기가 <b>${w}</b> 웃어요.</div></div>`).join('')}</div>`,
       say: '“크게 웃어요”, “작게 웃어요”. 하는 일을 꾸미는 말이 바뀌면 모습도 바뀌어요.',
@@ -37206,6 +37349,7 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -37605,21 +37749,22 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
     { say: '냉장고 문에 붙은 자석을 떼어 이것저것에 대 보면, 어떤 것은 <b>착</b> 붙고 어떤 것은 안 붙어요.',
       init: async el => {
         const b = box(el), list = ['clip', 'chop', 'can', 'ruler'].map(byKey);
-        const draw = (i, k) => {
+        const draw = (i, k) => {   // i 가 -1 이면 넷 모두
           let s = `<rect width="520" height="240" rx="18" fill="#f6f1e8"/>`;
           list.forEach((it, j) => {
-            const x = 80 + j * 120, near = j === i, up = near && it.iron ? k : 0;
+            const x = 80 + j * 120, near = i < 0 || j === i, w = i < 0 ? 104 : 120, up = near && it.iron ? k : 0;
             s += `<text x="${x}" y="${f1(190 - up * 70)}" text-anchor="middle" font-size="38">${it.emo}</text><text x="${x}" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#555">${it.name}</text>`;
-            if (near) s += `<g transform="translate(${x - 60} ${f1(20 + k * 40)})">${barMag(0, 0, 120, 34, false, { labels: false })}</g>` +
+            if (near) s += `<g transform="translate(${x - w / 2} ${f1(20 + k * 40)})">${barMag(0, 0, w, 34, false, { labels: false })}</g>` +
               (k > .95 ? `<text x="${x}" y="40" text-anchor="middle" font-size="16" font-weight="900" fill="${it.iron ? '#17683a' : '#c0392b'}">${it.iron ? '착!' : '안 붙어요'}</text>` : '');
           });
           b.innerHTML = `<svg viewBox="0 0 520 240" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let i = 0; i < 4; i++) {
             if (!await tween(el, 900, k => draw(i, k))) return;
             await wait(900); if (!el.isConnected) return;
           }
+          if (last) draw(-1, 1);   // 붙은 것과 안 붙은 것을 한눈에
         }
       } },
     { say: '그런데 <b>반짝이는 금속</b>이면 모두 붙을까요? 알루미늄 캔도, 10원 동전도 금속이에요.',
@@ -37634,10 +37779,10 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
           if (n) [[135, 8], [210, 1], [260, 0], [310, 1], [385, 8]].forEach(([x, c]) => { for (let k = 0; k < c; k++) s += clipSvg(x - 14 + (k % 3) * 12, y + 40 + Math.floor(k / 3) * 15, (k * 31) % 50 - 25); });
           b.innerHTML = `<svg viewBox="0 0 520 260" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1200, k => draw(20 + k * 140, false))) return;
           await wait(400);
-          if (!await tween(el, 1200, k => draw(160 - k * 140, true))) return;
+          if (!await tween(el, 1200, k => draw(160 - k * 140, true)) || last) return;
           await wait(2500); if (!el.isConnected) return;
         }
       } },
@@ -37651,13 +37796,20 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
           if (msg) s += `<text x="260" y="160" text-anchor="middle" font-size="18" font-weight="900" fill="${msg[1]}">${msg[0]}</text>`;
           b.innerHTML = `<svg viewBox="0 0 520 190" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1300, k => draw(320 - k * 100, false, null))) return;
           draw(220, false, ['N극과 S극을 마주 대면: 착!', '#17683a']); await wait(2000); if (!el.isConnected) return;
           draw(330, true, ['오른쪽 자석을 뒤집어서 다시 대 볼까요?', '#776']); await wait(1300); if (!el.isConnected) return;
           if (!await tween(el, 900, k => draw(330 - k * 70, true, null))) return;
           if (!await tween(el, 600, k => draw(260 + k * 80, true, ['N극과 N극을 마주 대면: 밀어내요!', '#c0392b']))) return;
           await wait(2000); if (!el.isConnected) return;
+          if (last) {   // 두 경우를 위아래로 나란히
+            const T = (y, t, c) => `<text x="440" y="${y}" text-anchor="middle" font-size="22" font-weight="900" fill="${c}">${t}</text>`;
+            b.innerHTML = `<svg viewBox="0 0 520 190" width="520"><rect width="520" height="190" rx="18" fill="#f6f1e8"/>` +
+              barMag(24, 28, 150, 46, false) + barMag(174, 28, 150, 46, false) + T(59, '착!', '#17683a') +
+              barMag(24, 114, 150, 46, false) + barMag(220, 114, 150, 46, true) + T(144, '밀어내요!', '#c0392b') +
+              `<path d="M192 100h-22m7 -5l-7 5l7 5M202 100h22m-7 -5l7 5l-7 5" fill="none" stroke="#c0392b" stroke-width="3"/></svg>`;
+          }
         }
       } },
     { say: '마주 보는 극이 <b>다르면</b> 끌어당기고, 극이 <b>같으면</b> 밀어내요.<br>N극과 N극도, S극과 S극도 서로 밀어내요.',
@@ -37672,9 +37824,9 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
             `<g transform="rotate(${f1(a)} 210 140)">${barMag(120, 120, 180, 40, false)}</g>`;
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12)))) return;
-          draw(-90); await wait(2500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12) * (1 - k * k))) || last) return;
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '나침반 바늘도 <b>작은 자석</b>이에요. 지구가 <b>커다란 자석</b>처럼 바늘을 끌어당겨서, 바늘의 N극이 늘 북쪽을 가리켜요.',
@@ -37688,10 +37840,11 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
             compassSvg(210, 140, 70, a).replace(/<circle[^>]*fill="#fffdf6"[^>]*\/>/, '');
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10), 0))) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10) * (1 - k * k), 0))) return;
           await wait(1200); if (!el.isConnected) return;
-          if (!await tween(el, 2500, k => draw(25 * Math.sin(k * 9) * (1 - k), k * 120))) return;
+          // 통을 돌렸다가 되돌려도 바늘은 북쪽. 통의 '북'과 바늘이 맞은 자리에서 쉰다
+          if (!await tween(el, 3500, k => draw(25 * Math.sin(k * 9) * (1 - k), 120 * Math.sin(Math.PI * k))) || last) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } }
@@ -38088,6 +38241,7 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -38180,7 +38334,7 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
     for (let y = 10; y <= 290; y += cell) s += `<line x1="${sx}" y1="${y}" x2="${sx + 30}" y2="${y}" stroke="#cbbfa8" stroke-width="1"/>`;
     s += `<rect x="${sx}" y="${f1(Math.max(10, t))}" width="30" height="${f1(Math.min(290, b) - Math.max(10, t))}" fill="${DARK}"/>`;
     s += `<rect x="${f1(ox - 6)}" y="${f1(y1)}" width="12" height="${oh}" rx="3" fill="#c98b55" stroke="#8d5e33" stroke-width="2"/>` + (o.grab ? `<circle cx="${f1(ox)}" cy="${ly}" r="28" fill="#fff" opacity=".15"/>` : '');
-    s += lamp(lx, ly) + window.PhoneText.mv(-32, -2, `<text x="${sx + 15}" y="${H - 2}" text-anchor="middle" font-size="12" font-weight="800" fill="#f4efe4">벽</text>`);
+    s += lamp(lx, ly) + `<text x="${sx - 17}" y="${H - 4}" text-anchor="middle" font-size="14" font-weight="800" fill="#f4efe4">벽</text>`;   // 벽 위에 쓰면 벽과 같은 색이라 안 보인다
     if (o.note) s += `<text x="20" y="28" font-size="16" font-weight="800" fill="#ffe680">${o.note}</text>`;
     return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, cells: (b - t) / cell, objCells: oh / cell };
   }
@@ -38320,16 +38474,20 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
 
   // ===== 활동 4: 투명한 것과 불투명한 것 =====
   const STUFF = [
-    { key: 'glass', emo: '🥛', name: '유리컵', clear: 1 },
-    { key: 'pcup', emo: '🥤', name: '투명 플라스틱 컵', clear: 1 },
+    // d: 직접 그린 그림(가로세로 40, 가운데가 0). 우유가 든 컵·빨간 음료 컵·영화 필름·벽돌 이모지는 이름과 다른 물건이라 쓰지 않는다
+    { key: 'glass', name: '유리컵', clear: 1, d: '<path d="M-13 -17L-9 17H9L13 -17Z" fill="#d9efff" fill-opacity=".45" stroke="#6fa3cf" stroke-width="2" stroke-linejoin="round"/><path d="M-9.6 12H9.6" stroke="#6fa3cf" stroke-width="1.5"/><path d="M-7.5 -11L-5.5 7" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>' },
+    { key: 'pcup', name: '투명 플라스틱 컵', clear: 1, d: '<path d="M4 -8L8 -20" stroke="#6fb58a" stroke-width="3" stroke-linecap="round"/><path d="M-12 -9L-8 18H8L12 -9Z" fill="#e4f6ea" fill-opacity=".45" stroke="#6fb58a" stroke-width="2" stroke-linejoin="round"/><path d="M-14 -10H14" stroke="#6fb58a" stroke-width="3.5" stroke-linecap="round"/><path d="M-10.5 0H10.5M-9.6 6H9.6" stroke="#6fb58a" stroke-width="1.2"/>' },
     { key: 'pane', emo: '🪟', name: '유리판', clear: 1 },
-    { key: 'film', emo: '🎞️', name: '투명한 비닐', clear: 1 },
+    { key: 'film', name: '투명한 비닐', clear: 1, d: '<path d="M-15 -14Q-7 -17 0 -14T15 -14Q17 0 14 15Q6 12 0 15T-14 15Q-17 0 -15 -14Z" fill="#e6f1fb" fill-opacity=".45" stroke="#8aa4c4" stroke-width="2" stroke-linejoin="round"/><path d="M-9 -8Q-5 0 -9 9M7 -9L2 -1M10 2Q6 6 7 10" fill="none" stroke="#8aa4c4" stroke-width="1.5" stroke-linecap="round"/><path d="M-3 -9L-5 3" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>' },
     { key: 'book', emo: '📕', name: '두꺼운 책' },
-    { key: 'block', emo: '🧱', name: '나무토막' },
+    { key: 'block', name: '나무토막', d: '<path d="M-18 -5L-8 -13H18L9 -5Z" fill="#e0b184"/><path d="M9 -5L18 -13V7L9 15Z" fill="#a8703f"/><rect x="-18" y="-5" width="27" height="20" fill="#c98b55"/><path d="M-14 1q8 -3 19 0M-14 6q9 3 19 0M-14 11q8 -2 19 0" fill="none" stroke="#8d5e33" stroke-width="1.4" stroke-linecap="round"/>' },
     { key: 'mug', emo: '☕', name: '도자기 컵' },
     { key: 'hand', emo: '✋', name: '손' },
     { key: 'board', emo: '📦', name: '두꺼운 종이 상자' }
   ];
+  STUFF.forEach(x => { if (x.d) x.emo = `<svg viewBox="-20 -20 40 40" width="1em" height="1em" style="vertical-align:-.12em">${x.d}</svg>`; });
+  // 그림(SVG) 안에 물건 놓기. (x, y): 글자를 놓을 때의 가운데 아래
+  const thing = (it, x, y, fs) => it.d ? `<g transform="translate(${x} ${f1(y - fs * .36)}) scale(${f1(fs / 40)})">${it.d}</g>` : `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}">${it.emo}</text>`;
   function playClear(el, update) {
     el.innerHTML = STYLE + `<div class="mg-row"><div class="cb"></div></div><div class="tp"></div><p class="tip">아래 물건을 눌러 손전등 앞에 놓아 봐요.</p>`;
     const fx = cheer(el), cb = $('.cb', el), tp = $('.tp', el), W = 600, H = 240;
@@ -38337,7 +38495,7 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
     const S = { tried: new Set(), clear: 0, dark: 0 };
     const draw = () => {
       let s = `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/><path d="M80 120 L540 20 L540 220Z" fill="#ffe680" opacity=".22"/><rect x="540" y="10" width="40" height="220" fill="#f4efe4"/>`;
-      if (cur) s += `<rect x="540" y="78" width="40" height="84" fill="${DARK}" opacity="${cur.clear ? .15 : .95}"/><text x="300" y="${135}" text-anchor="middle" font-size="64">${cur.emo}</text>`;
+      if (cur) s += `<rect x="540" y="78" width="40" height="84" fill="${DARK}" opacity="${cur.clear ? .15 : .95}"/>` + thing(cur, 300, 135, 64);
       s += lamp(80, 120);
       cb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
     };
@@ -38466,16 +38624,16 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
           s += lamp(70, 130, a);
           b.innerHTML = `<svg viewBox="0 0 520 260" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 끝에는 똑바로 앞을 비추고 쉰다
           if (!await tween(el, 3000, k => draw(-20 + k * 40))) return;
-          if (!await tween(el, 3000, k => draw(20 - k * 40))) return;
+          if (!await tween(el, 3000, k => draw(20 - k * (last ? 20 : 40)))) return;
         }
       } },
     { say: '구멍 뚫린 종이 세 장을 세우고 손전등을 비춰 봐요. 구멍이 <b>한 줄로 곧게</b> 있을 때만 빛이 끝까지 지나가요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 1500, k => { b.innerHTML = holesSvg(150, [150, 150 - 60 * (1 - k), 150 + 40 * (1 - k)].map(v => Math.round(v / 10) * 10), { w: 520 }); })) return;
+        for (const last of R.twice(el)) {   // 구멍이 한 줄이 되어 빛이 별에 닿은 모습에서 쉰다
+          if (!await tween(el, 1500, k => { b.innerHTML = holesSvg(150, [150, 150 - 60 * (1 - k), 150 + 40 * (1 - k)].map(v => Math.round(v / 10) * 10), { w: 520 }); }) || last) return;
           await wait(2000); if (!el.isConnected) return;
           if (!await tween(el, 1500, k => { b.innerHTML = holesSvg(150, [150, 150 - 60 * k, 150 + 40 * k].map(v => Math.round(v / 10) * 10), { w: 520 }); })) return;
           await wait(1500); if (!el.isConnected) return;
@@ -38484,17 +38642,20 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
     { say: '곧게 오던 빛을 물체가 <b>막으면</b>, 물체 뒤쪽에는 빛이 닿지 않아 어두운 <b>그림자</b>가 생겨요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = screenSvg(250, { oh: 10 + 50 * k, w: 520 }).svg; })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2500, k => { b.innerHTML = screenSvg(250, { oh: 10 + 50 * k, w: 520 }).svg; }) || last) return;
           await wait(2000); if (!el.isConnected) return;
         }
       } },
     { say: '전등을 옮기면 그림자도 따라 움직여요. 그림자는 언제나 전등의 <b>반대쪽</b>에 생기고, 전등이 <b>낮을수록</b> 길어져요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 3500, k => { b.innerHTML = groundSvg(60 + k * 480, 60 + Math.sin(k * Math.PI) * 10, { w: 520 }); })) return;
-          if (!await tween(el, 2500, k => { b.innerHTML = groundSvg(540, 70 + k * 80, { w: 520 }); })) return;
+        // 전등이 낮아져 그림자가 길어진 모습에서 쉰다. 그림자 끝이 그림 안에 있고, 높을 때의 전등과 그림자 끝도 남겨 길이를 견준다
+        const HI = 34, LO = 100, mark = (y, t) => { const x = shadowTip(540, y); return `<path d="M${f1(x)} ${GY - 4}V${GY + 16}" stroke="#ffe680" stroke-width="3"/><text x="${f1(Math.max(44, x))}" y="${GY + 36}" text-anchor="middle" font-size="17" font-weight="800" fill="#ffe680">${t}</text>`; };
+        const high = `<circle cx="540" cy="${HI}" r="14" fill="none" stroke="#ffe066" stroke-width="2.5" stroke-dasharray="4 4"/>` + mark(HI, '높을 때');
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3500, k => { b.innerHTML = groundSvg(60 + k * 480, HI, { w: 520 }); })) return;
+          if (!await tween(el, 2500, k => { b.innerHTML = groundSvg(540, HI + k * (LO - HI), { w: 520, extra: high + (k === 1 ? mark(LO, '낮을 때') : '') }); }) || last) return;
           await wait(1200); if (!el.isConnected) return;
         }
       } },
@@ -38503,10 +38664,13 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
         const b = box(el);
         b.innerHTML = '<div></div><div class="cheer"></div>';
         const [d, t] = b.children;
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => { const F = screenSvg(520 - k * 380, { w: 520 }); d.innerHTML = F.svg; t.innerHTML = `막대 ${F.objCells}칸 · 그림자 ${Math.round(F.cells)}칸`; })) return;
+        // 벽 가까이 ↔ 손전등 가까이. 끝에는 두 자리의 그림자 칸 수를 함께 적어 두고, 커진 모습에서 쉰다
+        const cells = x => Math.round(screenSvg(x).cells);
+        const show = (x, end) => { const F = screenSvg(x, { w: 520 }); d.innerHTML = F.svg; t.innerHTML = `막대 ${F.objCells}칸 · 그림자 ${Math.round(F.cells)}칸<br><span style="font-size:17px;color:#665;visibility:${end ? 'visible' : 'hidden'}">손전등 가까이 ${cells(140)}칸 ↔ 벽 가까이 ${cells(520)}칸</span>`; };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3000, k => show(520 - k * 380, last && k === 1)) || last) return;
           await wait(1500); if (!el.isConnected) return;
-          if (!await tween(el, 3000, k => { const F = screenSvg(140 + k * 380, { w: 520 }); d.innerHTML = F.svg; t.innerHTML = `막대 ${F.objCells}칸 · 그림자 ${Math.round(F.cells)}칸`; })) return;
+          if (!await tween(el, 3000, k => show(140 + k * 380))) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } },
@@ -38519,24 +38683,33 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
         const b = box(el);
         const draw = (it, k) => {
           const s = `<rect width="520" height="220" rx="16" fill="#2a2f45"/><path d="M70 110 L470 20 L470 200Z" fill="#ffe680" opacity=".22"/><rect x="470" y="10" width="36" height="200" fill="#f4efe4"/>` +
-            `<rect x="470" y="70" width="36" height="80" fill="${DARK}" opacity="${f1((it.clear ? .15 : .95) * k)}"/><text x="270" y="128" text-anchor="middle" font-size="60">${it.emo}</text>` +
+            `<rect x="470" y="70" width="36" height="80" fill="${DARK}" opacity="${f1((it.clear ? .15 : .95) * k)}"/>` + thing(it, 270, 128, 60) +
             `<text x="270" y="200" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680">${it.name}: ${it.clear ? '그림자가 아주 연해요' : '그림자가 진해요'}</text>` + lamp(70, 110);
           b.innerHTML = `<svg viewBox="0 0 520 220" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
-          for (const k of ['glass', 'mug', 'pcup', 'block']) {
-            if (!await tween(el, 900, e => draw(STUFF.find(x => x.key === k), e))) return;
-            await wait(1600); if (!el.isConnected) return;
-          }
+        // 하나씩 한 번 비춰 본 뒤, 넷의 그림자를 나란히 놓고 쉰다
+        const four = ['glass', 'mug', 'pcup', 'block'].map(k => STUFF.find(x => x.key === k));
+        for (const it of four) {
+          if (!await tween(el, 900, e => draw(it, e))) return;
+          await wait(1600); if (!el.isConnected) return;
         }
+        b.innerHTML = `<svg viewBox="0 0 520 220" width="520"><rect width="520" height="220" rx="16" fill="#2a2f45"/>` + four.map((it, i) => {
+          const x = 68 + i * 128;
+          return thing(it, x, 66, 46) + `<path d="M${x} 78v14m-6 -6l6 7l6 -7" fill="none" stroke="#ffe680" stroke-width="3"/><rect x="${x - 50}" y="102" width="100" height="56" rx="6" fill="#f4efe4"/><rect x="${x - 24}" y="110" width="48" height="40" fill="${DARK}" opacity="${it.clear ? .15 : .95}"/>` +
+            `<text x="${x}" y="184" text-anchor="middle" font-size="18" font-weight="800" fill="#ffe680">${it.clear ? '연해요' : '진해요'}</text>`;
+        }).join('') + `</svg>`;
       } },
     { say: '빛이 거울에 부딪히면 <b>방향을 바꾸어</b> 튕겨 나가요. 거울을 돌리면 빛이 가는 곳도 바뀌어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 4000, k => { b.innerHTML = mirrorSvg(20 + k * 140, null, { w: 520 }); })) return;
-          if (!await tween(el, 4000, k => { b.innerHTML = mirrorSvg(160 - k * 140, null, { w: 520 }); })) return;
+          if (!await tween(el, 4000, k => { b.innerHTML = mirrorSvg(160 - k * (last ? 115 : 140), null, { w: 520 }); })) return;
         }
+        await wait(700); if (!el.isConnected) return;
+        // 거울을 다르게 돌린 두 모습을 위아래로 놓고 쉰다: 같은 빛이 위로도 아래로도 간다
+        const half = (a, y, y0) => `<svg x="0" y="${y}" width="600" height="177" viewBox="0 ${y0} 600 177">${mirrorSvg(a, null).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
+        b.innerHTML = `<svg viewBox="0 0 600 360" width="520" style="border-radius:14px">${half(135, 0, 45)}${half(45, 183, 138)}</svg>`;
       } },
     { say: '거울 앞에서 <b>오른손</b>을 들면, 거울 속 나는 <b>왼손</b>을 든 것처럼 보여요. 거울에 비친 모습은 <b>왼쪽과 오른쪽이 바뀌어</b> 보여요.',
       check: { q: '거울에 비친 글자 “가”는 어떻게 보일까요?', a: [MIR('가'), '가', UPD('가')], hint: '거울에서는 왼쪽과 오른쪽이 바뀌어 보여요. 위아래는 그대로예요.' },
@@ -38895,10 +39068,11 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
       return { stop() { try { g.gain.cancelScheduledValues(AC.currentTime); g.gain.setValueAtTime(.0005, AC.currentTime); o.stop(AC.currentTime + .02); } catch (e) {} } };
     } catch (e) { return { stop() {} }; }
   }
-  // 움직임 고리: el 이 화면에서 사라지면 멈춘다
-  function loop(el, fn) {
+  // 움직임 고리: el 이 화면에서 사라지면 멈춘다. end(초)를 주면 그때의 그림에서 쉰다 (장면은 모두 end 가 있다. 움직임 줄이기에서는 곧바로 그 그림)
+  function loop(el, fn, end) {
+    if (end && R.still()) return void fn(end);
     const t0 = performance.now();
-    (function f(t) { if (!el.isConnected) return; fn(Math.max(0, (t - t0) / 1000)); requestAnimationFrame(f); })(t0);
+    (function f(t) { if (!el.isConnected) return; const s = Math.max(0, (t - t0) / 1000); fn(end ? Math.min(s, end) : s); if (!end || s < end) requestAnimationFrame(f); })(t0);
   }
 
   const STYLE = '<style>' +
@@ -38944,9 +39118,13 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
     let s = `<rect width="320" height="210" rx="16" fill="#fff8ec"/>` +
       `<ellipse cx="160" cy="150" rx="110" ry="26" fill="#b5462e"/><rect x="50" y="110" width="220" height="40" fill="#b5462e"/>` +
       `<ellipse cx="160" cy="110" rx="110" ry="26" fill="#f5e6c8" stroke="#8a5a2b" stroke-width="3"/>`;
-    [[120, 0], [145, 1], [170, 2], [195, 1], [135, 2], [185, 0]].forEach(([x, k]) => {
+    // 쌀알 바로 아래 가죽에 그림자를 두어 떠 있는 것이 보이게 한다. mark: 튀어 오른 높이를 점선으로
+    const rice = [[120, 0], [145, 1], [170, 2], [195, 1], [135, 2], [185, 0]];
+    if (jump > 4) s += rice.map(([x]) => `<ellipse cx="${x}" cy="108" rx="5.5" ry="2.4" fill="#a98a52" opacity=".55"/>`).join('');
+    rice.forEach(([x, k]) => {
       const y = 104 - jump * (.7 + k * .15);
-      s += `<ellipse cx="${x}" cy="${f1(y)}" rx="5" ry="3" fill="#fff" stroke="#bba" stroke-width="1"/>`;
+      if (o.mark && y < 98) s += `<line x1="${x}" y1="105" x2="${x}" y2="${f1(y + 4)}" stroke="#d17a1f" stroke-width="2" stroke-dasharray="3 3"/>`;
+      s += `<ellipse cx="${x}" cy="${f1(y)}" rx="5.5" ry="3.5" fill="#fff" stroke="#7d6a48" stroke-width="1.6"/>`;
     });
     if (o.stick) s += `<line x1="250" y1="30" x2="${o.hit ? 200 : 230}" y2="${o.hit ? 100 : 60}" stroke="#7a5230" stroke-width="8" stroke-linecap="round"/>`;
     if (o.text) s += `<text x="16" y="30" font-size="18" font-weight="800" fill="#665">${o.text}</text>`;
@@ -38995,14 +39173,14 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
           `<g class="vb"><path d="M92 120q-6 6 0 12M88 116q-10 10 0 20M148 120q6 6 0 12M152 116q10 10 0 20" stroke="#d17a1f" stroke-width="3" fill="none"/></g>` +
           `<text class="ah" x="200" y="80" font-size="34" font-weight="900" fill="#d17a1f">아~</text></svg>`;
         const vb = v.querySelector('.vb'), ah = v.querySelector('.ah'), mo = v.querySelector('.mo');
-        loop(el, t => { const on = (t % 4) < 2.4, k = on ? Math.sin(t * 40) * 2 : 0; vb.setAttribute('opacity', on ? 1 : 0); vb.setAttribute('transform', `translate(${f1(k)} 0)`); ah.setAttribute('opacity', on ? 1 : 0); mo.setAttribute('ry', on ? 8 : 2); });
+        loop(el, t => { const on = (t % 4) < 2.4, k = on ? Math.sin(t * 40) * 2 : 0; vb.setAttribute('opacity', on ? 1 : 0); vb.setAttribute('transform', `translate(${f1(k)} 0)`); ah.setAttribute('opacity', on ? 1 : 0); mo.setAttribute('ry', on ? 8 : 2); }, 6);   // 소리를 내며 떨리는 모습에서 쉰다
       } },
     { say: '북 위에 쌀알을 올리고 “둥!” 치면 쌀알이 통통 튀어요.<br>소리가 나는 동안 북은 무엇을 하고 있을까요?',
       check: { q: '북을 치면 쌀알이 튀는 까닭은?', a: ['북의 가죽이 떨려서', '북채가 쌀알을 때려서', '북이 위로 튀어 올라서'], hint: '소리가 나는 동안 북의 가죽을 자세히 봐요. 가만히 있나요?' },
       vis: '<div class="so-row"><div class="dv"></div></div>',
       init(el) {
         const v = el.querySelector('.dv');
-        loop(el, t => { const k = t % 3, hit = k < .15, j = k < 2 ? Math.abs(Math.sin(k * 14)) * 30 * (1 - k / 2) : 0; v.innerHTML = drumSvg(j, { stick: 1, hit, text: k < 2 ? '둥~ 🎵' : '조용…' }); });
+        loop(el, t => { const k = t % 3, hit = k < .15, j = k < 2 ? Math.abs(Math.sin(k * 14)) * 44 * (1 - k / 2) : 0; v.innerHTML = drumSvg(j, { stick: 1, hit, mark: t >= 6.34, text: k < 2 ? '둥~ 🎵' : '조용…' }); }, 6.34);   // 쌀알이 튀어 오른 모습에서 쉰다
       } },
     { say: '북을 <b>살살</b> 칠 때와 <b>세게</b> 칠 때를 견줘 봐요.<br>쌀알은 어떻게 튀고, 소리는 어떻게 달라질까요?',
       vis: '<div class="so-row"><div class="d1"></div><div class="d2"></div></div>',
@@ -39010,14 +39188,14 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
         const a = el.querySelector('.d1'), b = el.querySelector('.d2');
         loop(el, t => {
           const k = t % 3, s = k < 2 ? Math.abs(Math.sin(k * 14)) * (1 - k / 2) : 0;
-          a.innerHTML = drumSvg(s * 10, { w: 250, text: '살살 🔈' }); b.innerHTML = drumSvg(s * 44, { w: 250, text: '세게 🔊' });
-        });
+          a.innerHTML = drumSvg(s * 14, { w: 250, mark: t >= 6.34, text: '살살 🔈' }); b.innerHTML = drumSvg(s * 58, { w: 250, mark: t >= 6.34, text: '세게 🔊' });
+        }, 6.34);   // 튀어 오른 높이를 견줄 수 있는 때에서 쉰다
       } },
     { say: '실로폰은 막대마다 길이가 달라서, 쳐 보면 소리의 <b>높낮이</b>가 달라요.<br>어느 막대가 높은 소리를 낼지 직접 알아봐요!',
       vis: `<div class="so-row xv">${[1, .86, .74, .64, .56].map((l, i) => `<span>${xyBar(l, i)}</span>`).join('')}</div>`,
       init(el) {
         const bs = el.querySelectorAll('.xv span');
-        loop(el, t => { const i = Math.floor(t / .6) % 6; bs.forEach((b, k) => { b.style.transform = k === i ? 'translateY(-8px)' : 'none'; b.style.transition = 'transform .15s'; }); });
+        loop(el, t => { const i = Math.floor(t / .6) % 6; bs.forEach((b, k) => { b.style.transform = k === i ? 'translateY(-8px)' : 'none'; b.style.transition = 'transform .15s'; }); }, 7.15);
       } },
     { say: '모기 소리는 작지만 <b>높고</b>, 큰북 소리는 크지만 <b>낮아요</b>.<br>그럼 “큰 소리”와 “높은 소리”는 같은 걸까요?',
       check: { q: '모기 소리처럼 작지만 높은 소리가 있을까요?', a: ['네, 있어요', '아니요, 높은 소리는 언제나 커요'], hint: '모기 소리는 작지만 “앵~” 하고 높게 들려요.' },
@@ -39031,19 +39209,19 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
             `<text x="40" y="96" font-size="40">🔔</text><text x="352" y="96" font-size="40">👂</text>`;
           for (let i = 0; i < 9; i++) { const x = 95 + i * 28, dx = Math.sin(t * 8 - i * .9) * 5; s += `<circle cx="${f1(x + dx)}" cy="85" r="7" fill="${x > 150 && x < 290 ? '#3f7fd6' : '#9aa'}"/>`; }
           v.innerHTML = `<svg viewBox="0 0 440 170" width="440" style="max-width:100%">${s}<text x="220" y="162" text-anchor="middle" font-size="14" fill="#776">떨림이 옆으로 옆으로 전해져요</text></svg>`;
-        });
+        }, 7);
       } },
     { say: '종이컵 두 개를 실로 이으면 <b>실 전화기</b>가 돼요.<br>내 목소리의 떨림이 실을 타고 친구의 컵까지 가요.',
       vis: '<div class="so-row"><div class="tv"></div></div>',
       init(el) {
         const v = el.querySelector('.tv');
         loop(el, t => {
-          const k = (t * .6) % 1, x = 90 + k * 260;
+          const end = t >= 6.66, k = end ? 1 : (t * .6) % 1, x = 90 + k * 260;   // 네 번 간 뒤, 지나온 길을 남기고 친구 컵에서 쉰다
           v.innerHTML = `<svg viewBox="0 0 440 150" width="440" style="max-width:100%"><rect width="440" height="150" rx="16" fill="#fff8ec"/>` +
-            `<text x="20" y="90" font-size="40">🗣️</text><path d="M70 70l20 -14v28z" fill="#ddd" stroke="#999"/><path d="M370 70l-20 -14v28z" fill="#ddd" stroke="#999"/>` +
-            `<line x1="90" y1="70" x2="350" y2="70" stroke="#7a5230" stroke-width="2"/><circle cx="${f1(x)}" cy="70" r="7" fill="#f08a24"/><text x="380" y="90" font-size="40">👂</text>` +
+            `<text x="20" y="90" font-size="40">🗣️</text><path d="M66 52l24 8v20l-24 8z" fill="#eee" stroke="#999" stroke-width="2"/><path d="M374 52l-24 8v20l24 8z" fill="#eee" stroke="#999" stroke-width="2"/>` +
+            `<line x1="90" y1="70" x2="350" y2="70" stroke="#7a5230" stroke-width="2"/>${end ? [0, 1, 2, 3, 4].map(i => `<circle cx="${112 + i * 48}" cy="70" r="6" fill="#f08a24" opacity="${.25 + i * .13}"/>`).join('') : ''}<circle cx="${f1(x)}" cy="70" r="7" fill="#f08a24"/><text x="380" y="90" font-size="40">👂</text>` +
             `<text x="220" y="120" text-anchor="middle" font-size="15" fill="#776">실이 팽팽해야 떨림이 잘 가요</text></svg>`;
-        });
+        }, 6.67);
       } },
     { say: '공사장 소리가 너무 시끄러울 때는 어떻게 줄일 수 있을까요?<br>소리가 나는 곳, 전해지는 길, 듣는 곳을 생각해 봐요.',
       vis: '<div class="so-row"><div class="nv"></div></div>',
@@ -39055,7 +39233,7 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
           for (let i = 0; i < 4; i++) { const r = 20 + ((t * 60 + i * 40) % 160); if (!wall || r < 120) s += `<path d="M${f1(80 + r)} 50q14 35 0 70" stroke="#e2574c" stroke-width="3" fill="none" opacity="${f1(1 - r / 200)}"/>`; }
           if (wall) s += `<rect x="215" y="20" width="18" height="130" fill="#8a8f99"/><text x="224" y="166" text-anchor="middle" font-size="14" font-weight="800" fill="#556">방음벽</text>`;
           v.innerHTML = `<svg viewBox="0 0 440 175" width="440" style="max-width:100%">${s}</svg>`;
-        });
+        }, 11.9);   // 방음벽이 소리를 막은 모습에서 쉰다
       } }
   ];
 
@@ -39510,9 +39688,11 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
   const hasB = w => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 !== 0; };
   const jo = (w, a, b) => w + (hasB(w) ? a : b);
   const DOC = typeof document !== 'undefined' && document;
-  function loop(el, fn) {
+  // 움직임 고리. end(초)를 주면 그때의 그림에서 쉰다 (장면은 모두 end 가 있다. 움직임 줄이기에서는 곧바로 그 그림)
+  function loop(el, fn, end) {
+    if (end && R.still()) return void fn(end);
     const t0 = performance.now();
-    (function f(t) { if (!el.isConnected) return; fn(Math.max(0, (t - t0) / 1000)); requestAnimationFrame(f); })(t0);
+    (function f(t) { if (!el.isConnected) return; const s = Math.max(0, (t - t0) / 1000); fn(end ? Math.min(s, end) : s); if (!end || s < end) requestAnimationFrame(f); })(t0);
   }
   const STYLE = '<style>' +
     '.lf-row{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}' +
@@ -39641,7 +39821,7 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
   const stripFilm = el => {
     const its = el.querySelectorAll('.lf-row > *');
     its.forEach(x => { x.style.opacity = .15; x.style.transition = 'opacity .5s'; });
-    loop(el, t => { const k = Math.floor(t / .9) % (its.length + 3); its.forEach((x, i) => { x.style.opacity = i <= k ? 1 : .15; }); });
+    loop(el, t => { const k = Math.floor(t / .9) % (its.length + 3); its.forEach((x, i) => { x.style.opacity = i <= k ? 1 : .15; }); }, (its.length * 2 + 2) * .9 + .05);   // 두 번째에 다 나타난 모습에서 쉰다
   };
   const inr = s => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');   // 120×120 칸 그림의 속만
   const tile = (x, y, s, k = 1, o = 1) => at(x, y, `<svg x="-60" y="-60" width="120" height="120" viewBox="0 0 120 120">${inr(s)}</svg>`, k, 0, o);   // (x, y) 가 칸의 가운데
@@ -39673,12 +39853,14 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
     return row(2, '#f8f5ee', '올챙이', '개구리') + row(122, '#f8f5ee', '애벌레', '배추흰나비') + tile(56, 45, P.tad(120, 0), .7) + chain(2, 500, [P.tad(120, 0), P.tad(120, 1), P.tad(120, 2), P.tad(120, 3), P.frog(120)]) + tile(56, 165, P.larva(120, 1), .7) + chain(122, 3300, [P.larva(120, 1), P.pupa(120), P.pupa(120), P.bfly(120)]);
   });
 
+  // 벗어 놓은 허물: 조금 작은 빈 껍질
+  const SKIN = '<g fill="#fffdf2" stroke="#a08c5a" stroke-width="1.3" stroke-dasharray="3 2">' + [0, 1, 2, 3, 4, 5].map(i => `<circle cx="${68 + i * 8}" cy="${103 - (i % 2) * 2}" r="5.2"/>`).join('') + '</g><text x="57" y="108" text-anchor="end" font-size="11" font-weight="800" fill="#7a6636">허물</text>';
   const scenes = [
     { say: '배추 잎에 작고 길쭉한 노란 알이 붙어 있어요.<br>이 알에서 무엇이 나올까요?',
       ...sc0 },
     { say: '알에서 나온 애벌레는 배추 잎을 갉아 먹으며 쑥쑥 자라요.<br>몸이 커지면 낡은 껍질을 벗는데, 이것을 <b>허물을 벗는다</b>고 해요.',
       vis: '<div class="lf-row"><div class="gv"></div></div>',
-      init(el) { const v = el.querySelector('.gv'); loop(el, t => { const k = (t % 6) / 6; v.innerHTML = P.larva(190, .55 + k * .6) + (k > .7 ? '<div style="text-align:center;font-weight:800;color:#5f9a46">허물을 벗고 더 커졌어요!</div>' : '<div style="height:24px"></div>'); }); } },
+      init(el) { const v = el.querySelector('.gv'); loop(el, t => { const k = (t % 6) / 6; v.innerHTML = P.larva(190, .55 + k * .6).replace('</svg>', (k > .7 ? SKIN : '') + '</svg>') + `<div style="text-align:center;font-weight:800;color:#5f9a46;visibility:${k > .7 ? 'visible' : 'hidden'}">허물을 벗고 더 커졌어요!</div>`; }, 11.99); } },
     { say: '다 자란 애벌레는 먹지도, 거의 움직이지도 않는 <b>번데기</b>가 돼요.<br>얼마 뒤 번데기에서 날개 달린 나비가 나와요!',
       check: { q: '배추흰나비가 자라는 차례로 알맞은 것은?', a: ['알 → 애벌레 → 번데기 → 나비', '알 → 번데기 → 애벌레 → 나비', '알 → 나비 → 애벌레'], hint: '번데기는 다 자란 애벌레가 들어가는 모습이에요. 번데기에서 나오는 것은?' },
       vis: strip(BFLY, 92), init: stripFilm },
@@ -39689,9 +39871,9 @@ button.l4-bub{cursor:pointer;touch-action:manipulation;min-height:64px}
       ...sc4 },
     { say: '물고기 같은 올챙이도 자라면 다리가 생겨요.<br>어느 다리가 먼저 나올지 직접 키워 보며 알아봐요!',
       vis: `<div class="lf-row"><div class="tv"></div></div>`,
-      init(el) { const v = el.querySelector('.tv'); loop(el, t => { const k = Math.floor(t / 1.2) % 2; v.innerHTML = `${P.tad(170, 0)}<div style="text-align:center;font-size:26px;font-weight:900">${k ? '🤔 다리는?' : '❓'}</div>`; }); } },
+      init(el) { const v = el.querySelector('.tv'); loop(el, t => { const k = Math.floor(t / 1.2) % 2; v.innerHTML = `${P.tad(170, 0)}<div style="text-align:center;font-size:26px;font-weight:900">${k ? '🤔 다리는?' : '❓'}</div>`; }, 6.1); } },
     { say: '강낭콩 씨를 물에 불려 흙에 심었어요.<br>씨에서 무엇이 가장 먼저 나올까요?',
-      vis: strip([['seed', '씨'], ['root', '?'], ['cot', '?']], 100), init: stripFilm },
+      vis: strip([['seed', '씨'], ['❓', '가장 먼저'], ['❓', '그다음']], 100), init: stripFilm },
     { say: '자란 강낭콩은 꽃을 피우고, 꽃이 진 자리에 <b>꼬투리</b>가 열려요.<br>꼬투리를 열어 보면… 처음 심었던 것과 같은 <b>씨</b>가 들어 있어요!',
       vis: strip([['flower', '꽃'], ['pod', '꼬투리'], ['podo', '꼬투리 속 씨']], 100), init: stripFilm },
     { say: '병아리는 닭과 닮았고, 강아지도 개와 닮았어요.<br>태어날 때부터 어른과 비슷한 모습이에요.',

@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1021,6 +1024,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1146,6 +1150,7 @@ const Voice = (function () {
       g += `<g transform="rotate(${-rot} ${x} ${y})">${sym(p.k, x, y - (labels ? 5 : 0))}` +
         (labels && p.k !== 'mt' && p.k !== 'rice' && p.k !== 'orch' ? `<text x="${x}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="800" fill="#333" stroke="#eaf3e2" stroke-width="3" paint-order="stroke">${SYM[p.k]}</text>` : '') + `</g>`;
     });
+    if (o.trail) g += `<path d="M${o.trail.map(([c, r]) => cellXY(c, r).join(' ')).join('L')}" fill="none" stroke="#f08a24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`;
     if (o.tape) {
       const [x1, y1] = cellXY(o.tape[0], o.tape[1]), [x2, y2] = cellXY(o.tape[2], o.tape[3]);
       g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f08a24" stroke-width="6" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r="7" fill="#f08a24"/><circle cx="${x2}" cy="${y2}" r="9" fill="#fff" stroke="#f08a24" stroke-width="4"/>`;
@@ -1433,12 +1438,13 @@ const Voice = (function () {
         const b = box(el);
         b.innerHTML = '<div></div><div class="cheer"></div>';
         const [d, t] = b.children;
-        while (el.isConnected) {
-          for (const f of [0, 90, 180, 270]) {
-            if (!await tween(el, 900, k => { d.innerHTML = bodySvg(f - 90 + 90 * k, { w: 360 }); })) return;
-            t.innerHTML = `앞: ${NAME4(f)}쪽 · 오른손: ${NAME4(f + 90)}쪽`;
-            await wait(1300); if (!el.isConnected) return;
-          }
+        // 한 바퀴를 한 번만. 아래 줄에 오른손이 가리킨 쪽을 차례로 남긴다 (자리는 처음부터 비워 둔다)
+        const R4 = [0, 90, 180, 270], say = i => { t.innerHTML = `<span${i < 0 ? ' style="visibility:hidden"' : ''}>앞: ${NAME4(R4[Math.max(0, i)])}쪽 · 오른손: ${NAME4(R4[Math.max(0, i)] + 90)}쪽</span><br><span style="font-size:17px;color:#665">오른손이 ${R4.map((f, j) => `<span${j > i ? ' style="visibility:hidden"' : ''}>${j ? ' → ' : ''}${NAME4(f + 90)}쪽</span>`).join('')}</span>`; };
+        say(-1);
+        for (let i = 0; i < 4; i++) {
+          if (!await tween(el, 900, k => { d.innerHTML = bodySvg(R4[i] - 90 + 90 * k, { w: 360 }); })) return;
+          say(i); if (i === 3) return;
+          await wait(1300); if (!el.isConnected) return;
         }
       } },
     { say: '그래서 내가 돌아도 바뀌지 않는 방향 이름 <b>동·서·남·북</b>을 써요. 해가 떠오르는 쪽이 <b>동쪽</b>이에요.',
@@ -1450,10 +1456,11 @@ const Voice = (function () {
       check: { q: '방위표의 북이 지도의 오른쪽을 가리켜요. 지도의 오른쪽은 어느 방위일까요?', a: ['북쪽', '동쪽', '위쪽'], hint: '방위표의 북이 가리키는 쪽이 북쪽이에요.' },
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ rot: 90 * k, w: 480 }); })) return;
+        const map = rot => { b.innerHTML = mapSvg({ rot, w: 480, marks: [{ c: 4, r: 3 }, { c: 4, r: 0 }], trail: [[4, 3], [4, 0]] }); };   // 우리 집과 학교를 칠하고 이어 둔다
+        for (const last of R.twice(el)) {   // 돌아간 지도에서 쉰다
+          if (!await tween(el, 2500, k => map(90 * k)) || last) return;
           await wait(2500); if (!el.isConnected) return;
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ rot: 90 - 90 * k, w: 480 }); })) return;
+          if (!await tween(el, 2500, k => map(90 - 90 * k))) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } },
@@ -1461,7 +1468,7 @@ const Voice = (function () {
       init: async el => {
         const b = box(el);
         const PAIRS = [['🏥', 'hosp'], ['🍎', 'orch'], ['⛰️', 'mt'], ['🌳', 'park'], ['📖', 'lib']];
-        while (el.isConnected) {
+        {   // 하나씩 한 번 보여 준 뒤, 다섯 짝을 나란히 놓고 쉰다
           for (const [e, k] of PAIRS) {
             if (!await tween(el, 1400, t => {
               b.innerHTML = `<svg viewBox="0 0 420 180" width="420"><rect width="420" height="180" rx="16" fill="#f6f1e8"/><text x="100" y="110" text-anchor="middle" font-size="70" opacity="${f1(1 - t * .5)}">${e}</text>` +
@@ -1469,6 +1476,7 @@ const Voice = (function () {
             })) return;
             await wait(900); if (!el.isConnected) return;
           }
+          b.innerHTML = `<svg viewBox="0 0 420 180" width="420"><rect width="420" height="180" rx="16" fill="#f6f1e8"/>` + PAIRS.map(([e, k], i) => { const x = 46 + i * 82; return `<text x="${x}" y="54" text-anchor="middle" font-size="40">${e}</text><path d="M${x} 66v14m-6 -6l6 7l6 -7" fill="none" stroke="#b9a98f" stroke-width="3"/>${sym(k, x, 112, 1.6)}<text x="${x}" y="164" text-anchor="middle" font-size="18" font-weight="900" fill="#333">${SYM[k]}</text>`; }).join('') + `</svg>`;
         }
       } },
     { say: '어떤 기호가 무엇을 뜻하는지는 지도 한쪽의 <b>범례</b>에 모아 두어요. 기호는 지도마다 조금씩 다를 수 있어서, 처음 보는 기호는 범례를 보고 알아내요.',
@@ -1476,13 +1484,13 @@ const Voice = (function () {
     { say: '실제 마을은 아주 커서 종이에 그대로 그릴 수 없어요. 그래서 실제 거리를 <b>똑같은 비율로 줄여서</b> 그려요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 다 줄어든 지도에서 쉰다
           if (!await tween(el, 3000, k => {
             const s = 1 - k * .7;
             b.innerHTML = `<svg viewBox="0 0 520 260" width="520"><rect width="520" height="260" rx="16" fill="#f6f1e8"/>` +
-              `<g transform="translate(260 130) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
+              `<g transform="translate(260 ${f1(130 - k * 20)}) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
               `<rect x="120" y="231" width="280" height="27" rx="13" fill="#f6f1e8" opacity=".94"/><text x="260" y="250" text-anchor="middle" font-size="16" font-weight="900" fill="#1d4f8f">${k < .95 ? '줄이는 중…' : '실제 100 m → 지도에서 1 cm'}</text></svg>`;
-          })) return;
+          }) || last) return;
           await wait(2200); if (!el.isConnected) return;
         }
       } },
@@ -1490,17 +1498,19 @@ const Voice = (function () {
       check: { q: '1 cm가 실제로 100 m인 지도에서, 지도 위 5 cm는 실제로 얼마일까요?', a: ['500 m', '5 m', '105 m'], hint: '1 cm마다 100 m씩이에요. 5번 더하면?' },
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ scale: 100, tape: [4, 3, 4, 3 - Math.round(3 * k)], w: 520, note: `우리 집 → 학교: ${Math.round(3 * k)} cm → ${Math.round(3 * k) * 100} m` }); })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ scale: 100, tape: [4, 3, 4, 3 - Math.round(3 * k)], w: 520, note: `우리 집 → 학교: ${Math.round(3 * k)} cm → ${Math.round(3 * k) * 100} m` }); }) || last) return;
           await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '방위와 거리를 함께 말하면 누구나 똑같이 길을 찾아요. “우리 집에서 <b>북쪽으로 200 m</b>, <b>동쪽으로 200 m</b> 가면 가게예요.”',
       init: async el => {
         const b = box(el), path = [[4, 3], [4, 2], [4, 1], [5, 1], [6, 1]];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 지나온 길을 점선으로 남기고 가게에서 쉰다
           for (let i = 0; i < path.length; i++) {
-            b.innerHTML = mapSvg({ char: path[i], scale: 100, w: 520, note: i === 0 ? '출발!' : i <= 2 ? `북쪽으로 ${i * 100} m` : `동쪽으로 ${(i - 2) * 100} m${i === 4 ? ' → 가게 도착!' : ''}` });
+            const end = last && i === path.length - 1;
+            b.innerHTML = mapSvg({ char: path[i], trail: path.slice(0, i + 1), scale: 100, w: 520, note: end ? '북쪽 200 m, 동쪽 200 m → 가게!' : i === 0 ? '출발!' : i <= 2 ? `북쪽으로 ${i * 100} m` : `동쪽으로 ${(i - 2) * 100} m${i === 4 ? ' → 가게 도착!' : ''}` });
+            if (end) return;
             await wait(1000); if (!el.isConnected) return;
           }
           await wait(1500); if (!el.isConnected) return;

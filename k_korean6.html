@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -912,6 +915,10 @@ const Voice = (function () {
 @keyframes k6sn{from{transform:translateX(-24px) scaleY(.88)}to{transform:translateX(24px) scaleY(.88)}}
 .a-fly{animation:k6fy 1.6s ease-in-out infinite alternate}
 @keyframes k6fy{from{transform:translate(-20px,8px) rotate(-8deg)}to{transform:translate(20px,-14px) rotate(8deg)}}
+/* 설명 장면(#vis)에서만 6~7초 움직이고 자연스러운 자세에서 쉰다. 활동·문제에서는 계속 움직인다 */
+#vis [class*=" a-"]{animation-fill-mode:forwards}
+#vis .k6st .sw{animation-iteration-count:14}#vis .a-crawl,#vis .a-float,#vis .a-sneak{animation-iteration-count:2.5}#vis .a-hop{animation-iteration-count:12}#vis .a-roll{animation-iteration-count:4.5}
+#vis .a-twinkle{animation-iteration-count:9}#vis .a-waddle{animation-iteration-count:14.5}#vis .a-toddle,#vis .a-fly{animation-iteration-count:4.5}#vis .a-wiggle{animation-iteration-count:9.5}
 .a-shake{animation:k6sh .1s linear 10 alternate}
 @keyframes k6sh{from{transform:rotate(-9deg) scale(1.05)}to{transform:rotate(9deg) scale(1.05)}}
 .a-drop{animation:k6dr .7s ease-in}
@@ -1075,7 +1082,7 @@ const Voice = (function () {
         film(el, xs.map((x, i) => [i ? 1200 : 600, () => act(T[i], x, { keep: 1 })]).concat([[1200, () => $('.k6ban', el).classList.add('on')]]));
       },
       check: { q: '‘깡충깡충’은 무엇을 흉내 낸 말일까요?', a: ['토끼가 뛰는 모양', '토끼가 우는 소리'], hint: '토끼가 뛸 때 귀에 소리가 들리나요, 눈에 모습이 보이나요?' } },
-    { vis: '<div class="k6eye s4"><div class="k6row"></div><div class="k6cap"></div></div>',
+    { vis: '<div class="k6eye s4"><div class="k6row" style="gap:34px"></div><div class="k6cap"></div></div>',
       say: '눈을 감아도 알 수 있으면 <b>소리</b>를 흉내 내는 말,<br>눈을 떠야 알 수 있으면 <b>모양</b>을 흉내 내는 말이에요.',
       init(el) {
         const box = $('.s4', el), d = WD['멍멍'], t = WD['엉금엉금'], cap = $('.k6cap', box);
@@ -1107,7 +1114,11 @@ const Voice = (function () {
         const svg = $('svg', box);
         const st = (v, w, c) => () => { setStream(svg, v); big.textContent = w; cap.textContent = c; };
         st(0.08, '졸졸', '가느다란 물줄기가 졸졸')();
-        film(el, [[1800, st(0.45, '줄줄', '물줄기가 굵어지니 줄줄')], [1800, st(0.95, '콸콸', '많은 물이 세차게 콸콸!')], [2200, st(0.08, '졸졸', '다시 가늘게… 졸졸')]]);
+        film(el, [[1800, st(0.45, '줄줄', '물줄기가 굵어지니 줄줄')], [1800, st(0.95, '콸콸', '많은 물이 세차게 콸콸!')], [2200, () => {   // 세 물줄기를 나란히 두고 쉰다
+          const w = window.innerWidth <= 480 ? 100 : 150, sw = $('.k6sw', box), H = sw.offsetHeight + big.offsetHeight;   // 아래 글이 오르내리지 않게 높이를 그대로 둔다
+          sw.innerHTML = `<div style="display:flex;gap:8px;justify-content:center;align-items:center;min-height:${H}px">${[[0.08, '졸졸'], [0.45, '줄줄'], [0.95, '콸콸']].map(([v, t]) => `<div style="text-align:center;font-weight:900;font-size:26px">${streamHTML(v, w)}<br>${t}</div>`).join('')}</div>`;
+          big.textContent = ''; cap.textContent = '물이 많아질수록 졸졸 → 줄줄 → 콸콸';
+        }]]);
       } },
     { vis: '<div class="s7" style="width:100%"></div>',
       say: '자음은 그대로이고 모음만 바뀐 <b>짝 말</b>이 있어요. <b>ㅏ, ㅗ</b>가 들어가면 작고 가벼운 느낌,<br><b>ㅓ, ㅜ</b>가 들어가면 크고 무거운 느낌이에요.',

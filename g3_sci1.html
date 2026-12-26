@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -837,6 +840,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1274,45 +1278,50 @@ const Voice = (function () {
         }).join('')) },
     { say: '거꾸로, <b>한 가지 물질</b>로 여러 가지 물체를 만들 수도 있어요. 풍선, 설거지 장갑, 자전거 타이어, 고무줄은 모두 <b>고무</b>로 만들어요.',
       init: async el => {
-        const b = box(el), em = ['🎈', '🧤', '🛞', '➰'], nm = ['풍선', '설거지 장갑', '타이어', '고무줄'];
-        while (el.isConnected) {
+        const b = box(el), em = ['🎈', '🧤', '🛞', ''], nm = ['풍선', '설거지 장갑', '타이어', '고무줄'];
+        // 고무줄은 이모지에 없어서 그린다: 손에 쥐는 노란 고무 고리 두 개
+        const band = (x, y, s) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(s * 10) / 10})" fill="none">` + ['M-20 -14 C-24 -34 -2 -32 6 -27 C18 -20 24 -8 12 -5 C2 -2 -16 -2 -20 -14Z', 'M-14 -8 C-12 -26 20 -24 21 -10 C22 4 4 -2 -6 1 C-14 3 -16 0 -14 -8Z'].map(d => `<path d="${d}" stroke="#9a6a12" stroke-width="6"/><path d="${d}" stroke="#edb93c" stroke-width="3.4"/>`).join('') + '</g>';
+        for (const last of R.twice(el)) {
           if (!await tween(el, 3200, k => {
             let s = bg(480, 210) + `<rect x="205" y="12" width="70" height="46" rx="10" fill="${MAT.rubber.c}" stroke="#556" stroke-width="2.5"/>` + lab(240, 42, '고무', '#fff');
-            em.forEach((e, i) => { const t = clamp(k * 4 - i * .8, 0, 1), x = 240 + (66 + i * 116 - 240) * t, y = 60 + 80 * t; if (t > 0) s += `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${f1(16 + 30 * t)}">${e}</text>` + (t >= 1 ? lab(66 + i * 116, 186, nm[i]) : ''); });
+            em.forEach((e, i) => { const t = clamp(k * 4 - i * .8, 0, 1), x = 240 + (66 + i * 116 - 240) * t, y = 60 + 80 * t; if (t > 0) s += (e ? `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${f1(16 + 30 * t)}">${e}</text>` : band(x, y, .4 + .7 * t)) + (t >= 1 ? lab(66 + i * 116, 186, nm[i]) : ''); });
             b.innerHTML = svg(480, 210, s);
           })) return;
+          if (last) return;   // 고무 하나에서 나온 네 물건이 다 보이는 채로 쉰다
           await wait(2500);
         }
       } },
     { say: '쇠못과 나무 막대, 어느 쪽이 더 <b>단단할까요</b>? 손으로 만져서는 알기 어려워요. 그럴 때는 서로 <b>긁어 보면</b> 돼요. 어느 쪽에 자국이 남는지 살펴봐요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 못 끝이 나무 막대에 닿은 채로 쉰다. 자국은 활동에서 아이가 본다
           if (!await tween(el, 2600, k => {
             const px = 150 + Math.abs(Math.sin(k * Math.PI * 2)) * 180;
             b.innerHTML = svg(480, 200, bg(480, 200) + `<rect x="60" y="130" width="360" height="40" rx="6" fill="${ROD.wd.c}" stroke="#556" stroke-width="2.5"/>` +
-              `<g transform="translate(${f1(px)} 130) rotate(28)"><path d="M-8 -120 L8 -120 L8 -14 L0 0 L-8 -14Z" fill="${ROD.nail.c}" stroke="#556" stroke-width="2.5"/></g>` +
+              `<g transform="translate(${f1(px)} 130) rotate(28)"><path d="M-17 -122 H17 V-113 H8 V-14 L0 0 L-8 -14 V-113 H-17Z" fill="${ROD.nail.c}" stroke="#556" stroke-width="2.5" stroke-linejoin="round"/></g>` + lab(f1(px + 84), 66, '쇠못', '#445') + lab(240, 156, '나무 막대', '#3d2810') +
               `<text x="240" y="194" text-anchor="middle" font-size="22" font-weight="800" fill="#0e8fb3">?</text>`);
           })) return;
+          if (last) return;
           await wait(600);
         }
       } },
     { say: '고무줄을 잡아당기면 쭈욱 늘어나요. 다른 물질도 이렇게 휘고 늘어날까요? 공방의 막대들을 직접 구부려 봐요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2400, k => {
-            const w = 60 + Math.sin(k * Math.PI) * 130;
+        for (const last of R.twice(el)) {   // 마지막에는 쭈욱 늘어난 데서 쉰다
+          if (!await tween(el, last ? 1400 : 2400, k => {
+            const w = 60 + Math.sin(k * Math.PI * (last ? .5 : 1)) * 130;
             b.innerHTML = svg(480, 180, bg(480, 180) + `<ellipse cx="240" cy="90" rx="${f1(w)}" ry="${f1(34 - w / 9)}" fill="none" stroke="${MAT.rubber.c}" stroke-width="7"/>` +
               `<text x="${f1(240 - w - 22)}" y="100" text-anchor="middle" font-size="30">✊</text><text x="${f1(240 + w + 22)}" y="100" text-anchor="middle" font-size="30">✊</text>`);
           })) return;
+          if (last) return;
           await wait(500);
         }
       } },
     { say: '수조에 물을 받았어요. 물에 넣으면 <b>뜨는 것</b>도 있고 <b>가라앉는 것</b>도 있어요. 큰 것이 가라앉을까요, 작은 것이 가라앉을까요? 예상하고 직접 넣어 봐요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 물에 넣기 바로 앞에서 쉰다. 뜨는지 가라앉는지는 활동에서
           if (!await tween(el, 3000, k => {
             const y = 44 + Math.sin(k * Math.PI * 2) * 8;
             b.innerHTML = svg(560, 300, tank([{ d: DROP[0], x: 190, y }, { d: DROP[1], x: 370, y: 88 - y + 10 }]) + `<text x="190" y="200" text-anchor="middle" font-size="40" font-weight="800" fill="#fff">?</text><text x="370" y="200" text-anchor="middle" font-size="40" font-weight="800" fill="#fff">?</text>`, 420);
@@ -1321,16 +1330,16 @@ const Voice = (function () {
       } },
     { say: '어항 앞에 유리판을 세우면 물고기가 그대로 보여요. 나무판을 세우면 보이지 않아요. 유리처럼 <b>뒤가 비쳐 보이는</b> 성질을 <b>투명하다</b>고 해요.',
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
-          for (const m of ['glass', 'wood']) {
-            if (!await tween(el, 1800, k => {
-              const x = 420 - 250 * k;
-              b.innerHTML = svg(480, 200, bg(480, 200) + `<text x="220" y="120" text-anchor="middle" font-size="60">🐠</text>` +
-                `<rect x="${f1(x)}" y="30" width="150" height="130" rx="8" fill="${MAT[m].c}" fill-opacity="${m === 'glass' ? .35 : 1}" stroke="#556" stroke-width="3"/>` + lab(x + 75, 184, MAT[m].n + '판'));
-            })) return;
-            await wait(1300); if (!el.isConnected) return;
-          }
+        // 어항 속 물고기 두 마리 앞에 왼쪽은 유리판, 오른쪽은 나무판이 차례로 들어온다. 둘을 나란히 둔 채로 쉰다
+        const b = box(el), pane = (m, x) => `<rect x="${f1(x)}" y="30" width="150" height="126" rx="8" fill="${MAT[m].c}" fill-opacity="${m === 'glass' ? .35 : 1}" stroke="#556" stroke-width="3"/>` + (m === 'glass' ? `<path d="M${f1(x + 16)} 44 l-4 60" stroke="#fff" stroke-width="5" stroke-linecap="round"/>` : [54, 82, 112, 138].map(y => `<path d="M${f1(x + 10)} ${y} q34 -8 66 0 t64 0" fill="none" stroke="#8a6238" stroke-width="2"/>`).join(''));
+        const draw = (g, w) => { b.innerHTML = svg(480, 200, bg(480, 200) + '<rect x="16" y="22" width="448" height="142" rx="14" fill="#cdeaf7" stroke="#8fb9cc" stroke-width="3"/>' + [130, 350].map(x => `<text x="${x}" y="116" text-anchor="middle" font-size="60">🐠</text>`).join('') +
+          '<svg x="0" y="0" width="480" height="200">' + pane('glass', -160 + 215 * g) + pane('wood', 490 - 215 * w) + '</svg>' + (g > .9 ? lab(130, 188, '유리판: 보여요') : '') + (w > .9 ? lab(350, 188, '나무판: 안 보여요') : '')); };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 1600, k => draw(k, 0))) return;
+          await wait(700);
+          if (!await tween(el, 1600, k => draw(1, k))) return;
+          if (last) return;
+          await wait(1600);
         }
       } },
     { say: '물질마다 성질이 달라요. 그래서 물건을 만들 때는 <b>쓰임새에 맞는 물질</b>을 골라요. 망치 머리를 유리로 만들면 어떻게 될까요?',

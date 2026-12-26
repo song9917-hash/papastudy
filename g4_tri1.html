@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -912,6 +915,7 @@ const Voice = (function () {
   };
   function tween(el, from, to, ms, drawFn) {
     return new Promise(res => {
+      if (R.still()) { drawFn(to); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1201,9 +1205,9 @@ const Voice = (function () {
       check: { q: '이등변삼각형에서 같은 두 변 아래의 한 각이 50°예요. 아래의 다른 한 각은?', a: ['50°', '80°', '130°'], hint: '반으로 접으면 딱 겹쳐지니까 아래의 두 각은 크기가 같아요.' },
       init: async el => {
         const box = stage(el), C = [240, 90], draw = f => { box.innerHTML = cap(foldSvg(C, f), f > 99 ? '딱 겹쳐요! 아래의 두 각이 똑같아요' : '빨간 점선을 따라 반으로 접어요'); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1200);
-          if (!await tween(el, 0, 100, 2200, draw)) return; await wait(2200);
+          if (!await tween(el, 0, 100, 2200, draw) || last) return; await wait(2200);
           if (!await tween(el, 100, 0, 1400, draw)) return;
         }
       } },
@@ -1231,16 +1235,26 @@ const Voice = (function () {
       check: { q: '정삼각형은 이등변삼각형이라고 할 수 있을까요?', a: ['할 수 있다', '할 수 없다'], hint: '세 변이 같으면 그 안에 "두 변이 같다"도 들어 있어요.' } },
     { say: '이번엔 각을 봐요. 꼭짓점 하나를 옆으로 밀면 <b>가장 큰 각</b>이 점점 커져요.<br>그 각이 직각보다 작은지, 딱 직각인지, 직각보다 큰지에 따라 이름이 바뀌어요.',
       init: async el => {
-        const box = stage(el);
+        const box = stage(el), apex = k => k < 0.5 ? 222 - 124 * k : 270 - 220 * k;   // 처음부터 가장 큰 각이 줄지 않고 커지기만 하는 자리(222)에서 밀기 시작한다. 160 이 직각
         const draw = k => {
-          const p = [[160, 215], [380, 215], [270 - 220 * k, 60]], t = triInfo(p), m = Math.max(...t.r);
+          const p = [[160, 215], [380, 215], [apex(k), 60]], t = triInfo(p), m = Math.max(...t.r);
           box.innerHTML = cap(triDraw(p, 440, 250, { angs: t.r.map(x => x + '°') }),
             `<span style="font-size:24px;color:var(--accent)">${t.kind}</span> <small>가장 큰 각 ${m}°</small>`);
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1600);
           if (!await tween(el, 0, 0.5, 1500, draw)) return; await wait(1800);
           if (!await tween(el, 0.5, 1, 1500, draw)) return; await wait(1800);
+          if (last) {   // 세 삼각형을 나란히 두고 멈춘다
+            const name = (x, y, v, s, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}" font-weight="800" fill="${c}">${v}</text>`;
+            const one = (k, i) => {
+              const x = 147 * i + 6 + 24 * k, t = triInfo([[160, 215], [380, 215], [apex(k), 60]]), m = Math.max(...t.r), at = t.r.indexOf(m);
+              return triDraw([[x + 22, 160], [x + 116, 160], [x + 22 + (apex(k) - 160) * 0.427, 94]], 440, 250, { angs: t.r.map((v, j) => j === at && k < 1 ? v + '°' : '') }).replace(/^<svg[^>]*>|<\/svg>$/g, '') +
+                (k === 1 ? name(x + 32, 148, m + '°', 14, 'var(--accent)') : '') + name(147 * i + 73, 196, t.kind, 18, 'var(--accent)') + name(147 * i + 73, 219, `가장 큰 각 ${m}°`, 14, '#776');
+            };
+            if (el.isConnected) box.innerHTML = cap(`<svg width="440" height="250" viewBox="0 0 440 250">${[0, 0.5, 1].map(one).join('')}</svg>`, '<span style="font-size:24px;color:var(--accent)">가장 큰 각</span> <small>이 이름을 정해요</small>');
+            return;
+          }
           if (!await tween(el, 1, 0, 1500, draw)) return;
         }
       } },

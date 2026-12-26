@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1021,6 +1024,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1114,7 +1118,7 @@ const Voice = (function () {
       case 'filing': return `<rect x="${f1(x - 2 * s)}" y="${f1(y - .7 * s)}" width="${4 * s}" height="${1.4 * s}" fill="#444" transform="rotate(${rot} ${X} ${Y})"/>`;
       case 'nail': return `<g transform="translate(${X} ${Y}) rotate(${rot}) scale(${s})"><rect x="-1" y="-8" width="2" height="16" fill="#6d7684"/><rect x="-3.5" y="-9" width="7" height="2" fill="#6d7684"/></g>`;
       case 'sand': return `<circle cx="${X}" cy="${Y}" r="${1.8 * s}" fill="#c8a675"/>`;
-      case 'salt': case 'sugar': return `<rect x="${f1(x - 1.6 * s)}" y="${f1(y - 1.6 * s)}" width="${3.2 * s}" height="${3.2 * s}" fill="#fff" stroke="#bbb" stroke-width=".6"/>`;
+      case 'salt': case 'sugar': return `<rect x="${f1(x - 1.6 * s)}" y="${f1(y - 1.6 * s)}" width="${3.2 * s}" height="${3.2 * s}" fill="#fff" stroke="#8f9aa6" stroke-width=".9"/>`;
       case 'bead': return `<circle cx="${X}" cy="${Y}" r="${5 * s}" fill="${rot % 2 ? '#e66b8b' : '#7ac74f'}"/>`;
       case 'alu': return `<rect x="${f1(x - 5 * s)}" y="${f1(y - 3 * s)}" width="${10 * s}" height="${6 * s}" fill="#d9dde3" stroke="#aab" transform="rotate(${rot} ${X} ${Y})"/>`;
       case 'wood': return `<rect x="${f1(x - 6 * s)}" y="${f1(y - 1.6 * s)}" width="${12 * s}" height="${3.2 * s}" rx="1" fill="#a5774a" transform="rotate(${rot} ${X} ${Y})"/>`;
@@ -1294,25 +1298,31 @@ const Voice = (function () {
     let s = `<rect width="${W}" height="${H}" rx="16" fill="#f6f1e8"/>`;
     // 비커 1
     s += `<path d="M40 110 L40 250 L150 250 L150 110" fill="none" stroke="#7a8696" stroke-width="4"/>`;
-    if (st.water && !st.filtered) s += `<rect x="42" y="150" width="106" height="98" fill="#bfe3ff" opacity=".8"/>`;
-    if (!st.filtered) {
+    const hot = !!st.heating, mix = hot && !st.filtered;   // 데우는 동안: 물은 비커가 아니라 증발 접시에 있다. mix: 거르지 않은 것을 데울 때
+    if (st.water && !st.filtered && !hot) s += `<rect x="42" y="150" width="106" height="98" fill="#bfe3ff" opacity=".8"/>`;
+    if (!st.filtered && !mix) {
       scatter(['sand'], 30, 95, 246, 96, 16, 4).forEach(g => { s += grain('sand', g.x, g.y); });
       if (!st.stirred) scatter(['salt'], st.water ? 8 : 20, 95, 240, 90, st.water ? 10 : 20, 8).forEach(g => { s += grain('salt', g.x, g.y); });
     }
     s += `<text x="95" y="275" text-anchor="middle" font-size="14" font-weight="800" fill="#555">소금 + 모래</text>`;
     // 깔때기와 거름종이
     s += `<path d="M230 90 L330 90 L292 150 L292 190 L268 190 L268 150Z" fill="#fff" stroke="#7a8696" stroke-width="4"/><path d="M240 96 L320 96 L285 146 L275 146Z" fill="#f3efe3"/>`;
-    if (st.filtered) scatter(['sand'], 24, 280, 140, 50, 20, 6).forEach(g => { s += grain('sand', g.x, g.y); });
+    if (st.filtered && st.filtered !== 'skip') scatter(['sand'], 24, 280, 140, 50, 20, 6).forEach(g => { s += grain('sand', g.x, g.y); });
     if (st.filtered === 'none' || st.filtered === 'part') scatter(['salt'], st.filtered === 'none' ? 18 : 6, 280, 134, 40, 14, 9).forEach(g => { s += grain('salt', g.x, g.y); });
     s += `<text x="280" y="80" text-anchor="middle" font-size="13" font-weight="800" fill="#776">거름종이</text>`;
     // 비커 2 (거른 물)
     s += `<path d="M230 200 L230 270 L330 270 L330 200" fill="none" stroke="#7a8696" stroke-width="4"/>`;
-    if (st.filtered === 'good' || st.filtered === 'part') s += `<rect x="232" y="${st.heated ? 262 : 222}" width="96" height="${st.heated ? 6 : 46}" fill="#bfe3ff" opacity=".85"/>`;
+    if ((st.filtered === 'good' || st.filtered === 'part') && !hot && !st.heated) s += `<rect x="232" y="222" width="96" height="46" fill="#bfe3ff" opacity=".85"/>`;
     // 증발 접시
-    s += `<path d="M410 200 Q480 236 550 200" fill="none" stroke="#7a8696" stroke-width="5"/><rect x="420" y="230" width="120" height="10" rx="4" fill="${st.heating ? '#e2574c' : '#c9ced8'}"/>`;
-    if (st.heated === 'salt') scatter(['salt'], 16, 480, 214, 90, 8, 12).forEach(g => { s += grain('salt', g.x, g.y, 1.3); });
-    if (st.heated === 'mix') { scatter(['sand'], 20, 480, 214, 90, 8, 13).forEach(g => { s += grain('sand', g.x, g.y); }); scatter(['salt'], 10, 480, 214, 90, 8, 14).forEach(g => { s += grain('salt', g.x, g.y); }); }
-    if (st.heating) for (let i = 0; i < 5; i++) s += `<circle cx="${440 + i * 20}" cy="${f1(190 - ((k * 60 + i * 13) % 60))}" r="4" fill="#fff" fill-opacity=".6" stroke="#4f86c6" stroke-dasharray="2 2"/>`;
+    // 접시 안쪽은 포물선(가운데 y = 224). 물 높이 L 이 206 → 224 로 줄고, 물이 줄면서 바닥에 알갱이가 드러난다
+    const floor = x => 224 - 24 * Math.pow((x - 480) / 70, 2), grains = (kind, n, seed, z) => scatter([kind], n, 480, 0, 92, 1, seed).map((g, i) => grain(kind, g.x, floor(g.x) - 4 - (i % 3) * 2.4, z)).join('');
+    if (hot && k < 1) { const L = 206 + 18 * k, hw = 70 * Math.sqrt(Math.max(0, 1 - (L - 200) / 24)); s += `<path d="M${f1(480 - hw)} ${f1(L)}Q480 ${f1(448 - L)} ${f1(480 + hw)} ${f1(L)}Z" fill="#9fd3fb"/>`; }
+    if (mix) s += grains('sand', 20, 13, 1);
+    if (hot && k > .55) s += `<g opacity="${f1((k - .55) / .45)}">${grains('salt', mix ? 12 : 26, 12, 1.7)}</g>`;
+    s += `<path d="M410 200 Q480 248 550 200" fill="none" stroke="#7a8696" stroke-width="5"/><rect x="420" y="230" width="120" height="10" rx="4" fill="${hot && k > 0 ? '#e2574c' : '#c9ced8'}"/>`;
+    if (st.heated === 'salt') s += '<path d="M446 217.6Q480 230.4 514 217.6Q498 212 480 213Q462 212 446 217.6Z" fill="#fff" stroke="#8f9aa6" stroke-width="1.2"/>' + grains('salt', 26, 12, 1.7);
+    if (st.heated === 'mix') s += grains('sand', 20, 13, 1) + grains('salt', 12, 12, 1.7);
+    if (hot && k > 0) for (let i = 0; i < 5; i++) s += `<circle cx="${440 + i * 20}" cy="${f1(190 - ((k * 60 + i * 13) % 60))}" r="4" fill="#fff" fill-opacity=".6" stroke="#4f86c6" stroke-dasharray="2 2"/>`;
     s += `<text x="480" y="262" text-anchor="middle" font-size="14" font-weight="800" fill="#555">증발 접시</text>`;
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
   }
@@ -1458,16 +1468,18 @@ const Voice = (function () {
       g => { const w = ez(g, 0, .6), f = 60 - 34 * w; return cup(w) + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => grain('sand', 28 + k * 6, 63 - (k % 3) * 4, 1.4)).join('') + [36, 60, 84].map((x, k) => at(x, Math.min(56, f - 1), `<rect x="-8" y="-4" width="16" height="8" rx="2" fill="#b07a45" stroke="#7a5230" stroke-width="1.5"/>`, 1, (k - 1) * 9)).join(''); }];
     return pic.map((p, i) => { const s = 200 + i * 1450, y = i * 81; return `<g transform="translate(0 ${y})"><rect width="340" height="77" rx="14" fill="#f6f1e8"/><clipPath id="mx-c${i}"><rect width="124" height="77"/></clipPath><g clip-path="url(#mx-c${i})">${p(Math.max(0, Math.min(1, (t - s - 250) / 900)))}</g>` + L(126, 32, say[i], '#4a4036', ez(t, s, s + 250)) + L(126, 58, tool[i], '#1d4f8f', ez(t, s + 1100, s + 1400)) + `</g>`; }).join('');
   });
+  // 멈춘 그림에 이름표를 단다: [x, y, 글]
+  const tag = (b, L) => { b.querySelector('svg').insertAdjacentHTML('beforeend', L.map(([x, y, s]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="18" font-weight="900" fill="#1d4f8f" stroke="#fff" stroke-width="4" paint-order="stroke">${s}</text>`).join('')); };
   const scenes = [
     { say: '콩, 쌀, 클립, 모래를 한 그릇에 넣고 휘휘 섞었어요. 이렇게 여러 가지가 <b>섞여 있는 것</b>은 우리 둘레에 아주 많아요.',
       init: async el => {
         const b = box(el), list = scatter(['bean', 'rice', 'clip', 'sand'], 8, 230, 210, 220, 60, 2);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 다 섞인 그릇에서 쉰다
           if (!await tween(el, 2500, k => {
             let s = `<rect width="460" height="240" rx="16" fill="#f6f1e8"/>` + bowl(230, 222, 260, 80);
             list.forEach((g, i) => { const e = clamp(k * 1.6 - (i % 8) * .08, 0, 1); s += grain(g.k, g.x, 20 + (g.y - 20) * e, 1, g.r + k * 90); });
             b.innerHTML = `<svg viewBox="0 0 460 240" width="460">${s}</svg>`;
-          })) return;
+          }) || last) return;
           await wait(2000); if (!el.isConnected) return;
         }
       } },
@@ -1475,9 +1487,9 @@ const Voice = (function () {
       init: async el => {
         const b = box(el), list = scatter(['bean', 'rice', 'clip', 'sand'], 8, 230, 210, 220, 60, 2);
         const G = list.map(g => grain(g.k, g.x, g.y, 1, g.r)).join('');
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 끝에는 알갱이가 많은 가운데를 크게 보며 쉰다
           if (!await tween(el, 5000, k => {
-            const mx = 140 + k * 180, my = 180 - Math.sin(k * Math.PI) * 20;
+            const mx = 140 + k * (last ? 90 : 180), my = 180 - Math.sin(k * Math.PI) * 20;
             const s = `<rect width="460" height="240" rx="16" fill="#f6f1e8"/>${G}${bowl(230, 222, 260, 80)}<clipPath id="sc1"><circle cx="${f1(mx)}" cy="${f1(my)}" r="50"/></clipPath>` +
               `<g clip-path="url(#sc1)"><rect x="${f1(mx - 50)}" y="${f1(my - 50)}" width="100" height="100" fill="#fffdf6"/><g transform="translate(${f1(mx)} ${f1(my)}) scale(2.6) translate(${f1(-mx)} ${f1(-my)})">${G}</g></g>` +
               `<circle cx="${f1(mx)}" cy="${f1(my)}" r="50" fill="none" stroke="#7a6447" stroke-width="7"/>`;
@@ -1496,59 +1508,67 @@ const Voice = (function () {
           s += bowl(230, 250, 220, 50) + `<text x="230" y="124" text-anchor="middle" font-size="14" font-weight="800" fill="#8d6e63">체 (작은 구멍)</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 260" width="460">${s}</svg>`;
         };
-        while (el.isConnected) { if (!await tween(el, 2500, k => draw(k))) return; await wait(2000); if (!el.isConnected) return; }
+        for (const last of R.twice(el)) { if (!await tween(el, 2500, k => draw(k)) || last) return; await wait(2000); if (!el.isConnected) return; }
       } },
     { say: '철 클립, 철 구슬은 <b>자석에 붙는 성질</b>이 있어요. 섞인 것 위로 자석을 지나가면 철만 쏙쏙 딸려 올라와요.',
       check: { q: '모래와 철 구슬이 섞였어요. 자석을 지나가면 무엇이 딸려 올라올까요?', a: ['철 구슬', '모래', '둘 다'], hint: '자석에 붙는 성질이 있는 것은 어느 쪽일까요?' },
       init: async el => {
         const b = box(el), list = scatter(['clip', 'ball', 'sand', 'bead'], 5, 230, 230, 260, 40, 12);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 철만 자석에 매달린 모습에서 쉰다
           if (!await tween(el, 3500, k => {
             const mx = 100 + k * 260;
             let s = `<rect width="460" height="250" rx="16" fill="#f6f1e8"/>`;
             list.forEach(g => { const up = KIND[g.k].iron && g.x < mx + 30; s += grain(g.k, up ? mx - 20 + (g.x % 40) : g.x, up ? 112 : g.y, 1, g.r); });
             s += `<rect x="${f1(mx - 40)}" y="80" width="40" height="26" rx="4" fill="#3b6fd8"/><rect x="${f1(mx)}" y="80" width="40" height="26" rx="4" fill="#e2574c"/>`;
             b.innerHTML = `<svg viewBox="0 0 460 250" width="460">${s}</svg>`;
-          })) return;
+          }) || last) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } },
     { say: '소금과 모래가 섞였어요. 물을 붓고 저으면 소금은 <b>물에 녹아</b> 보이지 않고, 모래는 녹지 않고 그대로 바닥에 있어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           b.innerHTML = saltSvg({}); await wait(1500); if (!el.isConnected) return;
           b.innerHTML = saltSvg({ water: 1 }); await wait(1500); if (!el.isConnected) return;
-          b.innerHTML = saltSvg({ water: 1, stirred: 1 }); await wait(2200); if (!el.isConnected) return;
+          b.innerHTML = saltSvg({ water: 1, stirred: 1 });
+          if (last) return void tag(b, [[95, 186, '소금이'], [95, 208, '녹은 물'], [192, 246, '← 모래']]);
+          await wait(2200); if (!el.isConnected) return;
         }
       } },
     { say: '거름종이로 거르면, 녹지 않은 <b>모래는 걸리고</b>, 소금이 녹은 물은 거름종이의 아주 작은 틈을 <b>지나가요</b>.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           b.innerHTML = saltSvg({ water: 1, stirred: 1 }); await wait(1500); if (!el.isConnected) return;
-          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good' }); await wait(2500); if (!el.isConnected) return;
+          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good' });
+          if (last) return void tag(b, [[388, 132, '← 걸린 모래'], [372, 254, '← 소금물']]);
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '거른 소금물을 데우거나 햇볕에 두면 물이 <b>증발</b>해요. 물이 다 날아가면 녹아 있던 <b>소금</b>이 하얗게 남아요.',
       check: { q: '거른 소금물에서 소금을 다시 얻으려면 어떻게 할까요?', a: ['물을 증발시켜요', '한 번 더 걸러요', '자석을 대요'], hint: '소금은 물에 녹아 있어서 거름종이를 지나갔어요. 물만 없애려면?' },
       init: async el => {
         const b = box(el), st = { water: 1, stirred: 1, filtered: 'good', heating: 1 };
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = saltSvg(st, k); })) return;
-          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good', heated: 'salt' }); await wait(2500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good' }); tag(b, [[372, 254, '← 소금물']]); await wait(1200); if (!el.isConnected) return;
+          b.innerHTML = saltSvg(st, 0); tag(b, [[480, 184, '소금물을 접시에 ↓']]); await wait(1400); if (!el.isConnected) return;
+          if (!await tween(el, 3000, k => { b.innerHTML = saltSvg(st, k); })) return;
+          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good', heated: 'salt' });
+          if (last) return void tag(b, [[480, 184, '남은 소금 ↓']]);
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '모래와 나무 부스러기가 섞였으면 물을 부어 봐요. 나무 부스러기는 <b>물에 뜨고</b> 모래는 <b>가라앉아서</b>, 뜬 것만 건지면 나뉘어요.',
       init: async el => {
         const b = box(el), list = scatter(['sand', 'wood', 'pebble'], 6, 230, 230, 200, 30, 31);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 나무는 뜨고 모래는 가라앉은 모습에서 쉰다
           if (!await tween(el, 3000, k => {
             let s = `<rect width="460" height="260" rx="16" fill="#f6f1e8"/><rect x="122" y="${f1(236 - 150 * k)}" width="216" height="${f1(150 * k)}" fill="#bfe3ff" opacity=".85"/>`;
             list.forEach(g => { s += grain(g.k, g.x, KIND[g.k].float ? g.y + (90 - g.y) * k : g.y, 1.2, g.r); });
             s += `<path d="M120 60 L120 238 L340 238 L340 60" fill="none" stroke="#7a8696" stroke-width="5"/>`;
             b.innerHTML = `<svg viewBox="0 0 460 260" width="460">${s}</svg>`;
-          })) return;
+          }) || last) return;
           await wait(2200); if (!el.isConnected) return;
         }
       } },

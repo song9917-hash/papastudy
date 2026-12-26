@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -959,6 +962,7 @@ const Voice = (function () {
   };
   function tween(el, from, to, ms, drawFn) {
     return new Promise(res => {
+      if (R.still()) { drawFn(to); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -969,8 +973,13 @@ const Voice = (function () {
     });
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
   const frames = (list, ms = 1500) => async el => {
-    const box = stage(el);
+    const box = stage(el); hold(box, ...list);
     for (let i = 0; i < list.length; i++) {
       if (!el.isConnected) return;
       box.innerHTML = list[i];
@@ -1065,11 +1074,11 @@ const Voice = (function () {
           const r = Math.round(a), ok = r === 90;
           let s = FULL(c, 0, RED, 5) + FULL(c, a, BLUE, 5) + TX([380, 128], '가', RED, 20) + TX(add(at(c, 118, a), [18, 0]), '나', BLUE, 20);
           s += ok ? [0, 90, 180, 270].map(x => RM(c, x, x + 90, 16)).join('') : ARC(c, 0, a, 40, ORANGE) + TX(at(c, 64, a / 2), r + '°', ORANGE);
-          box.innerHTML = cap(SV(400, 290, s), ok ? '직각으로 만났어요 → <b>서로 수직</b>! 나는 가의 <b>수선</b>' : '파란 직선을 돌려요…');
+          box.innerHTML = cap(SV(400, 290, s), ok ? '직각 → <b>서로 수직</b>! 직선 나는 가의 <b>수선</b>' : '파란 직선을 돌려요…');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(35); await wait(900);
-          if (!await tween(el, 35, 90, 2400, draw)) return;
+          if (!await tween(el, 35, 90, 2400, draw) || last) return;
           await wait(3400);
         }
       } },
@@ -1082,12 +1091,14 @@ const Voice = (function () {
           b > 1 ? '⭕ 기울어져도 직각 → 수직' : '⭕ 직각 → 수직');
         const fig2 = cap(SV(300, 260, FULL(c, 30, RED, 5) + FULL(c, 90, BLUE, 5) + ARC(c, 30, 90, 40, ORANGE) + TX(at(c, 64, 60), '60°', ORANGE)),
           '❌ 세로로 섰지만 60° → 수직 아님');
-        while (el.isConnected) {
+        hold(box, fig1(35) + fig2);
+        for (const last of R.twice(el)) {
           box.innerHTML = fig1(0); await wait(1000);
           if (!await tween(el, 0, 35, 1800, b => { box.innerHTML = fig1(b); })) return;
           await wait(1200);
           if (!el.isConnected) return;
           box.innerHTML = fig1(35) + fig2;
+          if (last) return;
           await wait(4200);
         }
       } },
@@ -1111,15 +1122,17 @@ const Voice = (function () {
           s += triSvg(T, phi, k);
           if (t >= 1) s += LN(T[0], T[1], GREEN, 6);
           if (pen >= 1) s += RM(O, L + 180, L + 270, 15);
-          s += DOT(O, INK, 6) + TX(add(O, [-6, 24]), 'ㄱ', INK, 18);
+          s += DOT(O, INK, 6) + TX(add(O, [26, 20]), 'ㄱ', INK, 22);
           box.innerHTML = cap(SV(520, 300, s), msg);
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0, 0, '삼각자를 옮겨요'); await wait(900);
           if (!await tween(el, 0, 1, 2200, t => draw(t, 0, '직각을 낀 변을 직선에 맞춰요'))) return;
           await wait(700);
           if (!await tween(el, 0, 1, 1400, p => draw(1, p, '다른 변을 따라 쭉 그어요'))) return;
-          draw(1, 1, '수선 완성! 가와 직각으로 만나요'); await wait(3200);
+          draw(1, 1, '수선 완성! 가와 직각으로 만나요');
+          if (last) return;
+          await wait(3200);
         }
       } },
     { say: '🚂 기찻길의 두 줄처럼 <b>아무리 늘여도 만나지 않는</b> 두 직선이 있어요.<br>이런 두 직선을 <b>서로 평행</b>하다고 해요.',
@@ -1131,9 +1144,9 @@ const Voice = (function () {
           for (let x = 40; x <= 480; x += 44) if (Math.abs(x - 260) < L - 8) s += LN([x, 60], [x, 130], GRAY, 5);
           box.innerHTML = cap(SV(520, 190, s), k > 0.99 ? '끝까지 늘여도 간격이 그대로 → 만나지 않아요' : '두 직선을 늘여 봐요');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(800);
-          if (!await tween(el, 0, 1, 2400, draw)) return;
+          if (!await tween(el, 0, 1, 2400, draw) || last) return;
           await wait(2600);
         }
       } },
@@ -1146,14 +1159,16 @@ const Voice = (function () {
             LN(add(X1, [0, 30]), add(X1, [0, -h]), BLUE, 5) + LN(add(X2, [0, 30]), add(X2, [0, -h]), GREEN, 5) +
             RM(X1, 0, 90, 15) + RM(X2, 0, 90, 15);
           if (g) [200, 130, 60].forEach(y => { s += LN([X1[0] + 8, y], [X2[0] - 8, y], ORANGE, 3, 'stroke-dasharray="8 6"') + TX([265, y - 13], '같아요', ORANGE, 14); });
-          box.innerHTML = cap(SV(520, 300, s), g ? '두 수선은 아무리 늘여도 간격이 같아요 → <b>서로 평행</b>' : '가에 수선을 두 개 그어요');
+          box.innerHTML = cap(SV(520, 300, s), g ? '아무리 늘여도 간격이 같아요 → <b>서로 평행</b>' : '가에 수선을 두 개 그어요');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0, 0); await wait(700);
           if (!await tween(el, 0, 250, 2400, h => draw(h, 0))) return;
           await wait(500);
           if (!el.isConnected) return;
-          draw(250, 1); await wait(3600);
+          draw(250, 1);
+          if (last) return;
+          await wait(3600);
         }
       } },
     { say: '평행한 두 직선을 <b>평행선</b>이라고 해요.<br><b>기울어져 있어도, 길이가 달라도</b> 늘여서 만나지 않으면 평행선이에요.',
@@ -1169,18 +1184,19 @@ const Voice = (function () {
     { say: '평행선 사이에 선분을 그어 봐요.<br><b>비스듬한 선분은 길고</b>, 평행선과 <b>수직인 선분이 가장 짧아요</b>.',
       init: async el => {
         const box = stage(el), A = [260, 70], S = 40;
-        const draw = x => {
+        const draw = (x, all) => {
           const B = [x, 230], p = Math.abs(x - 260) < 1, l = Math.hypot(160, x - 260) / S;
           let s = LN([0, 70], [520, 70], RED, 5) + LN([0, 230], [520, 230], RED, 5) + TX([20, 52], '가', RED) + TX([20, 212], '나', RED) +
             LN(A, B, p ? GREEN : ORANGE, 6) + DOT(A) + DOT(B);
           if (p) s += RM(B, 0, 90, 14);
+          if (all) [80, 440].forEach(q => { s += LN(A, [q, 230], ORANGE, 4, 'stroke-dasharray="9 7"') + DOT([q, 230]) + TX(add(mid(A, [q, 230]), [q > 260 ? 56 : -56, 0]), '약 ' + cm(Math.hypot(160, q - 260) / S), ORANGE, 17); });   // 비스듬한 선분도 함께
           s += TX(add(mid(A, B), [p ? 46 : (x > 260 ? 52 : -52), 0]), p ? '4 cm' : '약 ' + cm(l), p ? GREEN : ORANGE, 19);
           box.innerHTML = cap(SV(520, 290, s), p ? '수직일 때 <b>가장 짧아요!</b>' : '비스듬하면 더 길어요');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(80); await wait(800);
-          if (!await tween(el, 80, 440, 2800, draw)) return;
-          if (!await tween(el, 440, 260, 1600, draw)) return;
+          if (!await tween(el, 80, 440, 2800, x => draw(x))) return;
+          if (!await tween(el, 440, 260, 1600, x => draw(x, last && x === 260)) || last) return;
           await wait(3200);
         }
       } },
@@ -1194,9 +1210,9 @@ const Voice = (function () {
           [110, 260].forEach(g => { if (x > g + 60) s += seg(g, 1); });
           box.innerHTML = cap(SV(520, 290, s + seg(x)), '어디서 재어도 <b>4 cm</b> · 평행선 사이의 거리');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(110); await wait(900);
-          if (!await tween(el, 110, 410, 3600, draw)) return;
+          if (!await tween(el, 110, 410, 3600, draw) || last) return;
           await wait(3000);
         }
       } },

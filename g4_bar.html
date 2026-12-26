@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -937,6 +940,7 @@ const Voice = (function () {
   };
   function tween(el, from, to, ms, drawFn) {
     return new Promise(res => {
+      if (R.still()) { drawFn(to); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -947,8 +951,13 @@ const Voice = (function () {
     });
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
   const frames = (list, ms = 1700) => async el => {
-    const box = stage(el);
+    const box = stage(el); hold(box, ...list);
     for (let i = 0; i < list.length; i++) {
       if (!el.isConnected) return;
       box.innerHTML = list[i];
@@ -1115,15 +1124,18 @@ const Voice = (function () {
     { say: '친구들이 좋아하는 과일에 붙임딱지를 한 장씩 붙였어요.<br>붙임딱지를 세어 <b>표</b>로 정리하면 몇 명인지 정확히 알 수 있어요.',
       init: async el => {
         const box = stage(el), it = SC1.th.items;
+        const table = tableHtml(it, SC1.vals, SC1.th, { vert: true, total: true });
         const draw = (cnt, done) => {
           box.innerHTML = cap(barSvg({ items: it, cells: 8, cp: 30, grid: false, ticks: false, stick: cnt }), done ? '모두 붙였어요!' : '한 명씩 붙임딱지를 붙여요') +
-            (done ? cap(tableHtml(it, SC1.vals, SC1.th, { vert: true, total: true }), '세어서 표로 정리했어요') : '');
+            cap(done ? table : table.replace(/(<td[^>]*>)\d+(?=<)/g, '$1&nbsp;'), done ? '세어서 표로 정리했어요' : '다 붙이면 세어서 표에 적어요');   // 표는 빈칸으로 먼저 두고 수만 나중에 쓴다
         };
-        while (el.isConnected) {
-          const cnt = [0, 0, 0, 0], order = R.shuffle([].concat(...SC1.vals.map((v, i) => Array(v).fill(i))));
+        for (const last of R.twice(el)) {
+          const cnt = R.still() ? SC1.vals.slice() : [0, 0, 0, 0], order = R.still() ? [] : R.shuffle([].concat(...SC1.vals.map((v, i) => Array(v).fill(i))));
           draw(cnt); await wait(700);
           for (const i of order) { if (!el.isConnected) return; cnt[i]++; draw(cnt); await wait(230); }
-          draw(cnt, true); await wait(5000);
+          draw(cnt, true);
+          if (last) return;
+          await wait(5000);
         }
       } },
     { say: '붙임딱지 하나를 <b>한 칸</b>으로 바꾸어 쌓으면 <b>막대</b>가 돼요.<br>이렇게 조사한 수를 막대의 길이로 나타낸 그래프를 <b>막대그래프</b>라고 해요.',
@@ -1132,9 +1144,9 @@ const Voice = (function () {
       init: async el => {
         const box = stage(el);
         const draw = k => { box.innerHTML = cap(barSvg(base(SC1, { cells: 8, cp: 30, stick: SC1.vals, fade: k })), k > .99 ? '붙임딱지 한 장 = 한 칸 = 1명' : '붙임딱지가 막대로 바뀌어요'); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1300);
-          if (!await tween(el, 0, 1, 2200, draw)) return;
+          if (!await tween(el, 0, 1, 2200, draw) || last) return;
           await wait(3500);
         }
       } },
@@ -1152,9 +1164,9 @@ const Voice = (function () {
       init: async el => {
         const box = stage(el);
         const draw = k => { box.innerHTML = cap(barSvg(base(SC2, { vals: SC2.vals.map(v => v * k), over: true })), k > .99 ? '앗, 막대 세 개가 넘쳤어요!' : '한 칸 = 1명으로 그리면…'); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(900);
-          if (!await tween(el, 0, 1, 2600, draw)) return;
+          if (!await tween(el, 0, 1, 2600, draw) || last) return;
           await wait(3200);
         }
       } },
@@ -1162,9 +1174,9 @@ const Voice = (function () {
       init: async el => {
         const box = stage(el);
         const draw = k => { box.innerHTML = cap(barSvg(base(SC2, { scale: 1 + k, over: true, ticks: k < .01 || k > .99 })), k > .99 ? '한 칸 = 2명 → 모두 쏙 들어가요!' : k < .01 ? '한 칸 = 1명' : '한 칸을 2명으로 바꾸는 중…'); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1500);
-          if (!await tween(el, 0, 1, 2000, draw)) return;
+          if (!await tween(el, 0, 1, 2000, draw) || last) return;
           await wait(3500);
         }
       } },
@@ -1172,8 +1184,8 @@ const Voice = (function () {
       init: async el => {
         const box = stage(el), cols = [ORANGE, null, null, null];
         const draw = j => { box.innerHTML = cap(barSvg(base(SC2, { scale: 2, colors: cols, nameCol: ['#c25e00'], extra: g => countMark(g, 0, 7, 2, j) })), j ? `${Array.from({ length: j }, (_, k) => (k + 1) * 2).join(', ')}${j === 7 ? ' → <b>14명</b>' : ''}` : '한 칸에 2명씩 들어 있어요'); };
-        while (el.isConnected) {
-          for (let j = 0; j <= 7; j++) { if (!el.isConnected) return; draw(j); await wait(j ? 650 : 1200); }
+        for (const last of R.twice(el)) {
+          for (let j = 0; j <= 7; j++) { if (!el.isConnected) return; draw(j); if (j === 7 && last) return; await wait(j ? 650 : 1200); }
           await wait(3200);
         }
       } },
@@ -1210,10 +1222,11 @@ const Voice = (function () {
     { say: '막대를 옆으로 <b>눕혀서</b> 그린 것을 <b>가로 막대그래프</b>라고 해요.<br>눕혀도 막대의 길이는 그대로라서 나타내는 수도 같아요.',
       init: async el => {
         const box = stage(el);
+        hold(box, ...[0, 1].map(t => cap(barSvg(base(SC4, { t, showv: true })), '가로 막대그래프: 막대가 옆으로 누웠어요')));
         const draw = t => { box.innerHTML = cap(barSvg(base(SC4, { t, showv: true })), t > .99 ? '가로 막대그래프: 막대가 옆으로 누웠어요' : t < .01 ? '세로 막대그래프' : '눕히는 중…'); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1600);
-          if (!await tween(el, 0, 1, 1800, draw)) return;
+          if (!await tween(el, 0, 1, 1800, draw) || last) return;
           await wait(2600);
           if (!await tween(el, 1, 0, 1800, draw)) return;
         }

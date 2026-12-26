@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1047,10 +1050,11 @@ const Voice = (function () {
       return { stop() { try { g.gain.cancelScheduledValues(AC.currentTime); g.gain.setValueAtTime(.0005, AC.currentTime); o.stop(AC.currentTime + .02); } catch (e) {} } };
     } catch (e) { return { stop() {} }; }
   }
-  // 움직임 고리: el 이 화면에서 사라지면 멈춘다
-  function loop(el, fn) {
+  // 움직임 고리: el 이 화면에서 사라지면 멈춘다. end(초)를 주면 그때의 그림에서 쉰다 (장면은 모두 end 가 있다. 움직임 줄이기에서는 곧바로 그 그림)
+  function loop(el, fn, end) {
+    if (end && R.still()) return void fn(end);
     const t0 = performance.now();
-    (function f(t) { if (!el.isConnected) return; fn(Math.max(0, (t - t0) / 1000)); requestAnimationFrame(f); })(t0);
+    (function f(t) { if (!el.isConnected) return; const s = Math.max(0, (t - t0) / 1000); fn(end ? Math.min(s, end) : s); if (!end || s < end) requestAnimationFrame(f); })(t0);
   }
 
   const STYLE = '<style>' +
@@ -1096,9 +1100,13 @@ const Voice = (function () {
     let s = `<rect width="320" height="210" rx="16" fill="#fff8ec"/>` +
       `<ellipse cx="160" cy="150" rx="110" ry="26" fill="#b5462e"/><rect x="50" y="110" width="220" height="40" fill="#b5462e"/>` +
       `<ellipse cx="160" cy="110" rx="110" ry="26" fill="#f5e6c8" stroke="#8a5a2b" stroke-width="3"/>`;
-    [[120, 0], [145, 1], [170, 2], [195, 1], [135, 2], [185, 0]].forEach(([x, k]) => {
+    // 쌀알 바로 아래 가죽에 그림자를 두어 떠 있는 것이 보이게 한다. mark: 튀어 오른 높이를 점선으로
+    const rice = [[120, 0], [145, 1], [170, 2], [195, 1], [135, 2], [185, 0]];
+    if (jump > 4) s += rice.map(([x]) => `<ellipse cx="${x}" cy="108" rx="5.5" ry="2.4" fill="#a98a52" opacity=".55"/>`).join('');
+    rice.forEach(([x, k]) => {
       const y = 104 - jump * (.7 + k * .15);
-      s += `<ellipse cx="${x}" cy="${f1(y)}" rx="5" ry="3" fill="#fff" stroke="#bba" stroke-width="1"/>`;
+      if (o.mark && y < 98) s += `<line x1="${x}" y1="105" x2="${x}" y2="${f1(y + 4)}" stroke="#d17a1f" stroke-width="2" stroke-dasharray="3 3"/>`;
+      s += `<ellipse cx="${x}" cy="${f1(y)}" rx="5.5" ry="3.5" fill="#fff" stroke="#7d6a48" stroke-width="1.6"/>`;
     });
     if (o.stick) s += `<line x1="250" y1="30" x2="${o.hit ? 200 : 230}" y2="${o.hit ? 100 : 60}" stroke="#7a5230" stroke-width="8" stroke-linecap="round"/>`;
     if (o.text) s += `<text x="16" y="30" font-size="18" font-weight="800" fill="#665">${o.text}</text>`;
@@ -1147,14 +1155,14 @@ const Voice = (function () {
           `<g class="vb"><path d="M92 120q-6 6 0 12M88 116q-10 10 0 20M148 120q6 6 0 12M152 116q10 10 0 20" stroke="#d17a1f" stroke-width="3" fill="none"/></g>` +
           `<text class="ah" x="200" y="80" font-size="34" font-weight="900" fill="#d17a1f">아~</text></svg>`;
         const vb = v.querySelector('.vb'), ah = v.querySelector('.ah'), mo = v.querySelector('.mo');
-        loop(el, t => { const on = (t % 4) < 2.4, k = on ? Math.sin(t * 40) * 2 : 0; vb.setAttribute('opacity', on ? 1 : 0); vb.setAttribute('transform', `translate(${f1(k)} 0)`); ah.setAttribute('opacity', on ? 1 : 0); mo.setAttribute('ry', on ? 8 : 2); });
+        loop(el, t => { const on = (t % 4) < 2.4, k = on ? Math.sin(t * 40) * 2 : 0; vb.setAttribute('opacity', on ? 1 : 0); vb.setAttribute('transform', `translate(${f1(k)} 0)`); ah.setAttribute('opacity', on ? 1 : 0); mo.setAttribute('ry', on ? 8 : 2); }, 6);   // 소리를 내며 떨리는 모습에서 쉰다
       } },
     { say: '북 위에 쌀알을 올리고 “둥!” 치면 쌀알이 통통 튀어요.<br>소리가 나는 동안 북은 무엇을 하고 있을까요?',
       check: { q: '북을 치면 쌀알이 튀는 까닭은?', a: ['북의 가죽이 떨려서', '북채가 쌀알을 때려서', '북이 위로 튀어 올라서'], hint: '소리가 나는 동안 북의 가죽을 자세히 봐요. 가만히 있나요?' },
       vis: '<div class="so-row"><div class="dv"></div></div>',
       init(el) {
         const v = el.querySelector('.dv');
-        loop(el, t => { const k = t % 3, hit = k < .15, j = k < 2 ? Math.abs(Math.sin(k * 14)) * 30 * (1 - k / 2) : 0; v.innerHTML = drumSvg(j, { stick: 1, hit, text: k < 2 ? '둥~ 🎵' : '조용…' }); });
+        loop(el, t => { const k = t % 3, hit = k < .15, j = k < 2 ? Math.abs(Math.sin(k * 14)) * 44 * (1 - k / 2) : 0; v.innerHTML = drumSvg(j, { stick: 1, hit, mark: t >= 6.34, text: k < 2 ? '둥~ 🎵' : '조용…' }); }, 6.34);   // 쌀알이 튀어 오른 모습에서 쉰다
       } },
     { say: '북을 <b>살살</b> 칠 때와 <b>세게</b> 칠 때를 견줘 봐요.<br>쌀알은 어떻게 튀고, 소리는 어떻게 달라질까요?',
       vis: '<div class="so-row"><div class="d1"></div><div class="d2"></div></div>',
@@ -1162,14 +1170,14 @@ const Voice = (function () {
         const a = el.querySelector('.d1'), b = el.querySelector('.d2');
         loop(el, t => {
           const k = t % 3, s = k < 2 ? Math.abs(Math.sin(k * 14)) * (1 - k / 2) : 0;
-          a.innerHTML = drumSvg(s * 10, { w: 250, text: '살살 🔈' }); b.innerHTML = drumSvg(s * 44, { w: 250, text: '세게 🔊' });
-        });
+          a.innerHTML = drumSvg(s * 14, { w: 250, mark: t >= 6.34, text: '살살 🔈' }); b.innerHTML = drumSvg(s * 58, { w: 250, mark: t >= 6.34, text: '세게 🔊' });
+        }, 6.34);   // 튀어 오른 높이를 견줄 수 있는 때에서 쉰다
       } },
     { say: '실로폰은 막대마다 길이가 달라서, 쳐 보면 소리의 <b>높낮이</b>가 달라요.<br>어느 막대가 높은 소리를 낼지 직접 알아봐요!',
       vis: `<div class="so-row xv">${[1, .86, .74, .64, .56].map((l, i) => `<span>${xyBar(l, i)}</span>`).join('')}</div>`,
       init(el) {
         const bs = el.querySelectorAll('.xv span');
-        loop(el, t => { const i = Math.floor(t / .6) % 6; bs.forEach((b, k) => { b.style.transform = k === i ? 'translateY(-8px)' : 'none'; b.style.transition = 'transform .15s'; }); });
+        loop(el, t => { const i = Math.floor(t / .6) % 6; bs.forEach((b, k) => { b.style.transform = k === i ? 'translateY(-8px)' : 'none'; b.style.transition = 'transform .15s'; }); }, 7.15);
       } },
     { say: '모기 소리는 작지만 <b>높고</b>, 큰북 소리는 크지만 <b>낮아요</b>.<br>그럼 “큰 소리”와 “높은 소리”는 같은 걸까요?',
       check: { q: '모기 소리처럼 작지만 높은 소리가 있을까요?', a: ['네, 있어요', '아니요, 높은 소리는 언제나 커요'], hint: '모기 소리는 작지만 “앵~” 하고 높게 들려요.' },
@@ -1183,19 +1191,19 @@ const Voice = (function () {
             `<text x="40" y="96" font-size="40">🔔</text><text x="352" y="96" font-size="40">👂</text>`;
           for (let i = 0; i < 9; i++) { const x = 95 + i * 28, dx = Math.sin(t * 8 - i * .9) * 5; s += `<circle cx="${f1(x + dx)}" cy="85" r="7" fill="${x > 150 && x < 290 ? '#3f7fd6' : '#9aa'}"/>`; }
           v.innerHTML = `<svg viewBox="0 0 440 170" width="440" style="max-width:100%">${s}<text x="220" y="162" text-anchor="middle" font-size="14" fill="#776">떨림이 옆으로 옆으로 전해져요</text></svg>`;
-        });
+        }, 7);
       } },
     { say: '종이컵 두 개를 실로 이으면 <b>실 전화기</b>가 돼요.<br>내 목소리의 떨림이 실을 타고 친구의 컵까지 가요.',
       vis: '<div class="so-row"><div class="tv"></div></div>',
       init(el) {
         const v = el.querySelector('.tv');
         loop(el, t => {
-          const k = (t * .6) % 1, x = 90 + k * 260;
+          const end = t >= 6.66, k = end ? 1 : (t * .6) % 1, x = 90 + k * 260;   // 네 번 간 뒤, 지나온 길을 남기고 친구 컵에서 쉰다
           v.innerHTML = `<svg viewBox="0 0 440 150" width="440" style="max-width:100%"><rect width="440" height="150" rx="16" fill="#fff8ec"/>` +
-            `<text x="20" y="90" font-size="40">🗣️</text><path d="M70 70l20 -14v28z" fill="#ddd" stroke="#999"/><path d="M370 70l-20 -14v28z" fill="#ddd" stroke="#999"/>` +
-            `<line x1="90" y1="70" x2="350" y2="70" stroke="#7a5230" stroke-width="2"/><circle cx="${f1(x)}" cy="70" r="7" fill="#f08a24"/><text x="380" y="90" font-size="40">👂</text>` +
+            `<text x="20" y="90" font-size="40">🗣️</text><path d="M66 52l24 8v20l-24 8z" fill="#eee" stroke="#999" stroke-width="2"/><path d="M374 52l-24 8v20l24 8z" fill="#eee" stroke="#999" stroke-width="2"/>` +
+            `<line x1="90" y1="70" x2="350" y2="70" stroke="#7a5230" stroke-width="2"/>${end ? [0, 1, 2, 3, 4].map(i => `<circle cx="${112 + i * 48}" cy="70" r="6" fill="#f08a24" opacity="${.25 + i * .13}"/>`).join('') : ''}<circle cx="${f1(x)}" cy="70" r="7" fill="#f08a24"/><text x="380" y="90" font-size="40">👂</text>` +
             `<text x="220" y="120" text-anchor="middle" font-size="15" fill="#776">실이 팽팽해야 떨림이 잘 가요</text></svg>`;
-        });
+        }, 6.67);
       } },
     { say: '공사장 소리가 너무 시끄러울 때는 어떻게 줄일 수 있을까요?<br>소리가 나는 곳, 전해지는 길, 듣는 곳을 생각해 봐요.',
       vis: '<div class="so-row"><div class="nv"></div></div>',
@@ -1207,7 +1215,7 @@ const Voice = (function () {
           for (let i = 0; i < 4; i++) { const r = 20 + ((t * 60 + i * 40) % 160); if (!wall || r < 120) s += `<path d="M${f1(80 + r)} 50q14 35 0 70" stroke="#e2574c" stroke-width="3" fill="none" opacity="${f1(1 - r / 200)}"/>`; }
           if (wall) s += `<rect x="215" y="20" width="18" height="130" fill="#8a8f99"/><text x="224" y="166" text-anchor="middle" font-size="14" font-weight="800" fill="#556">방음벽</text>`;
           v.innerHTML = `<svg viewBox="0 0 440 175" width="440" style="max-width:100%">${s}</svg>`;
-        });
+        }, 11.9);   // 방음벽이 소리를 막은 모습에서 쉰다
       } }
   ];
 

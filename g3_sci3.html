@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1017,6 +1020,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1344,14 +1348,14 @@ const Voice = (function () {
 
   // ===== 빗면 그림 =====
   const RAMP = [{ dx: 60, n: 6, st: 5, nm: '가장 짧은 널빤지' }, { dx: 120, n: 5, st: 6, nm: '짧은 널빤지' }, { dx: 180, n: 4, st: 8, nm: '긴 널빤지' }, { dx: 300, n: 3, st: 12, nm: '가장 긴 널빤지' }];
-  function rampSvg(r, k) {   // k: 올라간 정도 0~1 (null 이면 아래에서 기다림)
+  function rampSvg(r, k, look) {   // k: 올라간 정도 0~1 (null 이면 아래에서 기다림). look: 보기만 하는 장면이면 손잡이 ✋와 걸음 수를 뺀다
     const W = 560, H = 270, GY = 232, TX = 400, TY = 112, R = RAMP[r], x0 = TX - R.dx, t = k == null ? 0 : k;
     const bx = x0 + (TX - x0) * t, by = GY + (TY - GY) * t, a = Math.atan2(TY - GY, TX - x0), ux = Math.cos(a), uy = Math.sin(a);
     let s = bg(W, H, '#eaf6fb') + `<rect y="${GY}" width="${W}" height="38" fill="#e3d6bd"/><rect x="${TX}" y="${TY}" width="150" height="86" fill="#c9ced8" stroke="#7a8696" stroke-width="2.5"/><circle cx="440" cy="${GY - 8}" r="20" fill="#555"/><circle cx="510" cy="${GY - 8}" r="20" fill="#555"/>` + lab(475, TY + 40, '트럭 짐칸', '#556', 15) +
       `<path d="M${x0} ${GY} L${TX} ${TY}" stroke="#b98552" stroke-width="10" stroke-linecap="round"/>`;
     for (let i = 0; i < R.n; i++) s += emo(bx - ux * (34 + i * 17) - 4, by - uy * (34 + i * 17) - 4, '🐿️', 22);
     s += emo(t >= 1 ? TX + 30 : bx, (t >= 1 ? TY : by) - 6, '📦', 40);
-    return svg(W, H, s + `<circle cx="${x0}" cy="${GY}" r="18" fill="#fff" stroke="#0e8fb3" stroke-width="5"/>` + emo(x0, GY + 6, '✋', 17) + `<path d="M${TX + 160} ${TY} v${GY - TY}" stroke="#665" stroke-width="2" stroke-dasharray="4 4"/>` + lab(TX - R.dx / 2 - 30, 40, `${R.nm}: 다람쥐 ${R.n}마리 · ${R.st}걸음`, '#0e8fb3', 17));
+    return svg(W, H, look ? s : s + `<circle cx="${x0}" cy="${GY}" r="18" fill="#fff" stroke="#0e8fb3" stroke-width="5"/>` + emo(x0, GY + 6, '✋', 17) + `<path d="M${TX + 160} ${TY} v${GY - TY}" stroke="#665" stroke-width="2" stroke-dasharray="4 4"/>` + lab(TX - R.dx / 2 - 30, 40, `${R.nm}: 다람쥐 ${R.n}마리 · ${R.st}걸음`, '#0e8fb3', 17));
   }
   function playRamp(el, update) {
     el.innerHTML = ST + `<div class="mg-btns" id="s3pr"><span>예상: 어느 널빤지가 힘이 덜 들까요?</span><button data-p="short">짧은 널빤지</button><button data-p="long">긴 널빤지</button><button data-p="same">똑같아요</button></div>` +
@@ -1439,15 +1443,16 @@ const Voice = (function () {
   const scenes = [
     { say: '오늘은 다람쥐네 이삿날이에요. 짐을 옮기려면 수레를 <b>밀거나</b>, 줄을 <b>당겨야</b> 해요. 이렇게 밀거나 당기는 것을 <b>힘</b>이라고 해요.',
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
-          for (const dir of [1, -1]) {
-            if (!await tween(el, 1800, k => {
-              const x = dir > 0 ? 180 + 200 * k : 380 - 200 * k;
-              b.innerHTML = svg(480, 200, bg(480, 200) + '<rect y="160" width="480" height="40" fill="#e3d6bd"/>' + emo(50, 156, '🐿️', 46) + `<path d="M76 130 L${f1(x - 36)} 130" stroke="#8d6e63" stroke-width="4" stroke-dasharray="2 6"/>` + cart(x, 160) + arrow(x, 86, dir * 70) + lab(x + dir * 35, 70, dir > 0 ? '밀기' : '당기기', '#e2574c', 18));
-            })) return;
-            await wait(500); if (!el.isConnected) return;
-          }
+        // 왼쪽 다람쥐는 수레 뒤에서 밀고, 오른쪽 다람쥐는 줄을 잡아당긴다. 밀기와 당기기를 나란히 둔 채로 쉰다
+        const b = box(el), draw = (p, q) => { const x = 104 + 60 * p, y = 440 - 54 * q;
+          b.innerHTML = svg(480, 200, bg(480, 200) + '<rect y="160" width="480" height="40" fill="#e3d6bd"/><path d="M240 24 V176" stroke="#d8cdb8" stroke-width="3" stroke-dasharray="6 6"/>' + cart(x, 160) + sqR(x - 58, 160, 44) + `<path d="M${f1(y - 82)} 140 L${f1(y - 36)} 136" stroke="#8d6e63" stroke-width="4" stroke-linecap="round"/>` + cart(y, 160) + sqR(y - 98, 160, 44) +
+            (p > 0 ? arrow(x - 20, 72, 74) + lab(x + 10, 50, '밀기', '#e2574c', 18) : '') + (q > 0 ? arrow(y + 20, 72, -74) + lab(y - 10, 50, '당기기', '#e2574c', 18) : '')); };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 1800, k => draw(k, 0))) return;
+          await wait(500);
+          if (!await tween(el, 1800, k => draw(1, k))) return;
+          if (last) return;
+          await wait(1200);
         }
       } },
     { say: '힘은 눈에 보이지 않아서 <b>화살표</b>로 그려요. 화살표가 가리키는 쪽이 힘의 <b>방향</b>이고, 화살표가 길수록 <b>센</b> 힘이에요.',
@@ -1468,19 +1473,21 @@ const Voice = (function () {
     { say: '손에 든 사과를 놓으면 아래로 떨어져요. <b>지구가 끌어당기기</b> 때문이에요. 지구가 물체를 끌어당기는 힘의 크기를 <b>무게</b>라고 해요. 용수철에 매달면 그 힘만큼 늘어나요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 사과를 매단 용수철이 다 늘어난 채로 쉰다
           if (!await tween(el, 2600, k => {
             const e = clamp(k * 2, 0, 1) * 3;
             b.innerHTML = springSvg(e, { apples: 3 }).replace('width="560"', 'width="400"').replace('</svg>', `<path d="M90 ${f1(150 + e * 22)} v50" stroke="#e2574c" stroke-width="8" stroke-linecap="round"/><path d="M90 ${f1(216 + e * 22)} l-13 -20 h26Z" fill="#e2574c"/>` + lab(90, 140 + e * 22, '지구가 당겨요', '#e2574c', 14) + '</svg>');
           })) return;
+          if (last) return;
           await wait(1600);
         }
       } },
     { say: '놀이터 시소예요. 가운데 받쳐 주는 곳이 <b>받침점</b>이에요. 어느 쪽으로도 기울지 않은 것을 <b>수평</b>이라고 해요. 어떻게 앉아야 수평이 될까요?',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 3600, k => { b.innerHTML = seesaw(Object.assign({ d: 3 }, SQ), Object.assign({ d: 3 }, SQ), 4, Math.sin(k * Math.PI * 4) * 9 * (1 - k)).replace('width="560"', 'width="440"'); })) return;
+        for (const last of R.twice(el)) {   // 흔들리다 수평이 된 채로 쉰다
+          if (!await tween(el, 3600, k => { b.innerHTML = seesaw(Object.assign({ d: 3 }, SQ), Object.assign({ d: 3 }, SQ), 4, Math.sin(k * Math.PI * 4) * 9 * (1 - k)).replace('width="560"', 'width="440"').replace('</svg>', k >= 1 ? '<path d="M40 88 H520" stroke="#0e8fb3" stroke-width="3" stroke-dasharray="8 7"/>' + lab(280, 74, '수평', '#0e8fb3', 22) + '</svg>' : '</svg>'); })) return;
+          if (last) return;
           await wait(1500);
         }
       } },
@@ -1496,8 +1503,9 @@ const Voice = (function () {
     { say: '무거운 상자를 트럭에 실어야 해요. 번쩍 들기는 힘들어요. 널빤지를 <b>비스듬히</b> 걸쳐서 밀어 올리면 어떨까요? 이런 비스듬한 면을 <b>빗면</b>이라고 해요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => { b.innerHTML = rampSvg(2, k).replace('width="560"', 'width="440"').replace(/<text[^>]*>긴 널빤지[^<]*<\/text>/, ''); })) return;
+        for (const last of R.twice(el)) {   // 상자가 빗면을 올라 짐칸에 실린 채로 쉰다
+          if (!await tween(el, 3000, k => { b.innerHTML = rampSvg(2, k, true).replace('width="560"', 'width="440"').replace('</svg>', k >= 1 ? lab(262, 142, '빗면', '#8a5a33', 22) + '</svg>' : '</svg>'); })) return;
+          if (last) return;
           await wait(1200);
         }
       } },

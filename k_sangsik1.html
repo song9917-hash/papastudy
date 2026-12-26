@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -730,6 +733,7 @@ const Voice = (function () {
   // k: 0→1 로 부드럽게. el 이 화면에서 사라지면 false
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -849,11 +853,13 @@ const Voice = (function () {
       `<text x="${f1(+A1[0] + 14)}" y="${f1(+A1[1] - 8)}" font-size="14" font-weight="700" fill="#9fe3b0">도는 방향</text>`;
     s += `<text x="${ECX - 125}" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#ffe680">☀️ 낮 쪽</text>` +
       `<text x="${ECX + 125}" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#aab8e8">🌙 밤 쪽</text>`;
+    if (o.foot) s += `<text x="${ECX}" y="284" text-anchor="middle" font-size="18" font-weight="800" fill="#ffe680">${o.foot}</text>`;
     // 이름표 (돌지 않게 따로)
     const lab = (t, r, text, color) => {
       const p = P(t, r);
       const d = p[1] - 86;   // '도는 방향' 글자와 겹치는 자리(새벽 2시쯤)의 이름은 그 위로. 도는 동안 튀지 않게 이어서 올린다
       if (+p[0] > ECX && d > -28 && d < 28) p[1] = f1(d < 14 ? 58 : 58 + (d - 14) * 4);
+      p[1] = f1(+p[1] + (isPhone() ? 32 : 26) * Math.pow(Math.cos(rad(t)), 8));   // 양옆 자리에서는 이름이 점을 덮으니 점 아래로 (휴대폰은 글자가 커서 조금 더)
       return `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="${color}" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${text}</text>`;
     };
     const kr = o.time ? `우리나라 ${timeText(hourOf(a))}` : '우리나라';
@@ -874,6 +880,13 @@ const Voice = (function () {
     let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs>` +
       `<rect width="${W}" height="${G}" fill="url(#${id})"/>`;
     if (!isDay(h)) s += [[30, 30], [80, 18], [140, 40], [196, 22], [110, 70], [60, 90], [180, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`).join('');
+    if (o.trail && h > 6.5) {   // 해가 지나온 길 (동 → 서)
+      const at = t => `${f1(22 + t * 186)} ${f1(G - Math.sin(Math.PI * t) * 100 - 4)}`, end = clamp((h - 6) / 12, 0, 1);
+      let p = 'M' + at(0);
+      for (let t = .04; t < end; t += .04) p += 'L' + at(t);
+      s += `<path d="${p}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/>`;
+      if (end > .56) s += `<path d="M110 26l14 10l-14 10Z" fill="#fff"/>`;
+    }
     if (h >= 5.6 && h <= 18.4) {
       const t = (h - 6) / 12, x = 22 + t * 186, y = G - Math.sin(Math.PI * clamp(t, 0, 1)) * 100 - 4;
       s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="22" fill="#ffd84d" opacity=".35"/><circle cx="${f1(x)}" cy="${f1(y)}" r="15" fill="#ffc83d"/>`;
@@ -978,29 +991,38 @@ const Voice = (function () {
 
   // 손전등 그림. a: 땅과 빛이 이루는 각도(20~90)
   function flashSvg(a, o = {}) {
-    const W = 420, H = 250, G = 210, x0 = 210, D = 150, w = 56;
+    const W = 420, H = 250, G = 210, x0 = o.x0 || 210, D = 150, w = 56;
     const u = [Math.cos(rad(a)), Math.sin(rad(a))], pp = [-u[1], u[0]], L = [x0 - D * u[0], G - D * u[1]];
     const S1 = [L[0] + pp[0] * w / 2, L[1] + pp[1] * w / 2], S2 = [L[0] - pp[0] * w / 2, L[1] - pp[1] * w / 2];
     const hit = S => { const t = (G - S[1]) / u[1]; return [S[0] + u[0] * t, G]; };
     const E1 = hit(S1), E2 = hit(S2), lo = Math.min(E1[0], E2[0]), hi = Math.max(E1[0], E2[0]);
     const pw = Math.sin(rad(a));
-    let s = `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/>`;
+    let s = o.over ? '' : `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/>`;
     s += `<path d="M${f1(S1[0])} ${f1(S1[1])}L${f1(E1[0])} ${f1(E1[1])}L${f1(E2[0])} ${f1(E2[1])}L${f1(S2[0])} ${f1(S2[1])}Z" fill="#ffe680" opacity=".35"/>`;
-    s += `<rect x="10" y="${G}" width="${W - 20}" height="30" fill="#7a5c3e"/>`;
+    if (!o.over) s += `<rect x="10" y="${G}" width="${W - 20}" height="30" fill="#7a5c3e"/>`;
     let n = 0;
     for (let x = 10; x < W - 10; x += 20) {
       const cov = Math.max(0, Math.min(x + 20, hi) - Math.max(x, lo)) / 20;
       if (cov > .5) n++;
+      if (o.over && cov <= .05) continue;
       s += `<rect x="${x + 1}" y="${G + 1}" width="18" height="16" rx="3" fill="${cov > .05 ? '#ffd84d' : '#9b7a56'}" opacity="${cov > .05 ? f1(.25 + .75 * pw * Math.min(1, cov * 1.3)) : 1}"/>`;
     }
     s += `<g transform="translate(${f1(L[0])} ${f1(L[1])}) rotate(${f1(a)})">` +
       `<rect x="-62" y="${-w / 2 + 6}" width="50" height="${w - 12}" rx="8" fill="#5c6bc0"/>` +
       `<path d="M-14 ${-w / 2 + 6}L0 ${-w / 2}L0 ${w / 2}L-14 ${w / 2 - 6}Z" fill="#8c9eff"/>` +
       `<rect x="-1" y="${-w / 2}" width="4" height="${w}" fill="#fff59d"/></g>`;
+    if (o.over) return { s, n };
     if (o.grab) s += `<circle cx="${f1(L[0] - u[0] * 40)}" cy="${f1(L[1] - u[1] * 40)}" r="30" fill="#fff" opacity=".12"/>`;
     if (o.label) s += `<text x="16" y="28" font-size="22" font-weight="900" fill="#fff">${o.label}</text>`;
     if (o.count !== false) s += `<text x="${W - 14}" y="28" text-anchor="end" font-size="16" font-weight="800" fill="#ffe680">빛이 닿은 칸: ${n}칸</text>`;
     return { svg: `<svg class="s1f" viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, n, power: pw };
+  }
+
+  // 곧게 비춘 것과 비스듬히 비춘 것을 한 그림에 나란히
+  function flashPair() {
+    const A = flashSvg(90, { x0: 90, count: false }), B = flashSvg(25, { x0: 330, over: true });
+    const t = (x, y, s, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="16" font-weight="800" fill="${c}">${s}</text>`;
+    return A.svg.replace('</svg>', B.s + t(190, 40, `곧게: ${A.n}칸`, '#ffe680') + t(320, 110, `비스듬히: ${B.n}칸`, '#ffe680') + '</svg>');
   }
 
   // ===== 조작판 =====
@@ -1277,8 +1299,9 @@ const Voice = (function () {
     { say: '아침에 해가 <b>동쪽</b>에서 떠서, 저녁에 <b>서쪽</b>으로 져요.<br>정말 <b>해가 움직이는</b> 걸까요? 🤔',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 7000, k => { b.innerHTML = skySvg(5 + k * 15, { w: 320 }); })) return;
+        for (const last of R.twice(el)) {   // 마지막에는 서쪽으로 지는 해와 지나온 길을 남긴다
+          const to = last ? 17.4 : 20;
+          if (!await tween(el, 7000, k => { b.innerHTML = skySvg(5 + k * (to - 5), { w: 320, trail: true }); }) || last) return;
           await wait(1200);
         }
       } },
@@ -1299,7 +1322,7 @@ const Voice = (function () {
             `<text x="230" y="208" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${msg}</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 230" width="460">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 4000, k => draw(k, '🌳 나무가 뒤로 가요?'))) return;
           if (!await tween(el, 4000, k => draw(1 + k, '🚆 아니요, 기차가 앞으로 가요!'))) return;
         }
@@ -1311,9 +1334,8 @@ const Voice = (function () {
         const b = box(el);
         b.innerHTML = '<div></div><div></div>';
         const [e1, e2] = b.children;
-        while (el.isConnected) {
-          if (!await tween(el, 14000, k => { const a = 60 + k * 360; e1.innerHTML = earthTop(a, { time: true, w: 500 }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); })) return;
-        }
+        // 한 바퀴를 한 번만. 낮 12시에서 시작해 낮 12시로 돌아와 쉰다
+        await tween(el, 12000, k => { const a = 180 + k * 360; e1.innerHTML = earthTop(a, { time: true, w: 500, foot: k === 1 ? '한 바퀴 = 하루 (낮 → 밤 → 낮)' : '' }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); });
       } },
     { say: '지구는 공 모양이라 햇빛은 <b>해를 향한 쪽</b>에만 닿아요.<br>해를 향한 쪽이 <b>낮</b>, 해를 등진 쪽이 <b>밤</b>이에요.',
       init: async el => {
@@ -1321,9 +1343,9 @@ const Voice = (function () {
         b.innerHTML = '<div></div><div></div>';
         const [e1, e2] = b.children;
         const show = a => { e1.innerHTML = earthTop(a, { time: true, w: 500 }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           show(180); await wait(2200); if (!el.isConnected) return;
-          if (!await tween(el, 3000, k => show(180 + k * 180))) return;
+          if (!await tween(el, 3000, k => show(180 + k * 180)) || last) return;
           await wait(2200); if (!el.isConnected) return;
           if (!await tween(el, 3000, k => show(360 + k * 180))) return;
         }
@@ -1331,7 +1353,7 @@ const Voice = (function () {
     { say: '그럼 우리나라가 <b>밤</b>일 때 해는 꺼진 걸까요?<br>지구 <b>반대편</b>(노란 점)은 그때 어떨지 직접 돌려서 알아봐요!',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1600, k => { b.innerHTML = earthTop(0, { opp: '?', time: true, glow: 10 * Math.sin(Math.PI * k) }); })) return;
         }
       } },
@@ -1340,10 +1362,11 @@ const Voice = (function () {
       init: async el => {
         const b = box(el);
         const show = a => { const F = flashSvg(Math.round(a)); b.innerHTML = F.svg; };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           show(90); await wait(1800); if (!el.isConnected) return;
           if (!await tween(el, 2500, k => show(90 - 65 * k))) return;
           await wait(1800); if (!el.isConnected) return;
+          if (last) { b.innerHTML = flashPair(); return; }   // 둘을 나란히 놓고 쉰다
           if (!await tween(el, 2500, k => show(25 + 65 * k))) return;
         }
       } },
@@ -1353,16 +1376,17 @@ const Voice = (function () {
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
-          if (!await tween(el, 12000, k => { const th = k * 360; d.innerHTML = orbitSvg(th, { tilt: false, label: `${monthOf(th)}월` }); })) return;
-        }
+        // 한 바퀴를 한 번만. 지나온 계절의 이름을 그 달 곁에 남긴다
+        const S = [[0, 499, 114, '겨울', '❄️'], [135, 260, 26, '🌸 봄'], [225, 23, 114, '여름', '☀️'], [315, 260, 272, '🍁 가을']];
+        const names = th => S.filter(x => th >= x[0]).map(([, x, y, a, e]) => `<text x="${f1(x)}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="#ffe680">${a}</text>` + (e ? `<text x="${f1(x)}" y="${y - 24}" text-anchor="middle" dominant-baseline="middle" font-size="16">${e}</text>` : '')).join('');
+        await tween(el, 12000, k => { const th = 30 + k * 360; d.innerHTML = orbitSvg(th, { tilt: false, label: `${monthOf(th)}월`, extra: names(th) }); });
       } },
     { say: '그럼 여름은 해와 <b>가까워서</b> 더운 걸까요?<br>지구를 궤도에서 옮기며 <b>해와의 거리</b>와 <b>계절</b>을 직접 견줘 봐요!',
       init: async el => {
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 9000, k => { const th = k * 360; d.innerHTML = orbitSvg(th, { tilt: false, months: false, label: '가까우면 여름? 멀면 겨울? 🤔', labelBottom: true }); })) return;
         }
       } },
@@ -1372,22 +1396,28 @@ const Voice = (function () {
         const b = box(el);
         b.innerHTML = '<div></div>';
         const d = b.firstChild;
-        const show = (th, msg) => { d.innerHTML = orbitSvg(th, { tilt: false, label: msg, labelBottom: true, months: false }); };
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => show(150 - k * 120, ''))) return;
-          show(30, '1월 초: 해와 가장 가까워요 → 우리나라 ❄️ 겨울'); await wait(3200); if (!el.isConnected) return;
-          if (!await tween(el, 3000, k => show(30 + k * 180, ''))) return;
-          show(210, '7월 초: 해와 가장 멀어요 → 우리나라 ☀️ 여름'); await wait(3200); if (!el.isConnected) return;
-        }
+        const show = (th, msg, extra) => { d.innerHTML = orbitSvg(th, { tilt: false, label: msg, labelBottom: true, months: false, extra }); };
+        // 7월 초를 먼저 보고, 말하고 있는 1월 초에서 쉰다. 7월 자리에는 표를 남긴다
+        const p = orbitPos(210), jul = `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="7" fill="#ffe680"/><text x="${f1(p[0] + 4)}" y="${f1(p[1] + 28)}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680">7월 초 ☀️</text>`;
+        if (!await tween(el, 2500, k => show(90 + k * 120, ''))) return;
+        show(210, '7월 초: 해와 가장 멀어요 → 우리나라 ☀️ 여름'); await wait(3200); if (!el.isConnected) return;
+        if (!await tween(el, 3000, k => show(210 + k * 180, '', k > .2 ? jul : ''))) return;
+        show(390, '1월 초: 해와 가장 가까워요 → 우리나라 ❄️ 겨울', jul);
       } },
     { say: '비밀은 <b>기울어진 지구</b>예요. 지구는 몸을 조금 기울인 채로 돌아요.<br>해 둘레를 도는 1년 내내 <b>같은 쪽</b>으로 기울어져 있어요.',
       init: async el => {
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
-          if (!await tween(el, 14000, k => { const th = 180 + k * 360; d.innerHTML = orbitSvg(th, { kr: true, label: `${monthOf(th)}월` }); })) return;
-        }
+        // 한 바퀴를 한 번만. 6월에서 떠나 9월·12월·3월 자리에 기운 지구와 이름을 남기고 6월로 돌아온다. 어디서나 같은 쪽으로 기운 것이 보인다
+        const ux = Math.sin(rad(TILT)), uy = -Math.cos(rad(TILT));
+        const left = th => [[270, '9월', 50, 0], [360, '12월', 0, 50], [450, '3월', 50, 0]].filter(x => th >= x[0] + 42).map(([t, name, dx, dy]) => {
+          const [x, y] = orbitPos(t);
+          return litDisk(x, y, 20, -Math.cos(rad(t)), Math.sin(rad(t)), '#1d2d5a', '#4a90e2') + `<circle cx="${f1(x)}" cy="${f1(y)}" r="20" fill="none" stroke="#7d8fc9" stroke-width="1.5"/>` +
+            `<line x1="${f1(x - ux * 33)}" y1="${f1(y - uy * 33)}" x2="${f1(x + ux * 33)}" y2="${f1(y + uy * 33)}" stroke="#fff" stroke-width="2.5"/>` +
+            `<text x="${f1(x + dx)}" y="${f1(y + dy)}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="#ffe680" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${name}</text>`;
+        }).join('');
+        await tween(el, 12000, k => { const th = 180 + k * 360; d.innerHTML = orbitSvg(th, { kr: true, months: false, label: `${monthOf(th)}월`, extra: left(th) }); });
       } },
     { say: '북쪽이 해 쪽으로 기운 6월, 우리나라는 손전등을 곧게 비춘 것처럼 햇빛을 <b>더 곧게</b> 받고 <b>낮도 길어요</b> → <b>여름</b>.<br>12월에는 햇빛을 <b>더 비스듬히, 더 짧게</b> 받아요 → <b>겨울</b>.',
       check: { q: '우리나라가 있는 북쪽이 해 쪽으로 기울었을 때 계절은?', a: ['여름', '겨울', '봄'], hint: '해 쪽으로 기울면 햇빛을 더 곧게, 더 오래 받아요.' },
@@ -1395,17 +1425,13 @@ const Voice = (function () {
         const b = box(el);
         b.innerHTML = '<div></div><div class="readout" style="font-size:20px;min-width:260px"></div>';
         const [d, t] = b.children;
-        const show = dec => {
-          d.innerHTML = closeSvg(dec);
-          const p = placeInfo(KR, dec), m = dec > 12 ? '6월 ☀️ 여름' : dec < -12 ? '12월 ❄️ 겨울' : '3월·9월 (봄·가을)';
-          t.innerHTML = `<div class="num" style="font-size:30px">${m}</div>햇빛: ${lightText(p.alt)}<br>낮의 길이: ${hoursText(p.day)}`;
-        };
-        while (el.isConnected) {
-          show(TILT); await wait(3000); if (!el.isConnected) return;
-          if (!await tween(el, 4000, k => show(TILT - 2 * TILT * k))) return;
-          await wait(3000); if (!el.isConnected) return;
-          if (!await tween(el, 4000, k => show(-TILT + 2 * TILT * k))) return;
-        }
+        // 6월 → 12월 → 6월. 말하는 달의 글을 또렷하게 하고, 끝에는 두 달을 다 또렷하게 둔다
+        const row = (dec, m, on) => { const p = placeInfo(KR, dec); return `<div style="opacity:${on ? 1 : .35}"><b style="font-size:23px">${m}</b><br><small>햇빛 ${lightText(p.alt)}, 낮 ${hoursText(p.day)}</small></div>`; };
+        const show = (dec, all) => { d.innerHTML = closeSvg(dec); t.innerHTML = row(TILT, '6월 ☀️ 여름', all || dec > 12) + '<div style="height:8px"></div>' + row(-TILT, '12월 ❄️ 겨울', all || dec < -12); };
+        show(TILT); await wait(3000); if (!el.isConnected) return;
+        if (!await tween(el, 3500, k => show(TILT - 2 * TILT * k))) return;
+        await wait(3000); if (!el.isConnected) return;
+        await tween(el, 3500, k => show(-TILT + 2 * TILT * k, k === 1));
       } },
     { say: '북쪽이 해 쪽으로 기울면, 남쪽은 해에서 먼 쪽으로 기울어요.<br>그래서 우리나라가 <b>여름</b>일 때 남쪽의 호주는 <b>겨울</b>이에요. 호주의 산타는 반팔을 입을지도 몰라요! 🎅',
       check: { q: '우리나라가 여름일 때 호주는?', a: ['겨울', '여름', '계절이 없어요'], hint: '북쪽이 해 쪽으로 기울면 남쪽은 해에서 멀어지는 쪽으로 기울어요.' },
@@ -1419,8 +1445,9 @@ const Voice = (function () {
           t.innerHTML = `🔴 우리나라: <b>${sum ? '☀️ 여름' : '❄️ 겨울'}</b><br><small>${lightText(kr.alt)}, 낮 ${hoursText(kr.day)}</small><br><br>` +
             `🟠 호주: <b>${sum ? '❄️ 겨울' : '☀️ 여름'}</b><br><small>${lightText(au.alt)}, 낮 ${hoursText(au.day)}</small>`;
         };
-        while (el.isConnected) {
-          show(TILT); await wait(3500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          show(TILT); if (last) return;
+          await wait(3500); if (!el.isConnected) return;
           show(-TILT); await wait(3500);
         }
       } }

@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1020,6 +1023,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1419,21 +1423,22 @@ const Voice = (function () {
     { say: '냉장고 문에 붙은 자석을 떼어 이것저것에 대 보면, 어떤 것은 <b>착</b> 붙고 어떤 것은 안 붙어요.',
       init: async el => {
         const b = box(el), list = ['clip', 'chop', 'can', 'ruler'].map(byKey);
-        const draw = (i, k) => {
+        const draw = (i, k) => {   // i 가 -1 이면 넷 모두
           let s = `<rect width="520" height="240" rx="18" fill="#f6f1e8"/>`;
           list.forEach((it, j) => {
-            const x = 80 + j * 120, near = j === i, up = near && it.iron ? k : 0;
+            const x = 80 + j * 120, near = i < 0 || j === i, w = i < 0 ? 104 : 120, up = near && it.iron ? k : 0;
             s += `<text x="${x}" y="${f1(190 - up * 70)}" text-anchor="middle" font-size="38">${it.emo}</text><text x="${x}" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#555">${it.name}</text>`;
-            if (near) s += `<g transform="translate(${x - 60} ${f1(20 + k * 40)})">${barMag(0, 0, 120, 34, false, { labels: false })}</g>` +
+            if (near) s += `<g transform="translate(${x - w / 2} ${f1(20 + k * 40)})">${barMag(0, 0, w, 34, false, { labels: false })}</g>` +
               (k > .95 ? `<text x="${x}" y="40" text-anchor="middle" font-size="16" font-weight="900" fill="${it.iron ? '#17683a' : '#c0392b'}">${it.iron ? '착!' : '안 붙어요'}</text>` : '');
           });
           b.innerHTML = `<svg viewBox="0 0 520 240" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let i = 0; i < 4; i++) {
             if (!await tween(el, 900, k => draw(i, k))) return;
             await wait(900); if (!el.isConnected) return;
           }
+          if (last) draw(-1, 1);   // 붙은 것과 안 붙은 것을 한눈에
         }
       } },
     { say: '그런데 <b>반짝이는 금속</b>이면 모두 붙을까요? 알루미늄 캔도, 10원 동전도 금속이에요.',
@@ -1448,10 +1453,10 @@ const Voice = (function () {
           if (n) [[135, 8], [210, 1], [260, 0], [310, 1], [385, 8]].forEach(([x, c]) => { for (let k = 0; k < c; k++) s += clipSvg(x - 14 + (k % 3) * 12, y + 40 + Math.floor(k / 3) * 15, (k * 31) % 50 - 25); });
           b.innerHTML = `<svg viewBox="0 0 520 260" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1200, k => draw(20 + k * 140, false))) return;
           await wait(400);
-          if (!await tween(el, 1200, k => draw(160 - k * 140, true))) return;
+          if (!await tween(el, 1200, k => draw(160 - k * 140, true)) || last) return;
           await wait(2500); if (!el.isConnected) return;
         }
       } },
@@ -1465,13 +1470,20 @@ const Voice = (function () {
           if (msg) s += `<text x="260" y="160" text-anchor="middle" font-size="18" font-weight="900" fill="${msg[1]}">${msg[0]}</text>`;
           b.innerHTML = `<svg viewBox="0 0 520 190" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1300, k => draw(320 - k * 100, false, null))) return;
           draw(220, false, ['N극과 S극을 마주 대면: 착!', '#17683a']); await wait(2000); if (!el.isConnected) return;
           draw(330, true, ['오른쪽 자석을 뒤집어서 다시 대 볼까요?', '#776']); await wait(1300); if (!el.isConnected) return;
           if (!await tween(el, 900, k => draw(330 - k * 70, true, null))) return;
           if (!await tween(el, 600, k => draw(260 + k * 80, true, ['N극과 N극을 마주 대면: 밀어내요!', '#c0392b']))) return;
           await wait(2000); if (!el.isConnected) return;
+          if (last) {   // 두 경우를 위아래로 나란히
+            const T = (y, t, c) => `<text x="440" y="${y}" text-anchor="middle" font-size="22" font-weight="900" fill="${c}">${t}</text>`;
+            b.innerHTML = `<svg viewBox="0 0 520 190" width="520"><rect width="520" height="190" rx="18" fill="#f6f1e8"/>` +
+              barMag(24, 28, 150, 46, false) + barMag(174, 28, 150, 46, false) + T(59, '착!', '#17683a') +
+              barMag(24, 114, 150, 46, false) + barMag(220, 114, 150, 46, true) + T(144, '밀어내요!', '#c0392b') +
+              `<path d="M192 100h-22m7 -5l-7 5l7 5M202 100h22m-7 -5l7 5l-7 5" fill="none" stroke="#c0392b" stroke-width="3"/></svg>`;
+          }
         }
       } },
     { say: '마주 보는 극이 <b>다르면</b> 끌어당기고, 극이 <b>같으면</b> 밀어내요.<br>N극과 N극도, S극과 S극도 서로 밀어내요.',
@@ -1486,9 +1498,9 @@ const Voice = (function () {
             `<g transform="rotate(${f1(a)} 210 140)">${barMag(120, 120, 180, 40, false)}</g>`;
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12)))) return;
-          draw(-90); await wait(2500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12) * (1 - k * k))) || last) return;
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '나침반 바늘도 <b>작은 자석</b>이에요. 지구가 <b>커다란 자석</b>처럼 바늘을 끌어당겨서, 바늘의 N극이 늘 북쪽을 가리켜요.',
@@ -1502,10 +1514,11 @@ const Voice = (function () {
             compassSvg(210, 140, 70, a).replace(/<circle[^>]*fill="#fffdf6"[^>]*\/>/, '');
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10), 0))) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10) * (1 - k * k), 0))) return;
           await wait(1200); if (!el.isConnected) return;
-          if (!await tween(el, 2500, k => draw(25 * Math.sin(k * 9) * (1 - k), k * 120))) return;
+          // 통을 돌렸다가 되돌려도 바늘은 북쪽. 통의 '북'과 바늘이 맞은 자리에서 쉰다
+          if (!await tween(el, 3500, k => draw(25 * Math.sin(k * 9) * (1 - k), 120 * Math.sin(Math.PI * k))) || last) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } }

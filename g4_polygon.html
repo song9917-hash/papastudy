@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -962,8 +965,14 @@ const Voice = (function () {
     return el.firstChild;
   };
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start'; box.style.justifyContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -973,12 +982,14 @@ const Voice = (function () {
       })(t0);
     });
   }
-  const loop = steps => async el => {
-    const box = stage(el);
+  const loop = (steps, n = 2) => async el => {   // n: 몇 번 보여 주나. 한 바퀴가 10초를 넘으면 1
+    const box = stage(el); hold(box, ...steps.map(x => x[0]));
     if (R.still()) { box.innerHTML = steps[steps.length - 1][0]; return; }   // 움직임을 줄인 기기에서는 끝 그림만
-    for (let i = 0; i < 2; i++) for (const [html, ms] of steps) { if (!el.isConnected) return; box.innerHTML = html; await wait(ms); }   // 두 번 보여 주고 끝 그림에서 멈춘다
+    for (let i = 0; i < n; i++) for (const [html, ms] of steps) { if (!el.isConnected) return; box.innerHTML = html; await wait(ms); }   // 두 번 보여 주고 끝 그림에서 멈춘다
   };
   const card = (svg, st, t, sm) => `<div class="pg-card">${svg}<div class="st">${st || ''}</div>${t || ''}${sm ? `<small>${sm}</small>` : ''}</div>`;
+  // 휴대폰에서도 도형 카드가 두 개씩 나란히 서게 줄인다 (넓은 화면에서는 그대로)
+  const two = svg => svg.replace('<svg ', '<svg style="width:min(200px,41vw);height:auto" ');
   const row = h => `<div class="pg-row">${h}</div>`;
 
   // 정다각형 보기용 도형 (변 길이, 각 크기 글)
@@ -1011,10 +1022,13 @@ const Voice = (function () {
       check: { q: '원은 다각형일까요?', a: ['아니요, 굽은 선이 있어서', '네, 빈틈없이 둘러싸였으니까', '네, 꼭짓점이 없어도 되니까'], hint: '다각형은 "선분으로만" 둘러싸여야 해요. 원의 둘레는 곧은 선인가요?' },
       init: async el => {
         const box = stage(el), list = [['tri', 1], ['circle', 0, 'curve'], ['pent', 1], ['open', 0, 'open'], ['half', 0, 'curve'], ['quad', 1]];
-        while (el.isConnected) {
+        const pic = k => row(list.map(([s, ok, w], i) => card(shapeSvg(s, 110), i < k ? (ok ? '⭕' : '❌') : '', '', i < k ? (ok ? '선분으로만 둘러싸임' : WHY[w]) : '')).join(''));
+        hold(box, pic(list.length));
+        for (const last of R.twice(el)) {
           for (let k = 0; k <= list.length; k++) {
             if (!el.isConnected) return;
-            box.innerHTML = row(list.map(([s, ok, w], i) => card(shapeSvg(s, 110), i < k ? (ok ? '⭕' : '❌') : '', '', i < k ? (ok ? '선분으로만 둘러싸임' : WHY[w]) : '')).join(''));
+            box.innerHTML = pic(k);
+            if (last && k === list.length) return;
             await wait(k === list.length ? 3200 : 900);
           }
         }
@@ -1022,24 +1036,28 @@ const Voice = (function () {
     { say: '🐜 개미가 점을 선분으로 차례로 이으며 처음 점으로 돌아와요. 변을 세어 볼까요?<br>다각형은 <b>변의 수</b>로 이름을 붙여요. 변이 5개면 <b>오각형</b>!',
       init: async el => {
         const box = stage(el), p = fit([[0, 2], [1.6, 0], [4, .5], [4.3, 3], [1.5, 3.9]], 300, 240, 40);
-        while (el.isConnected) {
-          if (!await tween(el, 3800, k => {
-            const t = k * 5; let g = '';
-            for (let i = 0; i < 5; i++) {
-              const a = p[i], b = p[(i + 1) % 5], f = clamp(t - i, 0, 1);
-              if (f > 0) g += line(a, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], 'var(--accent)', 5);
-            }
-            p.forEach(q => { g += `<circle cx="${q[0]}" cy="${q[1]}" r="6" fill="#333"/>`; });
-            box.innerHTML = svgBox(300, 240, g) + `<div class="pg-big">🐜 선분 ${Math.min(5, Math.floor(t))}개${t >= 5 ? '' : ' …'}</div>`;
-          })) return;
-          box.innerHTML = svgBox(300, 240, polyG(p, { num: true, dots: true })) + '<div class="pg-big">변 5개 → <b>오각형</b></div>';
-          await wait(2200);
-          for (let n = 3; n <= 8; n++) {
-            if (!el.isConnected) return;
-            box.innerHTML = svgBox(300, 240, polyG(fit(regPts(n, 0, 0, 10).map(q => [q[0] * (1 + (n % 2) * .15), q[1]]), 300, 240, 40), { num: true, dots: true })) + `<div class="pg-big">변 ${n}개 → <b>${pname(n)}</b></div>`;
-            await wait(1300);
+        if (!await tween(el, 3800, k => {
+          const t = k * 5; let g = '';
+          for (let i = 0; i < 5; i++) {
+            const a = p[i], b = p[(i + 1) % 5], f = clamp(t - i, 0, 1);
+            if (f > 0) g += line(a, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], 'var(--accent)', 5);
           }
+          p.forEach(q => { g += `<circle cx="${q[0]}" cy="${q[1]}" r="6" fill="#333"/>`; });
+          box.innerHTML = svgBox(300, 240, g) + `<div class="pg-big">🐜 선분 ${Math.min(5, Math.floor(t))}개${t >= 5 ? '' : ' …'}</div>`;
+        })) return;
+        box.innerHTML = svgBox(300, 240, polyG(p, { num: true, dots: true })) + '<div class="pg-big">변 5개 → <b>오각형</b></div>';
+        await wait(2200);
+        for (let n = 3; n <= 8; n++) {
+          if (!el.isConnected) return;
+          box.innerHTML = svgBox(300, 240, polyG(fit(regPts(n, 0, 0, 10).map(q => [q[0] * (1 + (n % 2) * .15), q[1]]), 300, 240, 40), { num: true, dots: true })) + `<div class="pg-big">변 ${n}개 → <b>${pname(n)}</b></div>`;
+          await wait(1300);
         }
+        if (!el.isConnected) return;
+        // 삼각형부터 팔각형까지 모두 늘어놓고 멈춘다
+        box.innerHTML = svgBox(300, 240, [3, 4, 5, 6, 7, 8].map((n, i) => {
+          const x = 50 + 100 * (i % 3), y = 48 + 120 * Math.floor(i / 3);
+          return polyG(regPts(n, x, y, 38), { dots: true, sw: 2.5 }) + txt(x, y + 2, n, { size: 21, c: ORG }) + txt(x, y + 55, pname(n), { size: 17 });
+        }).join('')) + '<div class="pg-big">변의 수 → 이름</div>';
       } },
     { say: '움푹 들어간 곳이 있어도 괜찮아요. <b>선분으로만 둘러싸여 있으면</b> 다각형이에요.<br>이런 도형도 변의 수를 세어 이름을 붙여요.',
       check: { q: '움푹 들어간 이 화살 모양도 다각형일까요?', a: ['네, 선분으로만 둘러싸였으니까', '아니요, 움푹 들어가서', '아니요, 뾰족한 곳이 있어서'], hint: '다각형인지 볼 때는 두 가지만 봐요. 곧은 선(선분)만 있나? 빈틈없이 둘러싸였나?' },
@@ -1055,21 +1073,24 @@ const Voice = (function () {
         [row(card(regSvg('rhom'), '❌', '마름모', '변은 모두 같지만<br>각이 달라요')), 2300],
         [row(card(regSvg('rect'), '❌', '직사각형', '각은 모두 같지만<br>변이 달라요')), 2300],
         [row(card(regSvg('sq'), '⭕', '정사각형', '변도 같고<br>각도 같아요')), 2300],
-        [row(card(regSvg('tri', { w: 190, h: 180 }), '⭕', '정삼각형') + card(regSvg('pent', { w: 190, h: 180 }), '⭕', '정오각형') + card(regSvg('hex', { w: 190, h: 180 }), '⭕', '정육각형')), 3200]
-      ]) },
+        [row(card(two(regSvg('tri', { w: 190, h: 180 })), '⭕', '정삼각형') + card(two(regSvg('pent', { w: 190, h: 180 })), '⭕', '정오각형') + card(two(regSvg('hex', { w: 190, h: 180 })), '⭕', '정육각형')), 3000],
+        // 말한 세 사각형을 나란히 두고 멈춘다 (마름모가 정다각형인지는 바로 다음 퀴즈라서 표를 달지 않는다)
+        [row(card(two(regSvg('rhom', { w: 190, h: 180 })), '', '마름모') + card(two(regSvg('rect', { w: 190, h: 180 })), '', '직사각형') + card(two(regSvg('sq', { w: 190, h: 180 })), '⭕', '정사각형', '변도 각도 모두 같아요')), 0]
+      ], 1) },
     { say: '정다각형 조각으로 바닥을 <b>빈틈없이</b> 덮을 수 있을까요? 🐝 벌집은 정육각형으로 덮여 있어요.<br>한 점에 모인 각이 딱 <b>한 바퀴</b>가 되면 빈틈이 없어요. 정오각형은 빈틈이 생겨요!',
       init: loop([
-        [row(card(aroundSvg(3, 6, 200), '⭕', '정삼각형 6개')), 1900],
-        [row(card(aroundSvg(3, 6, 200), '⭕', '정삼각형 6개') + card(aroundSvg(4, 4, 200), '⭕', '정사각형 4개')), 1900],
-        [row(card(aroundSvg(3, 6, 200), '⭕', '정삼각형 6개') + card(aroundSvg(4, 4, 200), '⭕', '정사각형 4개') + card(aroundSvg(6, 3, 200), '⭕', '정육각형 3개')), 2200],
-        [row(card(aroundSvg(5, 3, 220), '❌', '정오각형 3개', '노란 빈틈이 생기고,<br>하나 더 넣으면 겹쳐요')), 3200]
+        [row(card(two(aroundSvg(3, 6, 200)), '⭕', '정삼각형 6개')), 1900],
+        [row(card(two(aroundSvg(3, 6, 200)), '⭕', '정삼각형 6개') + card(two(aroundSvg(4, 4, 200)), '⭕', '정사각형 4개')), 1900],
+        [row(card(two(aroundSvg(3, 6, 200)), '⭕', '정삼각형 6개') + card(two(aroundSvg(4, 4, 200)), '⭕', '정사각형 4개') + card(two(aroundSvg(6, 3, 200)), '⭕', '정육각형 3개')), 2200],
+        [row(card(two(aroundSvg(3, 6, 200)), '⭕', '정삼각형 6개') + card(two(aroundSvg(4, 4, 200)), '⭕', '정사각형 4개') + card(two(aroundSvg(6, 3, 200)), '⭕', '정육각형 3개') + card(two(aroundSvg(5, 3, 200)), '❌', '정오각형 3개', '노란 빈틈이 생기고,<br>하나 더 넣으면 겹쳐요')), 3200]
       ]) },
     { say: '오각형의 꼭짓점 ㄱ에서 다른 꼭짓점으로 선을 그어 봐요.<br>이웃한 꼭짓점과 이으면 이미 있는 <b>변</b>, <b>이웃하지 않은</b> 꼭짓점과 이으면 <b>대각선</b>이에요.',
       init: async el => {
         const box = stage(el), p = regPts(5, 130, 125, 92);
         const draw = (ex, cap) => { box.innerHTML = svgBox(260, 250, polyG(p, { vn: VN, extra: ex })) + `<div class="pg-big">${cap}</div>`; };
+        hold(box, svgBox(260, 250, '') + '<div class="pg-big">ㄱ과 ㄴ은 이웃 → 이건 <b>변</b>이에요</div>');
         const dotAt = (i, c) => `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="9" fill="${c}" stroke="#fff" stroke-width="2"/>`;
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(dotAt(0, ORG), '꼭짓점 ㄱ에서 출발해요'); await wait(1500);
           if (!el.isConnected) return;
           draw(line(p[0], p[1], RED, 7) + dotAt(0, ORG) + dotAt(1, RED), 'ㄱ과 ㄴ은 이웃 → 이건 <span style="color:#c0392b">변</span>이에요'); await wait(2200);
@@ -1077,7 +1098,9 @@ const Voice = (function () {
           if (!await tween(el, 900, k => draw(line(p[0], [p[0][0] + (p[2][0] - p[0][0]) * k, p[0][1] + (p[2][1] - p[0][1]) * k], BLUE, 4) + dotAt(0, ORG), 'ㄱ과 ㄷ은 이웃이 아니에요'))) return;
           draw(line(p[0], p[2], BLUE, 4) + dotAt(0, ORG) + dotAt(2, BLUE), 'ㄱ과 ㄷ을 이으면 → <b>대각선</b>!'); await wait(1800);
           if (!el.isConnected) return;
-          draw(line(p[0], p[2], BLUE, 4) + line(p[0], p[3], BLUE, 4) + dotAt(0, ORG) + dotAt(2, BLUE) + dotAt(3, BLUE), 'ㄱ에서 그을 수 있는 대각선: <b>2개</b>'); await wait(2800);
+          draw(line(p[0], p[1], RED, 7) + line(p[0], p[4], RED, 7) + line(p[0], p[2], BLUE, 4) + line(p[0], p[3], BLUE, 4) + dotAt(0, ORG) + dotAt(1, RED) + dotAt(4, RED) + dotAt(2, BLUE) + dotAt(3, BLUE), 'ㄱ에서 <span style="color:#c0392b">변</span> 2개, <b style="color:#1565c0">대각선 2개</b>');
+          if (last) return;
+          await wait(2800);
         }
       } },
     { say: '삼각형은 어떨까요? 세 꼭짓점이 <b>모두 서로 이웃</b>해요.<br>그래서 삼각형에는 대각선이 <b>하나도 없어요</b>.',
@@ -1087,38 +1110,37 @@ const Voice = (function () {
       ]) },
     { say: '한 꼭짓점에서는 <b>나 자신</b>과 <b>양옆 이웃 2개</b>를 빼고 모두 이을 수 있어요.<br>그래서 한 꼭짓점에서 그을 수 있는 대각선은 <b>꼭짓점 수 − 3</b>개예요.',
       init: async el => {
-        const box = stage(el);
-        while (el.isConnected) for (let n = 4; n <= 8; n++) {
+        const box = stage(el), pic = n => row(card(fromOne(n, 0), '', pname(n))) +
+          `<div class="pg-big" style="font-size:clamp(20px,6.2vw,28px);white-space:nowrap">꼭짓점 ${n}개 − 나 1 − 이웃 2 = <b>${n - 3}개</b></div><div class="pg-sub">주황: 나 · 회색: 이웃 (이으면 변)</div>`;
+        hold(box, ...[4, 5, 6, 7, 8].map(pic));
+        for (let n = 4; n <= 8; n++) {   // 한 바퀴가 길어서 한 번만 보여 준다
           if (!el.isConnected) return;
-          box.innerHTML = row(card(fromOne(n, 0), '', pname(n))) +
-            `<div class="pg-big">꼭짓점 ${n}개 − 나 1 − 이웃 2 = <b>${n - 3}개</b></div><div class="pg-sub">주황: 나 · 회색: 이웃 (이으면 변)</div>`;
-          await wait(n === 8 ? 2800 : 2000);
+          box.innerHTML = pic(n);
+          if (n < 8) await wait(2000);
         }
       } },
     { say: '대각선을 모두 셀 때 조심! 꼭짓점마다 세면 <b>같은 선을 두 번</b> 세게 돼요.<br>ㄱ에서 ㄷ으로 그은 선과 ㄷ에서 ㄱ으로 그은 선은 <b>같은 선</b>이에요.',
       check: { q: '오각형의 꼭짓점마다 대각선을 2개씩 세면 5 × 2 = 10. 대각선은 모두 몇 개일까요?', a: ['5개', '10개', '2개'], hint: '꼭짓점마다 세면 선 하나를 양쪽 끝에서 한 번씩, 두 번 세요. 그래서 반으로 나눠요.' },
       init: async el => {
         const box = stage(el), p = regPts(5, 130, 125, 92);
-        while (el.isConnected) {
-          const drawn = new Set();
-          let cnt = 0;
-          for (let i = 0; i < 5; i++) {
-            if (!el.isConnected) return;
-            let ex = '', again = 0;
-            const mine = [(i + 2) % 5, (i + 3) % 5];
-            mine.forEach(j => { const key = Math.min(i, j) + '-' + Math.max(i, j); if (drawn.has(key)) again++; drawn.add(key); cnt++; });
-            drawn.forEach(k => { const [a, b] = k.split('-').map(Number); ex += line(p[a], p[b], BLUE, 3.5); });
-            mine.forEach(j => { ex += line(p[i], p[j], ORG, 6, 'stroke-opacity=".85"'); });
-            ex += `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="9" fill="${ORG}" stroke="#fff" stroke-width="2"/>`;
-            box.innerHTML = svgBox(260, 250, polyG(p, { vn: VN, extra: ex })) +
-              `<div class="pg-big">${VN[i]}에서 2개 · 센 수 <b>${cnt}</b> · 실제 선 <b>${drawn.size}</b>개</div><div class="pg-sub">${again ? `${again === 2 ? '둘 다' : '하나는'} 이미 그은 선이에요!` : '&nbsp;'}</div>`;
-            await wait(2000);
-          }
+        hold(box, svgBox(260, 250, '') + '<div class="pg-big">ㄱ에서 2개 · 센 수 <b>10</b> · 실제 선 <b>5</b>개</div><div class="pg-sub">&nbsp;</div>');
+        const drawn = new Set();
+        let cnt = 0;
+        for (let i = 0; i < 5; i++) {
           if (!el.isConnected) return;
-          box.innerHTML = svgBox(260, 250, polyG(p, { vn: VN, extra: [...drawn].map(k => { const [a, b] = k.split('-').map(Number); return line(p[a], p[b], BLUE, 3.5); }).join('') })) +
-            '<div class="pg-big">센 수 10 = 같은 선을 두 번씩 → 10 ÷ 2 = <b>5개</b></div>';
-          await wait(3400);
+          let ex = '', again = 0;
+          const mine = [(i + 2) % 5, (i + 3) % 5];
+          mine.forEach(j => { const key = Math.min(i, j) + '-' + Math.max(i, j); if (drawn.has(key)) again++; drawn.add(key); cnt++; });
+          drawn.forEach(k => { const [a, b] = k.split('-').map(Number); ex += line(p[a], p[b], BLUE, 3.5); });
+          mine.forEach(j => { ex += line(p[i], p[j], ORG, 6, 'stroke-opacity=".85"'); });
+          ex += `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="9" fill="${ORG}" stroke="#fff" stroke-width="2"/>`;
+          box.innerHTML = svgBox(260, 250, polyG(p, { vn: VN, extra: ex })) +
+            `<div class="pg-big">${VN[i]}에서 2개 · 센 수 <b>${cnt}</b> · 실제 선 <b>${drawn.size}</b>개</div><div class="pg-sub">${again ? `${again === 2 ? '둘 다' : '하나는'} 이미 그은 선이에요!` : '&nbsp;'}</div>`;
+          await wait(2000);
         }
+        if (!el.isConnected) return;
+        box.innerHTML = svgBox(260, 250, polyG(p, { vn: VN, extra: [...drawn].map(k => { const [a, b] = k.split('-').map(Number); return line(p[a], p[b], BLUE, 3.5); }).join('') })) +
+          '<div class="pg-big">센 수 10 = 같은 선을 두 번씩 → 10 ÷ 2 = <b>5개</b></div>';
       } },
     { say: '여러 사각형에 두 대각선을 긋고, <b>길이</b>와 <b>만나는 각</b>을 살펴봐요.<br>직사각형, 마름모, 정사각형은 무엇이 다를까요?',
       check: { q: '두 대각선이 서로 수직으로 만나는 사각형은?', a: ['마름모', '직사각형', '사다리꼴'], hint: '마름모의 대각선이 만나는 곳에 ㄱ 표시(직각)가 있었어요.' },
@@ -1130,13 +1152,20 @@ const Voice = (function () {
           ['정사각형', [[0, 0], [4, 0], [4, 4], [0, 4]], '길이도 같고, 수직으로 만나요'],
           ['평행사변형', [[1, 0], [6, 0], [5, 3], [0, 3]], '길이도 다르고, 수직도 아니에요']
         ];
-        while (el.isConnected) for (const [nm, g, cap] of shapes) {
+        hold(box, svgBox(320, 268, ''), svgBox(240, 180, '') + `<div class="pg-big">${shapes[3][0]}: ${shapes[3][2]}</div>`);
+        for (const [nm, g, cap] of shapes) {
           if (!el.isConnected) return;
           const a = analyze(g), Q = g.map(q => [30 + q[0] * S, 30 + q[1] * S]);
           const L = v => (Math.hypot(...v)).toFixed(1) + ' cm';
           box.innerHTML = svgBox(240, 180, quadDiagG(Q, a, { lens: [L(a.d1), L(a.d2)] })) + `<div class="pg-big">${nm}: ${cap}</div>`;
           await wait(2600);
         }
+        if (!el.isConnected) return;
+        const memo = ['길이가 같아요', '수직으로 만나요', '길이도 같고 수직', '둘 다 아니에요'];
+        box.innerHTML = svgBox(320, 268, shapes.map(([nm, g], i) => {   // 네 도형을 나란히 두고 멈춘다
+          const x = 80 + 160 * (i % 2), y = 46 + 136 * Math.floor(i / 2), W = Math.max(...g.map(q => q[0])), H = Math.max(...g.map(q => q[1]));
+          return quadDiagG(g.map(q => [x + (q[0] - W / 2) * 18, y + (q[1] - H / 2) * 18]), analyze(g)) + txt(x, y + 52, nm, { size: 17 }) + txt(x, y + 73, memo[i], { size: 15, c: 'var(--accent)' });
+        }).join(''));
       } },
   ];
 

@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -837,6 +840,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -971,6 +975,9 @@ const Voice = (function () {
 
   // ===== 동물 자료 =====
   // legs 다리 수, wing 날개(1 있음 0 없음 null 헷갈림), w 물속에서 사는가, fe 깃털, home 사는 곳, t 돋보기 그림 종류
+  // 사막여우: 이모지 여우 🦊 는 귀가 작아서, 얼굴보다 큰 귀를 가진 모습으로 그린다. FENG 는 (0, 0) 을 가운데로 한 조각, FEN 은 글 속에 이모지처럼 쓰는 그림
+  const FE1 = '<path d="M-3 -14 L-38 -58 Q-46 -26 -25 2Z" fill="#ecc98f" stroke="#a9793a" stroke-width="2.5" stroke-linejoin="round"/><path d="M-11 -16 L-34 -46 Q-37 -24 -23 -6Z" fill="#f6d3c0"/>', FE2 = '<ellipse cx="-10" cy="-1" rx="3.6" ry="4.4" fill="#2b1d10"/><circle cx="-9" cy="-2.6" r="1.3" fill="#fff"/>', FE3 = s => s + `<g transform="scale(-1 1)">${s}</g>`;
+  const FENG = `${FE3(FE1)}<path d="M-27 -5 Q-22 -21 0 -21 Q22 -21 27 -5 Q22 13 7 21 Q0 26 -7 21 Q-22 13 -27 -5Z" fill="#ecc98f" stroke="#a9793a" stroke-width="2.5"/><path d="M-25 -2 Q-12 4 -5 9 Q0 5 5 9 Q12 4 25 -2 Q20 12 7 20 Q0 24 -7 20 Q-20 12 -25 -2Z" fill="#fff8ea"/>${FE3(FE2)}<ellipse cx="0" cy="13" rx="4.4" ry="3.2" fill="#2b1d10"/>`, FEN = `<svg viewBox="-42 -60 84 88" style="height:1.15em;width:1.1em;vertical-align:-.2em" role="img" aria-label="사막여우">${FENG}</svg>`;
   const AN = {
     dog: { n: '개', e: '🐕', legs: 4, wing: 0, w: 0, fe: 0, t: 'beast', c: '#c9a27a' },
     rabbit: { n: '토끼', e: '🐇', legs: 4, wing: 0, w: 0, fe: 0, t: 'rabbit', c: '#e8e2da', home: 'land' },
@@ -989,7 +996,7 @@ const Voice = (function () {
     penguin: { n: '펭귄', e: '🐧', legs: 2, wing: 1, w: null, fe: 1, home: 'polar' },
     dolphin: { n: '돌고래', e: '🐬', legs: 0, wing: 0, w: 1, fe: 0, home: 'water' },
     squirrel: { n: '다람쥐', e: '🐿️', home: 'land' }, camel: { n: '낙타', e: '🐪', home: 'desert' },
-    fennec: { n: '사막여우', e: '🦊', home: 'desert' }, pbear: { n: '북극곰', e: '🐻‍❄️', home: 'polar' }
+    fennec: { n: '사막여우', e: FEN, home: 'desert' }, pbear: { n: '북극곰', e: '🐻‍❄️', home: 'polar' }
   };
   const nm = k => AN[k].n;
   const tag = k => `<span><i>${AN[k].e}</i> ${AN[k].n}</span>`;
@@ -1259,13 +1266,14 @@ const Voice = (function () {
     { say: '수달 대장 🦦의 동물 탐험대에 온 걸 환영해요! 동물은 저마다 <b>생김새</b>가 달라요. 다리는 몇 개인지, 날개가 있는지 돋보기로 살펴봐요.',
       init: async el => {
         const b = box(el), ks = ['rabbit', 'sparrow', 'fish', 'butterfly', 'snake', 'spider'];
-        while (el.isConnected) {
-          if (!await tween(el, 6000, k => {
-            const i = Math.min(5, Math.floor(k * 6)), mx = 60 + i * 72;
-            b.innerHTML = svg(480, 200, bg(480, 200) + ks.map((a, j) => emo(60 + j * 72, 80, AN[a].e, j === i ? 54 : 38)).join('') + `<circle cx="${mx}" cy="62" r="40" fill="none" stroke="#7a6447" stroke-width="6"/><line x1="${mx + 28}" y1="92" x2="${mx + 50}" y2="118" stroke="#7a6447" stroke-width="9" stroke-linecap="round"/>` +
-              lab(240, 170, `${nm(ks[i])}: 다리 ${AN[ks[i]].legs ? AN[ks[i]].legs + '개' : '없음'} · 날개 ${AN[ks[i]].wing ? '있음' : '없음'}`, '#0e8fb3', 19));
-          })) return;
-        }
+        if (!await tween(el, 6000, k => {
+          const i = Math.min(5, Math.floor(k * 6)), mx = 60 + i * 72;
+          b.innerHTML = svg(480, 200, bg(480, 200) + ks.map((a, j) => emo(60 + j * 72, 80, AN[a].e, j === i ? 54 : 38)).join('') + `<circle cx="${mx}" cy="62" r="40" fill="none" stroke="#7a6447" stroke-width="6"/><line x1="${mx + 28}" y1="92" x2="${mx + 50}" y2="118" stroke="#7a6447" stroke-width="9" stroke-linecap="round"/>` +
+            lab(240, 170, `${nm(ks[i])}: 다리 ${AN[ks[i]].legs ? AN[ks[i]].legs + '개' : '없음'} · 날개 ${AN[ks[i]].wing ? '있음' : '없음'}`, '#0e8fb3', 19));
+        })) return;
+        await wait(900); if (!el.isConnected) return;
+        // 한 바퀴 살펴본 다음, 여섯 동물의 다리와 날개를 한눈에 견주는 그림에서 쉰다
+        b.innerHTML = svg(480, 200, bg(480, 200) + ks.map((a, j) => { const x = 10 + j % 3 * 156, y = 10 + (j > 2 ? 93 : 0); return `<rect x="${x}" y="${y}" width="148" height="87" rx="12" fill="#fff"/>` + emo(x + 36, y + 58, AN[a].e, 44) + lab(x + 104, y + 25, nm(a), '#0e8fb3', 17) + lab(x + 104, y + 50, `다리 ${AN[a].legs ? AN[a].legs + '개' : '없음'}`, '#554', 16) + lab(x + 104, y + 74, `날개 ${AN[a].wing ? '있음' : '없음'}`, '#554', 16); }).join(''));
       } },
     { say: '개미와 거미는 이름도 생김새도 비슷해 보여요. 하지만 <b>다리</b>를 세어 보면 달라요. 그림에서 하나씩 짚으며 세어 봐요.',
       vis: `<figure>${sketch('ant', 210)}<figcaption>개미</figcaption></figure><figure>${sketch('spider', 210)}<figcaption>거미</figcaption></figure>`,
@@ -1279,20 +1287,21 @@ const Voice = (function () {
     { say: '동물이 뒤섞여 있어요. “<b>날개가 있나요?</b>” 하고 물으면 두 무리로 나눌 수 있어요. 이렇게 나눌 때 쓰는 물음을 <b>기준</b>이라고 해요.',
       init: async el => {
         const b = box(el), ks = ['rabbit', 'sparrow', 'fish', 'butterfly', 'snake', 'eagle'];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 2600, k => {
             let s = bg(480, 210) + `<rect x="20" y="96" width="210" height="100" rx="14" fill="#fff" stroke="#9cc9d6" stroke-width="3" opacity="${f1(k)}"/><rect x="250" y="96" width="210" height="100" rx="14" fill="#fff" stroke="#9cc9d6" stroke-width="3" opacity="${f1(k)}"/>` + lab(125, 118, '날개가 있어요', '#2b6f85') + lab(355, 118, '날개가 없어요', '#2b6f85');
             let ny = 0, nn = 0;
             ks.forEach((a, j) => { const y = AN[a].wing, tx = y ? 65 + ny++ * 60 : 295 + nn++ * 60; s += emo(60 + j * 72 + (tx - 60 - j * 72) * k, 56 + 110 * k, AN[a].e, 38); });
             b.innerHTML = svg(480, 210, s);
           })) return;
+          if (last) return;   // 두 무리로 나뉜 채로 쉰다
           await wait(2200);
         }
       } },
     { say: '동물은 <b>사는 곳</b>도 저마다 달라요. 숲과 들, 강과 바다, 메마른 사막, 얼음 나라… 길 잃은 동물들의 집을 찾아 줘요.',
       // 네 곳이 차례로 제 모습을 드러내고(물결, 모래바람, 눈), 길 잃은 동물들이 걸어 들어와 묻는다
       ...film(480, 214, 5600, t => bg(480, 214) + PK.map((p, i) => { const k = ez(t, 100 + i * 850, 900 + i * 850); return placeG(p, 20 + i * 114, k, t) + (k > .6 ? lab(69 + i * 114, 122, PL[p][1], '#2b6f85', 15) : ''); }).join('') +
-        ['🐧', '🐿️', '🐬', '🦊'].map((e, i) => { const k = ez(t, 3500 + i * 200, 4600 + i * 200); return emo(150 + i * 60 + 420 * (1 - k), 194 - Math.abs(Math.sin(k * 12)) * 6, e, 36); }).join('') + (t >= 5300 ? lab(110, 192, '?', '#d9480f', 34) + lab(376, 192, '?', '#d9480f', 34) : '')) },
+        ['🐧', '🐿️', '🐬', FEN].map((e, i) => { const k = ez(t, 3500 + i * 200, 4600 + i * 200); const x = 150 + i * 60 + 420 * (1 - k), y = 194 - Math.abs(Math.sin(k * 12)) * 6; return e === FEN ? `<g transform="translate(${f1(x)} ${f1(y - 9)}) scale(.52)">${FENG}</g>` : emo(x, y, e, 36); }).join('') + (t >= 5300 ? lab(110, 192, '?', '#d9480f', 34) + lab(376, 192, '?', '#d9480f', 34) : '')) },
     { say: '오리 🦆의 발가락 사이에는 <b>물갈퀴</b>라는 얇은 막이 있어서 발이 <b>넓적</b>해요. 닭의 발은 발가락이 갈라져 <b>좁아요</b>. 발 모양은 왜 다를까요? 탐험 로봇으로 실험해 봐요.',
       // 발가락 셋은 똑같이 있는데, 오리 발에만 그 사이로 막이 펴진다
       ...film(480, 200, 3600, t => { const w = ez(t, 900, 2300); return bg(480, 200) + toesG(150, 46, w) + toesG(330, 24, 0) + emo(60, 86, '🦆', 50) + emo(420, 86, '🐔', 44) +
@@ -1301,15 +1310,18 @@ const Voice = (function () {
       check: { q: '낙타의 혹에는 무엇이 들어 있을까요?', a: ['기름', '맑은 물', '씹어 둔 풀'], hint: '먹이가 없을 때 꺼내 쓰는 것이에요.' },
       // 말하는 차례대로: 넓은 발이 모래에 푹 빠지지 않고 딛고, 모래알이 속눈썹에 걸려 떨어지고, 혹의 기름이 몸으로 나오며 혹이 작아진다
       ...film(480, 262, 5800, t => camelG(clamp((t - 300) / 1100, 0, 1), clamp((t - 1500) / 1700, 0, 1), clamp((t - 3400) / 2300, 0, 1))) },
-    { say: '북극곰 🐻‍❄️은 <b>두꺼운 털과 살</b>이 추위를 막아 줘요. 사막여우 🦊는 <b>커다란 귀</b>로 몸의 열을 밖으로 내보내요. 물고기는 <b>지느러미</b>를 살랑살랑 움직여 헤엄쳐요. 동물의 몸은 사는 곳에 알맞아요.',
+    { say: '북극곰 🐻‍❄️은 <b>두꺼운 털과 살</b>이 추위를 막아 줘요. 사막여우 ' + FEN + '는 <b>커다란 귀</b>로 몸의 열을 밖으로 내보내요. 물고기는 <b>지느러미</b>를 살랑살랑 움직여 헤엄쳐요. 동물의 몸은 사는 곳에 알맞아요.',
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
+        // 세 동물이 나란히: 눈은 북극곰의 털 위에 내리고, 열은 사막여우의 두 귀에서 나가고, 물고기는 지느러미를 흔든다. 두 번 흐른 뒤 셋이 다 보이는 채로 쉰다
+        const b = box(el), pan = (x, c) => `<rect x="${x}" y="14" width="148" height="162" rx="14" fill="${c}"/>`;
+        const fishG = u => { const a = Math.sin(u * Math.PI * 6 + .9) * 16; return `<g transform="translate(396 92)"><g transform="rotate(${f1(a)} 26 0)"><path d="M24 0 L56 -24 Q48 0 56 24Z" fill="#e2701c" stroke="#a84e10" stroke-width="2" stroke-linejoin="round"/></g><path d="M-16 -20 Q4 -44 22 -16Z" fill="#e2701c" stroke="#a84e10" stroke-width="2"/><ellipse cx="0" cy="0" rx="38" ry="23" fill="#f5913e" stroke="#a84e10" stroke-width="2"/><path d="M-18 -17 Q-10 0 -18 17" fill="none" stroke="#a84e10" stroke-width="2"/><g transform="rotate(${f1(a * 1.6)} -6 6)"><path d="M-6 5 Q12 6 14 22 Q-2 22 -6 5Z" fill="#e2701c" stroke="#a84e10" stroke-width="2"/></g><circle cx="-26" cy="-5" r="4" fill="#222"/></g>`; };
+        for (const last of R.twice(el)) {
           if (!await tween(el, 3000, k => {
-            let s = bg(480, 190) + `<rect x="20" y="20" width="210" height="150" rx="14" fill="#e6f4fb"/><rect x="250" y="20" width="210" height="150" rx="14" fill="#fbe9c4"/>` + emo(125, 120, '🐻‍❄️', 80) + emo(355, 120, '🦊', 80) + lab(125, 160, '추위를 막아요', '#2b6f85') + lab(355, 160, '열을 내보내요', '#a0651c');
-            for (let i = 0; i < 6; i++) s += emo(40 + i * 36, 20 + ((k * 150 + i * 47) % 150), '❄', 14);
-            for (let i = 0; i < 3; i++) s += `<path d="M${318 + i * 36} ${f1(60 - ((k * 40 + i * 9) % 40))} q6 -8 0 -16" fill="none" stroke="#e2574c" stroke-width="3" stroke-linecap="round"/>`;
-            b.innerHTML = svg(480, 190, s);
+            let s = bg(480, 190) + pan(10, '#d9edf8') + pan(166, '#fbe9c4') + pan(322, '#bfe1f6') + emo(84, 122, '🐻‍❄️', 72) + `<g transform="translate(240 116)">${FENG}</g>`;
+            for (let i = 0; i < 6; i++) s += `<circle cx="${22 + i * 25}" cy="${f1(22 + ((k * 118 + i * 47) % 118))}" r="3.4" fill="#fff" stroke="#8fb9d2" stroke-width="1"/>`;
+            [194, 208, 266, 280].forEach((x, i) => { s += `<path d="M${x} ${f1(52 - ((k * 48 + i * 7) % 24))} q6 -7 0 -14" fill="none" stroke="#e2574c" stroke-width="3" stroke-linecap="round"/>`; });
+            s += [[340, 34], [420, 44], [352, 134]].map(([x, y]) => `<path d="M${x} ${y} q8 -7 16 0 t16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`).join('') + fishG(k);
+            b.innerHTML = svg(480, 190, s + lab(84, 164, '추위를 막아요', '#2b6f85') + lab(240, 164, '열을 내보내요', '#a0651c') + lab(396, 164, '헤엄쳐요', '#1f5f8f'));
           })) return;
         }
       } }
@@ -1379,7 +1391,7 @@ const Voice = (function () {
     fin: { f: '🐟 물고기의 지느러미', ok: 'swim', hint: '물고기가 물속에서 살랑살랑 움직이는 것을 떠올려요.' },
     pad: { f: '🐪 낙타의 넓적한 발바닥', ok: 'sand', hint: '로봇의 넓적한 발은 모래 위에서 어땠나요?' },
     fur: { f: '🐻‍❄️ 북극곰의 두꺼운 털과 살', ok: 'cold', hint: '겨울에 두꺼운 외투를 입는 까닭을 떠올려요.' },
-    ear: { f: '🦊 사막여우의 커다란 귀', ok: 'heat', hint: '사막은 아주 더워요. 몸이 뜨거워지면 어떻게 해야 할까요?' },
+    ear: { f: FEN + ' 사막여우의 커다란 귀', ok: 'heat', hint: '사막은 아주 더워요. 몸이 뜨거워지면 어떻게 해야 할까요?' },
     lash: { f: '🐪 낙타의 긴 속눈썹', ok: 'dust', hint: '속눈썹은 눈 바로 앞에 있어요. 사막에 바람이 불면 무엇이 날릴까요?' }
   };
   const FOPT = { swim: '물에서 헤엄을 잘 쳐요', sand: '모래에 발이 덜 빠져요', cold: '추위를 잘 견뎌요', heat: '몸의 열을 밖으로 내보내요', dust: '모래바람이 눈에 들어가는 것을 막아요' };

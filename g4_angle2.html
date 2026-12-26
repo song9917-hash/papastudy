@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -973,6 +976,7 @@ const Voice = (function () {
   };
   function tween(el, from, to, ms, drawFn) {
     return new Promise(res => {
+      if (R.still()) { drawFn(to); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -983,8 +987,14 @@ const Voice = (function () {
     });
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
+  const twice = el => R.twice(el);   // 장면 안에서 R 을 반지름으로 쓰는 곳이 있어 이름을 따로 둔다
   const frames = (list, ms = 1700) => async el => {
-    const box = stage(el);
+    const box = stage(el); hold(box, ...list.map(f => f()));
     for (let i = 0; i < list.length; i++) {
       if (!el.isConnected) return;
       box.innerHTML = list[i]();
@@ -1290,10 +1300,12 @@ const Voice = (function () {
           if (done) s += arc(V, 0, A + B, R + 12, 'stroke="var(--accent)" stroke-width="4"') + txt(P(V, (A + B) / 2, R + 30), (A + B) + '°', { col: 'var(--accent)', size: 22 });
           box.innerHTML = cap(svg(400, 215, s), done ? `${A}° + ${B}° = <b style="color:var(--accent)">${A + B}°</b>` : '꼭짓점과 한 변을 맞대어요');
         };
-        while (el.isConnected) {
+        for (const last of twice(el)) {
           draw(125); await wait(900);
           if (!await tween(el, 125, A, 1600, x => draw(x))) return;
-          draw(A, true); await wait(2800);
+          draw(A, true);
+          if (last) return;
+          await wait(2800);
         }
       } },
     { say: '이어 붙인 각을 각도기로 재어 보면 <b>30° + 45° = 75°</b>와 똑같아요.<br>이어 붙인 각의 크기는 두 각도의 <b>합</b>이에요.',
@@ -1320,10 +1332,12 @@ const Voice = (function () {
           if (done) g += txt(P(V, S + (Wd - S) / 2, 122), (Wd - S) + '°', { col: 'var(--accent)', size: 22 });
           box.innerHTML = cap(svg(400, 215, g + dot(V, 5)), done ? `${Wd}° − ${S}° = <b style="color:var(--accent)">${Wd - S}°</b> (줄무늬)` : '작은 각을 큰 각 위에 겹쳐요');
         };
-        while (el.isConnected) {
+        for (const last of twice(el)) {
           draw(140); await wait(900);
           if (!await tween(el, 140, 0, 1800, x => draw(x))) return;
-          draw(0, true); await wait(2800);
+          draw(0, true);
+          if (last) return;
+          await wait(2800);
         }
       } },
     { say: '두 변이 각도기의 <b>30</b>과 <b>80</b>을 가리킬 때, 두 수를 더하면 안 돼요.<br>0에서 80까지 가운데 0에서 30까지를 빼요. <b>80° − 30° = 50°</b>',
@@ -1332,6 +1346,7 @@ const Voice = (function () {
         const box = stage(el), V = [200, 200], p = 30, q = 80;
         const base = () => proto(V, 160) + sector(V, p, q - p, 62, 'fill="var(--soft)" stroke="var(--accent)" stroke-width="2"') + ray(V, p, 182) + ray(V, q, 182);
         const show = (extra, text) => { box.innerHTML = cap(svg(400, 222, base() + extra + dot(V, 5, '#e2574c')), text); };
+        hold(box, cap(svg(400, 222, ''), '그 가운데 0에서 30까지는 이 각에 <b>들어 있지 않아요</b>'), cap(svg(400, 222, ''), '80° − 30° = <b>50°</b> · 더해서 110°라고 하면 안 돼요!'));
         show(txt(P(V, 55, 84), '?', { col: 'var(--accent)', size: 22 }), '두 변이 각도기의 30과 80을 가리켜요'); await wait(1800);
         if (!await tween(el, 0, q, 1500, d => show(sweep(V, 117, 0, d), `0에서 ${Math.floor(d / 10) * 10}까지…`))) return;
         show(sweep(V, 117, 0, q), '0에서 80까지 벌어진 크기는 <b>80°</b>'); await wait(1700);
@@ -1348,10 +1363,10 @@ const Voice = (function () {
           const s = proto(V, 160) + sector(V, 0, d, 50, 'fill="var(--soft)" stroke="var(--accent)" stroke-width="2"') + ray(V, 0, 185) + ray(V, d, 185, '#e2574c') + dot(V, 6);
           box.innerHTML = cap(svg(400, 222, s), d >= 180 ? '반 바퀴 돌아 <b style="color:var(--accent)">일직선 = 180°</b>' : d === 90 ? '여기까지는 직각, 90°' : `${d}°`);
         };
-        while (el.isConnected) {
+        for (const last of twice(el)) {
           draw(0); await wait(700);
           if (!await tween(el, 0, 90, 1500, draw)) return; await wait(1000);
-          if (!await tween(el, 90, 180, 1500, draw)) return; await wait(2800);
+          if (!await tween(el, 90, 180, 1500, draw) || last) return; await wait(2800);
         }
       } },
     { say: '일직선 위에 선 하나를 세우면 각이 두 개 생겨요.<br>두 각을 합치면 언제나 일직선이니까, 두 각의 합은 언제나 <b>180°</b>예요.',
@@ -1365,8 +1380,15 @@ const Voice = (function () {
             txt(P(V, a / 2, 92), a + '°', { col: '#1565c0', size: 19 }) + txt(P(V, a + (180 - a) / 2, 102), (180 - a) + '°', { col: '#e2574c', size: 19 });
           box.innerHTML = cap(svg(400, 205, s), `<b style="color:#1565c0">${a}°</b> + <b style="color:#e2574c">${180 - a}°</b> = <b style="color:var(--accent)">180°</b>`);
         };
-        while (el.isConnected) {
+        for (const last of twice(el)) {
           if (!await tween(el, 40, 140, 2600, draw)) return; await wait(1300);
+          if (last) {   // 선을 다르게 세운 두 그림을 나란히 두고 멈춘다
+            const one = (x, a) => { const c = [x, 135]; return line([x - 90, 135], [x + 90, 135]) + sector(c, 0, a, 32, 'fill="#1565c0" fill-opacity=".25" stroke="#1565c0" stroke-width="2.5"') +
+              sector(c, a, 180 - a, 42, 'fill="#e2574c" fill-opacity=".2" stroke="#e2574c" stroke-width="2.5"') + ray(c, a, 95) + dot(c, 5) +
+              txt(P(c, a / 2, 58), a + '°', { col: '#1565c0', size: 17 }) + txt(P(c, a + (180 - a) / 2, 66), (180 - a) + '°', { col: '#e2574c', size: 17 }) + txt([x, 168], `${a}° + ${180 - a}° = 180°`, { size: 17 }); };
+            if (el.isConnected) box.innerHTML = cap(svg(400, 205, one(100, 40) + one(300, 110)), '선을 다르게 세워도 합은 <b style="color:var(--accent)">180°</b>');
+            return;
+          }
           if (!await tween(el, 140, 40, 2600, draw)) return; await wait(1300);
         }
       } },
@@ -1379,14 +1401,14 @@ const Voice = (function () {
           const s = dial(C, R) + sector(C, 0, d, R - 22, 'fill="var(--soft)" stroke="var(--accent)" stroke-width="2.5"') + ray(C, 0, R, '#333', 5) + line(C, P(C, d, R - 4), '#e2574c', 5) + dot(C, 7);
           box.innerHTML = cap(svg(360, 370, s), text || `${d}°`);
         };
-        while (el.isConnected) {
-          for (const k of [90, 180, 270, 360]) {
-            if (!await tween(el, k - 90, k, 1200, d => draw(d))) return;
-            draw(k, L[k]); await wait(1300);
-            if (!el.isConnected) return;
-          }
-          await wait(1500);
+        for (const k of [90, 180, 270, 360]) {
+          if (!await tween(el, k - 90, k, 1200, d => draw(d))) return;
+          draw(k, L[k]); await wait(1300);
+          if (!el.isConnected) return;
         }
+        // 반 바퀴 두 개로 나누어 보여 주고 멈춘다
+        const half = (s, c) => sector(C, s, 180, R - 22, `fill="${c}" fill-opacity=".8" stroke="#333" stroke-width="1.5"`) + txt(P(C, s + 90, 62), '180°', { col: '#fff', halo: 0, size: 26 });
+        box.innerHTML = cap(svg(360, 370, dial(C, R) + half(0, COL[0]) + half(180, COL[2]) + ray(C, 0, R, '#333', 5) + dot(C, 7)), '180° + 180° = <b style="color:var(--accent)">한 바퀴, 360°!</b>');
       } },
     { say: '한 점 둘레에 빈틈없이 모인 각을 모두 더하면 <b>한 바퀴, 360°</b>예요.<br>피자 한 판을 몇 조각으로 나누어도, 모두 모으면 한 판이에요 🍕',
       check: { q: '한 점 둘레에 각 세 개가 빈틈없이 모였어요. 두 각이 150°, 120°이면 남은 한 각은?', a: ['90°', '270°', '210°'], hint: '세 각을 모두 모으면 한 바퀴예요. 한 바퀴에서 아는 두 각을 모두 빼 봐요.' },
@@ -1403,8 +1425,9 @@ const Voice = (function () {
           const done = n === 4 && k === 1;
           box.innerHTML = cap(svg(340, 330, s + dot(C, 5)), done ? `${parts.join('° + ')}° = <b style="color:var(--accent)">360°</b> 한 바퀴!` : parts.slice(0, n).map(x => x + '°').join(' + ') + ' …');
         };
-        while (el.isConnected) {
+        for (const last of twice(el)) {
           for (let n = 1; n <= 4; n++) { if (!await tween(el, 0, 1, 900, k => draw(n, k))) return; await wait(700); }
+          if (last) return;
           await wait(2800);
         }
       } },

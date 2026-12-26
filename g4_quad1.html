@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -923,6 +926,7 @@ const Voice = (function () {
   };
   function tween(el, from, to, ms, drawFn) {
     return new Promise(res => {
+      if (R.still()) { drawFn(to); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1187,9 +1191,9 @@ const Voice = (function () {
     { say: '먼저 <b>평행</b>부터! 🚂 기찻길처럼 <b>아무리 길게 늘여도 만나지 않는</b> 두 직선을 "서로 평행하다"고 해요.',
       init: async el => {
         const box = stage(el), draw = k => { box.innerHTML = railsSvg(k); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1000);
-          if (!await tween(el, 0, 1, 3000, draw)) return;
+          if (!await tween(el, 0, 1, 3000, draw) || last) return;
           await wait(3000);
         }
       } },
@@ -1213,9 +1217,9 @@ const Voice = (function () {
             `<circle cx="${g.Q[0][0]}" cy="${g.Q[0][1]}" r="7" fill="#f08a24"/></g><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#333"/></svg>`,
             a > 179 ? '반 바퀴 돌렸더니 딱 겹쳐요!' : '가운데 점을 중심으로 돌려요');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1200);
-          if (!await tween(el, 0, 180, 2800, draw)) return;
+          if (!await tween(el, 0, 180, 2800, draw) || last) return;
           await wait(2600);
         }
       } },
@@ -1230,9 +1234,9 @@ const Voice = (function () {
             pie(B, 70, 110, 40, BLUE) + pie(c, 0, 70, 40, RED)),
             k > 0.99 ? '<span style="color:#c0392b">70°</span> + <span style="color:#1565c0">110°</span> = 180° · 일직선!' : '빨간 각을 옆으로 밀어 파란 각 옆에 붙여요');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1400);
-          if (!await tween(el, 0, 1, 2200, draw)) return;
+          if (!await tween(el, 0, 1, 2200, draw) || last) return;
           await wait(2800);
         }
       } },
@@ -1254,9 +1258,10 @@ const Voice = (function () {
           box.innerHTML = cap(`<svg width="260" height="230" viewBox="0 0 260 230"><g transform="translate(${130 - g.w * 0.65} ${115 - g.h * 0.65}) scale(1.3) rotate(${a.toFixed(1)} ${g.w / 2} ${g.h / 2})">${g.s}</g></svg>`,
             '돌려도 네 변이 같고 네 각이 직각 → 정사각형');
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(0); await wait(1300);
-          if (!await tween(el, 0, 45, 1600, draw)) return; await wait(1800);
+          if (!await tween(el, 0, 45, 1600, draw) || last) return;   // 가장 속기 쉬운, 모서리로 선 모습에서 멈춘다
+          await wait(1800);
           if (!await tween(el, 45, 20, 1000, draw)) return; await wait(1200);
           if (!await tween(el, 20, 0, 1000, draw)) return;
         }

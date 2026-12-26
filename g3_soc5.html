@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1085,6 +1088,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1424,6 +1428,11 @@ const Voice = (function () {
 
   // ===== ① 보기 =====
   const frame = (x, y, w, h, inner, sepia) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${sepia ? '#e8d6b0' : '#f4efe6'}" stroke="#a8661f" stroke-width="6"/>` + inner;
+  // 정한 만큼만 흐르고 멈춘다: draw(t) 를 t 가 from 에서 T 까지 그린다. 끝 그림은 늘 draw(T). 움직임 줄이기에서는 곧바로 끝 그림
+  const flow = async (el, T, draw, { step = .05, ms = 60, from = 0 } = {}) => {
+    for (let t = R.still() ? T : from; el.isConnected; t += step) { if (t >= T) { draw(T); return true; } draw(t); await wait(ms); }
+    return false;
+  };
   const scenes = [
     { say: `바람 고장 <b>사진관</b>의 부엉이 사진사 ${OWL}가 오래된 가족사진을 보여 줘요. 옛날에는 할아버지·할머니, 부모님, 삼촌·고모, 아이들까지 <b>여러 세대가 한집에</b> 사는 가족이 많았어요.`,
       vis: svg(560, 260, bg(560, 260) + frame(140, 16, 320, 228, G('g35-p0', emo(250, 80, '👴', 44)) + G('g35-p0', emo(350, 80, '👵', 44)) + [['👨', 190], ['👩', 260], ['🧔', 330], ['👩‍🦱', 400]].map(([e, x]) => G('g35-p1', emo(x, 146, e, 40))).join('') + [['👦', 190], ['👧', 260], ['🧒', 330], ['👶', 400]].map(([e, x]) => G('g35-p2', emo(x, 214, e, 38))).join(''), 1).replace('<rect', '<rect class="g35-fr"') + G('g35-ow', emo(510, 120, OWL, 44)) +
@@ -1439,26 +1448,30 @@ const Voice = (function () {
     { say: '오늘날에는 부모님과 아이처럼 <b>식구 수가 적은 가족</b>이 많아요. 일자리를 따라 <b>도시</b>로 옮겨 사는 사람이 많아졌거든요. 떨어져 사는 가족과는 전화나 영상 통화로 안부를 나눠요.',
       init: async el => {
         const b = box(el);
-        let t = 0;
-        while (el.isConnected) {
-          t += .05;
+        await flow(el, 4, t => {   // 전화 줄이 몇 번 흔들리고, 떨어져 사는 두 집이 이어진 채로 쉰다
           b.innerHTML = svg(560, 240, bg(560, 240) + emo(110, 110, '🏙️', 90) + emo(90, 200, '👨', 34) + emo(130, 200, '👩', 34) + emo(170, 204, '🧒', 30) + lbl(130, 232, '도시', 15) +
             emo(450, 140, '🏡', 80) + emo(430, 210, '👵', 34) + lbl(450, 232, '시골 할머니 댁', 15) +
             `<path d="M220 120 Q280 ${f1(80 + Math.sin(t * 3) * 6)} 340 120" stroke="#a8661f" stroke-width="3" stroke-dasharray="6 6" fill="none"/>` + emo(280, 100, '📱', 34) + lbl(280, 150, '영상 통화', 14), 480);
-          await wait(70);
-        }
+        }, { ms: 70 });
       },
       check: { q: '오늘날 떨어져 사는 가족과 안부를 나누는 방법은 무엇일까요?', a: ['영상 통화', '봉수 올리기', '파발 보내기'], hint: '그림 가운데 무엇이 있나요?' } },
     { say: '옛날에는 대부분의 사람이 <b>농사</b>를 지었어요. 모내기 철이 되면 온 가족이 논에 나가 손으로 모를 한 포기씩 심었어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 4000, k => {
-            let s = bg(560, 220, '#dff1fb') + '<rect x="20" y="80" width="520" height="130" rx="10" fill="#a9cfe6"/>';
-            for (let i = 0; i < 12; i++) { const x = 50 + i * 40; for (let r = 0; r < 3; r++) if (i / 12 < k) s += `<path d="M${x} ${120 + r * 34} q-3 -10 -6 -12 M${x} ${120 + r * 34} q3 -10 6 -12" stroke="#2f7a2a" stroke-width="2" fill="none"/>`; }
-            ['👴', '👵', '👨', '👩', '🧔', '👦'].forEach((e, i) => { s += emo(70 + k * 380 + (i % 3) * 30, 116 + Math.floor(i / 3) * 50, e, 30); });
-            b.innerHTML = svg(560, 220, s + lbl(280, 46, '모내기 철: 온 가족이 함께', 18), 480);
+        // 허리를 굽힌 네 식구가 왼쪽을 보고 한 포기 심고 한 걸음 뒤(오른쪽)로 물러난다. 심은 모는 늘 사람 앞에 남는다
+        const mo = (x, y) => `<path d="M${f1(x)} ${f1(y)} q-3 -11 -7 -14 M${f1(x)} ${f1(y)} v-17 M${f1(x)} ${f1(y)} q3 -11 7 -14" stroke="#2f7a2a" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+        const WHO = [['#f4f1ea', '#b9b6b0', 1], ['#e8d9ee', '#3a2f2a', 1], ['#f4f1ea', '#2b2520', 1], ['#d5e6f2', '#2b2520', .82]];   // 할아버지, 어머니(머리 수건), 아버지, 아이
+        const planter = (x, y, [c, hair, z], dip, st, i) => { const hy = -9 * (1 - dip) - 2, ln = (d, col, w) => `<path d="${d}" stroke="#6b5a48" stroke-width="${w + 2.4}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+          return `<g transform="translate(${f1(x)} ${y}) scale(${z})">` + ln(`M2 -26 L${f1(10 + st)} 0`, '#f0c9a0', 5) + ln(`M0 -26 L${f1(-4 - st)} 0`, '#f0c9a0', 5) + ln(`M2 -27 L${f1(6 + st * .5)} -13 M0 -27 L${f1(-2 - st * .5)} -13`, c, 9) + ln('M0 -30 L-25 -35', c, 14) + ln(`M-24 -32 L-34 ${f1(hy)}`, c, 5) + `<circle cx="-34" cy="${f1(hy)}" r="3.6" fill="#f0c9a0" stroke="#6b5a48" stroke-width="1.2"/>` + (dip < .5 ? mo(-37, hy + 5) : '') +
+            `<circle cx="-39" cy="-38" r="10" fill="#f0c9a0" stroke="#6b5a48" stroke-width="1.4"/><circle cx="-45" cy="-36" r="1.5" fill="#333"/>` + (i === 1 ? '<path d="M-47 -44 Q-40 -55 -30 -46 L-24 -36 L-31 -34 Q-32 -43 -47 -44Z" fill="#fff" stroke="#6b5a48" stroke-width="1.2"/>' : `<path d="M-48 -43 Q-42 -52 -33 -47 Q-27 -42 -30 -32 Q-36 -42 -48 -43Z" fill="${hair}"/>`) + '</g>'; };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 6400, k => {   // 여덟 포기: 한 포기 심고(0.45) 한 걸음 물러난다(0.35)
+            const u = Math.min(7.999, k * 8), n = Math.floor(u), f = u - n, back = n === 7 ? 0 : clamp((f - .55) / .45, 0, 1), hx = 58 + (n + back) * 54, dip = Math.sin(Math.PI * clamp(f / .55, 0, 1));
+            let s = bg(560, 306, '#dff1fb') + '<rect x="20" y="54" width="520" height="240" rx="10" fill="#a9cfe6"/>';
+            [110, 168, 226, 284].forEach((y, r) => { for (let i = 0; i < 8; i++) if (i < n || (i === n && f >= .27)) s += mo(58 + i * 54, y); s += planter(hx + 36 * WHO[r][2], y, WHO[r], dip, Math.sin(Math.PI * back) * 5, r); });
+            b.innerHTML = svg(560, 306, s + lbl(280, 36, '모내기 철: 온 가족이 함께', 18), 480);
           })) return;
+          if (last) return;   // 논에 모가 다 심긴 채로 쉰다
           await wait(1200);
         }
       } },
@@ -1491,22 +1504,21 @@ const Voice = (function () {
     { say: '오늘날에는 가족 모두가 집안일을 <b>함께 나누는</b> 집이 늘었어요. 누가 해야 한다고 정해진 집안일은 없어요. 나도 나이에 맞는 일을 맡을 수 있어요. 수저 놓기, 신발 정리, 빨래 개기처럼요.',
       init: async el => {
         const b = box(el);
-        let t = 0;
-        while (el.isConnected) {
-          t += .06;
-          b.innerHTML = svg(560, 200, bg(560, 200) + [['👵', '🪴', '화분 물 주기'], ['🧑', '🍽️', '설거지'], ['🧒', '🥢', '수저 놓기'], ['👧', '👟', '신발 정리']].map(([p, e, n], i) => emo(80 + i * 135, 100 + Math.sin(t * 4 + i) * 4, p, 46) + emo(118 + i * 135, 120, e, 28) + lbl(90 + i * 135, 170, n, 14)).join(''), 480);
-          await wait(70);
-        }
+        await flow(el, 4.8, t => {   // 다섯 사람이 몇 번 움직인 뒤 나란히 쉰다
+          b.innerHTML = svg(560, 200, bg(560, 200) + [['👵', '🪴', '화분 물 주기'], ['🧑', '🍽️', '설거지'], ['🧒', '🥢', '수저 놓기'], ['👧', '👟', '신발 정리'], ['👦', '👕', '빨래 개기']].map(([p, e, n], i) => emo(48 + i * 109, 100 + Math.sin(t * 4 + i) * 4, p, 44) + emo(84 + i * 109, 120, e, 26) + lbl(62 + i * 109, 170, n, 14)).join(''), 480);
+        }, { step: .06, ms: 70 });
       },
       check: { q: '오늘날 집안일은 누가 할까요?', a: ['가족이 함께 나눠요', '한 사람이 다 해요', '어른만 해야 해요'], hint: '그림에서 일하는 사람이 몇 명인가요?' } },
     { say: `오늘은 사진관에 여러 가족이 사진을 찍으러 왔어요. 할머니와 손주, 아빠와 아이들, 엄마와 아기, 여러 세대가 함께 사는 가족… ${OWL} “가족마다 모습이 다 달라요!”`,
       init: async el => {
         const b = box(el);
         const fams = [['👵', '🧒'], ['👨', '🧒', '🧒'], ['👩', '👶'], ['👴', '👵', '👩', '👨', '🧒'], ['👩', '👨', '🧒', '🧒']];
-        while (el.isConnected) for (let i = 0; i < fams.length; i++) {
+        for (let i = 0; i < fams.length; i++) {
           if (!await tween(el, 1800, k => { const f = fams[i]; b.innerHTML = svg(560, 220, bg(560, 220) + frame(70, 16, 420, 188, f.map((e, j) => emo(280 + (j - (f.length - 1) / 2) * 76, 150, e, 60)).join('')) + `<rect x="70" y="16" width="420" height="188" fill="#fff" opacity="${f1(Math.max(0, 1 - k * 4))}"/>` + emo(520, 60, OWL, 34), 480); })) return;
-          await wait(600);
+          await wait(600); if (!el.isConnected) return;
         }
+        // 다섯 가족을 한 장씩 찍은 다음, 다섯 사진을 함께 걸어 두고 쉰다
+        b.innerHTML = svg(560, 220, bg(560, 220) + fams.map((f, i) => { const x = [14, 184, 354, 14, 246][i], w = [152, 152, 152, 214, 214][i], y = i > 2 ? 116 : 14, g = f.length > 4 ? 40 : 46; return frame(x, y, w, 88, f.map((e, j) => emo(x + w / 2 + (j - (f.length - 1) / 2) * g, y + 57, e, f.length > 4 ? 31 : 36)).join('')); }).join('') + emo(512, 178, OWL, 44), 480);
       } },
     { say: '가족이 되는 방법도 여러 가지예요. 결혼해서, 아기가 태어나서 가족이 되기도 하고, 다른 곳에서 태어난 아이를 <b>입양</b>으로 맞이해 가족이 되기도 해요. 새 가족을 만나 함께 살게 되기도 해요.',
       vis: svg(560, 190, bg(560, 190) + [['💍', '결혼', [['👨', -20], ['👩', 20]]], ['🌟', '아기가 태어남', [['👨', -36], ['👩', 36], ['👶', 0]]], ['🤗', '입양', [['👩', -36], ['👨', -4], ['🧒', 34]]], ['🏡', '새 가족과 함께', [['👩', -44], ['👧', -16], ['👨', 16], ['👦', 44]]]]

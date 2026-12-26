@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1017,6 +1020,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1255,7 +1259,7 @@ const Voice = (function () {
     if (o.showP) s += `<circle cx="${f1(P.x)}" cy="${f1(P.y)}" r="12" fill="none" stroke="#ff8a65" stroke-width="3"/>` + T(P.x, P.y - 18, '북극성', 16, '#ffab91');
     if (o.names) {   // 이름표는 별 무리의 가운데에서 북극성 반대쪽으로 띄워, 별과 선을 가리지 않게 한다
       const lab = (g, t, far, size, col) => { const gx = g.reduce((a, q) => a + q.x, 0) / g.length, gy = g.reduce((a, q) => a + q.y, 0) / g.length, gd = Math.hypot(gx - P.x, gy - P.y) || 1; return T(gx + (gx - P.x) / gd * far, gy + (gy - P.y) / gd * far + 5, t, size, col); };
-      s += lab(dp, '북두칠성', 48, 14, '#ffe58a'); if (o.cas) s += lab(cs, '카시오페이아자리', 40, 13, '#9fd0ff');
+      s += lab(dp, '북두칠성', 48, 14, '#ffe58a'); if (o.cas) s += lab(cs, '카시오페이아자리', 62, 13, '#9fd0ff');
     }
     return { html: svg(W, H, s), st };
   }
@@ -1502,10 +1506,11 @@ const Voice = (function () {
         return svg(620, 240, BG(620, 240, c) + st.map(q => `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="3" fill="#fff" opacity="${f1(.12 + .88 * n * n)}"/>`).join('') + `<text x="540" y="${f1(70 + n * 220)}" font-size="46" text-anchor="middle">☀️</text>` + `<rect x="0" y="212" width="620" height="28" fill="#2f5d3a"/>` + T(310, 232, n < .5 ? '낮: 별이 있지만 햇빛에 가려요' : '밤: 별이 보여요', 14, '#fff'));
       }) },
     { say: '옛날 사람들은 별들을 이어 동물이나 물건의 모양을 떠올리고 이름을 붙였어요. 이것이 <b>별자리</b>예요. 북쪽 하늘에는 국자 모양의 <b>북두칠성</b>이 있어요.',
-      init: async el => { const b = box(el); while (el.isConnected) { b.innerHTML = northSvg(0, { nDec: 5 }).html; await wait(1500); if (!el.isConnected) return; b.innerHTML = northSvg(0, { nDec: 5, lines: 1, names: 1 }).html; await wait(2500); } } },
+      init: async el => { const b = box(el); for (const last of R.twice(el)) { b.innerHTML = northSvg(0, { nDec: 5 }).html; await wait(1500); if (!el.isConnected) return; b.innerHTML = northSvg(0, { nDec: 5, lines: 1, names: 1 }).html; if (last) return; await wait(2500); } } },
     { say: '북쪽 하늘의 별들은 밤새 <b>북극성</b> 둘레를 빙 돌아요. 북극성은 거의 제자리에 있어서, 언제 봐도 <b>북쪽</b>을 알려 줘요.',
       check: { q: '밤새 거의 같은 자리에 있어서 북쪽을 알려 주는 별은?', a: ['북극성', '북두칠성의 손잡이 끝 별', '밤하늘에서 가장 밝은 별'], hint: '다른 별들이 빙 돌 때 가운데에 가만히 있던 별이에요.' },
-      init: loopScene(9000, k => northSvg(k * Math.PI * .9, { lines: 1, cas: 1, showP: 1, names: 1, nDec: 6 }).html, 800) }
+      // 도는 쪽(시계 반대 방향)은 화살표로 남겨, 멈춘 그림에서도 북극성 둘레를 도는 것이 보이게 한다
+      init: loopScene(9000, k => northSvg(k * Math.PI * .9, { lines: 1, cas: 1, showP: 1, names: 1, nDec: 6 }).html.replace('</svg>', '<path d="M372 247 A78 78 0 0 0 372 153 M390 160 L372 153 L369 172 M248 153 A78 78 0 0 0 248 247 M230 240 L248 247 L251 228" fill="none" stroke="#ffab91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></svg>'), 800) }
   ];
 
   // ===== 문제 =====

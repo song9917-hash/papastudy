@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -18309,6 +18312,7 @@ span.w7-chip{display:inline-flex;flex-direction:column;align-items:center;justif
 .t1-bin span em{font-style:normal;background:var(--soft);border-radius:999px;padding:1px 9px}
 .t1-bin.no{animation:enshake .4s}
 .t1-hop{display:inline-block;animation:t1hop .45s infinite alternate ease-in-out}
+#vis .t1-hop{animation-iteration-count:15;animation-fill-mode:forwards}   /* 설명 장면에서는 7초쯤 뛰고, 뛰어오른 모습에서 쉰다 */
 @keyframes t1hop{to{transform:translateY(-16px)}}
 .t1-two{display:flex;flex-direction:column;gap:10px;align-items:center}
 .t1-ln{font-size:30px;font-weight:800;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
@@ -21269,6 +21273,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -21767,19 +21772,20 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
         const m = clamp((k - .3) / .25, 0, 1), e = m * m * (3 - 2 * m), up = Math.sin(e * Math.PI) * 70;
         return bowlS(90, 200, 120, 70, '#ffd9c2', '따뜻한 물') + bowlS(430, 200, 120, 70, '#cfe9ff', '얼음물') + bowlS(260, 200, 160, 70, '#e3f0ea', '미지근한 물') +
           `<text x="${f1(90 + 135 * e)}" y="${f1(168 - up)}" font-size="40" text-anchor="middle">🤚</text><text x="${f1(430 - 135 * e)}" y="${f1(168 - up)}" font-size="40" text-anchor="middle">✋</text>` +
-          (k > .62 ? bubble(190, 60, '어, 차갑네?') + bubble(332, 60, '어, 따뜻하네?') : '');
+          (k > .62 ? '<path d="M96 128 Q158 74 208 120" fill="none" stroke="#d08a5e" stroke-width="3" stroke-dasharray="6 5"/><path d="M216 128 L200 122 L211 111Z" fill="#d08a5e"/><path d="M424 128 Q362 74 312 120" fill="none" stroke="#5a9fd0" stroke-width="3" stroke-dasharray="6 5"/><path d="M304 128 L320 122 L309 111Z" fill="#5a9fd0"/>' + bubble(190, 60, '어, 차갑네?') + bubble(332, 60, '어, 따뜻하네?') : '');
       }) },
     { say: '손의 느낌은 이렇게 그때그때 달라요. 그래서 차갑고 따뜻한 정도를 <b>숫자</b>로 나타내요. 이것이 <b>온도</b>이고, 온도를 재는 도구가 <b>온도계</b>예요.',
       check: { q: '같은 물인데 두 손이 다르게 느꼈어요. 물이 얼마나 따뜻한지 정확히 알려면?', a: ['온도계로 온도를 재요', '손을 더 오래 담가요', '더 따뜻하다는 손을 믿어요'], hint: '손의 느낌은 조금 전에 무엇을 만졌는지에 따라 달라졌어요.' },
       init: loopScene(3500, 520, 260, k => { const v = 22 + 13 * Math.min(1, k * 1.4); return bowlS(200, 240, 160, 80, '#e3f0ea', window.PhoneText.on() ? '' : '미지근한 물') + (window.PhoneText.on() ? T(330, 200, '미지근한 물', 16, '#555') : '') + thermo(200, 30, 170, v) + T(330, 120, Math.round(v) + ' ℃', 40, '#e2574c') + T(330, 150, '누가 재도 같은 숫자!', 15, '#555'); }) },
     { say: '곰 요리사가 뜨거운 코코아 컵을 찬물 그릇에 담갔어요. 코코아는 점점 <b>식고</b>, 찬물은 점점 <b>따뜻해져요</b>.',
-      init: async el => { const b = box(el); while (el.isConnected) { if (!await tween(el, 5000, k => { b.innerHTML = mixSvg(70, 10, k, true); })) return; await wait(1800); if (!el.isConnected) return; } } },
+      init: async el => { const b = box(el); for (const last of R.twice(el)) { if (!await tween(el, 5000, k => { b.innerHTML = mixSvg(70, 10, k, true); }) || last) return; await wait(1800); if (!el.isConnected) return; } } },
     { say: '온도가 다른 두 물체가 닿으면 <b>열</b>이 온도가 <b>높은 쪽에서 낮은 쪽으로</b> 옮겨 가요. 두 온도가 같아지면 열은 더 옮겨 가지 않아요.',
       check: { q: '뜨거운 국에 차가운 숟가락을 담가 두면 숟가락은 어떻게 될까요?', a: ['따뜻해져요', '더 차가워져요', '그대로예요'], hint: '국과 숟가락 가운데 어느 쪽 온도가 높은가요? 열은 어느 쪽으로 갈까요?' },
       init: loopScene(4000, 520, 230, k => {
         const e = (1 - Math.exp(-4 * k)) / (1 - Math.exp(-4)), a = 80 - 30 * e, c = 20 + 30 * e;
         return `<rect x="70" y="60" width="150" height="110" rx="14" fill="${heatCol((a - 5) / 80)}"/><rect x="300" y="60" width="150" height="110" rx="14" fill="${heatCol((c - 5) / 80)}"/>` +
-          T(145, 122, Math.round(a) + ' ℃', 28, '#fff') + T(375, 122, Math.round(c) + ' ℃', 28, '#fff') + T(145, 196, '온도가 높은 물체', 15, '#555') + T(375, 196, '온도가 낮은 물체', 15, '#555') +
+          T(145, 122, Math.round(a) + ' ℃', 28, '#fff') + T(375, 122, Math.round(c) + ' ℃', 28, '#fff') + (a - c > 2 ? T(145, 196, '온도가 높은 물체', 15, '#555') + T(375, 196, '온도가 낮은 물체', 15, '#555')
+            : T(145, 196, '처음에 80 ℃', 15, '#c0452f') + T(375, 196, '처음에 20 ℃', 15, '#2a6fc9') + '<path d="M150 50 Q260 6 366 48 M352 36 L366 48 L349 53" fill="none" stroke="#e67e22" stroke-width="4" stroke-linecap="round"/>' + T(260, 52, '열이 옮겨 갔어요', 15, '#c0660f')) +
           (a - c > 2 ? T(260 + (k * 6 % 1) * 10 - 5, 124, '열 ➡', 22, '#e67e22') : T(260, 124, '=', 30, '#0e8fb3'));
       }) },
     { say: '불 위에 올려 둔 쇠 국자는 불에 닿지 않은 <b>손잡이까지</b> 뜨거워져요. 고체에서는 열이 뜨거운 곳에서부터 <b>물질을 따라 차례로</b> 옮겨 가요.',
@@ -21816,7 +21822,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
           const q = ((k * 1.5 + i / 10) % 1) * 4, seg = Math.floor(q), u = q - seg, pts = [[137, 180], [137, 62], [400, 62], [400, 212], [137, 212]], a = pts[seg], bb = pts[Math.min(4, seg + 1)];
           s += `<circle cx="${f1(a[0] + (bb[0] - a[0]) * u)}" cy="${f1(a[1] + (bb[1] - a[1]) * u)}" r="7" fill="${heatCol(seg === 0 ? .9 : seg === 1 ? .9 - u * .5 : seg === 2 ? .3 : .15)}"/>`;
         }
-        return s;
+        return s + T(172, 132, '⬆', 26, '#e2574c') + T(264, 88, '➡', 20, '#a5607a') + T(366, 145, '⬇', 24, '#2a6fc9') + T(264, 200, '⬅', 20, '#2a6fc9');
       }, 300) },
     { say: '곰 요리사는 산에 갈 때 코코아를 <b>보온병</b>에 담아요. 보온병은 열이 밖으로 빠져나가는 길을 막아서, 코코아가 오래 따뜻해요. 열이 오가지 못하게 막는 것, 직접 해 볼까요?',
       init: loopScene(5000, 520, 240, k => {
@@ -22118,6 +22124,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -22303,7 +22310,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
   function sugarCup(cx, by, wml, c, tom, w = 130, plain) {
     const h = wml * .75, surf = by - h;
     let s = water(cx, by, w, h) + (plain ? '' : water(cx, by, w, h, '#9a5a1c', Math.min(.8, c * .1))) + beaker(cx, by, w, 190);
-    if (tom) s += tomato(cx, c < 2 ? by - 17 : surf + 10 - Math.min(c - 2, 4) * 6);
+    if (tom) s += tomato(cx, c < 2 ? by - 17 : Math.min(by - 17, surf + 28 - Math.min(c - 2, 4) * 6));   // 가장 진해도 몸의 반 넘게 물에 잠긴다 (물 밖에 떠 있지 않는다)
     return s;
   }
   const LIM = { alum: { 10: 1, 30: 2, 50: 4, 70: 8 }, salt: { 10: 6, 30: 6, 50: 6, 70: 6 } }, SN = { alum: '백반', salt: '소금' };
@@ -22426,7 +22433,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
       if (a >= 2 || b >= 2) S.float = true;
       if (wm[0] !== wm[1] && a === b && a > 0) S.same = true;
       if ((sp[0] < sp[1] && a > b) || (sp[1] < sp[0] && b > a)) { S.trick = true; pr.reveal(0, '설탕이 더 적어도 물이 적으면 더 진할 수 있어요.'); }
-      fx.innerHTML = !sp[0] && !sp[1] ? '' : a === b ? '두 컵의 <b>진하기가 같아요</b>. 색도 같고, 방울토마토가 물 위로 올라온 만큼도 같아요.' : `<b>${a > b ? '왼쪽' : '오른쪽'}</b>이 더 진해요. ${Math.max(a, b) >= 2 ? '색이 더 짙고, 방울토마토가 물 위로 더 많이 올라와요.' : '색이 더 짙어요. 방울토마토는 아직 가라앉아 있어요. 더 진하게 만들어 볼까요?'}`;
+      fx.innerHTML = !sp[0] && !sp[1] ? '' : a === b ? '두 컵의 <b>진하기가 같아요</b>. 색도 같고, 방울토마토가 떠오른 높이도 같아요.' : `<b>${a > b ? '왼쪽' : '오른쪽'}</b>이 더 진해요. ${Math.max(a, b) >= 2 ? '색이 더 짙고, 방울토마토가 더 높이 떠올라요.' : '색이 더 짙어요. 방울토마토는 아직 가라앉아 있어요. 더 진하게 만들어 볼까요?'}`;
       update(Object.assign({}, S));
     };
     el.querySelectorAll('button[data-w]').forEach(b => b.onclick = () => { const [i, v] = b.dataset.w.split(':'); wm[+i] = +v; draw(); judge(); });
@@ -22501,10 +22508,13 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
   const go = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };   // a초에서 b초 사이에 0 → 1
   const scenes = [
     { say: '숲속 너구리 사장의 음료 가게예요. 물에 설탕을 넣고 저으면 설탕 알갱이가 점점 작아지다가 보이지 않게 돼요. 설탕이 물에 <b>골고루 섞인</b> 거예요.',
-      init: loopScene(4500, k => dissolveSvg({ kind: 'sugar', p: clamp(k * 1.3 - .15, 0, 1), spoon: k > .1 && k < .9 ? [280 + Math.cos(k * 30) * 60, 200 + Math.sin(k * 30) * 30] : null })) },
+      init: loopScene(4500, k => dissolveSvg({ kind: 'sugar', p: clamp(k * 1.3 - .15, 0, 1), spoon: k > .1 && k < .9 ? [280 + Math.cos(k * 30) * 60, 200 + Math.sin(k * 30) * 30] : null }).replace('</svg>', (k > .9 ? T(280, 196, '골고루 섞였어요', 18, '#0e8fb3') : '') + '</svg>')) },
     { say: '밀가루는 저어도 물이 뿌옇고, 가만히 두면 바닥에 가라앉아요. 설탕물은 맑고, 오래 두어도 가라앉는 것이 없어요.',
       check: { q: '오래 두어도 가라앉는 것 없이 골고루 섞여 있는 것은?', a: ['설탕물', '밀가루를 탄 물', '흙탕물'], hint: '가만히 두었을 때 바닥에 무엇이 쌓였는지 떠올려요.' },
-      init: loopScene(5000, k => dissolveSvg({ kind: 'flour', p: clamp(k * 2.5, 0, 1), wait: clamp((k - .5) * 2.2, 0, 1) })) },
+      init: loopScene(5000, k => {   // 밀가루와 설탕을 똑같이 젓고 똑같이 가만히 둔다: 한쪽만 가라앉는다
+        const p = clamp(k * 2.5, 0, 1), wt = clamp((k - .5) * 2.2, 0, 1);
+        return svg(560, 300, BG(560, 300) + ['flour', 'sugar'].map((kind, i) => dissolveIn({ kind, p, wait: wt }, 150 + i * 260, 236, 190, 96) + beaker(150 + i * 260, 236, 190, 166) + T(150 + i * 260, 44, `${SUB[kind].emo} ${SUB[kind].n}`, 20, '#555') + (wt >= 1 ? T(150 + i * 260, 270, ['바닥에 가라앉았어요', '맑고 그대로예요'][i], 18, ['#8a6a2c', '#0e8fb3'][i]) : '')).join(''));
+      }) },
     { say: '손님 다람쥐가 물었어요. “설탕이 안 보이는데, 없어진 거 아니에요?” 너구리 사장은 저울을 꺼냈어요. 녹이기 전과 뒤의 무게를 견줘 보면 알 수 있대요.',
       init: loopScene(4500, k => scaleSvg({ g: 20, stage: k < .25 ? 0 : 1, p: clamp((k - .35) * 2, 0, 1), read: 170 })) },
     { say: '같은 양의 물에 설탕을 많이 녹일수록 더 달고 색도 짙어요. 용액이 진한 정도를 <b>진하기</b>라고 해요. (실험실의 용액은 맛보지 않아요. 색으로 견줘요.)',
@@ -22522,10 +22532,15 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
       check: { q: '방울토마토가 가장 높이 뜬 컵의 설탕물은?', a: ['가장 진해요', '가장 묽어요', '진하기를 알 수 없어요'], hint: '진한 용액일수록 방울토마토가 어떻게 된다고 했나요?' },
       init: loopScene(3500, k => svg(560, 250, BG(560, 250) + [0, 3, 6].map((c, i) => sugarCup(120 + i * 160, 200, 100, c * Math.min(1, k * 1.5), true, 110, true) + T(120 + i * 160, 228, `설탕 ${c}숟가락`, 15, '#555')).join(''))) },
     { say: '백반은 과학 실험에 쓰는 하얀 가루예요. 물에 백반을 계속 넣었더니 어느 순간부터 녹지 않고 바닥에 남았어요. 물이 녹일 수 있는 양에는 <b>끝</b>이 있어요.',
-      init: async el => { const b = box(el); while (el.isConnected) { for (let n = 0; n <= 5; n++) { b.innerHTML = limitSvg({ sub: 'alum', t: 30, n }); await wait(900); if (!el.isConnected) return; } await wait(1200); } } },
+      init: async el => { const b = box(el); for (const last of R.twice(el)) { for (let n = 0; n <= 5; n++) { b.innerHTML = limitSvg({ sub: 'alum', t: 30, n }); if (last && n === 5) return; await wait(900); if (!el.isConnected) return; } await wait(1200); } } },
     { say: '물을 데우면 남아 있던 백반이 녹아요. 따뜻한 물일수록 백반이 <b>더 많이</b> 녹아요. 거꾸로 식히면, 다 못 녹게 된 백반이 알갱이로 다시 나타나요.',
       check: { q: '바닥에 남은 백반을 더 녹이려면 어떻게 할까요?', a: ['물을 데워요', '그대로 오래 기다려요', '물을 차갑게 식혀요'], hint: '따뜻한 물과 차가운 물 가운데 어느 쪽에 백반이 더 많이 녹나요?' },
-      init: async el => { const b = box(el); while (el.isConnected) { for (const t of [30, 50, 70, 50, 30, 10]) { b.innerHTML = limitSvg({ sub: 'alum', t, n: 6 }); await wait(1100); if (!el.isConnected) return; } } } }
+      init: async el => { const b = box(el); 
+        // 데웠다 식히기를 한 번 보여 주고, 데운 물과 식힌 물을 나란히 두고 쉰다 (백반의 양은 둘 다 6숟가락)
+        for (const t of [30, 50, 70, 50, 30, 10]) { b.innerHTML = limitSvg({ sub: 'alum', t, n: 6 }); await wait(t === 70 || t === 10 ? 1900 : 1100); if (!el.isConnected) return; }
+        const cup = (t, x) => `<svg x="${x}" y="24" width="240" height="222" viewBox="90 36 240 240">${limitSvg({ sub: 'alum', t, n: 6 }).replace(/^<svg[^>]*>|<\/svg>$|<text[^>]*>♨️<\/text>/g, '')}</svg>` + T(x + 120, 30, `${t > 50 ? '♨️ ' : ''}${t} ℃`, 20, '#d0453a');
+        b.innerHTML = svg(560, 300, BG(560, 300) + cup(70, 20) + cup(10, 300) + T(140, 272, '데우면 더 많이 녹아요', 16, '#0e8fb3') + T(420, 272, '식히면 알갱이로 나타나요', 16, '#b8860b') + T(280, 140, '↔', 26, '#888'));
+      } }
   ];
 
   // ===== 문제 =====
@@ -22755,6 +22770,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -22993,7 +23009,7 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
     if (o.showP) s += `<circle cx="${f1(P.x)}" cy="${f1(P.y)}" r="12" fill="none" stroke="#ff8a65" stroke-width="3"/>` + T(P.x, P.y - 18, '북극성', 16, '#ffab91');
     if (o.names) {   // 이름표는 별 무리의 가운데에서 북극성 반대쪽으로 띄워, 별과 선을 가리지 않게 한다
       const lab = (g, t, far, size, col) => { const gx = g.reduce((a, q) => a + q.x, 0) / g.length, gy = g.reduce((a, q) => a + q.y, 0) / g.length, gd = Math.hypot(gx - P.x, gy - P.y) || 1; return T(gx + (gx - P.x) / gd * far, gy + (gy - P.y) / gd * far + 5, t, size, col); };
-      s += lab(dp, '북두칠성', 48, 14, '#ffe58a'); if (o.cas) s += lab(cs, '카시오페이아자리', 40, 13, '#9fd0ff');
+      s += lab(dp, '북두칠성', 48, 14, '#ffe58a'); if (o.cas) s += lab(cs, '카시오페이아자리', 62, 13, '#9fd0ff');
     }
     return { html: svg(W, H, s), st };
   }
@@ -23240,10 +23256,11 @@ button.e55-nm{cursor:pointer;border-radius:10px;min-width:64px}
         return svg(620, 240, BG(620, 240, c) + st.map(q => `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="3" fill="#fff" opacity="${f1(.12 + .88 * n * n)}"/>`).join('') + `<text x="540" y="${f1(70 + n * 220)}" font-size="46" text-anchor="middle">☀️</text>` + `<rect x="0" y="212" width="620" height="28" fill="#2f5d3a"/>` + T(310, 232, n < .5 ? '낮: 별이 있지만 햇빛에 가려요' : '밤: 별이 보여요', 14, '#fff'));
       }) },
     { say: '옛날 사람들은 별들을 이어 동물이나 물건의 모양을 떠올리고 이름을 붙였어요. 이것이 <b>별자리</b>예요. 북쪽 하늘에는 국자 모양의 <b>북두칠성</b>이 있어요.',
-      init: async el => { const b = box(el); while (el.isConnected) { b.innerHTML = northSvg(0, { nDec: 5 }).html; await wait(1500); if (!el.isConnected) return; b.innerHTML = northSvg(0, { nDec: 5, lines: 1, names: 1 }).html; await wait(2500); } } },
+      init: async el => { const b = box(el); for (const last of R.twice(el)) { b.innerHTML = northSvg(0, { nDec: 5 }).html; await wait(1500); if (!el.isConnected) return; b.innerHTML = northSvg(0, { nDec: 5, lines: 1, names: 1 }).html; if (last) return; await wait(2500); } } },
     { say: '북쪽 하늘의 별들은 밤새 <b>북극성</b> 둘레를 빙 돌아요. 북극성은 거의 제자리에 있어서, 언제 봐도 <b>북쪽</b>을 알려 줘요.',
       check: { q: '밤새 거의 같은 자리에 있어서 북쪽을 알려 주는 별은?', a: ['북극성', '북두칠성의 손잡이 끝 별', '밤하늘에서 가장 밝은 별'], hint: '다른 별들이 빙 돌 때 가운데에 가만히 있던 별이에요.' },
-      init: loopScene(9000, k => northSvg(k * Math.PI * .9, { lines: 1, cas: 1, showP: 1, names: 1, nDec: 6 }).html, 800) }
+      // 도는 쪽(시계 반대 방향)은 화살표로 남겨, 멈춘 그림에서도 북극성 둘레를 도는 것이 보이게 한다
+      init: loopScene(9000, k => northSvg(k * Math.PI * .9, { lines: 1, cas: 1, showP: 1, names: 1, nDec: 6 }).html.replace('</svg>', '<path d="M372 247 A78 78 0 0 0 372 153 M390 160 L372 153 L369 172 M248 153 A78 78 0 0 0 248 247 M230 240 L248 247 L251 228" fill="none" stroke="#ffab91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></svg>'), 800) }
   ];
 
   // ===== 문제 =====
@@ -56413,6 +56430,7 @@ button.g6t-st{cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.08)}
 .kcs{width:360px;max-width:100%;height:170px;margin:10px auto 0;border-radius:20px;background:linear-gradient(#eaf5ff,#eaf7e6);border:3px solid #eee4d4;position:relative;overflow:hidden}
 .kct{position:absolute;inset:0 0 34px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:64px}
 .kct.run{animation:krun 1.6s ease-in-out infinite alternate}
+#vis .kct.run{animation-iteration-count:4.5;animation-fill-mode:forwards}   /* 설명 장면에서는 7초쯤 쫓고 한가운데에서 쉰다 */
 @keyframes krun{from{transform:translateX(40px)}to{transform:translateX(-40px)}}
 .kct .dust{font-size:34px}
 @media (max-width:700px){.kct.run{left:40px;right:40px}.s7a{width:max-content;max-width:100%;margin:0 auto;font-size:21px}}
@@ -60891,6 +60909,10 @@ b.hl,.hl{color:#d1477a}
 @keyframes k6sn{from{transform:translateX(-24px) scaleY(.88)}to{transform:translateX(24px) scaleY(.88)}}
 .a-fly{animation:k6fy 1.6s ease-in-out infinite alternate}
 @keyframes k6fy{from{transform:translate(-20px,8px) rotate(-8deg)}to{transform:translate(20px,-14px) rotate(8deg)}}
+/* 설명 장면(#vis)에서만 6~7초 움직이고 자연스러운 자세에서 쉰다. 활동·문제에서는 계속 움직인다 */
+#vis [class*=" a-"]{animation-fill-mode:forwards}
+#vis .k6st .sw{animation-iteration-count:14}#vis .a-crawl,#vis .a-float,#vis .a-sneak{animation-iteration-count:2.5}#vis .a-hop{animation-iteration-count:12}#vis .a-roll{animation-iteration-count:4.5}
+#vis .a-twinkle{animation-iteration-count:9}#vis .a-waddle{animation-iteration-count:14.5}#vis .a-toddle,#vis .a-fly{animation-iteration-count:4.5}#vis .a-wiggle{animation-iteration-count:9.5}
 .a-shake{animation:k6sh .1s linear 10 alternate}
 @keyframes k6sh{from{transform:rotate(-9deg) scale(1.05)}to{transform:rotate(9deg) scale(1.05)}}
 .a-drop{animation:k6dr .7s ease-in}
@@ -61054,7 +61076,7 @@ b.hl,.hl{color:#d1477a}
         film(el, xs.map((x, i) => [i ? 1200 : 600, () => act(T[i], x, { keep: 1 })]).concat([[1200, () => $('.k6ban', el).classList.add('on')]]));
       },
       check: { q: '‘깡충깡충’은 무엇을 흉내 낸 말일까요?', a: ['토끼가 뛰는 모양', '토끼가 우는 소리'], hint: '토끼가 뛸 때 귀에 소리가 들리나요, 눈에 모습이 보이나요?' } },
-    { vis: '<div class="k6eye s4"><div class="k6row"></div><div class="k6cap"></div></div>',
+    { vis: '<div class="k6eye s4"><div class="k6row" style="gap:34px"></div><div class="k6cap"></div></div>',
       say: '눈을 감아도 알 수 있으면 <b>소리</b>를 흉내 내는 말,<br>눈을 떠야 알 수 있으면 <b>모양</b>을 흉내 내는 말이에요.',
       init(el) {
         const box = $('.s4', el), d = WD['멍멍'], t = WD['엉금엉금'], cap = $('.k6cap', box);
@@ -61086,7 +61108,11 @@ b.hl,.hl{color:#d1477a}
         const svg = $('svg', box);
         const st = (v, w, c) => () => { setStream(svg, v); big.textContent = w; cap.textContent = c; };
         st(0.08, '졸졸', '가느다란 물줄기가 졸졸')();
-        film(el, [[1800, st(0.45, '줄줄', '물줄기가 굵어지니 줄줄')], [1800, st(0.95, '콸콸', '많은 물이 세차게 콸콸!')], [2200, st(0.08, '졸졸', '다시 가늘게… 졸졸')]]);
+        film(el, [[1800, st(0.45, '줄줄', '물줄기가 굵어지니 줄줄')], [1800, st(0.95, '콸콸', '많은 물이 세차게 콸콸!')], [2200, () => {   // 세 물줄기를 나란히 두고 쉰다
+          const w = window.innerWidth <= 480 ? 100 : 150, sw = $('.k6sw', box), H = sw.offsetHeight + big.offsetHeight;   // 아래 글이 오르내리지 않게 높이를 그대로 둔다
+          sw.innerHTML = `<div style="display:flex;gap:8px;justify-content:center;align-items:center;min-height:${H}px">${[[0.08, '졸졸'], [0.45, '줄줄'], [0.95, '콸콸']].map(([v, t]) => `<div style="text-align:center;font-weight:900;font-size:26px">${streamHTML(v, w)}<br>${t}</div>`).join('')}</div>`;
+          big.textContent = ''; cap.textContent = '물이 많아질수록 졸졸 → 줄줄 → 콸콸';
+        }]]);
       } },
     { vis: '<div class="s7" style="width:100%"></div>',
       say: '자음은 그대로이고 모음만 바뀐 <b>짝 말</b>이 있어요. <b>ㅏ, ㅗ</b>가 들어가면 작고 가벼운 느낌,<br><b>ㅓ, ㅜ</b>가 들어가면 크고 무거운 느낌이에요.',
@@ -65626,6 +65652,7 @@ b.hl,.hl{color:#d1477a}
   // k: 0→1 로 부드럽게. el 이 화면에서 사라지면 false
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -65745,11 +65772,13 @@ b.hl,.hl{color:#d1477a}
       `<text x="${f1(+A1[0] + 14)}" y="${f1(+A1[1] - 8)}" font-size="14" font-weight="700" fill="#9fe3b0">도는 방향</text>`;
     s += `<text x="${ECX - 125}" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#ffe680">☀️ 낮 쪽</text>` +
       `<text x="${ECX + 125}" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#aab8e8">🌙 밤 쪽</text>`;
+    if (o.foot) s += `<text x="${ECX}" y="284" text-anchor="middle" font-size="18" font-weight="800" fill="#ffe680">${o.foot}</text>`;
     // 이름표 (돌지 않게 따로)
     const lab = (t, r, text, color) => {
       const p = P(t, r);
       const d = p[1] - 86;   // '도는 방향' 글자와 겹치는 자리(새벽 2시쯤)의 이름은 그 위로. 도는 동안 튀지 않게 이어서 올린다
       if (+p[0] > ECX && d > -28 && d < 28) p[1] = f1(d < 14 ? 58 : 58 + (d - 14) * 4);
+      p[1] = f1(+p[1] + (isPhone() ? 32 : 26) * Math.pow(Math.cos(rad(t)), 8));   // 양옆 자리에서는 이름이 점을 덮으니 점 아래로 (휴대폰은 글자가 커서 조금 더)
       return `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="${color}" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${text}</text>`;
     };
     const kr = o.time ? `우리나라 ${timeText(hourOf(a))}` : '우리나라';
@@ -65770,6 +65799,13 @@ b.hl,.hl{color:#d1477a}
     let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs>` +
       `<rect width="${W}" height="${G}" fill="url(#${id})"/>`;
     if (!isDay(h)) s += [[30, 30], [80, 18], [140, 40], [196, 22], [110, 70], [60, 90], [180, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`).join('');
+    if (o.trail && h > 6.5) {   // 해가 지나온 길 (동 → 서)
+      const at = t => `${f1(22 + t * 186)} ${f1(G - Math.sin(Math.PI * t) * 100 - 4)}`, end = clamp((h - 6) / 12, 0, 1);
+      let p = 'M' + at(0);
+      for (let t = .04; t < end; t += .04) p += 'L' + at(t);
+      s += `<path d="${p}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/>`;
+      if (end > .56) s += `<path d="M110 26l14 10l-14 10Z" fill="#fff"/>`;
+    }
     if (h >= 5.6 && h <= 18.4) {
       const t = (h - 6) / 12, x = 22 + t * 186, y = G - Math.sin(Math.PI * clamp(t, 0, 1)) * 100 - 4;
       s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="22" fill="#ffd84d" opacity=".35"/><circle cx="${f1(x)}" cy="${f1(y)}" r="15" fill="#ffc83d"/>`;
@@ -65874,29 +65910,38 @@ b.hl,.hl{color:#d1477a}
 
   // 손전등 그림. a: 땅과 빛이 이루는 각도(20~90)
   function flashSvg(a, o = {}) {
-    const W = 420, H = 250, G = 210, x0 = 210, D = 150, w = 56;
+    const W = 420, H = 250, G = 210, x0 = o.x0 || 210, D = 150, w = 56;
     const u = [Math.cos(rad(a)), Math.sin(rad(a))], pp = [-u[1], u[0]], L = [x0 - D * u[0], G - D * u[1]];
     const S1 = [L[0] + pp[0] * w / 2, L[1] + pp[1] * w / 2], S2 = [L[0] - pp[0] * w / 2, L[1] - pp[1] * w / 2];
     const hit = S => { const t = (G - S[1]) / u[1]; return [S[0] + u[0] * t, G]; };
     const E1 = hit(S1), E2 = hit(S2), lo = Math.min(E1[0], E2[0]), hi = Math.max(E1[0], E2[0]);
     const pw = Math.sin(rad(a));
-    let s = `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/>`;
+    let s = o.over ? '' : `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/>`;
     s += `<path d="M${f1(S1[0])} ${f1(S1[1])}L${f1(E1[0])} ${f1(E1[1])}L${f1(E2[0])} ${f1(E2[1])}L${f1(S2[0])} ${f1(S2[1])}Z" fill="#ffe680" opacity=".35"/>`;
-    s += `<rect x="10" y="${G}" width="${W - 20}" height="30" fill="#7a5c3e"/>`;
+    if (!o.over) s += `<rect x="10" y="${G}" width="${W - 20}" height="30" fill="#7a5c3e"/>`;
     let n = 0;
     for (let x = 10; x < W - 10; x += 20) {
       const cov = Math.max(0, Math.min(x + 20, hi) - Math.max(x, lo)) / 20;
       if (cov > .5) n++;
+      if (o.over && cov <= .05) continue;
       s += `<rect x="${x + 1}" y="${G + 1}" width="18" height="16" rx="3" fill="${cov > .05 ? '#ffd84d' : '#9b7a56'}" opacity="${cov > .05 ? f1(.25 + .75 * pw * Math.min(1, cov * 1.3)) : 1}"/>`;
     }
     s += `<g transform="translate(${f1(L[0])} ${f1(L[1])}) rotate(${f1(a)})">` +
       `<rect x="-62" y="${-w / 2 + 6}" width="50" height="${w - 12}" rx="8" fill="#5c6bc0"/>` +
       `<path d="M-14 ${-w / 2 + 6}L0 ${-w / 2}L0 ${w / 2}L-14 ${w / 2 - 6}Z" fill="#8c9eff"/>` +
       `<rect x="-1" y="${-w / 2}" width="4" height="${w}" fill="#fff59d"/></g>`;
+    if (o.over) return { s, n };
     if (o.grab) s += `<circle cx="${f1(L[0] - u[0] * 40)}" cy="${f1(L[1] - u[1] * 40)}" r="30" fill="#fff" opacity=".12"/>`;
     if (o.label) s += `<text x="16" y="28" font-size="22" font-weight="900" fill="#fff">${o.label}</text>`;
     if (o.count !== false) s += `<text x="${W - 14}" y="28" text-anchor="end" font-size="16" font-weight="800" fill="#ffe680">빛이 닿은 칸: ${n}칸</text>`;
     return { svg: `<svg class="s1f" viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, n, power: pw };
+  }
+
+  // 곧게 비춘 것과 비스듬히 비춘 것을 한 그림에 나란히
+  function flashPair() {
+    const A = flashSvg(90, { x0: 90, count: false }), B = flashSvg(25, { x0: 330, over: true });
+    const t = (x, y, s, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="16" font-weight="800" fill="${c}">${s}</text>`;
+    return A.svg.replace('</svg>', B.s + t(190, 40, `곧게: ${A.n}칸`, '#ffe680') + t(320, 110, `비스듬히: ${B.n}칸`, '#ffe680') + '</svg>');
   }
 
   // ===== 조작판 =====
@@ -66173,8 +66218,9 @@ b.hl,.hl{color:#d1477a}
     { say: '아침에 해가 <b>동쪽</b>에서 떠서, 저녁에 <b>서쪽</b>으로 져요.<br>정말 <b>해가 움직이는</b> 걸까요? 🤔',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 7000, k => { b.innerHTML = skySvg(5 + k * 15, { w: 320 }); })) return;
+        for (const last of R.twice(el)) {   // 마지막에는 서쪽으로 지는 해와 지나온 길을 남긴다
+          const to = last ? 17.4 : 20;
+          if (!await tween(el, 7000, k => { b.innerHTML = skySvg(5 + k * (to - 5), { w: 320, trail: true }); }) || last) return;
           await wait(1200);
         }
       } },
@@ -66195,7 +66241,7 @@ b.hl,.hl{color:#d1477a}
             `<text x="230" y="208" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${msg}</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 230" width="460">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 4000, k => draw(k, '🌳 나무가 뒤로 가요?'))) return;
           if (!await tween(el, 4000, k => draw(1 + k, '🚆 아니요, 기차가 앞으로 가요!'))) return;
         }
@@ -66207,9 +66253,8 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div><div></div>';
         const [e1, e2] = b.children;
-        while (el.isConnected) {
-          if (!await tween(el, 14000, k => { const a = 60 + k * 360; e1.innerHTML = earthTop(a, { time: true, w: 500 }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); })) return;
-        }
+        // 한 바퀴를 한 번만. 낮 12시에서 시작해 낮 12시로 돌아와 쉰다
+        await tween(el, 12000, k => { const a = 180 + k * 360; e1.innerHTML = earthTop(a, { time: true, w: 500, foot: k === 1 ? '한 바퀴 = 하루 (낮 → 밤 → 낮)' : '' }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); });
       } },
     { say: '지구는 공 모양이라 햇빛은 <b>해를 향한 쪽</b>에만 닿아요.<br>해를 향한 쪽이 <b>낮</b>, 해를 등진 쪽이 <b>밤</b>이에요.',
       init: async el => {
@@ -66217,9 +66262,9 @@ b.hl,.hl{color:#d1477a}
         b.innerHTML = '<div></div><div></div>';
         const [e1, e2] = b.children;
         const show = a => { e1.innerHTML = earthTop(a, { time: true, w: 500 }); e2.innerHTML = skySvg(hourOf(a), { w: 210 }); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           show(180); await wait(2200); if (!el.isConnected) return;
-          if (!await tween(el, 3000, k => show(180 + k * 180))) return;
+          if (!await tween(el, 3000, k => show(180 + k * 180)) || last) return;
           await wait(2200); if (!el.isConnected) return;
           if (!await tween(el, 3000, k => show(360 + k * 180))) return;
         }
@@ -66227,7 +66272,7 @@ b.hl,.hl{color:#d1477a}
     { say: '그럼 우리나라가 <b>밤</b>일 때 해는 꺼진 걸까요?<br>지구 <b>반대편</b>(노란 점)은 그때 어떨지 직접 돌려서 알아봐요!',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1600, k => { b.innerHTML = earthTop(0, { opp: '?', time: true, glow: 10 * Math.sin(Math.PI * k) }); })) return;
         }
       } },
@@ -66236,10 +66281,11 @@ b.hl,.hl{color:#d1477a}
       init: async el => {
         const b = box(el);
         const show = a => { const F = flashSvg(Math.round(a)); b.innerHTML = F.svg; };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           show(90); await wait(1800); if (!el.isConnected) return;
           if (!await tween(el, 2500, k => show(90 - 65 * k))) return;
           await wait(1800); if (!el.isConnected) return;
+          if (last) { b.innerHTML = flashPair(); return; }   // 둘을 나란히 놓고 쉰다
           if (!await tween(el, 2500, k => show(25 + 65 * k))) return;
         }
       } },
@@ -66249,16 +66295,17 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
-          if (!await tween(el, 12000, k => { const th = k * 360; d.innerHTML = orbitSvg(th, { tilt: false, label: `${monthOf(th)}월` }); })) return;
-        }
+        // 한 바퀴를 한 번만. 지나온 계절의 이름을 그 달 곁에 남긴다
+        const S = [[0, 499, 114, '겨울', '❄️'], [135, 260, 26, '🌸 봄'], [225, 23, 114, '여름', '☀️'], [315, 260, 272, '🍁 가을']];
+        const names = th => S.filter(x => th >= x[0]).map(([, x, y, a, e]) => `<text x="${f1(x)}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="#ffe680">${a}</text>` + (e ? `<text x="${f1(x)}" y="${y - 24}" text-anchor="middle" dominant-baseline="middle" font-size="16">${e}</text>` : '')).join('');
+        await tween(el, 12000, k => { const th = 30 + k * 360; d.innerHTML = orbitSvg(th, { tilt: false, label: `${monthOf(th)}월`, extra: names(th) }); });
       } },
     { say: '그럼 여름은 해와 <b>가까워서</b> 더운 걸까요?<br>지구를 궤도에서 옮기며 <b>해와의 거리</b>와 <b>계절</b>을 직접 견줘 봐요!',
       init: async el => {
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 9000, k => { const th = k * 360; d.innerHTML = orbitSvg(th, { tilt: false, months: false, label: '가까우면 여름? 멀면 겨울? 🤔', labelBottom: true }); })) return;
         }
       } },
@@ -66268,22 +66315,28 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div>';
         const d = b.firstChild;
-        const show = (th, msg) => { d.innerHTML = orbitSvg(th, { tilt: false, label: msg, labelBottom: true, months: false }); };
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => show(150 - k * 120, ''))) return;
-          show(30, '1월 초: 해와 가장 가까워요 → 우리나라 ❄️ 겨울'); await wait(3200); if (!el.isConnected) return;
-          if (!await tween(el, 3000, k => show(30 + k * 180, ''))) return;
-          show(210, '7월 초: 해와 가장 멀어요 → 우리나라 ☀️ 여름'); await wait(3200); if (!el.isConnected) return;
-        }
+        const show = (th, msg, extra) => { d.innerHTML = orbitSvg(th, { tilt: false, label: msg, labelBottom: true, months: false, extra }); };
+        // 7월 초를 먼저 보고, 말하고 있는 1월 초에서 쉰다. 7월 자리에는 표를 남긴다
+        const p = orbitPos(210), jul = `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="7" fill="#ffe680"/><text x="${f1(p[0] + 4)}" y="${f1(p[1] + 28)}" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680">7월 초 ☀️</text>`;
+        if (!await tween(el, 2500, k => show(90 + k * 120, ''))) return;
+        show(210, '7월 초: 해와 가장 멀어요 → 우리나라 ☀️ 여름'); await wait(3200); if (!el.isConnected) return;
+        if (!await tween(el, 3000, k => show(210 + k * 180, '', k > .2 ? jul : ''))) return;
+        show(390, '1월 초: 해와 가장 가까워요 → 우리나라 ❄️ 겨울', jul);
       } },
     { say: '비밀은 <b>기울어진 지구</b>예요. 지구는 몸을 조금 기울인 채로 돌아요.<br>해 둘레를 도는 1년 내내 <b>같은 쪽</b>으로 기울어져 있어요.',
       init: async el => {
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
-          if (!await tween(el, 14000, k => { const th = 180 + k * 360; d.innerHTML = orbitSvg(th, { kr: true, label: `${monthOf(th)}월` }); })) return;
-        }
+        // 한 바퀴를 한 번만. 6월에서 떠나 9월·12월·3월 자리에 기운 지구와 이름을 남기고 6월로 돌아온다. 어디서나 같은 쪽으로 기운 것이 보인다
+        const ux = Math.sin(rad(TILT)), uy = -Math.cos(rad(TILT));
+        const left = th => [[270, '9월', 50, 0], [360, '12월', 0, 50], [450, '3월', 50, 0]].filter(x => th >= x[0] + 42).map(([t, name, dx, dy]) => {
+          const [x, y] = orbitPos(t);
+          return litDisk(x, y, 20, -Math.cos(rad(t)), Math.sin(rad(t)), '#1d2d5a', '#4a90e2') + `<circle cx="${f1(x)}" cy="${f1(y)}" r="20" fill="none" stroke="#7d8fc9" stroke-width="1.5"/>` +
+            `<line x1="${f1(x - ux * 33)}" y1="${f1(y - uy * 33)}" x2="${f1(x + ux * 33)}" y2="${f1(y + uy * 33)}" stroke="#fff" stroke-width="2.5"/>` +
+            `<text x="${f1(x + dx)}" y="${f1(y + dy)}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="800" fill="#ffe680" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${name}</text>`;
+        }).join('');
+        await tween(el, 12000, k => { const th = 180 + k * 360; d.innerHTML = orbitSvg(th, { kr: true, months: false, label: `${monthOf(th)}월`, extra: left(th) }); });
       } },
     { say: '북쪽이 해 쪽으로 기운 6월, 우리나라는 손전등을 곧게 비춘 것처럼 햇빛을 <b>더 곧게</b> 받고 <b>낮도 길어요</b> → <b>여름</b>.<br>12월에는 햇빛을 <b>더 비스듬히, 더 짧게</b> 받아요 → <b>겨울</b>.',
       check: { q: '우리나라가 있는 북쪽이 해 쪽으로 기울었을 때 계절은?', a: ['여름', '겨울', '봄'], hint: '해 쪽으로 기울면 햇빛을 더 곧게, 더 오래 받아요.' },
@@ -66291,17 +66344,13 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div><div class="readout" style="font-size:20px;min-width:260px"></div>';
         const [d, t] = b.children;
-        const show = dec => {
-          d.innerHTML = closeSvg(dec);
-          const p = placeInfo(KR, dec), m = dec > 12 ? '6월 ☀️ 여름' : dec < -12 ? '12월 ❄️ 겨울' : '3월·9월 (봄·가을)';
-          t.innerHTML = `<div class="num" style="font-size:30px">${m}</div>햇빛: ${lightText(p.alt)}<br>낮의 길이: ${hoursText(p.day)}`;
-        };
-        while (el.isConnected) {
-          show(TILT); await wait(3000); if (!el.isConnected) return;
-          if (!await tween(el, 4000, k => show(TILT - 2 * TILT * k))) return;
-          await wait(3000); if (!el.isConnected) return;
-          if (!await tween(el, 4000, k => show(-TILT + 2 * TILT * k))) return;
-        }
+        // 6월 → 12월 → 6월. 말하는 달의 글을 또렷하게 하고, 끝에는 두 달을 다 또렷하게 둔다
+        const row = (dec, m, on) => { const p = placeInfo(KR, dec); return `<div style="opacity:${on ? 1 : .35}"><b style="font-size:23px">${m}</b><br><small>햇빛 ${lightText(p.alt)}, 낮 ${hoursText(p.day)}</small></div>`; };
+        const show = (dec, all) => { d.innerHTML = closeSvg(dec); t.innerHTML = row(TILT, '6월 ☀️ 여름', all || dec > 12) + '<div style="height:8px"></div>' + row(-TILT, '12월 ❄️ 겨울', all || dec < -12); };
+        show(TILT); await wait(3000); if (!el.isConnected) return;
+        if (!await tween(el, 3500, k => show(TILT - 2 * TILT * k))) return;
+        await wait(3000); if (!el.isConnected) return;
+        await tween(el, 3500, k => show(-TILT + 2 * TILT * k, k === 1));
       } },
     { say: '북쪽이 해 쪽으로 기울면, 남쪽은 해에서 먼 쪽으로 기울어요.<br>그래서 우리나라가 <b>여름</b>일 때 남쪽의 호주는 <b>겨울</b>이에요. 호주의 산타는 반팔을 입을지도 몰라요! 🎅',
       check: { q: '우리나라가 여름일 때 호주는?', a: ['겨울', '여름', '계절이 없어요'], hint: '북쪽이 해 쪽으로 기울면 남쪽은 해에서 멀어지는 쪽으로 기울어요.' },
@@ -66315,8 +66364,9 @@ b.hl,.hl{color:#d1477a}
           t.innerHTML = `🔴 우리나라: <b>${sum ? '☀️ 여름' : '❄️ 겨울'}</b><br><small>${lightText(kr.alt)}, 낮 ${hoursText(kr.day)}</small><br><br>` +
             `🟠 호주: <b>${sum ? '❄️ 겨울' : '☀️ 여름'}</b><br><small>${lightText(au.alt)}, 낮 ${hoursText(au.day)}</small>`;
         };
-        while (el.isConnected) {
-          show(TILT); await wait(3500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          show(TILT); if (last) return;
+          await wait(3500); if (!el.isConnected) return;
           show(-TILT); await wait(3500);
         }
       } }
@@ -67000,6 +67050,7 @@ b.hl,.hl{color:#d1477a}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -67067,9 +67118,11 @@ b.hl,.hl{color:#d1477a}
   }
   // m: 위에서 내려다본 그림에서 달이 있는 각도 (0 = 해 반대쪽 오른편, 180 = 해 쪽). d: 그믐(삭)에서 지난 각 (0~360)
   const dOf = m => norm(m - 180);
+  // 음력 1일·29일쯤에는 안 보이고, 2일쯤부터 가느다란 초승달이 보인다 (이름과 그림이 같은 자로 잰다)
+  const isGone = d => norm(d) < 12 || norm(d) > 348;
   function phaseName(d) {
     d = norm(d);
-    if (d < 15 || d > 345) return '보이지 않는 달';
+    if (isGone(d)) return '보이지 않는 달';
     if (d < 75) return '초승달';
     if (d <= 105) return '상현달';
     if (d < 165) return '보름달이 되어 가는 달';
@@ -67081,7 +67134,7 @@ b.hl,.hl{color:#d1477a}
   const lunarDay = d => 1 + Math.round(norm(d) / 360 * 28);
   // 우리나라에서 본 달 모양
   function moonShape(d, r, o = {}) {
-    const m = d + 180, W = r * 2 + 16;
+    const m = isGone(d) ? 180 : d + 180, W = r * 2 + 16;
     let s = '';
     if (o.bg !== false) s += `<rect width="${W}" height="${W}" rx="${r * .3}" fill="#0b1330"/>`;
     if (o.outline) s += `<circle cx="${W / 2}" cy="${W / 2}" r="${r}" fill="none" stroke="#7d8fc9" stroke-width="2" stroke-dasharray="5 5"/>`;
@@ -67090,7 +67143,7 @@ b.hl,.hl{color:#d1477a}
   }
   function moonSky(m, o = {}) {
     const d = dOf(m), name = phaseName(d);
-    const gone = d < 15 || d > 345;
+    const gone = isGone(d);
     return `<div style="text-align:center"><div style="font-size:16px;font-weight:800;color:#665">우리나라에서 본 달</div>` +
       moonShape(d, o.r || 64, { outline: o.outline !== false, w: o.w }) +
       `<div style="font-size:20px;font-weight:800;color:var(--accent)">${gone ? '달이 보이지 않아요' : name}</div>` +
@@ -67114,17 +67167,30 @@ b.hl,.hl{color:#d1477a}
       `<path d="M${f1(a2[0] - 2)} ${f1(a2[1] - 12)}L${f1(a2[0] + 12)} ${f1(a2[1] + 4)}L${f1(a2[0] - 8)} ${f1(a2[1] + 6)}Z" fill="#9fe3b0"/>`;
     if (o.slots) for (let i = 0; i < 8; i++) { const p = moonPos(i * 45); s += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="5" fill="#7d8fc9"/>`; }
     s += litDisk(MCX, MCY, ER2, -1, 0, '#1d2d5a', '#4a90e2') + `<text x="${MCX}" y="${MCY + 5}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">지구</text>`;
-    if (m !== null && m !== undefined) {
-      const p = moonPos(m);
+    for (const [m1, txt] of [[m, o.txt || '달'], ...(o.also || [])]) {
+      if (m1 === null || m1 === undefined) continue;
+      const p = moonPos(m1);
       if (o.eye) s += `<line x1="${MCX}" y1="${MCY}" x2="${f1(p[0])}" y2="${f1(p[1])}" stroke="#ffb3ab" stroke-width="2" stroke-dasharray="4 5"/>`;
       if (o.grab) s += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${MR + 12}" fill="#fff" opacity=".18"/>`;
       s += o.qmoon ? `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${MR}" fill="#4a4f66" stroke="#c9d3f5" stroke-width="2" stroke-dasharray="4 3"/><text x="${f1(p[0])}" y="${f1(p[1] + 6)}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">?</text>`
         : litDisk(p[0], p[1], MR, -1, 0, '#4a4f66', '#fff3b0');
-      s += `<text x="${f1(p[0])}" y="${f1(p[1] + MR + 18)}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">달</text>`;
+      s += `<text x="${f1(p[0])}" y="${f1(p[1] + MR + 18)}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" stroke="#0f1a3a" stroke-width="4" paint-order="stroke">${txt}</text>`;
     }
     if (o.shadow) s += `<text x="${MCX + ER2 + 28}" y="${MCY - 4}" text-anchor="middle" font-size="13" font-weight="800" fill="#c3cff2" stroke="#0f1a3a" stroke-width="3" paint-order="stroke">지구</text><text x="${MCX + ER2 + 28}" y="${MCY + 12}" text-anchor="middle" font-size="13" font-weight="800" fill="#c3cff2" stroke="#0f1a3a" stroke-width="3" paint-order="stroke">그림자</text>`;   // 띠 안(지구 바로 옆)이라 달이 길 어디에 있어도 겹치지 않는다
     if (o.label) s += `<text x="${MCX}" y="22" text-anchor="middle" font-size="17" font-weight="800" fill="#ffe680">${o.label}</text>`;
     return `<svg viewBox="0 0 ${MW} ${MH}" width="${o.w || MW}">${s}</svg>`;
+  }
+
+  // 달이 a 자리에서 b 자리로 옮겨 가는 장면. 지나온 자리의 달 모양을 곁에 남기고, 끝에는 두 자리를 함께 보여 주며 쉰다
+  async function moonDuo(b, a, z, o = {}) {
+    b.innerHTML = '<div></div><div></div>';
+    const [t, s] = b.children;
+    const one = (m, n, on) => `<div style="width:104px;text-align:center;visibility:${on ? 'visible' : 'hidden'}">${moonShape(dOf(m), 44, { outline: true, w: 104 })}<div style="font-size:18px;font-weight:800;color:var(--accent);line-height:1.25;min-height:2.5em">${n} ${isGone(dOf(m)) ? '보이지 않아요' : phaseName(dOf(m))}</div></div>`;
+    const look = n => { s.innerHTML = `<div style="text-align:center;font-size:16px;font-weight:800;color:#665">우리나라에서 본 달</div><div style="display:flex;gap:8px;justify-content:center">${one(a, '①', true)}${one(z, '②', n > 1)}</div>`; };
+    const top = (m, x) => { t.innerHTML = moonTop(m, Object.assign({ eye: true, w: 430 }, o, x)); };
+    top(a, { txt: '① 달' }); look(1); await wait(2600); if (!b.isConnected) return;
+    if (!await tween(b, 3500, k => top(a + (norm(z - a)) * ease(k)))) return;
+    top(z, { txt: '② 달', also: [[a, '① 달']] }); look(2);
   }
 
   // 달 옮기기판
@@ -67169,8 +67235,8 @@ b.hl,.hl{color:#d1477a}
       `<path d="M${RIVER.map(p => p.join(' ')).join('L')}" fill="none" stroke="#4fa3f0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
       `<rect x="0" y="250" width="262" height="90" fill="#2f7fd0"/>` +
       `<path d="M0 252q20 -8 40 0t40 0t40 0t40 0t40 0t40 0t22 0" fill="none" stroke="#bfe0ff" stroke-width="3"/>` +
-      `<text x="60" y="310" font-size="20" font-weight="900" fill="#fff">바다</text><text x="520" y="300" font-size="18" font-weight="900" fill="#fff">산</text>` +
-      `<text x="296" y="275" font-size="16" font-weight="800" fill="#1d5fa8">강</text>`;
+      `<text class="wn" x="60" y="310" font-size="20" font-weight="900" fill="#fff">바다</text><text x="520" y="300" font-size="18" font-weight="900" fill="#fff">산</text>` +
+      `<text class="wn" x="296" y="275" font-size="16" font-weight="800" fill="#1d5fa8">강</text>`;
     return s;
   }
   function cloudSvg(cx, cy, k, gray) {
@@ -67192,7 +67258,8 @@ b.hl,.hl{color:#d1477a}
   }
   const vaporDot = (x, y, r = 4.5) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" fill-opacity=".7" stroke="#4f86c6" stroke-width="1.5" stroke-dasharray="2 2"/>`;
   const rainDrop = (x, y) => `<path d="M${f1(x)} ${f1(y - 7)}q5 8 0 11q-5 -3 0 -11Z" fill="#2f7fd0"/>`;
-  const snowFlake = (x, y) => `<text x="${f1(x)}" y="${f1(y)}" font-size="13" text-anchor="middle" fill="#fff" stroke="#9fb2c8" stroke-width=".6">❄</text>`;
+  const FLAKE = 'M-6.5 0H6.5M-3.3 -5.6L3.3 5.6M3.3 -5.6L-3.3 5.6';
+  const snowFlake = (x, y) => `<g transform="translate(${f1(x)} ${f1(y - 5)})" fill="none" stroke-linecap="round"><path d="${FLAKE}" stroke="#4d6a92" stroke-width="5"/><path d="${FLAKE}" stroke="#fff" stroke-width="2.4"/></g>`;   // 흰 눈송이가 밝은 하늘에서도 보이게 짙은 테를 두른다
 
   // 순서대로 누르기
   function orderPick(el, items, done) {
@@ -67279,13 +67346,13 @@ b.hl,.hl{color:#d1477a}
     { say: '밤하늘의 달은 날마다 모양이 달라요. 가느다란 눈썹 모양부터 동그란 보름달까지!<br>달은 정말 <b>줄었다 커졌다</b> 하는 걸까요?',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          for (let day = 2; day <= 28; day++) {
-            const d = (day - 1) * 360 / 28;
-            b.innerHTML = moonSky(d + 180, { outline: false, day: true, r: 80 });
-            await wait(day === 15 ? 1200 : 380); if (!el.isConnected) return;
-          }
-          await wait(600);
+        // 한 달을 한 번만. 아래에 지나온 달을 작게 남긴다 (눈썹 모양 → 보름달 → 다시 가늘게)
+        b.innerHTML = '<div><div></div><div style="display:flex;gap:4px;justify-content:center;margin-top:8px"></div></div>';
+        const [big, row] = b.firstChild.children, D = day => (day - 1) * 360 / 28;
+        for (let day = 2; day <= 27; day++) {
+          big.innerHTML = moonSky(D(day) + 180, { outline: false, day: true, r: 80 });
+          row.innerHTML = [3, 5, 8, 15, 22, 25, 27].map(x => `<span style="visibility:${x <= day ? 'visible' : 'hidden'}">${moonShape(D(x), 24, { w: 42 })}</span>`).join('');
+          if (day < 27) await wait(day === 15 ? 1200 : 340); if (!el.isConnected) return;
         }
       } },
     { say: '달은 <b>스스로 빛을 내지 못해요</b>. 해의 빛을 받아 되비추어서 밝게 보여요.<br>그럼 달의 <b>어느 쪽</b>이 밝을까요? 해를 옮겨 보며 알아봐요!',
@@ -67293,64 +67360,44 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div>' + NOTE;
         const d = b.firstChild;
-        while (el.isConnected) {
-          if (!await tween(el, 12000, k => { d.innerHTML = moonTop(90 + k * 360, { label: '달의 어느 쪽이 밝은지 봐요 (해는 왼쪽)' }); })) return;
-        }
+        await tween(el, 12000, k => { d.innerHTML = moonTop(60 + k * 360, { label: '달의 어느 쪽이 밝은지 봐요 (해는 왼쪽)' }); });   // 한 바퀴를 한 번만
       } },
     { say: '달은 약 한 달 동안 <b>지구 둘레를 한 바퀴</b> 돌아요. 밝은 쪽은 늘 해를 보고요.<br>달이 자리를 옮기면, 지구에 있는 우리 눈에는 밝은 쪽이 <b>얼마나</b> 보일까요? 직접 옮겨 봐요!',
       init: async el => {
         const b = box(el);
         b.innerHTML = '<div></div><div></div>';
         const [t, s] = b.children;
-        while (el.isConnected) {
-          if (!await tween(el, 16000, k => { const m = 200 + k * 320; t.innerHTML = moonTop(m, { eye: true, w: 480 }); s.innerHTML = moonSky(m, { r: 58 }); })) return;
-          await wait(800);
+        {   // 한 바퀴를 한 번만. 밝은 쪽이 조금 보이는 자리에서 쉰다
+          if (!await tween(el, 14000, k => { const m = 235 + k * 360; t.innerHTML = moonTop(m, { eye: true, w: 480 }); s.innerHTML = moonSky(m, { r: 58 }); })) return;
         }
       } },
     { say: '직접 옮겨 봤죠? 달이 지구를 사이에 두고 <b>해의 반대쪽</b>에 있으면, 밝은 반쪽이 모두 우리를 향해요 → <b>보름달</b>.<br>달이 <b>해와 같은 쪽</b>에 있으면, 어두운 쪽만 우리를 향해서 달이 보이지 않아요.',
       check: { q: '보름달이 보일 때 달은 어디에 있을까요?', a: ['해의 반대쪽', '지구와 해 사이', '해 바로 옆쪽'], hint: '밝은 반쪽은 늘 해를 향해요. 그 밝은 쪽이 지구를 향하려면 달이 어디 있어야 할까요?' },
       init: async el => {
         const b = box(el);
-        b.innerHTML = '<div></div><div></div>';
-        const [t, s] = b.children;
-        const show = m => { t.innerHTML = moonTop(m, { eye: true, w: 480 }); s.innerHTML = moonSky(m, { r: 58 }); };
-        while (el.isConnected) {
-          show(0); await wait(3000); if (!el.isConnected) return;
-          show(180); await wait(3000);
-        }
+        await moonDuo(b, 0, 180);
       } },
     { say: '달이 지구의 <b>옆쪽</b>에 있으면, 밝은 부분이 <b>반만</b> 보여요 → <b>반달</b>.<br>오른쪽이 밝은 반달은 <b>상현달</b>, 왼쪽이 밝은 반달은 <b>하현달</b>이라고 해요.',
       init: async el => {
         const b = box(el);
-        b.innerHTML = '<div></div><div></div>';
-        const [t, s] = b.children;
-        const show = m => { t.innerHTML = moonTop(m, { eye: true, w: 480 }); s.innerHTML = moonSky(m, { r: 58 }); };
-        while (el.isConnected) {
-          show(270); await wait(3000); if (!el.isConnected) return;
-          show(90); await wait(3000);
-        }
+        await moonDuo(b, 270, 90);
       } },
     { say: '“지구 그림자가 가려서 달 모양이 바뀐다”는 말은 <b>틀렸어요</b>.<br>반달일 때 달은 지구 그림자에서 <b>멀리 떨어진 옆쪽</b>에 있는데도 반만 밝게 보여요!',
       check: { q: '반달이 보일 때, 지구 그림자가 달을 가리고 있나요?', a: ['아니요, 그림자는 다른 쪽에 있어요', '네, 그림자가 달의 반을 가려요'], hint: '그림에서 지구 그림자(검은 띠)와 달이 어디에 있는지 봐요.' },
       init: async el => {
         const b = box(el);
-        b.innerHTML = '<div></div><div></div>';
-        const [t, s] = b.children;
         b.insertAdjacentHTML('afterend', SHADOW_NOTE);
-        const show = m => { t.innerHTML = moonTop(m, { shadow: true, eye: true, w: 480 }); s.innerHTML = moonSky(m, { r: 58 }); };
-        while (el.isConnected) {
-          show(270); await wait(3000); if (!el.isConnected) return;
-          show(90); await wait(3000);
-        }
+        await moonDuo(b, 270, 90, { shadow: true });
       } },
     { say: '달은 언제나 똑같이 <b>둥근 공</b>이에요. 크기도 그대로예요.<br>줄어든 것이 아니라, 햇빛을 받지 못한 어두운 부분이 우리 눈에 <b>안 보일 뿐</b>이에요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          for (const d of [40, 90, 140, 180, 220, 270, 320]) {
+        {   // 한 번만. 마지막 그믐달에서 '어두운 부분도 그대로'를 보여 주며 쉰다
+          for (const d of [40, 90, 180, 270, 320]) {
             b.innerHTML = `<div style="text-align:center">${moonShape(d, 80, { outline: false })}<div style="font-weight:800;color:#665">우리 눈에 보이는 모양</div></div>`;
             await wait(1300); if (!el.isConnected) return;
             b.innerHTML = `<div style="text-align:center">${moonShape(d, 80, { outline: true, bg: false })}<div style="font-weight:800;color:var(--accent)">어두운 부분도 그대로 있어요</div></div>`;
+            if (d === 320) return;
             await wait(1300); if (!el.isConnected) return;
           }
         }
@@ -67363,10 +67410,10 @@ b.hl,.hl{color:#d1477a}
         const draw = on => {
           b.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;animation:none">` + L.map(([d, n, t], i) =>
             `<figure style="opacity:${i <= on ? 1 : .25};transition:opacity .4s">${moonShape(d, 46)}<figcaption>${n}<br><small style="color:#998">${t}</small></figcaption></figure>` +
-            (i < 4 ? `<div style="align-self:center;font-size:26px;color:#b9a98f;opacity:${i < on ? 1 : .25}">→</div>` : '')).join('') + `</div>`;
+            (i < 4 ? `<div style="align-self:center;font-size:26px;color:#b9a98f;opacity:${i < on ? 1 : .25}">→</div>` : '')).join('') + `</div><div style="text-align:center;font-size:17px;font-weight:800;color:var(--accent);opacity:${on > 3 ? 1 : 0}">↩ 약 한 달이 지나면 다시 초승달</div>`;
         };
-        while (el.isConnected) {
-          for (let i = 0; i < 5; i++) { draw(i); await wait(1100); if (!el.isConnected) return; }
+        for (const last of R.twice(el)) {
+          for (let i = 0; i < 5; i++) { draw(i); if (last && i === 4) return; await wait(1100); if (!el.isConnected) return; }
           await wait(2500);
         }
       } },
@@ -67377,6 +67424,7 @@ b.hl,.hl{color:#d1477a}
         const draw = k => {
           let s = `<rect width="460" height="240" rx="18" fill="#bfe3ff"/>` + sunSvg(60, 50, 2) +
             `<rect y="170" width="460" height="70" fill="#c8a675"/>` +
+            `<ellipse cx="230" cy="190" rx="150" ry="16" fill="none" stroke="#7d9bb5" stroke-width="2" stroke-dasharray="6 6"/>` +   // 처음 물웅덩이 자리
             `<ellipse cx="230" cy="190" rx="${f1(150 * (1 - k * .92))}" ry="${f1(16 * (1 - k * .9))}" fill="#4fa3f0"/>`;
           for (let i = 0; i < 16; i++) {
             const y = 178 - ((k * 700 + i * 47) % 150), x = 110 + ((i * 53) % 240) + Math.sin(k * 20 + i) * 6;
@@ -67385,8 +67433,8 @@ b.hl,.hl{color:#d1477a}
           s += `<text x="300" y="40" font-size="16" font-weight="800" fill="#2b5c8f">○ 수증기</text><text x="300" y="60" font-size="13" fill="#2b5c8f">(실제로는 눈에 안 보여요)</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 240" width="460">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 7000, draw)) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 7000, draw) || last) return;
           await wait(1500);
         }
       } },
@@ -67414,8 +67462,8 @@ b.hl,.hl{color:#d1477a}
           t += `<text x="150" y="218" text-anchor="middle" font-size="14" font-weight="800" fill="#2b5c8f">○ 수증기 → ● 작은 물방울 → 구름</text>`;
           c2.innerHTML = `<svg viewBox="0 0 300 230" width="300">${t}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 7000, draw)) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 7000, draw) || last) return;
           await wait(1800);
         }
       } },
@@ -67437,10 +67485,15 @@ b.hl,.hl{color:#d1477a}
           }
           b.innerHTML = `<svg viewBox="0 0 460 250" width="460">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 6000, k => draw(k, false))) return;
-          if (!await tween(el, 5000, k => draw(.45 + k * .55, true))) return;
-        }
+        // 비 → 눈을 한 번씩 보여 주고, 둘을 나란히 놓고 쉰다
+        if (!await tween(el, 6000, k => draw(k, false))) return;
+        if (!await tween(el, 4000, k => draw(.45 + k * .55, true))) return;
+        await wait(600); if (!el.isConnected) return;
+        let s = `<rect width="460" height="250" rx="18" fill="#9fb9d6"/><rect x="230" width="230" height="250" rx="18" fill="#a9bcd6"/>` + cloudSvg(118, 64, 1.4, true) + cloudSvg(342, 64, 1.4, true) +
+          `<rect y="205" width="230" height="45" fill="#7cb342"/><rect x="230" y="205" width="230" height="45" fill="#f4f7fb"/><path d="M230 12V205" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>`;
+        for (let i = 0; i < 12; i++) { const x = 62 + (i * 29) % 112, y = 104 + (i * 31) % 90; s += rainDrop(x, y) + snowFlake(x + 224, y + 4); }
+        s += `<text x="115" y="235" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">💧 비</text><text x="345" y="235" text-anchor="middle" font-size="20" font-weight="800" fill="#567">❄ 추우면 눈</text>`;
+        b.innerHTML = `<svg viewBox="0 0 460 250" width="460">${s}</svg>`;
       } },
     { say: '땅에 떨어진 빗물은 흘러 <b>강</b>이 되고, 강물은 <b>바다</b>로 가서 다시 증발해요.<br>물은 <b>없어지지 않고 모습만 바꾸며</b> 계속 돌아요(<b>물의 순환</b>). 이제 직접 일으켜 봐요!',
       check: { q: '물의 여행 순서로 알맞은 것은?', a: ['바다 → 수증기 → 구름 → 비 → 강 → 바다', '바다 → 구름 → 수증기 → 강 → 비 → 바다', '바다 → 비 → 구름 → 바다'], hint: '바다의 물은 먼저 눈에 보이지 않는 모습으로 바뀌어 올라가요.' },
@@ -67449,13 +67502,18 @@ b.hl,.hl{color:#d1477a}
         b.innerHTML = `<div><svg viewBox="0 0 ${WW} ${WH}" width="${WW}">${landSvg()}${sunSvg(60, 50, 2)}${cloudSvg(420, 62, 1, false)}<g class="mv"></g></svg></div>`;
         const g = $('.mv', b);
         const stage = (txt, extra) => `<text x="300" y="30" text-anchor="middle" font-size="22" font-weight="900" fill="#1d4f8f" stroke="#fff" stroke-width="5" paint-order="stroke">${txt}</text>${extra || ''}`;
-        while (el.isConnected) {
+        {   // 한 바퀴를 한 번만. 끝에는 다섯 자리의 이름과 화살표를 다 남긴다
           if (!await tween(el, 3500, k => { const e = ease(k); g.innerHTML = stage('① 증발: 수증기가 되어 올라가요') + vaporDot(150 + e * 40, 260 - e * 160, 11); })) return;
           if (!await tween(el, 3000, k => { const e = ease(k); g.innerHTML = stage('② 차가운 하늘에서 작은 물방울 → 구름') + vaporDot(190 + e * 230, 100 - e * 36, 11); })) return;
           if (!await tween(el, 2500, k => { g.innerHTML = stage('③ 물방울이 커져 비가 되어 내려요') + rainDrop(440, 80 + k * (mountY(440) - 80)); })) return;
           if (!await tween(el, 4000, k => { const p = riverAt(k); g.innerHTML = stage('④ 땅 위를 흘러 강이 되어요') + `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="7" fill="#1d5fa8" stroke="#fff" stroke-width="2"/>`; })) return;
           if (!await tween(el, 1500, k => { g.innerHTML = stage('⑤ 다시 바다로! 물은 사라지지 않아요') + `<circle cx="${f1(262 - k * 110)}" cy="${f1(258 + k * 22)}" r="7" fill="#1d5fa8" stroke="#fff" stroke-width="2"/>`; })) return;
-          await wait(1500);
+          await wait(1200); if (!el.isConnected) return;
+          const T = (x, y, s, a) => `<text x="${x}" y="${y}" text-anchor="${a || 'middle'}" font-size="21" font-weight="900" fill="#1d4f8f" stroke="#fff" stroke-width="5" paint-order="stroke">${s}</text>`;
+          g.innerHTML = stage('물은 모습만 바꾸며 계속 돌아요') + [[140, 238], [150, 212], [165, 186], [120, 205], [185, 165], [215, 145], [250, 122], [285, 104], [320, 90]].map(([x, y]) => vaporDot(x, y, 7)).join('') +
+            `<path d="M334 74l22 2l-13 17Z" fill="#4f86c6"/>` + [[404, 104], [424, 116], [444, 104], [412, 126], [436, 124]].map(([x, y]) => rainDrop(x, y)).join('') +
+            T(112, 160, '① 수증기') + T(420, 74, '② 구름') + T(362, 122, '③ 비') + T(318, 281, '④ 강') + T(100, 312, '⑤ 바다');
+          b.querySelectorAll('.wn').forEach(x => x.remove());   // 번호가 붙은 이름이 대신한다
         }
       } }
   ];
@@ -68267,6 +68325,7 @@ b.hl,.hl{color:#d1477a}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -68666,21 +68725,22 @@ b.hl,.hl{color:#d1477a}
     { say: '냉장고 문에 붙은 자석을 떼어 이것저것에 대 보면, 어떤 것은 <b>착</b> 붙고 어떤 것은 안 붙어요.',
       init: async el => {
         const b = box(el), list = ['clip', 'chop', 'can', 'ruler'].map(byKey);
-        const draw = (i, k) => {
+        const draw = (i, k) => {   // i 가 -1 이면 넷 모두
           let s = `<rect width="520" height="240" rx="18" fill="#f6f1e8"/>`;
           list.forEach((it, j) => {
-            const x = 80 + j * 120, near = j === i, up = near && it.iron ? k : 0;
+            const x = 80 + j * 120, near = i < 0 || j === i, w = i < 0 ? 104 : 120, up = near && it.iron ? k : 0;
             s += `<text x="${x}" y="${f1(190 - up * 70)}" text-anchor="middle" font-size="38">${it.emo}</text><text x="${x}" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#555">${it.name}</text>`;
-            if (near) s += `<g transform="translate(${x - 60} ${f1(20 + k * 40)})">${barMag(0, 0, 120, 34, false, { labels: false })}</g>` +
+            if (near) s += `<g transform="translate(${x - w / 2} ${f1(20 + k * 40)})">${barMag(0, 0, w, 34, false, { labels: false })}</g>` +
               (k > .95 ? `<text x="${x}" y="40" text-anchor="middle" font-size="16" font-weight="900" fill="${it.iron ? '#17683a' : '#c0392b'}">${it.iron ? '착!' : '안 붙어요'}</text>` : '');
           });
           b.innerHTML = `<svg viewBox="0 0 520 240" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let i = 0; i < 4; i++) {
             if (!await tween(el, 900, k => draw(i, k))) return;
             await wait(900); if (!el.isConnected) return;
           }
+          if (last) draw(-1, 1);   // 붙은 것과 안 붙은 것을 한눈에
         }
       } },
     { say: '그런데 <b>반짝이는 금속</b>이면 모두 붙을까요? 알루미늄 캔도, 10원 동전도 금속이에요.',
@@ -68695,10 +68755,10 @@ b.hl,.hl{color:#d1477a}
           if (n) [[135, 8], [210, 1], [260, 0], [310, 1], [385, 8]].forEach(([x, c]) => { for (let k = 0; k < c; k++) s += clipSvg(x - 14 + (k % 3) * 12, y + 40 + Math.floor(k / 3) * 15, (k * 31) % 50 - 25); });
           b.innerHTML = `<svg viewBox="0 0 520 260" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1200, k => draw(20 + k * 140, false))) return;
           await wait(400);
-          if (!await tween(el, 1200, k => draw(160 - k * 140, true))) return;
+          if (!await tween(el, 1200, k => draw(160 - k * 140, true)) || last) return;
           await wait(2500); if (!el.isConnected) return;
         }
       } },
@@ -68712,13 +68772,20 @@ b.hl,.hl{color:#d1477a}
           if (msg) s += `<text x="260" y="160" text-anchor="middle" font-size="18" font-weight="900" fill="${msg[1]}">${msg[0]}</text>`;
           b.innerHTML = `<svg viewBox="0 0 520 190" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 1300, k => draw(320 - k * 100, false, null))) return;
           draw(220, false, ['N극과 S극을 마주 대면: 착!', '#17683a']); await wait(2000); if (!el.isConnected) return;
           draw(330, true, ['오른쪽 자석을 뒤집어서 다시 대 볼까요?', '#776']); await wait(1300); if (!el.isConnected) return;
           if (!await tween(el, 900, k => draw(330 - k * 70, true, null))) return;
           if (!await tween(el, 600, k => draw(260 + k * 80, true, ['N극과 N극을 마주 대면: 밀어내요!', '#c0392b']))) return;
           await wait(2000); if (!el.isConnected) return;
+          if (last) {   // 두 경우를 위아래로 나란히
+            const T = (y, t, c) => `<text x="440" y="${y}" text-anchor="middle" font-size="22" font-weight="900" fill="${c}">${t}</text>`;
+            b.innerHTML = `<svg viewBox="0 0 520 190" width="520"><rect width="520" height="190" rx="18" fill="#f6f1e8"/>` +
+              barMag(24, 28, 150, 46, false) + barMag(174, 28, 150, 46, false) + T(59, '착!', '#17683a') +
+              barMag(24, 114, 150, 46, false) + barMag(220, 114, 150, 46, true) + T(144, '밀어내요!', '#c0392b') +
+              `<path d="M192 100h-22m7 -5l-7 5l7 5M202 100h22m-7 -5l7 5l-7 5" fill="none" stroke="#c0392b" stroke-width="3"/></svg>`;
+          }
         }
       } },
     { say: '마주 보는 극이 <b>다르면</b> 끌어당기고, 극이 <b>같으면</b> 밀어내요.<br>N극과 N극도, S극과 S극도 서로 밀어내요.',
@@ -68733,9 +68800,9 @@ b.hl,.hl{color:#d1477a}
             `<g transform="rotate(${f1(a)} 210 140)">${barMag(120, 120, 180, 40, false)}</g>`;
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12)))) return;
-          draw(-90); await wait(2500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 4000, k => draw(-90 + 260 * Math.exp(-3 * k) * Math.cos(k * 12) * (1 - k * k))) || last) return;
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '나침반 바늘도 <b>작은 자석</b>이에요. 지구가 <b>커다란 자석</b>처럼 바늘을 끌어당겨서, 바늘의 N극이 늘 북쪽을 가리켜요.',
@@ -68749,10 +68816,11 @@ b.hl,.hl{color:#d1477a}
             compassSvg(210, 140, 70, a).replace(/<circle[^>]*fill="#fffdf6"[^>]*\/>/, '');
           b.innerHTML = `<svg viewBox="0 0 420 260" width="420">${s}</svg>`;
         };
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10), 0))) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3000, k => draw(140 * Math.exp(-3 * k) * Math.cos(k * 10) * (1 - k * k), 0))) return;
           await wait(1200); if (!el.isConnected) return;
-          if (!await tween(el, 2500, k => draw(25 * Math.sin(k * 9) * (1 - k), k * 120))) return;
+          // 통을 돌렸다가 되돌려도 바늘은 북쪽. 통의 '북'과 바늘이 맞은 자리에서 쉰다
+          if (!await tween(el, 3500, k => draw(25 * Math.sin(k * 9) * (1 - k), 120 * Math.sin(Math.PI * k))) || last) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } }
@@ -69149,6 +69217,7 @@ b.hl,.hl{color:#d1477a}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -69257,7 +69326,11 @@ b.hl,.hl{color:#d1477a}
     const top = base - rise;
     s += `<rect x="102" y="${f1(top)}" width="96" height="${f1(244 - top)}" fill="${k > .5 ? '#dff3ff' : '#7cc4ff'}" ${k > .5 ? 'stroke="#8cc8f0" stroke-width="2"' : ''}/>`;
     if (k > .5) for (let i = 0; i < 6; i++) s += `<path d="M${112 + (i * 31) % 70} ${f1(top + 20 + (i * 37) % (220 - top))} l10 6" stroke="#fff" stroke-width="3"/>`;
-    s += `<path d="M100 ${full ? 70 : 70} L100 246 L200 246 L200 70 L178 50 L178 30 L122 30 L122 50 Z" fill="none" stroke="#7a8696" stroke-width="5" stroke-linejoin="round"/>`;
+    if (full) {   // 병목까지 가득. 얼면 얼음이 병목 위로 솟아 뚜껑을 민다
+      const nt = 34 - 14 * k, ice = k > .5;
+      s += `<path d="M102 92 L102 71 L124 51 L124 ${f1(nt)} L176 ${f1(nt)} L176 51 L198 71 L198 92Z" fill="${ice ? '#dff3ff' : '#7cc4ff'}"/>` + (ice ? `<rect x="103" y="88" width="94" height="6" fill="#dff3ff"/><path d="M125 29V${f1(nt)}H175V29" fill="none" stroke="#6fb4e6" stroke-width="2.5"/>` : '');
+    }
+    s += `<path d="M100 70 L100 246 L200 246 L200 70 L178 50 L178 30 L122 30 L122 50 Z" fill="none" stroke="#7a8696" stroke-width="5" stroke-linejoin="round"/>`;
     if (full) s += `<rect x="${118}" y="${f1(18 - 14 * k)}" width="64" height="14" rx="4" fill="#e2574c"/>` + (k > .9 ? `<text x="190" y="40" font-size="15" font-weight="900" fill="#c0392b">뚜껑이 밀려요!</text>` : '');
     else s += `<rect x="118" y="18" width="64" height="14" rx="4" fill="#e2574c"/>`;
     if (!full && !o.noLine) s += `<line x1="86" y1="${base}" x2="214" y2="${base}" stroke="#e2574c" stroke-width="3" stroke-dasharray="6 4"/><text x="218" y="${base + 5}" font-size="13" font-weight="800" fill="#e2574c">얼기 전</text>`;
@@ -69308,7 +69381,7 @@ b.hl,.hl{color:#d1477a}
     s += `<line x1="150" y1="70" x2="440" y2="70" stroke="#7a6447" stroke-width="3"/><rect x="146" y="60" width="8" height="150" fill="#8d6e63"/><rect x="436" y="60" width="8" height="150" fill="#8d6e63"/>`;
     s += spread ? `<path d="M200 70 L360 70 L370 170 L190 170Z" fill="#9fd0ff" stroke="#5b8fd0" stroke-width="2"/>`
       : `<path d="M260 70 L300 70 L312 150 Q280 166 248 150Z" fill="#9fd0ff" stroke="#5b8fd0" stroke-width="2"/>`;
-    s += `<text x="${W / 2 + (window.PhoneText.on() ? 30 : 0)}" y="${H - 10}" text-anchor="middle" font-size="15" font-weight="800" fill="#333">${sun ? '☀️ 햇볕' : '☁️ 그늘'} · ${wind ? '🌬️ 바람' : '바람 없음'} · ${spread ? '쫙 펼쳐 널기' : '뭉쳐 널기'}</text>`;
+    s += `<text x="${W / 2 + (window.PhoneText.on() ? 30 : 60)}" y="${H - 10}" text-anchor="middle" font-size="15" font-weight="800" fill="#333">${sun ? '☀️ 햇볕' : '☁️ 그늘'} · ${wind ? '🌬️ 바람' : '바람 없음'} · ${spread ? '쫙 펼쳐 널기' : '뭉쳐 널기'}</text>`;
     return `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`;
   }
 
@@ -69540,21 +69613,26 @@ b.hl,.hl{color:#d1477a}
     { say: '냉동실의 <b>얼음</b>, 컵 속의 <b>물</b>, 끓는 냄비에서 나가는 <b>수증기</b>. 모습은 달라도 모두 같은 <b>물</b>이에요.',
       init: async el => {
         const b = box(el);
-        const show = t => { b.innerHTML = vessel('cup', stateOf(t), { label: `${Math.round(t)}°C · ${STATE_NAME[stateOf(t)]}`, t: t / 10 }); };
-        while (el.isConnected) {
-          if (!await tween(el, 5000, k => show(-15 + k * 130))) return;
-          await wait(1200); if (!el.isConnected) return;
-          if (!await tween(el, 5000, k => show(115 - k * 130))) return;
-          await wait(1200); if (!el.isConnected) return;
-        }
+        // 얼음 → 물 → 수증기 → 다시 물. 지나온 모습을 아래에 작게 남겨, 끝에는 셋을 함께 본다
+        b.innerHTML = '<div style="text-align:center"><div></div><div style="display:flex;gap:4px;justify-content:center;align-items:center;margin-top:6px;font-weight:800"></div></div>';
+        const [big, row] = b.firstChild.children, seen = {};
+        const show = t => {
+          const st = stateOf(t); big.innerHTML = vessel('cup', st, { label: `${Math.round(t)}°C · ${STATE_NAME[st]}`, t: t / 10 });
+          if (seen[st]) return; seen[st] = 1;
+          row.innerHTML = [['ice', '얼음'], ['water', '물'], ['vapor', '수증기']].map(([x, n], i) => `<div style="visibility:${seen[x] ? 'visible' : 'hidden'};display:flex;align-items:center;gap:4px">${i ? '<span style="font-size:20px;color:#998">⇄</span>' : ''}<div>${vessel('cup', x, { w: 84 })}<div style="font-size:16px;color:#3f7fd6">${n}</div></div></div>`).join('');
+        };
+        show(-15);
+        if (!await tween(el, 5000, k => { if (R.still()) [-15, 20].forEach(show); show(-15 + k * 130); })) return;
+        await wait(1200); if (!el.isConnected) return;
+        await tween(el, 4000, k => show(115 - k * 95));
       } },
     { say: '얼음은 어느 그릇에 넣어도 <b>제 모양 그대로</b>예요. 물은 <b>그릇 모양을 따라</b> 바뀌고, 수증기는 눈에 보이지 않게 <b>사방으로 퍼져요</b>.',
       ...sc1 },
     { say: '물 높이에 줄을 긋고 물병을 얼리면, 얼음의 윗면이 줄보다 <b>올라가요</b>. 그런데 저울의 무게는 <b>그대로</b>예요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = bottleSvg(k, { g: 300, label: k > .5 ? '얼음' : '물' }); })) return;
+        for (const last of R.twice(el)) {   // 얼어서 줄보다 올라간 모습에서 쉰다
+          if (!await tween(el, 2500, k => { b.innerHTML = bottleSvg(k, { g: 300, label: k > .5 ? '얼음' : '물' }); }) || last) return;
           await wait(2200); if (!el.isConnected) return;
           if (!await tween(el, 2500, k => { b.innerHTML = bottleSvg(1 - k, { g: 300, label: k < .5 ? '얼음' : '물' }); })) return;
           await wait(1200); if (!el.isConnected) return;
@@ -69564,8 +69642,8 @@ b.hl,.hl{color:#d1477a}
       check: { q: '물 100 g을 얼리면 얼음의 무게는 얼마일까요?', a: ['100 g', '110 g', '90 g'], hint: '병을 얼렸을 때 저울의 숫자가 바뀌었나요?' },
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = bottleSvg(k, { g: 300, full: true, label: '가득 채운 병' }); })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2500, k => { b.innerHTML = bottleSvg(k, { g: 300, full: true, label: '가득 채운 병' }); }) || last) return;
           await wait(2200); if (!el.isConnected) return;
         }
       } },
@@ -69574,12 +69652,13 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         const draw = k => {
           let s = `<rect width="460" height="220" rx="16" fill="#bfe3ff"/><circle cx="60" cy="46" r="24" fill="#ffc83d"/><rect y="160" width="460" height="60" fill="#c8a675"/>` +
+            `<ellipse cx="230" cy="176" rx="150" ry="14" fill="none" stroke="#7d9bb5" stroke-width="2" stroke-dasharray="6 6"/>` +   // 처음 물웅덩이 자리
             `<ellipse cx="230" cy="176" rx="${f1(150 * (1 - k * .9))}" ry="${f1(14 * (1 - k * .85))}" fill="#4fa3f0"/>`;
-          for (let i = 0; i < 12; i++) { const u = ((k * 5 + i / 12) % 1); s += vDot(110 + (i * 23) % 240, 168 - u * 130, 4.5); }
+          for (let i = 0; i < 12; i++) { const u = ((k * 5 + i / 12) % 1); s += vDot(110 + (i * 89) % 240, 168 - u * 130, 4.5); }
           s += `<text x="278" y="40" font-size="14" font-weight="800" fill="#2b5c8f">○ 수증기 (실제로는 안 보여요)</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 220" width="460">${s}</svg>`;
         };
-        while (el.isConnected) { if (!await tween(el, 7000, draw)) return; await wait(1200); }
+        for (const last of R.twice(el)) { if (!await tween(el, 7000, draw) || last) return; await wait(1200); }
       } },
     { say: '냄비의 물을 끓이면 물 <b>속 곳곳</b>에서 물이 수증기로 바뀌어 큰 거품으로 올라와요. 그래서 물이 훨씬 <b>빨리</b> 줄어요.',
       check: { q: '물이 끓을 때 올라오는 큰 거품 속에는 무엇이 들어 있을까요?', a: ['수증기', '공기', '연기'], hint: '거품이 생긴 만큼 냄비의 물이 줄어들었어요. 물이 무엇으로 바뀌었을까요?' },
@@ -69589,30 +69668,33 @@ b.hl,.hl{color:#d1477a}
           let s = `<rect width="360" height="260" rx="16" fill="#f6f1e8"/><rect x="100" y="${f1(top)}" width="160" height="${f1(210 - top)}" fill="#7cc4ff"/>` +
             `<path d="M96 100 L96 212 L264 212 L264 100" fill="none" stroke="#7a8696" stroke-width="6"/><text x="180" y="244" text-anchor="middle" font-size="18">🔥🔥🔥</text>`;
           for (let i = 0; i < 10; i++) { const u = ((t + i / 10) % 1); s += `<circle cx="${115 + (i * 41) % 130}" cy="${f1(208 - u * (208 - top))}" r="${f1(3 + u * 7)}" fill="#fff" fill-opacity=".5" stroke="#4f86c6" stroke-width="1.5"/>`; }
+          s += `<path d="M100 120H262" stroke="#4f86c6" stroke-width="2" stroke-dasharray="6 5"/><text x="272" y="125" font-size="15" font-weight="800" fill="#4f86c6">처음 높이</text>`;
           s += `<text x="300" y="60" text-anchor="middle" font-size="15" font-weight="900" fill="#c0392b">100°C</text>`;
           b.innerHTML = `<svg viewBox="0 0 360 260" width="360">${s}</svg>`;
         };
-        while (el.isConnected) { if (!await tween(el, 6000, k => draw(k * 6, 120 + k * 50))) return; }
+        for (const last of R.twice(el)) { if (!await tween(el, 6000, k => draw(k * 6, 120 + k * 50)) || last) return; await wait(1200); }
       } },
     { say: '얼음물을 담은 컵을 잠깐 두면, 컵 <b>바깥</b>에 물방울이 송골송골 맺혀요. 이 물방울은 어디에서 왔을까요?',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) { if (!await tween(el, 4000, k => { b.innerHTML = cupSvg('ice', k, false); })) return; await wait(1800); }
+        for (const last of R.twice(el)) { if (!await tween(el, 4000, k => { b.innerHTML = cupSvg('ice', k, false); }) || last) return; await wait(1800); }
       } },
     { say: '컵 속 물에 <b>파란 물감</b>을 타도 바깥 물방울은 <b>투명</b>해요. 새어 나온 것이 아니라, 컵 둘레 <b>공기 속 수증기</b>가 차가운 컵에 닿아 물방울이 된 거예요.',
       check: { q: '파란 물감을 탄 얼음물 컵 바깥에 맺힌 물방울은 무슨 색일까요?', a: ['투명해요', '파란색이에요', '절반만 파래요'], hint: '물방울이 컵 속에서 나온 것인지, 공기에서 온 것인지 생각해요.' },
       init: async el => {
         const b = box(el);
-        while (el.isConnected) { if (!await tween(el, 4000, k => { b.innerHTML = cupSvg('ice', k, true, { label: '🎨 파란 물감 + 얼음물' }); })) return; await wait(2200); }
+        // 컵 둘레 공기 속 수증기도 함께 그린다 (컵 쪽으로 천천히 다가가다 남은 것은 그대로 보인다)
+        const air = k => [[14, 84], [30, 120], [16, 156], [34, 190], [226, 84], [210, 120], [224, 156], [206, 190]].map(([x, y]) => vDot(x + (x < 120 ? 1 : -1) * k * 9, y)).join('') + `<text x="120" y="32" text-anchor="middle" font-size="16" font-weight="800" fill="#1d4f8f">○ 공기 속 수증기</text>`;
+        for (const last of R.twice(el)) { if (!await tween(el, 4000, k => { b.innerHTML = cupSvg('ice', k, true, { label: '🎨 파란 물감 + 얼음물' }).replace('</svg>', air(k) + '</svg>'); }) || last) return; await wait(2200); }
       } },
     { say: '끓는 주전자의 주둥이 바로 앞은 <b>투명</b>해요. 보이지 않는 수증기가 나오다가 식어서 <b>아주 작은 물방울</b>이 되면 하얀 김으로 보여요.',
       check: { q: '주전자에서 보이는 하얀 김은 무엇일까요?', a: ['작은 물방울', '뜨거운 수증기', '하얀 연기'], hint: '수증기는 눈에 보일까요? 주둥이 바로 앞이 어땠는지 떠올려요.' },
       init: async el => {
         const b = box(el);
-        let t = 0;
-        while (el.isConnected) {
-          if (!await tween(el, 4000, k => { t += .03; b.innerHTML = kettleSvg(t, false, { w: 520, marks: [[326, 196, '투명', '#1d4f8f'], [440, 170, '하얀 김', '#c0392b']] }); })) return;
-          if (!await tween(el, 4000, k => { t += .03; b.innerHTML = kettleSvg(t, true, { w: 520, marks: [[326, 196, '수증기', '#1d4f8f'], [440, 170, '작은 물방울', '#c0392b']] }); })) return;
+        const go = (k, t0) => t0 + k * 7;
+        for (const last of R.twice(el)) {   // 끝에는 두 자리의 이름을 다 남긴다
+          if (!await tween(el, 4000, k => { b.innerHTML = kettleSvg(go(k, 0), false, { w: 520, marks: [[326, 196, '투명', '#1d4f8f'], [440, 170, '하얀 김', '#c0392b']] }); })) return;
+          if (!await tween(el, 4000, k => { const end = last && k > .7; b.innerHTML = kettleSvg(go(k, 7), true, { w: 520, marks: [[336, 200, end ? '투명한 수증기' : '수증기', '#1d4f8f'], [440, 170, end ? '하얀 김 = 작은 물방울' : '작은 물방울', '#c0392b']] }); })) return;
         }
       } },
     // 9: 증발이 빨라지는 조건 (빨래 말리기 문제 앞에 보여 준다)
@@ -69622,14 +69704,14 @@ b.hl,.hl{color:#d1477a}
         const one = (fast, k) => {
           let d = '';
           const n = fast ? 10 : 4, sp = fast ? 3 : 1;
-          for (let i = 0; i < n; i++) { const u = (k * sp + i / n) % 1; d += vDot((fast ? 200 : 255) + (i * 37) % (fast ? 160 : 50), 160 - u * 140, 4); }
+          if (!fast || k < 1) for (let i = 0; i < n; i++) { const u = (k * sp + i / n) % 1; d += vDot((fast ? 200 : 255) + (i * 37) % (fast ? 160 : 50), 160 - u * 140, 4); }
           const wet = Math.max(0, 1 - k * (fast ? 1 : .35));
           d += `<rect x="330" y="14" width="110" height="14" rx="7" fill="#fff"/><rect x="330" y="14" width="${f1(110 * wet)}" height="14" rx="7" fill="#4fa3f0"/>` +
             `<text x="385" y="46" text-anchor="middle" font-size="14" font-weight="800" fill="#333">${wet > 0 ? '남은 물기' : '다 말랐어요!'}</text>`;
           return laundrySvg(fast, fast, fast, { w: 330 }).replace('</svg>', d + '</svg>');
         };
-        while (el.isConnected) {
-          if (!await tween(el, 6000, k => { b.innerHTML = one(true, k) + one(false, k); })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 6000, k => { b.innerHTML = one(true, k) + one(false, k); }) || last) return;
           await wait(1800); if (!el.isConnected) return;
         }
       } }
@@ -70015,6 +70097,7 @@ b.hl,.hl{color:#d1477a}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -70107,7 +70190,7 @@ b.hl,.hl{color:#d1477a}
     for (let y = 10; y <= 290; y += cell) s += `<line x1="${sx}" y1="${y}" x2="${sx + 30}" y2="${y}" stroke="#cbbfa8" stroke-width="1"/>`;
     s += `<rect x="${sx}" y="${f1(Math.max(10, t))}" width="30" height="${f1(Math.min(290, b) - Math.max(10, t))}" fill="${DARK}"/>`;
     s += `<rect x="${f1(ox - 6)}" y="${f1(y1)}" width="12" height="${oh}" rx="3" fill="#c98b55" stroke="#8d5e33" stroke-width="2"/>` + (o.grab ? `<circle cx="${f1(ox)}" cy="${ly}" r="28" fill="#fff" opacity=".15"/>` : '');
-    s += lamp(lx, ly) + window.PhoneText.mv(-32, -2, `<text x="${sx + 15}" y="${H - 2}" text-anchor="middle" font-size="12" font-weight="800" fill="#f4efe4">벽</text>`);
+    s += lamp(lx, ly) + `<text x="${sx - 17}" y="${H - 4}" text-anchor="middle" font-size="14" font-weight="800" fill="#f4efe4">벽</text>`;   // 벽 위에 쓰면 벽과 같은 색이라 안 보인다
     if (o.note) s += `<text x="20" y="28" font-size="16" font-weight="800" fill="#ffe680">${o.note}</text>`;
     return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${o.w || W}">${s}</svg>`, cells: (b - t) / cell, objCells: oh / cell };
   }
@@ -70247,16 +70330,20 @@ b.hl,.hl{color:#d1477a}
 
   // ===== 활동 4: 투명한 것과 불투명한 것 =====
   const STUFF = [
-    { key: 'glass', emo: '🥛', name: '유리컵', clear: 1 },
-    { key: 'pcup', emo: '🥤', name: '투명 플라스틱 컵', clear: 1 },
+    // d: 직접 그린 그림(가로세로 40, 가운데가 0). 우유가 든 컵·빨간 음료 컵·영화 필름·벽돌 이모지는 이름과 다른 물건이라 쓰지 않는다
+    { key: 'glass', name: '유리컵', clear: 1, d: '<path d="M-13 -17L-9 17H9L13 -17Z" fill="#d9efff" fill-opacity=".45" stroke="#6fa3cf" stroke-width="2" stroke-linejoin="round"/><path d="M-9.6 12H9.6" stroke="#6fa3cf" stroke-width="1.5"/><path d="M-7.5 -11L-5.5 7" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>' },
+    { key: 'pcup', name: '투명 플라스틱 컵', clear: 1, d: '<path d="M4 -8L8 -20" stroke="#6fb58a" stroke-width="3" stroke-linecap="round"/><path d="M-12 -9L-8 18H8L12 -9Z" fill="#e4f6ea" fill-opacity=".45" stroke="#6fb58a" stroke-width="2" stroke-linejoin="round"/><path d="M-14 -10H14" stroke="#6fb58a" stroke-width="3.5" stroke-linecap="round"/><path d="M-10.5 0H10.5M-9.6 6H9.6" stroke="#6fb58a" stroke-width="1.2"/>' },
     { key: 'pane', emo: '🪟', name: '유리판', clear: 1 },
-    { key: 'film', emo: '🎞️', name: '투명한 비닐', clear: 1 },
+    { key: 'film', name: '투명한 비닐', clear: 1, d: '<path d="M-15 -14Q-7 -17 0 -14T15 -14Q17 0 14 15Q6 12 0 15T-14 15Q-17 0 -15 -14Z" fill="#e6f1fb" fill-opacity=".45" stroke="#8aa4c4" stroke-width="2" stroke-linejoin="round"/><path d="M-9 -8Q-5 0 -9 9M7 -9L2 -1M10 2Q6 6 7 10" fill="none" stroke="#8aa4c4" stroke-width="1.5" stroke-linecap="round"/><path d="M-3 -9L-5 3" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>' },
     { key: 'book', emo: '📕', name: '두꺼운 책' },
-    { key: 'block', emo: '🧱', name: '나무토막' },
+    { key: 'block', name: '나무토막', d: '<path d="M-18 -5L-8 -13H18L9 -5Z" fill="#e0b184"/><path d="M9 -5L18 -13V7L9 15Z" fill="#a8703f"/><rect x="-18" y="-5" width="27" height="20" fill="#c98b55"/><path d="M-14 1q8 -3 19 0M-14 6q9 3 19 0M-14 11q8 -2 19 0" fill="none" stroke="#8d5e33" stroke-width="1.4" stroke-linecap="round"/>' },
     { key: 'mug', emo: '☕', name: '도자기 컵' },
     { key: 'hand', emo: '✋', name: '손' },
     { key: 'board', emo: '📦', name: '두꺼운 종이 상자' }
   ];
+  STUFF.forEach(x => { if (x.d) x.emo = `<svg viewBox="-20 -20 40 40" width="1em" height="1em" style="vertical-align:-.12em">${x.d}</svg>`; });
+  // 그림(SVG) 안에 물건 놓기. (x, y): 글자를 놓을 때의 가운데 아래
+  const thing = (it, x, y, fs) => it.d ? `<g transform="translate(${x} ${f1(y - fs * .36)}) scale(${f1(fs / 40)})">${it.d}</g>` : `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}">${it.emo}</text>`;
   function playClear(el, update) {
     el.innerHTML = STYLE + `<div class="mg-row"><div class="cb"></div></div><div class="tp"></div><p class="tip">아래 물건을 눌러 손전등 앞에 놓아 봐요.</p>`;
     const fx = cheer(el), cb = $('.cb', el), tp = $('.tp', el), W = 600, H = 240;
@@ -70264,7 +70351,7 @@ b.hl,.hl{color:#d1477a}
     const S = { tried: new Set(), clear: 0, dark: 0 };
     const draw = () => {
       let s = `<rect width="${W}" height="${H}" rx="16" fill="#2a2f45"/><path d="M80 120 L540 20 L540 220Z" fill="#ffe680" opacity=".22"/><rect x="540" y="10" width="40" height="220" fill="#f4efe4"/>`;
-      if (cur) s += `<rect x="540" y="78" width="40" height="84" fill="${DARK}" opacity="${cur.clear ? .15 : .95}"/><text x="300" y="${135}" text-anchor="middle" font-size="64">${cur.emo}</text>`;
+      if (cur) s += `<rect x="540" y="78" width="40" height="84" fill="${DARK}" opacity="${cur.clear ? .15 : .95}"/>` + thing(cur, 300, 135, 64);
       s += lamp(80, 120);
       cb.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
     };
@@ -70393,16 +70480,16 @@ b.hl,.hl{color:#d1477a}
           s += lamp(70, 130, a);
           b.innerHTML = `<svg viewBox="0 0 520 260" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 끝에는 똑바로 앞을 비추고 쉰다
           if (!await tween(el, 3000, k => draw(-20 + k * 40))) return;
-          if (!await tween(el, 3000, k => draw(20 - k * 40))) return;
+          if (!await tween(el, 3000, k => draw(20 - k * (last ? 20 : 40)))) return;
         }
       } },
     { say: '구멍 뚫린 종이 세 장을 세우고 손전등을 비춰 봐요. 구멍이 <b>한 줄로 곧게</b> 있을 때만 빛이 끝까지 지나가요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 1500, k => { b.innerHTML = holesSvg(150, [150, 150 - 60 * (1 - k), 150 + 40 * (1 - k)].map(v => Math.round(v / 10) * 10), { w: 520 }); })) return;
+        for (const last of R.twice(el)) {   // 구멍이 한 줄이 되어 빛이 별에 닿은 모습에서 쉰다
+          if (!await tween(el, 1500, k => { b.innerHTML = holesSvg(150, [150, 150 - 60 * (1 - k), 150 + 40 * (1 - k)].map(v => Math.round(v / 10) * 10), { w: 520 }); }) || last) return;
           await wait(2000); if (!el.isConnected) return;
           if (!await tween(el, 1500, k => { b.innerHTML = holesSvg(150, [150, 150 - 60 * k, 150 + 40 * k].map(v => Math.round(v / 10) * 10), { w: 520 }); })) return;
           await wait(1500); if (!el.isConnected) return;
@@ -70411,17 +70498,20 @@ b.hl,.hl{color:#d1477a}
     { say: '곧게 오던 빛을 물체가 <b>막으면</b>, 물체 뒤쪽에는 빛이 닿지 않아 어두운 <b>그림자</b>가 생겨요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = screenSvg(250, { oh: 10 + 50 * k, w: 520 }).svg; })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2500, k => { b.innerHTML = screenSvg(250, { oh: 10 + 50 * k, w: 520 }).svg; }) || last) return;
           await wait(2000); if (!el.isConnected) return;
         }
       } },
     { say: '전등을 옮기면 그림자도 따라 움직여요. 그림자는 언제나 전등의 <b>반대쪽</b>에 생기고, 전등이 <b>낮을수록</b> 길어져요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 3500, k => { b.innerHTML = groundSvg(60 + k * 480, 60 + Math.sin(k * Math.PI) * 10, { w: 520 }); })) return;
-          if (!await tween(el, 2500, k => { b.innerHTML = groundSvg(540, 70 + k * 80, { w: 520 }); })) return;
+        // 전등이 낮아져 그림자가 길어진 모습에서 쉰다. 그림자 끝이 그림 안에 있고, 높을 때의 전등과 그림자 끝도 남겨 길이를 견준다
+        const HI = 34, LO = 100, mark = (y, t) => { const x = shadowTip(540, y); return `<path d="M${f1(x)} ${GY - 4}V${GY + 16}" stroke="#ffe680" stroke-width="3"/><text x="${f1(Math.max(44, x))}" y="${GY + 36}" text-anchor="middle" font-size="17" font-weight="800" fill="#ffe680">${t}</text>`; };
+        const high = `<circle cx="540" cy="${HI}" r="14" fill="none" stroke="#ffe066" stroke-width="2.5" stroke-dasharray="4 4"/>` + mark(HI, '높을 때');
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3500, k => { b.innerHTML = groundSvg(60 + k * 480, HI, { w: 520 }); })) return;
+          if (!await tween(el, 2500, k => { b.innerHTML = groundSvg(540, HI + k * (LO - HI), { w: 520, extra: high + (k === 1 ? mark(LO, '낮을 때') : '') }); }) || last) return;
           await wait(1200); if (!el.isConnected) return;
         }
       } },
@@ -70430,10 +70520,13 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div><div class="cheer"></div>';
         const [d, t] = b.children;
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => { const F = screenSvg(520 - k * 380, { w: 520 }); d.innerHTML = F.svg; t.innerHTML = `막대 ${F.objCells}칸 · 그림자 ${Math.round(F.cells)}칸`; })) return;
+        // 벽 가까이 ↔ 손전등 가까이. 끝에는 두 자리의 그림자 칸 수를 함께 적어 두고, 커진 모습에서 쉰다
+        const cells = x => Math.round(screenSvg(x).cells);
+        const show = (x, end) => { const F = screenSvg(x, { w: 520 }); d.innerHTML = F.svg; t.innerHTML = `막대 ${F.objCells}칸 · 그림자 ${Math.round(F.cells)}칸<br><span style="font-size:17px;color:#665;visibility:${end ? 'visible' : 'hidden'}">손전등 가까이 ${cells(140)}칸 ↔ 벽 가까이 ${cells(520)}칸</span>`; };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 3000, k => show(520 - k * 380, last && k === 1)) || last) return;
           await wait(1500); if (!el.isConnected) return;
-          if (!await tween(el, 3000, k => { const F = screenSvg(140 + k * 380, { w: 520 }); d.innerHTML = F.svg; t.innerHTML = `막대 ${F.objCells}칸 · 그림자 ${Math.round(F.cells)}칸`; })) return;
+          if (!await tween(el, 3000, k => show(140 + k * 380))) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } },
@@ -70446,24 +70539,33 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         const draw = (it, k) => {
           const s = `<rect width="520" height="220" rx="16" fill="#2a2f45"/><path d="M70 110 L470 20 L470 200Z" fill="#ffe680" opacity=".22"/><rect x="470" y="10" width="36" height="200" fill="#f4efe4"/>` +
-            `<rect x="470" y="70" width="36" height="80" fill="${DARK}" opacity="${f1((it.clear ? .15 : .95) * k)}"/><text x="270" y="128" text-anchor="middle" font-size="60">${it.emo}</text>` +
+            `<rect x="470" y="70" width="36" height="80" fill="${DARK}" opacity="${f1((it.clear ? .15 : .95) * k)}"/>` + thing(it, 270, 128, 60) +
             `<text x="270" y="200" text-anchor="middle" font-size="16" font-weight="800" fill="#ffe680">${it.name}: ${it.clear ? '그림자가 아주 연해요' : '그림자가 진해요'}</text>` + lamp(70, 110);
           b.innerHTML = `<svg viewBox="0 0 520 220" width="520">${s}</svg>`;
         };
-        while (el.isConnected) {
-          for (const k of ['glass', 'mug', 'pcup', 'block']) {
-            if (!await tween(el, 900, e => draw(STUFF.find(x => x.key === k), e))) return;
-            await wait(1600); if (!el.isConnected) return;
-          }
+        // 하나씩 한 번 비춰 본 뒤, 넷의 그림자를 나란히 놓고 쉰다
+        const four = ['glass', 'mug', 'pcup', 'block'].map(k => STUFF.find(x => x.key === k));
+        for (const it of four) {
+          if (!await tween(el, 900, e => draw(it, e))) return;
+          await wait(1600); if (!el.isConnected) return;
         }
+        b.innerHTML = `<svg viewBox="0 0 520 220" width="520"><rect width="520" height="220" rx="16" fill="#2a2f45"/>` + four.map((it, i) => {
+          const x = 68 + i * 128;
+          return thing(it, x, 66, 46) + `<path d="M${x} 78v14m-6 -6l6 7l6 -7" fill="none" stroke="#ffe680" stroke-width="3"/><rect x="${x - 50}" y="102" width="100" height="56" rx="6" fill="#f4efe4"/><rect x="${x - 24}" y="110" width="48" height="40" fill="${DARK}" opacity="${it.clear ? .15 : .95}"/>` +
+            `<text x="${x}" y="184" text-anchor="middle" font-size="18" font-weight="800" fill="#ffe680">${it.clear ? '연해요' : '진해요'}</text>`;
+        }).join('') + `</svg>`;
       } },
     { say: '빛이 거울에 부딪히면 <b>방향을 바꾸어</b> 튕겨 나가요. 거울을 돌리면 빛이 가는 곳도 바뀌어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 4000, k => { b.innerHTML = mirrorSvg(20 + k * 140, null, { w: 520 }); })) return;
-          if (!await tween(el, 4000, k => { b.innerHTML = mirrorSvg(160 - k * 140, null, { w: 520 }); })) return;
+          if (!await tween(el, 4000, k => { b.innerHTML = mirrorSvg(160 - k * (last ? 115 : 140), null, { w: 520 }); })) return;
         }
+        await wait(700); if (!el.isConnected) return;
+        // 거울을 다르게 돌린 두 모습을 위아래로 놓고 쉰다: 같은 빛이 위로도 아래로도 간다
+        const half = (a, y, y0) => `<svg x="0" y="${y}" width="600" height="177" viewBox="0 ${y0} 600 177">${mirrorSvg(a, null).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
+        b.innerHTML = `<svg viewBox="0 0 600 360" width="520" style="border-radius:14px">${half(135, 0, 45)}${half(45, 183, 138)}</svg>`;
       } },
     { say: '거울 앞에서 <b>오른손</b>을 들면, 거울 속 나는 <b>왼손</b>을 든 것처럼 보여요. 거울에 비친 모습은 <b>왼쪽과 오른쪽이 바뀌어</b> 보여요.',
       check: { q: '거울에 비친 글자 “가”는 어떻게 보일까요?', a: [MIR('가'), '가', UPD('가')], hint: '거울에서는 왼쪽과 오른쪽이 바뀌어 보여요. 위아래는 그대로예요.' },
@@ -70822,10 +70924,11 @@ b.hl,.hl{color:#d1477a}
       return { stop() { try { g.gain.cancelScheduledValues(AC.currentTime); g.gain.setValueAtTime(.0005, AC.currentTime); o.stop(AC.currentTime + .02); } catch (e) {} } };
     } catch (e) { return { stop() {} }; }
   }
-  // 움직임 고리: el 이 화면에서 사라지면 멈춘다
-  function loop(el, fn) {
+  // 움직임 고리: el 이 화면에서 사라지면 멈춘다. end(초)를 주면 그때의 그림에서 쉰다 (장면은 모두 end 가 있다. 움직임 줄이기에서는 곧바로 그 그림)
+  function loop(el, fn, end) {
+    if (end && R.still()) return void fn(end);
     const t0 = performance.now();
-    (function f(t) { if (!el.isConnected) return; fn(Math.max(0, (t - t0) / 1000)); requestAnimationFrame(f); })(t0);
+    (function f(t) { if (!el.isConnected) return; const s = Math.max(0, (t - t0) / 1000); fn(end ? Math.min(s, end) : s); if (!end || s < end) requestAnimationFrame(f); })(t0);
   }
 
   const STYLE = '<style>' +
@@ -70871,9 +70974,13 @@ b.hl,.hl{color:#d1477a}
     let s = `<rect width="320" height="210" rx="16" fill="#fff8ec"/>` +
       `<ellipse cx="160" cy="150" rx="110" ry="26" fill="#b5462e"/><rect x="50" y="110" width="220" height="40" fill="#b5462e"/>` +
       `<ellipse cx="160" cy="110" rx="110" ry="26" fill="#f5e6c8" stroke="#8a5a2b" stroke-width="3"/>`;
-    [[120, 0], [145, 1], [170, 2], [195, 1], [135, 2], [185, 0]].forEach(([x, k]) => {
+    // 쌀알 바로 아래 가죽에 그림자를 두어 떠 있는 것이 보이게 한다. mark: 튀어 오른 높이를 점선으로
+    const rice = [[120, 0], [145, 1], [170, 2], [195, 1], [135, 2], [185, 0]];
+    if (jump > 4) s += rice.map(([x]) => `<ellipse cx="${x}" cy="108" rx="5.5" ry="2.4" fill="#a98a52" opacity=".55"/>`).join('');
+    rice.forEach(([x, k]) => {
       const y = 104 - jump * (.7 + k * .15);
-      s += `<ellipse cx="${x}" cy="${f1(y)}" rx="5" ry="3" fill="#fff" stroke="#bba" stroke-width="1"/>`;
+      if (o.mark && y < 98) s += `<line x1="${x}" y1="105" x2="${x}" y2="${f1(y + 4)}" stroke="#d17a1f" stroke-width="2" stroke-dasharray="3 3"/>`;
+      s += `<ellipse cx="${x}" cy="${f1(y)}" rx="5.5" ry="3.5" fill="#fff" stroke="#7d6a48" stroke-width="1.6"/>`;
     });
     if (o.stick) s += `<line x1="250" y1="30" x2="${o.hit ? 200 : 230}" y2="${o.hit ? 100 : 60}" stroke="#7a5230" stroke-width="8" stroke-linecap="round"/>`;
     if (o.text) s += `<text x="16" y="30" font-size="18" font-weight="800" fill="#665">${o.text}</text>`;
@@ -70922,14 +71029,14 @@ b.hl,.hl{color:#d1477a}
           `<g class="vb"><path d="M92 120q-6 6 0 12M88 116q-10 10 0 20M148 120q6 6 0 12M152 116q10 10 0 20" stroke="#d17a1f" stroke-width="3" fill="none"/></g>` +
           `<text class="ah" x="200" y="80" font-size="34" font-weight="900" fill="#d17a1f">아~</text></svg>`;
         const vb = v.querySelector('.vb'), ah = v.querySelector('.ah'), mo = v.querySelector('.mo');
-        loop(el, t => { const on = (t % 4) < 2.4, k = on ? Math.sin(t * 40) * 2 : 0; vb.setAttribute('opacity', on ? 1 : 0); vb.setAttribute('transform', `translate(${f1(k)} 0)`); ah.setAttribute('opacity', on ? 1 : 0); mo.setAttribute('ry', on ? 8 : 2); });
+        loop(el, t => { const on = (t % 4) < 2.4, k = on ? Math.sin(t * 40) * 2 : 0; vb.setAttribute('opacity', on ? 1 : 0); vb.setAttribute('transform', `translate(${f1(k)} 0)`); ah.setAttribute('opacity', on ? 1 : 0); mo.setAttribute('ry', on ? 8 : 2); }, 6);   // 소리를 내며 떨리는 모습에서 쉰다
       } },
     { say: '북 위에 쌀알을 올리고 “둥!” 치면 쌀알이 통통 튀어요.<br>소리가 나는 동안 북은 무엇을 하고 있을까요?',
       check: { q: '북을 치면 쌀알이 튀는 까닭은?', a: ['북의 가죽이 떨려서', '북채가 쌀알을 때려서', '북이 위로 튀어 올라서'], hint: '소리가 나는 동안 북의 가죽을 자세히 봐요. 가만히 있나요?' },
       vis: '<div class="so-row"><div class="dv"></div></div>',
       init(el) {
         const v = el.querySelector('.dv');
-        loop(el, t => { const k = t % 3, hit = k < .15, j = k < 2 ? Math.abs(Math.sin(k * 14)) * 30 * (1 - k / 2) : 0; v.innerHTML = drumSvg(j, { stick: 1, hit, text: k < 2 ? '둥~ 🎵' : '조용…' }); });
+        loop(el, t => { const k = t % 3, hit = k < .15, j = k < 2 ? Math.abs(Math.sin(k * 14)) * 44 * (1 - k / 2) : 0; v.innerHTML = drumSvg(j, { stick: 1, hit, mark: t >= 6.34, text: k < 2 ? '둥~ 🎵' : '조용…' }); }, 6.34);   // 쌀알이 튀어 오른 모습에서 쉰다
       } },
     { say: '북을 <b>살살</b> 칠 때와 <b>세게</b> 칠 때를 견줘 봐요.<br>쌀알은 어떻게 튀고, 소리는 어떻게 달라질까요?',
       vis: '<div class="so-row"><div class="d1"></div><div class="d2"></div></div>',
@@ -70937,14 +71044,14 @@ b.hl,.hl{color:#d1477a}
         const a = el.querySelector('.d1'), b = el.querySelector('.d2');
         loop(el, t => {
           const k = t % 3, s = k < 2 ? Math.abs(Math.sin(k * 14)) * (1 - k / 2) : 0;
-          a.innerHTML = drumSvg(s * 10, { w: 250, text: '살살 🔈' }); b.innerHTML = drumSvg(s * 44, { w: 250, text: '세게 🔊' });
-        });
+          a.innerHTML = drumSvg(s * 14, { w: 250, mark: t >= 6.34, text: '살살 🔈' }); b.innerHTML = drumSvg(s * 58, { w: 250, mark: t >= 6.34, text: '세게 🔊' });
+        }, 6.34);   // 튀어 오른 높이를 견줄 수 있는 때에서 쉰다
       } },
     { say: '실로폰은 막대마다 길이가 달라서, 쳐 보면 소리의 <b>높낮이</b>가 달라요.<br>어느 막대가 높은 소리를 낼지 직접 알아봐요!',
       vis: `<div class="so-row xv">${[1, .86, .74, .64, .56].map((l, i) => `<span>${xyBar(l, i)}</span>`).join('')}</div>`,
       init(el) {
         const bs = el.querySelectorAll('.xv span');
-        loop(el, t => { const i = Math.floor(t / .6) % 6; bs.forEach((b, k) => { b.style.transform = k === i ? 'translateY(-8px)' : 'none'; b.style.transition = 'transform .15s'; }); });
+        loop(el, t => { const i = Math.floor(t / .6) % 6; bs.forEach((b, k) => { b.style.transform = k === i ? 'translateY(-8px)' : 'none'; b.style.transition = 'transform .15s'; }); }, 7.15);
       } },
     { say: '모기 소리는 작지만 <b>높고</b>, 큰북 소리는 크지만 <b>낮아요</b>.<br>그럼 “큰 소리”와 “높은 소리”는 같은 걸까요?',
       check: { q: '모기 소리처럼 작지만 높은 소리가 있을까요?', a: ['네, 있어요', '아니요, 높은 소리는 언제나 커요'], hint: '모기 소리는 작지만 “앵~” 하고 높게 들려요.' },
@@ -70958,19 +71065,19 @@ b.hl,.hl{color:#d1477a}
             `<text x="40" y="96" font-size="40">🔔</text><text x="352" y="96" font-size="40">👂</text>`;
           for (let i = 0; i < 9; i++) { const x = 95 + i * 28, dx = Math.sin(t * 8 - i * .9) * 5; s += `<circle cx="${f1(x + dx)}" cy="85" r="7" fill="${x > 150 && x < 290 ? '#3f7fd6' : '#9aa'}"/>`; }
           v.innerHTML = `<svg viewBox="0 0 440 170" width="440" style="max-width:100%">${s}<text x="220" y="162" text-anchor="middle" font-size="14" fill="#776">떨림이 옆으로 옆으로 전해져요</text></svg>`;
-        });
+        }, 7);
       } },
     { say: '종이컵 두 개를 실로 이으면 <b>실 전화기</b>가 돼요.<br>내 목소리의 떨림이 실을 타고 친구의 컵까지 가요.',
       vis: '<div class="so-row"><div class="tv"></div></div>',
       init(el) {
         const v = el.querySelector('.tv');
         loop(el, t => {
-          const k = (t * .6) % 1, x = 90 + k * 260;
+          const end = t >= 6.66, k = end ? 1 : (t * .6) % 1, x = 90 + k * 260;   // 네 번 간 뒤, 지나온 길을 남기고 친구 컵에서 쉰다
           v.innerHTML = `<svg viewBox="0 0 440 150" width="440" style="max-width:100%"><rect width="440" height="150" rx="16" fill="#fff8ec"/>` +
-            `<text x="20" y="90" font-size="40">🗣️</text><path d="M70 70l20 -14v28z" fill="#ddd" stroke="#999"/><path d="M370 70l-20 -14v28z" fill="#ddd" stroke="#999"/>` +
-            `<line x1="90" y1="70" x2="350" y2="70" stroke="#7a5230" stroke-width="2"/><circle cx="${f1(x)}" cy="70" r="7" fill="#f08a24"/><text x="380" y="90" font-size="40">👂</text>` +
+            `<text x="20" y="90" font-size="40">🗣️</text><path d="M66 52l24 8v20l-24 8z" fill="#eee" stroke="#999" stroke-width="2"/><path d="M374 52l-24 8v20l24 8z" fill="#eee" stroke="#999" stroke-width="2"/>` +
+            `<line x1="90" y1="70" x2="350" y2="70" stroke="#7a5230" stroke-width="2"/>${end ? [0, 1, 2, 3, 4].map(i => `<circle cx="${112 + i * 48}" cy="70" r="6" fill="#f08a24" opacity="${.25 + i * .13}"/>`).join('') : ''}<circle cx="${f1(x)}" cy="70" r="7" fill="#f08a24"/><text x="380" y="90" font-size="40">👂</text>` +
             `<text x="220" y="120" text-anchor="middle" font-size="15" fill="#776">실이 팽팽해야 떨림이 잘 가요</text></svg>`;
-        });
+        }, 6.67);
       } },
     { say: '공사장 소리가 너무 시끄러울 때는 어떻게 줄일 수 있을까요?<br>소리가 나는 곳, 전해지는 길, 듣는 곳을 생각해 봐요.',
       vis: '<div class="so-row"><div class="nv"></div></div>',
@@ -70982,7 +71089,7 @@ b.hl,.hl{color:#d1477a}
           for (let i = 0; i < 4; i++) { const r = 20 + ((t * 60 + i * 40) % 160); if (!wall || r < 120) s += `<path d="M${f1(80 + r)} 50q14 35 0 70" stroke="#e2574c" stroke-width="3" fill="none" opacity="${f1(1 - r / 200)}"/>`; }
           if (wall) s += `<rect x="215" y="20" width="18" height="130" fill="#8a8f99"/><text x="224" y="166" text-anchor="middle" font-size="14" font-weight="800" fill="#556">방음벽</text>`;
           v.innerHTML = `<svg viewBox="0 0 440 175" width="440" style="max-width:100%">${s}</svg>`;
-        });
+        }, 11.9);   // 방음벽이 소리를 막은 모습에서 쉰다
       } }
   ];
 
@@ -71437,9 +71544,11 @@ b.hl,.hl{color:#d1477a}
   const hasB = w => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 !== 0; };
   const jo = (w, a, b) => w + (hasB(w) ? a : b);
   const DOC = typeof document !== 'undefined' && document;
-  function loop(el, fn) {
+  // 움직임 고리. end(초)를 주면 그때의 그림에서 쉰다 (장면은 모두 end 가 있다. 움직임 줄이기에서는 곧바로 그 그림)
+  function loop(el, fn, end) {
+    if (end && R.still()) return void fn(end);
     const t0 = performance.now();
-    (function f(t) { if (!el.isConnected) return; fn(Math.max(0, (t - t0) / 1000)); requestAnimationFrame(f); })(t0);
+    (function f(t) { if (!el.isConnected) return; const s = Math.max(0, (t - t0) / 1000); fn(end ? Math.min(s, end) : s); if (!end || s < end) requestAnimationFrame(f); })(t0);
   }
   const STYLE = '<style>' +
     '.lf-row{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}' +
@@ -71568,7 +71677,7 @@ b.hl,.hl{color:#d1477a}
   const stripFilm = el => {
     const its = el.querySelectorAll('.lf-row > *');
     its.forEach(x => { x.style.opacity = .15; x.style.transition = 'opacity .5s'; });
-    loop(el, t => { const k = Math.floor(t / .9) % (its.length + 3); its.forEach((x, i) => { x.style.opacity = i <= k ? 1 : .15; }); });
+    loop(el, t => { const k = Math.floor(t / .9) % (its.length + 3); its.forEach((x, i) => { x.style.opacity = i <= k ? 1 : .15; }); }, (its.length * 2 + 2) * .9 + .05);   // 두 번째에 다 나타난 모습에서 쉰다
   };
   const inr = s => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');   // 120×120 칸 그림의 속만
   const tile = (x, y, s, k = 1, o = 1) => at(x, y, `<svg x="-60" y="-60" width="120" height="120" viewBox="0 0 120 120">${inr(s)}</svg>`, k, 0, o);   // (x, y) 가 칸의 가운데
@@ -71600,12 +71709,14 @@ b.hl,.hl{color:#d1477a}
     return row(2, '#f8f5ee', '올챙이', '개구리') + row(122, '#f8f5ee', '애벌레', '배추흰나비') + tile(56, 45, P.tad(120, 0), .7) + chain(2, 500, [P.tad(120, 0), P.tad(120, 1), P.tad(120, 2), P.tad(120, 3), P.frog(120)]) + tile(56, 165, P.larva(120, 1), .7) + chain(122, 3300, [P.larva(120, 1), P.pupa(120), P.pupa(120), P.bfly(120)]);
   });
 
+  // 벗어 놓은 허물: 조금 작은 빈 껍질
+  const SKIN = '<g fill="#fffdf2" stroke="#a08c5a" stroke-width="1.3" stroke-dasharray="3 2">' + [0, 1, 2, 3, 4, 5].map(i => `<circle cx="${68 + i * 8}" cy="${103 - (i % 2) * 2}" r="5.2"/>`).join('') + '</g><text x="57" y="108" text-anchor="end" font-size="11" font-weight="800" fill="#7a6636">허물</text>';
   const scenes = [
     { say: '배추 잎에 작고 길쭉한 노란 알이 붙어 있어요.<br>이 알에서 무엇이 나올까요?',
       ...sc0 },
     { say: '알에서 나온 애벌레는 배추 잎을 갉아 먹으며 쑥쑥 자라요.<br>몸이 커지면 낡은 껍질을 벗는데, 이것을 <b>허물을 벗는다</b>고 해요.',
       vis: '<div class="lf-row"><div class="gv"></div></div>',
-      init(el) { const v = el.querySelector('.gv'); loop(el, t => { const k = (t % 6) / 6; v.innerHTML = P.larva(190, .55 + k * .6) + (k > .7 ? '<div style="text-align:center;font-weight:800;color:#5f9a46">허물을 벗고 더 커졌어요!</div>' : '<div style="height:24px"></div>'); }); } },
+      init(el) { const v = el.querySelector('.gv'); loop(el, t => { const k = (t % 6) / 6; v.innerHTML = P.larva(190, .55 + k * .6).replace('</svg>', (k > .7 ? SKIN : '') + '</svg>') + `<div style="text-align:center;font-weight:800;color:#5f9a46;visibility:${k > .7 ? 'visible' : 'hidden'}">허물을 벗고 더 커졌어요!</div>`; }, 11.99); } },
     { say: '다 자란 애벌레는 먹지도, 거의 움직이지도 않는 <b>번데기</b>가 돼요.<br>얼마 뒤 번데기에서 날개 달린 나비가 나와요!',
       check: { q: '배추흰나비가 자라는 차례로 알맞은 것은?', a: ['알 → 애벌레 → 번데기 → 나비', '알 → 번데기 → 애벌레 → 나비', '알 → 나비 → 애벌레'], hint: '번데기는 다 자란 애벌레가 들어가는 모습이에요. 번데기에서 나오는 것은?' },
       vis: strip(BFLY, 92), init: stripFilm },
@@ -71616,9 +71727,9 @@ b.hl,.hl{color:#d1477a}
       ...sc4 },
     { say: '물고기 같은 올챙이도 자라면 다리가 생겨요.<br>어느 다리가 먼저 나올지 직접 키워 보며 알아봐요!',
       vis: `<div class="lf-row"><div class="tv"></div></div>`,
-      init(el) { const v = el.querySelector('.tv'); loop(el, t => { const k = Math.floor(t / 1.2) % 2; v.innerHTML = `${P.tad(170, 0)}<div style="text-align:center;font-size:26px;font-weight:900">${k ? '🤔 다리는?' : '❓'}</div>`; }); } },
+      init(el) { const v = el.querySelector('.tv'); loop(el, t => { const k = Math.floor(t / 1.2) % 2; v.innerHTML = `${P.tad(170, 0)}<div style="text-align:center;font-size:26px;font-weight:900">${k ? '🤔 다리는?' : '❓'}</div>`; }, 6.1); } },
     { say: '강낭콩 씨를 물에 불려 흙에 심었어요.<br>씨에서 무엇이 가장 먼저 나올까요?',
-      vis: strip([['seed', '씨'], ['root', '?'], ['cot', '?']], 100), init: stripFilm },
+      vis: strip([['seed', '씨'], ['❓', '가장 먼저'], ['❓', '그다음']], 100), init: stripFilm },
     { say: '자란 강낭콩은 꽃을 피우고, 꽃이 진 자리에 <b>꼬투리</b>가 열려요.<br>꼬투리를 열어 보면… 처음 심었던 것과 같은 <b>씨</b>가 들어 있어요!',
       vis: strip([['flower', '꽃'], ['pod', '꼬투리'], ['podo', '꼬투리 속 씨']], 100), init: stripFilm },
     { say: '병아리는 닭과 닮았고, 강아지도 개와 닮았어요.<br>태어날 때부터 어른과 비슷한 모습이에요.',
@@ -72092,9 +72203,11 @@ b.hl,.hl{color:#d1477a}
   const hasB = w => { const c = String(w).charCodeAt(String(w).length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 !== 0; };
   const DOC = typeof document !== 'undefined' && document;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  function loop(el, fn) {
+  // 움직임 고리. end(초)를 주면 그때의 그림에서 쉰다 (장면은 모두 end 가 있다. 움직임 줄이기에서는 곧바로 그 그림)
+  function loop(el, fn, end) {
+    if (end && R.still()) return void fn(end);
     const t0 = performance.now();
-    (function f(t) { if (!el.isConnected) return; fn(Math.max(0, (t - t0) / 1000)); requestAnimationFrame(f); })(t0);
+    (function f(t) { if (!el.isConnected) return; const s = Math.max(0, (t - t0) / 1000); fn(end ? Math.min(s, end) : s); if (!end || s < end) requestAnimationFrame(f); })(t0);
   }
   const STYLE = '<style>' +
     '.ge-row{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}' +
@@ -72124,7 +72237,7 @@ b.hl,.hl{color:#d1477a}
     let n = 0;
     for (let yy = y + K.gap / 2; yy < y + h; yy += K.gap) for (let xx = x + ((n++ % 2) ? K.gap / 2 : 0) + 3; xx < x + w; xx += K.gap) {
       const j = ((xx * 7 + yy * 13) % 5) - 2;
-      s += k === 'g' ? `<ellipse cx="${f1(xx + j)}" cy="${f1(Math.min(yy + j * .5, y + h - K.r))}" rx="${K.r}" ry="${f1(K.r * .75)}" fill="${K.dot}" stroke="#6f6a62"/>` : `<circle cx="${f1(xx + j)}" cy="${f1(yy)}" r="${K.r}" fill="${K.dot}"/>`;
+      s += k === 'g' ? `<ellipse cx="${f1(Math.max(x + K.r, Math.min(xx + j, x + w - K.r)))}" cy="${f1(Math.min(yy + j * .5, y + h - K.r))}" rx="${K.r}" ry="${f1(K.r * .75)}" fill="${K.dot}" stroke="#6f6a62"/>` : `<circle cx="${f1(xx + j)}" cy="${f1(yy)}" r="${K.r}" fill="${K.dot}"/>`;
     }
     return s;
   }
@@ -72219,7 +72332,7 @@ b.hl,.hl{color:#d1477a}
           if (k === 3) { v.innerHTML = tankSvg(seq.map((x, i) => ({ k: x, lab: `${i + 1}번째` })), { w: 320 }); return; }
           const L = seq.slice(0, k).map((x, i) => ({ k: x, lab: `${i + 1}번째` }));
           v.innerHTML = tankSvg(L, { sink: { k: seq[k], y: 30 + f * (60 + 5 * LH - 14 - k * LH - 50) }, w: 320 });
-        });
+        }, 15.5);   // 세 층이 다 쌓인 모습에서 쉰다
       } },
     { say: '쌓인 흙 위로 또 흙이 쌓이면, 아래 흙은 무겁게 <b>꾹꾹</b> 눌려요.<br>아주 오랜 시간이 지나면 알갱이끼리 단단히 붙어 <b>돌</b>이 돼요.',
       check: { q: '쌓인 흙이 돌이 되려면 무엇이 필요할까요?', a: ['오랫동안 무겁게 눌리기', '하루 동안 햇볕에 말리기', '불에 뜨겁게 굽기'], hint: '그림에서 화살표가 아래 흙을 누르고 있었어요. 무엇이 누르고, 얼마나 오래 걸렸나요?' },
@@ -72228,10 +72341,10 @@ b.hl,.hl{color:#d1477a}
         const v = el.querySelector('.pv');
         loop(el, t => {
           const k = (t % 5) / 5, h = 120 - k * 40;
-          v.innerHTML = `<svg viewBox="0 0 300 200" width="300"><rect width="300" height="200" rx="16" fill="#fff8ec"/><rect x="60" y="${f1(170 - h)}" width="180" height="${f1(h)}" fill="${k > .8 ? '#c9b98a' : '#eed9a4'}" stroke="#a88a4a"/>` +
+          v.innerHTML = `<svg viewBox="0 -26 300 226" width="300"><rect y="-26" width="300" height="226" rx="16" fill="#fff8ec"/><rect x="60" y="${f1(170 - h)}" width="180" height="${f1(h)}" fill="${k > .8 ? '#c9b98a' : '#eed9a4'}" stroke="#a88a4a"/>` +
             `<path d="M150 ${f1(130 - h)}v24M140 ${f1(146 - h)}l10 10l10 -10" stroke="#d17a1f" stroke-width="5" fill="none"/><text x="150" y="${f1(116 - h)}" text-anchor="middle" font-size="16" font-weight="800" fill="#d17a1f">위에 쌓인 흙의 무게</text>` +
             `<text x="150" y="194" text-anchor="middle" font-size="15" font-weight="800" fill="#665">${k > .8 ? '단단한 돌이 되었어요!' : '꾹꾹 눌려요…'}</text></svg>`;
-        });
+        }, 9.99);
       } },
     { say: '이렇게 생긴 돌을 돋보기로 보면 <b>알갱이 크기</b>가 서로 달라요.<br>어떤 흙이 굳어 생긴 돌인지 알갱이로 알 수 있어요.',
       ...sc3 },
@@ -72241,7 +72354,8 @@ b.hl,.hl{color:#d1477a}
       vis: '<div class="ge-row"><div class="fv"></div></div>',
       init(el) {
         const v = el.querySelector('.fv');
-        loop(el, t => { const y = 30 + ((t % 4) / 4) * 90; v.innerHTML = `<svg viewBox="0 0 300 180" width="300"><rect width="300" height="180" rx="16" fill="#d7ecff"/><rect y="140" width="300" height="40" fill="#a27b5c"/><text x="150" y="${f1(y)}" text-anchor="middle" font-size="40" transform="rotate(90 150 ${f1(y - 12)})">🐟</text></svg>`; });
+        loop(el, t => { const k = (t % 4) / 4, y = 30 + k * 108;   // 가라앉으며 뒤집혀, 바닥에 닿은 모습에서 쉰다
+           v.innerHTML = `<svg viewBox="0 0 300 180" width="300"><rect width="300" height="180" rx="16" fill="#d7ecff"/><rect y="140" width="300" height="40" fill="#a27b5c"/><text x="150" y="${f1(y)}" text-anchor="middle" font-size="40" transform="rotate(${f1(90 + 90 * k * k)} 150 ${f1(y - 12)})">🐟</text></svg>`; }, 7.99);
       } },
     { say: '높은 산의 지층에서 <b>조개 화석</b>이 나왔어요!<br>조개는 물속에 사는데 어떻게 된 일인지 화석 탐정이 되어 알아봐요.',
       ...sc6 }
@@ -72663,6 +72777,7 @@ b.hl,.hl{color:#d1477a}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -72756,7 +72871,7 @@ b.hl,.hl{color:#d1477a}
       case 'filing': return `<rect x="${f1(x - 2 * s)}" y="${f1(y - .7 * s)}" width="${4 * s}" height="${1.4 * s}" fill="#444" transform="rotate(${rot} ${X} ${Y})"/>`;
       case 'nail': return `<g transform="translate(${X} ${Y}) rotate(${rot}) scale(${s})"><rect x="-1" y="-8" width="2" height="16" fill="#6d7684"/><rect x="-3.5" y="-9" width="7" height="2" fill="#6d7684"/></g>`;
       case 'sand': return `<circle cx="${X}" cy="${Y}" r="${1.8 * s}" fill="#c8a675"/>`;
-      case 'salt': case 'sugar': return `<rect x="${f1(x - 1.6 * s)}" y="${f1(y - 1.6 * s)}" width="${3.2 * s}" height="${3.2 * s}" fill="#fff" stroke="#bbb" stroke-width=".6"/>`;
+      case 'salt': case 'sugar': return `<rect x="${f1(x - 1.6 * s)}" y="${f1(y - 1.6 * s)}" width="${3.2 * s}" height="${3.2 * s}" fill="#fff" stroke="#8f9aa6" stroke-width=".9"/>`;
       case 'bead': return `<circle cx="${X}" cy="${Y}" r="${5 * s}" fill="${rot % 2 ? '#e66b8b' : '#7ac74f'}"/>`;
       case 'alu': return `<rect x="${f1(x - 5 * s)}" y="${f1(y - 3 * s)}" width="${10 * s}" height="${6 * s}" fill="#d9dde3" stroke="#aab" transform="rotate(${rot} ${X} ${Y})"/>`;
       case 'wood': return `<rect x="${f1(x - 6 * s)}" y="${f1(y - 1.6 * s)}" width="${12 * s}" height="${3.2 * s}" rx="1" fill="#a5774a" transform="rotate(${rot} ${X} ${Y})"/>`;
@@ -72936,25 +73051,31 @@ b.hl,.hl{color:#d1477a}
     let s = `<rect width="${W}" height="${H}" rx="16" fill="#f6f1e8"/>`;
     // 비커 1
     s += `<path d="M40 110 L40 250 L150 250 L150 110" fill="none" stroke="#7a8696" stroke-width="4"/>`;
-    if (st.water && !st.filtered) s += `<rect x="42" y="150" width="106" height="98" fill="#bfe3ff" opacity=".8"/>`;
-    if (!st.filtered) {
+    const hot = !!st.heating, mix = hot && !st.filtered;   // 데우는 동안: 물은 비커가 아니라 증발 접시에 있다. mix: 거르지 않은 것을 데울 때
+    if (st.water && !st.filtered && !hot) s += `<rect x="42" y="150" width="106" height="98" fill="#bfe3ff" opacity=".8"/>`;
+    if (!st.filtered && !mix) {
       scatter(['sand'], 30, 95, 246, 96, 16, 4).forEach(g => { s += grain('sand', g.x, g.y); });
       if (!st.stirred) scatter(['salt'], st.water ? 8 : 20, 95, 240, 90, st.water ? 10 : 20, 8).forEach(g => { s += grain('salt', g.x, g.y); });
     }
     s += `<text x="95" y="275" text-anchor="middle" font-size="14" font-weight="800" fill="#555">소금 + 모래</text>`;
     // 깔때기와 거름종이
     s += `<path d="M230 90 L330 90 L292 150 L292 190 L268 190 L268 150Z" fill="#fff" stroke="#7a8696" stroke-width="4"/><path d="M240 96 L320 96 L285 146 L275 146Z" fill="#f3efe3"/>`;
-    if (st.filtered) scatter(['sand'], 24, 280, 140, 50, 20, 6).forEach(g => { s += grain('sand', g.x, g.y); });
+    if (st.filtered && st.filtered !== 'skip') scatter(['sand'], 24, 280, 140, 50, 20, 6).forEach(g => { s += grain('sand', g.x, g.y); });
     if (st.filtered === 'none' || st.filtered === 'part') scatter(['salt'], st.filtered === 'none' ? 18 : 6, 280, 134, 40, 14, 9).forEach(g => { s += grain('salt', g.x, g.y); });
     s += `<text x="280" y="80" text-anchor="middle" font-size="13" font-weight="800" fill="#776">거름종이</text>`;
     // 비커 2 (거른 물)
     s += `<path d="M230 200 L230 270 L330 270 L330 200" fill="none" stroke="#7a8696" stroke-width="4"/>`;
-    if (st.filtered === 'good' || st.filtered === 'part') s += `<rect x="232" y="${st.heated ? 262 : 222}" width="96" height="${st.heated ? 6 : 46}" fill="#bfe3ff" opacity=".85"/>`;
+    if ((st.filtered === 'good' || st.filtered === 'part') && !hot && !st.heated) s += `<rect x="232" y="222" width="96" height="46" fill="#bfe3ff" opacity=".85"/>`;
     // 증발 접시
-    s += `<path d="M410 200 Q480 236 550 200" fill="none" stroke="#7a8696" stroke-width="5"/><rect x="420" y="230" width="120" height="10" rx="4" fill="${st.heating ? '#e2574c' : '#c9ced8'}"/>`;
-    if (st.heated === 'salt') scatter(['salt'], 16, 480, 214, 90, 8, 12).forEach(g => { s += grain('salt', g.x, g.y, 1.3); });
-    if (st.heated === 'mix') { scatter(['sand'], 20, 480, 214, 90, 8, 13).forEach(g => { s += grain('sand', g.x, g.y); }); scatter(['salt'], 10, 480, 214, 90, 8, 14).forEach(g => { s += grain('salt', g.x, g.y); }); }
-    if (st.heating) for (let i = 0; i < 5; i++) s += `<circle cx="${440 + i * 20}" cy="${f1(190 - ((k * 60 + i * 13) % 60))}" r="4" fill="#fff" fill-opacity=".6" stroke="#4f86c6" stroke-dasharray="2 2"/>`;
+    // 접시 안쪽은 포물선(가운데 y = 224). 물 높이 L 이 206 → 224 로 줄고, 물이 줄면서 바닥에 알갱이가 드러난다
+    const floor = x => 224 - 24 * Math.pow((x - 480) / 70, 2), grains = (kind, n, seed, z) => scatter([kind], n, 480, 0, 92, 1, seed).map((g, i) => grain(kind, g.x, floor(g.x) - 4 - (i % 3) * 2.4, z)).join('');
+    if (hot && k < 1) { const L = 206 + 18 * k, hw = 70 * Math.sqrt(Math.max(0, 1 - (L - 200) / 24)); s += `<path d="M${f1(480 - hw)} ${f1(L)}Q480 ${f1(448 - L)} ${f1(480 + hw)} ${f1(L)}Z" fill="#9fd3fb"/>`; }
+    if (mix) s += grains('sand', 20, 13, 1);
+    if (hot && k > .55) s += `<g opacity="${f1((k - .55) / .45)}">${grains('salt', mix ? 12 : 26, 12, 1.7)}</g>`;
+    s += `<path d="M410 200 Q480 248 550 200" fill="none" stroke="#7a8696" stroke-width="5"/><rect x="420" y="230" width="120" height="10" rx="4" fill="${hot && k > 0 ? '#e2574c' : '#c9ced8'}"/>`;
+    if (st.heated === 'salt') s += '<path d="M446 217.6Q480 230.4 514 217.6Q498 212 480 213Q462 212 446 217.6Z" fill="#fff" stroke="#8f9aa6" stroke-width="1.2"/>' + grains('salt', 26, 12, 1.7);
+    if (st.heated === 'mix') s += grains('sand', 20, 13, 1) + grains('salt', 12, 12, 1.7);
+    if (hot && k > 0) for (let i = 0; i < 5; i++) s += `<circle cx="${440 + i * 20}" cy="${f1(190 - ((k * 60 + i * 13) % 60))}" r="4" fill="#fff" fill-opacity=".6" stroke="#4f86c6" stroke-dasharray="2 2"/>`;
     s += `<text x="480" y="262" text-anchor="middle" font-size="14" font-weight="800" fill="#555">증발 접시</text>`;
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}">${s}</svg>`;
   }
@@ -73100,16 +73221,18 @@ b.hl,.hl{color:#d1477a}
       g => { const w = ez(g, 0, .6), f = 60 - 34 * w; return cup(w) + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => grain('sand', 28 + k * 6, 63 - (k % 3) * 4, 1.4)).join('') + [36, 60, 84].map((x, k) => at(x, Math.min(56, f - 1), `<rect x="-8" y="-4" width="16" height="8" rx="2" fill="#b07a45" stroke="#7a5230" stroke-width="1.5"/>`, 1, (k - 1) * 9)).join(''); }];
     return pic.map((p, i) => { const s = 200 + i * 1450, y = i * 81; return `<g transform="translate(0 ${y})"><rect width="340" height="77" rx="14" fill="#f6f1e8"/><clipPath id="mx-c${i}"><rect width="124" height="77"/></clipPath><g clip-path="url(#mx-c${i})">${p(Math.max(0, Math.min(1, (t - s - 250) / 900)))}</g>` + L(126, 32, say[i], '#4a4036', ez(t, s, s + 250)) + L(126, 58, tool[i], '#1d4f8f', ez(t, s + 1100, s + 1400)) + `</g>`; }).join('');
   });
+  // 멈춘 그림에 이름표를 단다: [x, y, 글]
+  const tag = (b, L) => { b.querySelector('svg').insertAdjacentHTML('beforeend', L.map(([x, y, s]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="18" font-weight="900" fill="#1d4f8f" stroke="#fff" stroke-width="4" paint-order="stroke">${s}</text>`).join('')); };
   const scenes = [
     { say: '콩, 쌀, 클립, 모래를 한 그릇에 넣고 휘휘 섞었어요. 이렇게 여러 가지가 <b>섞여 있는 것</b>은 우리 둘레에 아주 많아요.',
       init: async el => {
         const b = box(el), list = scatter(['bean', 'rice', 'clip', 'sand'], 8, 230, 210, 220, 60, 2);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 다 섞인 그릇에서 쉰다
           if (!await tween(el, 2500, k => {
             let s = `<rect width="460" height="240" rx="16" fill="#f6f1e8"/>` + bowl(230, 222, 260, 80);
             list.forEach((g, i) => { const e = clamp(k * 1.6 - (i % 8) * .08, 0, 1); s += grain(g.k, g.x, 20 + (g.y - 20) * e, 1, g.r + k * 90); });
             b.innerHTML = `<svg viewBox="0 0 460 240" width="460">${s}</svg>`;
-          })) return;
+          }) || last) return;
           await wait(2000); if (!el.isConnected) return;
         }
       } },
@@ -73117,9 +73240,9 @@ b.hl,.hl{color:#d1477a}
       init: async el => {
         const b = box(el), list = scatter(['bean', 'rice', 'clip', 'sand'], 8, 230, 210, 220, 60, 2);
         const G = list.map(g => grain(g.k, g.x, g.y, 1, g.r)).join('');
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 끝에는 알갱이가 많은 가운데를 크게 보며 쉰다
           if (!await tween(el, 5000, k => {
-            const mx = 140 + k * 180, my = 180 - Math.sin(k * Math.PI) * 20;
+            const mx = 140 + k * (last ? 90 : 180), my = 180 - Math.sin(k * Math.PI) * 20;
             const s = `<rect width="460" height="240" rx="16" fill="#f6f1e8"/>${G}${bowl(230, 222, 260, 80)}<clipPath id="sc1"><circle cx="${f1(mx)}" cy="${f1(my)}" r="50"/></clipPath>` +
               `<g clip-path="url(#sc1)"><rect x="${f1(mx - 50)}" y="${f1(my - 50)}" width="100" height="100" fill="#fffdf6"/><g transform="translate(${f1(mx)} ${f1(my)}) scale(2.6) translate(${f1(-mx)} ${f1(-my)})">${G}</g></g>` +
               `<circle cx="${f1(mx)}" cy="${f1(my)}" r="50" fill="none" stroke="#7a6447" stroke-width="7"/>`;
@@ -73138,59 +73261,67 @@ b.hl,.hl{color:#d1477a}
           s += bowl(230, 250, 220, 50) + `<text x="230" y="124" text-anchor="middle" font-size="14" font-weight="800" fill="#8d6e63">체 (작은 구멍)</text>`;
           b.innerHTML = `<svg viewBox="0 0 460 260" width="460">${s}</svg>`;
         };
-        while (el.isConnected) { if (!await tween(el, 2500, k => draw(k))) return; await wait(2000); if (!el.isConnected) return; }
+        for (const last of R.twice(el)) { if (!await tween(el, 2500, k => draw(k)) || last) return; await wait(2000); if (!el.isConnected) return; }
       } },
     { say: '철 클립, 철 구슬은 <b>자석에 붙는 성질</b>이 있어요. 섞인 것 위로 자석을 지나가면 철만 쏙쏙 딸려 올라와요.',
       check: { q: '모래와 철 구슬이 섞였어요. 자석을 지나가면 무엇이 딸려 올라올까요?', a: ['철 구슬', '모래', '둘 다'], hint: '자석에 붙는 성질이 있는 것은 어느 쪽일까요?' },
       init: async el => {
         const b = box(el), list = scatter(['clip', 'ball', 'sand', 'bead'], 5, 230, 230, 260, 40, 12);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 철만 자석에 매달린 모습에서 쉰다
           if (!await tween(el, 3500, k => {
             const mx = 100 + k * 260;
             let s = `<rect width="460" height="250" rx="16" fill="#f6f1e8"/>`;
             list.forEach(g => { const up = KIND[g.k].iron && g.x < mx + 30; s += grain(g.k, up ? mx - 20 + (g.x % 40) : g.x, up ? 112 : g.y, 1, g.r); });
             s += `<rect x="${f1(mx - 40)}" y="80" width="40" height="26" rx="4" fill="#3b6fd8"/><rect x="${f1(mx)}" y="80" width="40" height="26" rx="4" fill="#e2574c"/>`;
             b.innerHTML = `<svg viewBox="0 0 460 250" width="460">${s}</svg>`;
-          })) return;
+          }) || last) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } },
     { say: '소금과 모래가 섞였어요. 물을 붓고 저으면 소금은 <b>물에 녹아</b> 보이지 않고, 모래는 녹지 않고 그대로 바닥에 있어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           b.innerHTML = saltSvg({}); await wait(1500); if (!el.isConnected) return;
           b.innerHTML = saltSvg({ water: 1 }); await wait(1500); if (!el.isConnected) return;
-          b.innerHTML = saltSvg({ water: 1, stirred: 1 }); await wait(2200); if (!el.isConnected) return;
+          b.innerHTML = saltSvg({ water: 1, stirred: 1 });
+          if (last) return void tag(b, [[95, 186, '소금이'], [95, 208, '녹은 물'], [192, 246, '← 모래']]);
+          await wait(2200); if (!el.isConnected) return;
         }
       } },
     { say: '거름종이로 거르면, 녹지 않은 <b>모래는 걸리고</b>, 소금이 녹은 물은 거름종이의 아주 작은 틈을 <b>지나가요</b>.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           b.innerHTML = saltSvg({ water: 1, stirred: 1 }); await wait(1500); if (!el.isConnected) return;
-          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good' }); await wait(2500); if (!el.isConnected) return;
+          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good' });
+          if (last) return void tag(b, [[388, 132, '← 걸린 모래'], [372, 254, '← 소금물']]);
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '거른 소금물을 데우거나 햇볕에 두면 물이 <b>증발</b>해요. 물이 다 날아가면 녹아 있던 <b>소금</b>이 하얗게 남아요.',
       check: { q: '거른 소금물에서 소금을 다시 얻으려면 어떻게 할까요?', a: ['물을 증발시켜요', '한 번 더 걸러요', '자석을 대요'], hint: '소금은 물에 녹아 있어서 거름종이를 지나갔어요. 물만 없애려면?' },
       init: async el => {
         const b = box(el), st = { water: 1, stirred: 1, filtered: 'good', heating: 1 };
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = saltSvg(st, k); })) return;
-          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good', heated: 'salt' }); await wait(2500); if (!el.isConnected) return;
+        for (const last of R.twice(el)) {
+          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good' }); tag(b, [[372, 254, '← 소금물']]); await wait(1200); if (!el.isConnected) return;
+          b.innerHTML = saltSvg(st, 0); tag(b, [[480, 184, '소금물을 접시에 ↓']]); await wait(1400); if (!el.isConnected) return;
+          if (!await tween(el, 3000, k => { b.innerHTML = saltSvg(st, k); })) return;
+          b.innerHTML = saltSvg({ water: 1, stirred: 1, filtered: 'good', heated: 'salt' });
+          if (last) return void tag(b, [[480, 184, '남은 소금 ↓']]);
+          await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '모래와 나무 부스러기가 섞였으면 물을 부어 봐요. 나무 부스러기는 <b>물에 뜨고</b> 모래는 <b>가라앉아서</b>, 뜬 것만 건지면 나뉘어요.',
       init: async el => {
         const b = box(el), list = scatter(['sand', 'wood', 'pebble'], 6, 230, 230, 200, 30, 31);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 나무는 뜨고 모래는 가라앉은 모습에서 쉰다
           if (!await tween(el, 3000, k => {
             let s = `<rect width="460" height="260" rx="16" fill="#f6f1e8"/><rect x="122" y="${f1(236 - 150 * k)}" width="216" height="${f1(150 * k)}" fill="#bfe3ff" opacity=".85"/>`;
             list.forEach(g => { s += grain(g.k, g.x, KIND[g.k].float ? g.y + (90 - g.y) * k : g.y, 1.2, g.r); });
             s += `<path d="M120 60 L120 238 L340 238 L340 60" fill="none" stroke="#7a8696" stroke-width="5"/>`;
             b.innerHTML = `<svg viewBox="0 0 460 260" width="460">${s}</svg>`;
-          })) return;
+          }) || last) return;
           await wait(2200); if (!el.isConnected) return;
         }
       } },
@@ -73515,6 +73646,7 @@ b.hl,.hl{color:#d1477a}
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -73640,6 +73772,7 @@ b.hl,.hl{color:#d1477a}
       g += `<g transform="rotate(${-rot} ${x} ${y})">${sym(p.k, x, y - (labels ? 5 : 0))}` +
         (labels && p.k !== 'mt' && p.k !== 'rice' && p.k !== 'orch' ? `<text x="${x}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="800" fill="#333" stroke="#eaf3e2" stroke-width="3" paint-order="stroke">${SYM[p.k]}</text>` : '') + `</g>`;
     });
+    if (o.trail) g += `<path d="M${o.trail.map(([c, r]) => cellXY(c, r).join(' ')).join('L')}" fill="none" stroke="#f08a24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`;
     if (o.tape) {
       const [x1, y1] = cellXY(o.tape[0], o.tape[1]), [x2, y2] = cellXY(o.tape[2], o.tape[3]);
       g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f08a24" stroke-width="6" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r="7" fill="#f08a24"/><circle cx="${x2}" cy="${y2}" r="9" fill="#fff" stroke="#f08a24" stroke-width="4"/>`;
@@ -73927,12 +74060,13 @@ b.hl,.hl{color:#d1477a}
         const b = box(el);
         b.innerHTML = '<div></div><div class="cheer"></div>';
         const [d, t] = b.children;
-        while (el.isConnected) {
-          for (const f of [0, 90, 180, 270]) {
-            if (!await tween(el, 900, k => { d.innerHTML = bodySvg(f - 90 + 90 * k, { w: 360 }); })) return;
-            t.innerHTML = `앞: ${NAME4(f)}쪽 · 오른손: ${NAME4(f + 90)}쪽`;
-            await wait(1300); if (!el.isConnected) return;
-          }
+        // 한 바퀴를 한 번만. 아래 줄에 오른손이 가리킨 쪽을 차례로 남긴다 (자리는 처음부터 비워 둔다)
+        const R4 = [0, 90, 180, 270], say = i => { t.innerHTML = `<span${i < 0 ? ' style="visibility:hidden"' : ''}>앞: ${NAME4(R4[Math.max(0, i)])}쪽 · 오른손: ${NAME4(R4[Math.max(0, i)] + 90)}쪽</span><br><span style="font-size:17px;color:#665">오른손이 ${R4.map((f, j) => `<span${j > i ? ' style="visibility:hidden"' : ''}>${j ? ' → ' : ''}${NAME4(f + 90)}쪽</span>`).join('')}</span>`; };
+        say(-1);
+        for (let i = 0; i < 4; i++) {
+          if (!await tween(el, 900, k => { d.innerHTML = bodySvg(R4[i] - 90 + 90 * k, { w: 360 }); })) return;
+          say(i); if (i === 3) return;
+          await wait(1300); if (!el.isConnected) return;
         }
       } },
     { say: '그래서 내가 돌아도 바뀌지 않는 방향 이름 <b>동·서·남·북</b>을 써요. 해가 떠오르는 쪽이 <b>동쪽</b>이에요.',
@@ -73944,10 +74078,11 @@ b.hl,.hl{color:#d1477a}
       check: { q: '방위표의 북이 지도의 오른쪽을 가리켜요. 지도의 오른쪽은 어느 방위일까요?', a: ['북쪽', '동쪽', '위쪽'], hint: '방위표의 북이 가리키는 쪽이 북쪽이에요.' },
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ rot: 90 * k, w: 480 }); })) return;
+        const map = rot => { b.innerHTML = mapSvg({ rot, w: 480, marks: [{ c: 4, r: 3 }, { c: 4, r: 0 }], trail: [[4, 3], [4, 0]] }); };   // 우리 집과 학교를 칠하고 이어 둔다
+        for (const last of R.twice(el)) {   // 돌아간 지도에서 쉰다
+          if (!await tween(el, 2500, k => map(90 * k)) || last) return;
           await wait(2500); if (!el.isConnected) return;
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ rot: 90 - 90 * k, w: 480 }); })) return;
+          if (!await tween(el, 2500, k => map(90 - 90 * k))) return;
           await wait(1500); if (!el.isConnected) return;
         }
       } },
@@ -73955,7 +74090,7 @@ b.hl,.hl{color:#d1477a}
       init: async el => {
         const b = box(el);
         const PAIRS = [['🏥', 'hosp'], ['🍎', 'orch'], ['⛰️', 'mt'], ['🌳', 'park'], ['📖', 'lib']];
-        while (el.isConnected) {
+        {   // 하나씩 한 번 보여 준 뒤, 다섯 짝을 나란히 놓고 쉰다
           for (const [e, k] of PAIRS) {
             if (!await tween(el, 1400, t => {
               b.innerHTML = `<svg viewBox="0 0 420 180" width="420"><rect width="420" height="180" rx="16" fill="#f6f1e8"/><text x="100" y="110" text-anchor="middle" font-size="70" opacity="${f1(1 - t * .5)}">${e}</text>` +
@@ -73963,6 +74098,7 @@ b.hl,.hl{color:#d1477a}
             })) return;
             await wait(900); if (!el.isConnected) return;
           }
+          b.innerHTML = `<svg viewBox="0 0 420 180" width="420"><rect width="420" height="180" rx="16" fill="#f6f1e8"/>` + PAIRS.map(([e, k], i) => { const x = 46 + i * 82; return `<text x="${x}" y="54" text-anchor="middle" font-size="40">${e}</text><path d="M${x} 66v14m-6 -6l6 7l6 -7" fill="none" stroke="#b9a98f" stroke-width="3"/>${sym(k, x, 112, 1.6)}<text x="${x}" y="164" text-anchor="middle" font-size="18" font-weight="900" fill="#333">${SYM[k]}</text>`; }).join('') + `</svg>`;
         }
       } },
     { say: '어떤 기호가 무엇을 뜻하는지는 지도 한쪽의 <b>범례</b>에 모아 두어요. 기호는 지도마다 조금씩 다를 수 있어서, 처음 보는 기호는 범례를 보고 알아내요.',
@@ -73970,13 +74106,13 @@ b.hl,.hl{color:#d1477a}
     { say: '실제 마을은 아주 커서 종이에 그대로 그릴 수 없어요. 그래서 실제 거리를 <b>똑같은 비율로 줄여서</b> 그려요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 다 줄어든 지도에서 쉰다
           if (!await tween(el, 3000, k => {
             const s = 1 - k * .7;
             b.innerHTML = `<svg viewBox="0 0 520 260" width="520"><rect width="520" height="260" rx="16" fill="#f6f1e8"/>` +
-              `<g transform="translate(260 130) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
+              `<g transform="translate(260 ${f1(130 - k * 20)}) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
               `<rect x="120" y="231" width="280" height="27" rx="13" fill="#f6f1e8" opacity=".94"/><text x="260" y="250" text-anchor="middle" font-size="16" font-weight="900" fill="#1d4f8f">${k < .95 ? '줄이는 중…' : '실제 100 m → 지도에서 1 cm'}</text></svg>`;
-          })) return;
+          }) || last) return;
           await wait(2200); if (!el.isConnected) return;
         }
       } },
@@ -73984,17 +74120,19 @@ b.hl,.hl{color:#d1477a}
       check: { q: '1 cm가 실제로 100 m인 지도에서, 지도 위 5 cm는 실제로 얼마일까요?', a: ['500 m', '5 m', '105 m'], hint: '1 cm마다 100 m씩이에요. 5번 더하면?' },
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ scale: 100, tape: [4, 3, 4, 3 - Math.round(3 * k)], w: 520, note: `우리 집 → 학교: ${Math.round(3 * k)} cm → ${Math.round(3 * k) * 100} m` }); })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2500, k => { b.innerHTML = mapSvg({ scale: 100, tape: [4, 3, 4, 3 - Math.round(3 * k)], w: 520, note: `우리 집 → 학교: ${Math.round(3 * k)} cm → ${Math.round(3 * k) * 100} m` }); }) || last) return;
           await wait(2500); if (!el.isConnected) return;
         }
       } },
     { say: '방위와 거리를 함께 말하면 누구나 똑같이 길을 찾아요. “우리 집에서 <b>북쪽으로 200 m</b>, <b>동쪽으로 200 m</b> 가면 가게예요.”',
       init: async el => {
         const b = box(el), path = [[4, 3], [4, 2], [4, 1], [5, 1], [6, 1]];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 지나온 길을 점선으로 남기고 가게에서 쉰다
           for (let i = 0; i < path.length; i++) {
-            b.innerHTML = mapSvg({ char: path[i], scale: 100, w: 520, note: i === 0 ? '출발!' : i <= 2 ? `북쪽으로 ${i * 100} m` : `동쪽으로 ${(i - 2) * 100} m${i === 4 ? ' → 가게 도착!' : ''}` });
+            const end = last && i === path.length - 1;
+            b.innerHTML = mapSvg({ char: path[i], trail: path.slice(0, i + 1), scale: 100, w: 520, note: end ? '북쪽 200 m, 동쪽 200 m → 가게!' : i === 0 ? '출발!' : i <= 2 ? `북쪽으로 ${i * 100} m` : `동쪽으로 ${(i - 2) * 100} m${i === 4 ? ' → 가게 도착!' : ''}` });
+            if (end) return;
             await wait(1000); if (!el.isConnected) return;
           }
           await wait(1500); if (!el.isConnected) return;

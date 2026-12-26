@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1086,6 +1089,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1470,17 +1474,18 @@ const Voice = (function () {
   };
   const roadNew = k => {
     let s = bg(560, 200, '#e3eef8') + '<rect x="0" y="130" width="560" height="34" fill="#8f8f8f"/><path d="M0 147 H560" stroke="#fff" stroke-width="3" stroke-dasharray="16 12"/>' + emo(60, 110, '🏢', 44) + emo(500, 110, '🏬', 44);
-    s += '<path d="M0 182 H560" stroke="#6b5d4b" stroke-width="4"/>' + emo(560 - k * 700, 186, '🚆', 36) + emo(80 + k * 420, 150, '🚗', 30) + emo(500 - k * 300, 150, '🚌', 34) + emo(40 + k * 520, 56 - k * 20, '✈️', 30);
+    s += '<path d="M0 182 H560" stroke="#6b5d4b" stroke-width="4"/>' + emo(560 - k * 700, 186, '🚆', 36) + emo(500 - k * 300, 144, '🚌', 32) + emo(80 + k * 420, 162, '🚗', 30, 1) + emo(40 + k * 520, 56 - k * 20, '✈️', 30);
     return s;
   };
+  const NOWK = .7;   // roadNew 의 끝: 기차, 자동차, 버스, 비행기가 모두 그림 안에 있는 때
   const scenes = [
     { say: `바람 고장의 <b>거북 할머니</b> ${GRAN}는 아주 오래 사셨대요. “내가 어렸을 적에는 가마랑 소달구지가 다녔단다.” 옛날 길과 오늘날 길을 견주어 봐요.`,
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 3500, k => { b.innerHTML = svg(560, 200, roadOld(k) + lbl(280, 30, '옛날 길', 18), 480); })) return;
-          if (!await tween(el, 3500, k => { b.innerHTML = svg(560, 200, roadNew(k) + lbl(280, 30, '오늘날 길', 18), 480); })) return;
-        }
+        // 위는 옛날 길, 아래는 오늘날 길. 옛날 것이 느릿느릿 지나간 다음 오늘날 것이 쌩쌩 달리고, 두 길을 나란히 둔 채로 쉰다
+        const b = box(el), draw = (p, q) => { b.innerHTML = svg(560, 408, roadOld(p) + lbl(280, 30, '옛날 길', 18) + `<g transform="translate(0 208)" opacity="${q > 0 ? 1 : .35}">${roadNew(q * NOWK)}${lbl(280, 30, '오늘날 길', 18)}</g>`, 480); };
+        if (!await tween(el, 4500, k => draw(k, 0))) return;
+        await wait(500);
+        await tween(el, 2600, k => draw(1, k));
       } },
     { say: '사람이나 물건을 실어 옮겨 주는 것을 <b>교통수단</b>이라고 해요. 옛날 교통수단은 <b>사람, 소, 말, 바람</b>의 힘으로 움직였어요.',
       vis: svg(560, 190, bg(560, 190) + G('g32-v0', gamaG(80, 120, .9)) + G('g32-l0', lbl(80, 170, '가마: 사람', 14)) + G('g32-v1', cartG(210, 126, .9)) + G('g32-l1', lbl(220, 170, '소달구지: 소', 14)) +
@@ -1497,58 +1502,61 @@ const Voice = (function () {
     { say: '오늘날에는 <b>자동차, 기차, 비행기, 큰 배</b>를 타요. 이 탈것들은 무엇의 힘으로 움직일까요? 옛날 탈것과 함께 직접 타 보며 견주어 봐요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 4000, k => { b.innerHTML = svg(560, 200, roadNew(k), 480); })) return;
+        // 땅, 하늘, 바다의 탈것이 두 번 지나가고, 네 가지가 다 보이는 채로 쉰다
+        for (const last of R.twice(el)) {
+          if (!await tween(el, last ? 3200 : 4000, k => { const u = last ? k * NOWK : k; b.innerHTML = svg(560, 256, bg(560, 256, '#e3eef8') + roadNew(u) + '<path d="M0 200 H560 V240 a16 16 0 0 1 -16 16 H16 a16 16 0 0 1 -16 -16Z" fill="#7cc4ec"/>' + [0, 1, 2, 3, 4].map(i => `<path d="M${30 + i * 116} ${218 + i % 2 * 18} q8 -6 16 0 t16 0" fill="none" stroke="#fff" stroke-width="2.5"/>`).join('') + emo(420 - u * 200, 240, '🚢', 44), 480); })) return;
         }
       } },
     { say: '멀리 있는 사람에게 소식을 전하는 것도 큰일이었어요. 옛날에는 <b>편지</b>를 쓰면 사람이 직접 들고 며칠씩 걸어가서 전했어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 4500, k => {
             b.innerHTML = svg(560, 190, bg(560, 190, '#e8f2dc') + '<rect x="0" y="140" width="560" height="18" fill="#d7c29a"/>' + emo(40, 132, '🏠', 40) + emo(520, 132, '🏡', 40) +
               emo(70 + k * 400, 140, '🚶', 36, 1) + emo(90 + k * 400, 118, '✉️', 18) + `<text x="280" y="40" text-anchor="middle" font-size="20">${'🌙'.repeat(Math.floor(k * 4))}</text>`, 480);
           })) return;
+          if (last) return;   // 여러 밤이 지나 먼 집에 닿은 채로 쉰다
           await wait(1000);
         }
       } },
     { say: '급한 소식은 <b>봉수</b>로 전했어요. 산꼭대기 봉수대에서 불이나 연기를 피우면, 다음 산의 사람이 보고 똑같이 피워요. 이렇게 산에서 산으로 이어 가며 멀리 전했어요.',
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
-          for (let i = 0; i <= 3; i++) {
-            const t0 = performance.now();
-            while (performance.now() - t0 < 1100) {
-              if (!el.isConnected) return;
-              let s = bg(560, 250, '#1f2a48') + '<circle cx="520" cy="34" r="14" fill="#f4f1c9"/>';
-              [90, 280, 470].forEach((x, j) => { s += mountG(x, 245, j < i ? 2 : 0, 'fire', true); });
-              b.innerHTML = svg(560, 250, s, 460);
-              await wait(200);
-            }
-          }
-          await wait(800);
+        // 위는 낮(연기), 아래는 밤(불). 낮에 연기가 산에서 산으로 이어진 다음, 밤에 불이 이어진다. 둘을 함께 둔 채로 쉰다
+        const b = box(el), pan = (y, n, night, t, on) => `<g transform="translate(0 ${y})" opacity="${on ? 1 : .3}">` + bg(560, 178, night ? '#1f2a48' : '#d7ecfb') + (night ? '<circle cx="524" cy="30" r="13" fill="#f4f1c9"/>' : '<circle cx="524" cy="30" r="16" fill="#ffcc33"/>') +
+          [106, 280, 454].map((x, j) => `<g transform="translate(${x} 176) scale(.78)">${mountG(0, 0, j < n ? 2 : 0, night ? 'fire' : 'smoke', night, t)}</g>`).join('') + `<text x="22" y="34" font-size="20" font-weight="800" fill="${night ? '#fff' : '#4a3a28'}">${night ? '밤' : '낮'}</text></g>`;
+        const draw = (d, n, t, on) => { b.innerHTML = svg(560, 366, pan(0, d, false, t, true) + pan(188, n, true, t, on), 460); };
+        if (!R.still()) for (const night of [0, 1]) for (let i = 0; i <= 3; i++) {
+          const t0 = performance.now();
+          while (performance.now() - t0 < (i ? 1200 : 700)) { if (!el.isConnected) return; draw(night ? 3 : i, night ? i : 0, performance.now() / 1000 % 100, night); await wait(100); }
         }
+        draw(3, 3, 2, true);
       },
       check: { q: '봉수는 어떻게 소식을 전했을까요?', a: ['산에서 산으로 불과 연기를 이어서', '편지를 비둘기 발에 묶어서', '높은 곳에서 큰 소리로 외쳐서'], hint: '그림에서 봉수대의 불이 어떻게 옮겨 가나요?' } },
     { say: '나라의 급한 글은 <b>파발</b>로 전했어요. 사람이 말을 타고 힘껏 달려 다음 곳에 넘겨주면, 그곳 사람이 새 말을 타고 또 달렸어요. 걸어서 이어 달리는 파발도 있었어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 3000, k => {
-            const x = 60 + k * 440;
-            b.innerHTML = svg(560, 180, bg(560, 180, '#e8f2dc') + '<rect x="0" y="130" width="560" height="18" fill="#d7c29a"/>' + emo(280, 122, '🏚️', 34) + lbl(280, 170, '말을 바꿔 타는 곳', 13) +
-              emo(x, 130, '🐎', 44) + emo(x + 4, 92, '📜', 20), 480);
+        // 첫 사람이 달려와 급한 글을 넘겨주면, 기다리던 사람이 새 말로 이어 달린다. 첫 말은 쉬고 글은 멀리 가 있는 채로 쉰다
+        const rider = (x, c, hop) => emo(x, 136 - hop, '🐎', 66, 1) + `<g transform="translate(${f1(x - 2)} ${f1(-hop - 9)})"><path d="M-3 108 Q-8 90 0 82 Q9 84 9 104 Z" fill="${c}" stroke="#3a3a4a" stroke-width="1.5"/><path d="M2 102 Q12 106 9 120" fill="none" stroke="#4a4a5a" stroke-width="6" stroke-linecap="round"/><path d="M2 90 L18 97" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle cx="3" cy="74" r="8" fill="#f3c9a0" stroke="#c99a70" stroke-width="1.2"/><path d="M-5 70 Q3 56 11 70 Z" fill="#2b2b33"/><path d="M-10 70 H16" stroke="#2b2b33" stroke-width="3" stroke-linecap="round"/></g>`;
+        const house = '<rect x="258" y="92" width="44" height="36" fill="#f3e4c4" stroke="#7a5230" stroke-width="2.5"/><rect x="273" y="104" width="14" height="24" fill="#8a5a34"/><path d="M246 94 Q260 88 266 74 H294 Q300 88 314 94 Z" fill="#5d5a57" stroke="#3d3a37" stroke-width="2"/>';
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 4200, k => {
+            const p = clamp(k / .42, 0, 1), h = clamp((k - .42) / .16, 0, 1), q = clamp((k - .58) / .42, 0, 1), x = 50 + 172 * p, y = 340 + 156 * q;
+            const sx = q > 0 ? y + 22 : x + 22 + (340 - 222) * h, sy = q > 0 ? 92 : 92 - Math.sin(h * Math.PI) * 40;
+            b.innerHTML = svg(560, 180, bg(560, 180, '#e8f2dc') + '<rect x="0" y="130" width="560" height="18" fill="#d7c29a"/>' + house + lbl(280, 170, '말을 바꿔 타는 곳', 13) +
+              rider(x, '#3f6fa8', p < 1 ? Math.abs(Math.sin(p * 14)) * 6 : 0) + rider(y, '#a8492f', q > 0 && q < 1 ? Math.abs(Math.sin(q * 14)) * 6 : 0) + emo(sx, sy, '📜', 19), 480);
           })) return;
-          await wait(700);
+          if (last) return;
+          await wait(1200);
         }
       } },
     { say: '오늘날에는 <b>전화, 휴대 전화, 인터넷</b>으로 소식을 전해요. 멀리 사는 할머니와 얼굴을 보며 <b>영상 통화</b>도 해요. 소식이 순식간에 닿아요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 말소리가 두 번 오간 뒤, 두 사람이 화면으로 만난 채로 쉰다
           if (!await tween(el, 2400, k => {
             const ph = (x, e) => `<rect x="${x - 50}" y="30" width="100" height="160" rx="16" fill="#333"/><rect x="${x - 42}" y="46" width="84" height="126" rx="6" fill="#e8f4ff"/>` + emo(x, 128, e, 56);
-            b.innerHTML = svg(560, 220, bg(560, 220) + ph(110, '🧒') + ph(450, GRAN) + [0, 1, 2].map(i => `<circle cx="${f1(200 + ((k * 160 + i * 53) % 160))}" cy="110" r="6" fill="#a8661f" opacity=".7"/>`).join('') +
+            b.innerHTML = svg(560, 220, bg(560, 220) + ph(126, GRAN) + ph(434, '🧒') + emo(36, 150, '🧒', 56) + emo(524, 150, GRAN, 56) +   // 서로의 화면에 상대의 얼굴이 보인다
+               [0, 1, 2].map(i => `<circle cx="${f1(200 + ((k * 160 + i * 53) % 160))}" cy="110" r="6" fill="#a8661f" opacity=".7"/>`).join('') +
               lbl(280, 70, '안녕하세요, 할머니!', 15) + lbl(280, 200, '영상 통화', 14), 460);
           })) return;
         }
@@ -1573,13 +1581,15 @@ const Voice = (function () {
       check: { q: '교통이 발달해서 좋아진 점으로 알맞은 것은?', a: ['먼 곳에도 빨리 가요', '짐을 더 조금만 실어요', '먼 길에 더 오래 걸려요'], hint: '옛날 탈것과 오늘날 탈것으로 먼 도시에 갈 때 걸린 날을 떠올려요.' } },
     { say: '하지만 <b>새로운 문제</b>도 생겼어요. 자동차가 아주 많아지면 길이 막히고, 매연으로 공기가 나빠져요. 휴대 전화를 너무 오래 보면 눈이 피곤하고 가족과 이야기할 시간이 줄어요.',
       init: async el => {
+        // 왼쪽: 꽉 막힌 길과 매연. 오른쪽: 휴대 전화만 보는 아이와 혼자 있는 할머니. 두 문제가 다 보이는 채로 쉰다
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 3000, k => {
-            let s = bg(560, 190, '#e3f0d6') + '<rect x="0" y="80" width="560" height="80" fill="#8f8f8f"/>';
-            for (let i = 0; i < 14; i++) s += emo(20 + i * 40 + k * 6, i % 2 ? 150 : 112, '🚗', 30);
-            for (let i = 0; i < 8; i++) s += `<circle cx="${40 + i * 66 + Math.sin(k * 6 + i) * 6}" cy="${50 - (i % 3) * 8}" r="16" fill="#777" opacity=".35"/>`;
-            b.innerHTML = svg(560, 190, s, 480);
+            let s = '<rect x="0" y="80" width="360" height="80" fill="#8f8f8f"/>';
+            for (let i = 0; i < 9; i++) s += emo(20 + i * 40 - k * 6, i % 2 ? 150 : 112, '🚗', 30);
+            for (let i = 0; i < 5; i++) s += `<circle cx="${f1(40 + i * 68 + Math.sin(k * 6 + i) * 6)}" cy="${50 - (i % 3) * 8}" r="17" fill="#777" opacity=".4"/>`;
+            b.innerHTML = svg(560, 190, bg(560, 190, '#e3f0d6') + `<svg x="0" y="0" width="360" height="190">${s}</svg>` + '<path d="M360 0 H544 a16 16 0 0 1 16 16 V174 a16 16 0 0 1 -16 16 H360Z" fill="#fbf3e4"/>' + emo(404, 122, '👵', 44) + `<g transform="translate(-4 0)" opacity="${f1(.35 + .65 * k)}"><path d="M388 36 h40 a9 9 0 0 1 9 9 v16 a9 9 0 0 1 -9 9 h-14 l-6 9 l-6 -9 h-14 a9 9 0 0 1 -9 -9 v-16 a9 9 0 0 1 9 -9Z" fill="#fff" stroke="#c9b48f" stroke-width="2"/>${[396, 408, 420].map(x => `<circle cx="${x}" cy="53" r="3" fill="#a08a6a"/>`).join('')}</g>` +
+              emo(516, 122, '🧒', 50) + `<path d="M472 92 L510 82 V126 L472 118Z" fill="#ffe99a" opacity=".6"/><rect x="452" y="86" width="21" height="38" rx="4" fill="#333"/><rect x="468" y="90" width="4" height="30" rx="1" fill="#fff3b0"/>` + lbl(460, 168, '너무 오래 봐요', 14), 480);
           })) return;
         }
       },

@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1084,6 +1087,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1507,12 +1511,18 @@ const Voice = (function () {
   ];
 
   // ===== ① 보기 =====
+  // 정한 만큼만 흐르고 멈춘다: draw(t) 를 t 가 from 에서 T 까지 그린다. 끝 그림은 늘 draw(T). 움직임 줄이기에서는 곧바로 끝 그림
+  const flow = async (el, T, draw, { step = .05, ms = 60, from = 0 } = {}) => {
+    for (let t = R.still() ? T : from; el.isConnected; t += step) { if (t >= T) { draw(T); return true; } draw(t); await wait(ms); }
+    return false;
+  };
   const scenes = [
     { say: `철새 <b>날래</b> ${BIRD}는 해마다 먼 길을 날아다녀요. 하늘에서 보니 고장마다 모습이 달라요. 산이 많은 곳, 넓은 들이 있는 곳, 바다가 가까운 곳이 있어요.`,
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 5000, k => { b.innerHTML = svg(560, 300, land(1) + emo(30 + k * 500, 60 + Math.sin(k * 12) * 12, BIRD, 30, 1) + (k < .35 ? lbl(110, 40, '산', 18) : k < .7 ? lbl(300, 150, '들과 강', 18) : lbl(490, 140, '바다', 18)), 480); })) return;
+        for (const last of R.twice(el)) {   // 날래가 지나온 곳마다 이름이 남는다. 산, 들과 강, 바다가 모두 적힌 채로 쉰다
+          if (!await tween(el, 5000, k => { b.innerHTML = svg(560, 300, land(1) + emo(30 + k * 500, 60 + Math.sin(k * 12) * 12, BIRD, 30, 1) + lbl(110, 40, '산', 18) + (k > .4 ? lbl(300, 150, '들과 강', 18) : '') + (k > .75 ? lbl(490, 140, '바다', 18) : ''), 480); })) return;
+          if (last) return;
           await wait(500);
         }
       } },
@@ -1531,8 +1541,9 @@ const Voice = (function () {
     { say: '사람들은 자연 위에 논과 밭, 도로와 다리, 항구, 집과 건물을 만들었어요. 이렇게 사람이 만든 환경을 <b>인문환경</b>이라고 해요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 4500, k => { b.innerHTML = svg(560, 300, land(k) + (k > .25 ? lbl(218, 270, '논', 15) : '') + (k > .45 ? lbl(405, 200, '도로', 13) + lbl(300, 222, '다리', 13) : '') + (k > .65 ? lbl(440, 210, '항구', 13) : '') + (k > .85 ? lbl(362, 140, '건물', 13) : ''), 480); })) return;
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 4500, k => { b.innerHTML = svg(560, 300, land(k) + (k > .25 ? lbl(212, 270, '논밭', 15) : '') + (k > .45 ? lbl(405, 200, '도로', 13) + lbl(300, 222, '다리', 13) : '') + (k > .65 ? lbl(440, 210, '항구', 13) : '') + (k > .85 ? lbl(362, 140, '건물', 13) : ''), 480); })) return;
+          if (last) return;   // 사람이 만든 것이 다 들어선 채로 쉰다
           await wait(1500);
         }
       } },
@@ -1578,10 +1589,24 @@ const Voice = (function () {
     { say: '우리 고장은 여름에는 덥고 겨울에는 추워요. 그래서 여름에는 <b>얇고 시원한 옷</b>을, 겨울에는 <b>두껍고 따뜻한 옷</b>을 입어요.',
       init: async el => {
         const b = box(el);
-        const pic = w => svg(560, 200, bg(560, 200, w ? '#e3ecf4' : '#d7ecfb') + (w ? Array.from({ length: 14 }, (_, i) => `<circle cx="${(i * 71) % 560}" cy="${20 + (i * 37) % 150}" r="4" fill="#fff" stroke="#c8d6e4"/>`).join('') : '<circle cx="490" cy="46" r="24" fill="#ffcc33"/>') +
-          emo(200, 150, '🧒', 80) + (w ? emo(290, 120, '🧥', 44) + emo(345, 120, '🧣', 40) + emo(400, 120, '🧤', 38) : emo(290, 120, '👕', 44) + emo(345, 120, '🩳', 40) + emo(400, 120, '🪭', 38)) + lbl(345, 185, w ? '❄️ 겨울: 두껍고 따뜻하게' : '☀️ 여름: 얇고 시원하게', 17), 460);
-        let w = 0;
-        while (el.isConnected) { b.innerHTML = pic(w); w = 1 - w; await wait(2200); }
+        // 왼쪽은 여름, 오른쪽은 겨울. 똑같은 긴소매 차림에서, 더우면 반소매·반바지로 갈아입고 부채를 들고, 추우면 외투·목도리·장갑을 하나씩 걸친다. 두 계절을 나란히 둔 채로 쉰다
+        const ln = (d, c, w) => `<path d="${d}" stroke="#4a3a28" stroke-width="${w + 3}" stroke-linecap="round" fill="none"/><path d="${d}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`, SK = '#f6c98f';
+        const kidG = (x, w, n) => { const coat = w && n > 0, tee = !w && n > 0, shorts = !w && n > 1, c = coat ? '#c8452f' : tee ? '#4f9fe0' : '#d9c7a3', arm = (g, t) => ln(`M${g * 15} 74 L${g * 34} 100`, t, coat ? 14 : 8);
+          return `<g transform="translate(${x} 0)">` + [-1, 1].map(g => ln(`M${g * 9} 118 V150`, shorts ? SK : '#5b6b86', shorts ? 7 : 11) + `<ellipse cx="${g * 12}" cy="157" rx="${w ? 11 : 9}" ry="${w ? 7 : 5}" fill="${w ? '#6b4a32' : '#fff'}" stroke="#4a3a28" stroke-width="1.5"/>`).join('') + (shorts ? '<path d="M-18 106 H18 L21 134 H3 L0 122 L-3 134 H-21Z" fill="#f0a03c" stroke="#4a3a28" stroke-width="1.5"/>' : '') +
+            [-1, 1].map(g => arm(g, tee ? SK : c) + (tee ? ln(`M${g * 15} 74 L${g * 22} 84`, c, 11) : '') + (w && n > 2 ? `<circle cx="${g * 36}" cy="104" r="10" fill="#2f8f5a" stroke="#4a3a28" stroke-width="1.5"/>` : `<circle cx="${g * 35}" cy="102" r="5.5" fill="${SK}" stroke="#4a3a28" stroke-width="1.5"/>`)).join('') +
+            `<path d="${coat ? 'M-19 64 Q0 58 19 64 L27 126 Q0 132 -27 126Z' : 'M-16 66 Q0 61 16 66 L18 116 H-18Z'}" fill="${c}" stroke="#4a3a28" stroke-width="1.5"/>` + (coat ? '<path d="M0 62 V129 M-22 84 Q0 89 22 84 M-24 106 Q0 111 24 106" stroke="#8a2a1a" stroke-width="1.8" fill="none"/>' : '') + emo(0, 60, '🧒', 46) +
+            (w && n > 1 ? '<path d="M-20 60 Q0 74 20 60 L21 71 Q0 84 -21 71Z M7 74 L18 72 L20 102 H9Z" fill="#f2c94c" stroke="#4a3a28" stroke-width="1.5" stroke-linejoin="round"/>' : '') + (!w && n > 2 ? emo(52, 102, '🪭', 34) : '') + (n < 1 ? emo(w ? -36 : 34, 34, w ? '🥶' : '💦', 22) : '') + '</g>'; };
+        const half = (w, k) => { const x = w ? 284 : 0, n = Math.floor(k * 3.99);
+          return `<g opacity="${k > 0 ? 1 : .3}"><rect x="${x}" y="0" width="276" height="200" rx="16" fill="${w ? '#e3ecf4' : '#d7ecfb'}"/>` + (w ? Array.from({ length: 12 }, (_, i) => `<circle cx="${x + 10 + (i * 71) % 258}" cy="${f1(12 + ((i * 37 + k * 90) % 140))}" r="4" fill="#fff" stroke="#c8d6e4"/>`).join('') : `<circle cx="246" cy="32" r="20" fill="#ffcc33"/>`) +
+            kidG(x + 138, w, n) + lbl(x + 138, 182, w ? '❄️ 겨울: 두껍고 따뜻하게' : '☀️ 여름: 얇고 시원하게', 16) + '</g>'; };
+        const draw = (s, w) => { b.innerHTML = svg(560, 200, half(0, s) + half(1, w), 480); };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2800, k => draw(k, 0))) return;
+          await wait(700);
+          if (!await tween(el, 2800, k => draw(1, k))) return;
+          if (last) return;
+          await wait(1800);
+        }
       } },
     { say: '음식도 계절에 맞춰요. 옛날에는 겨울에 싱싱한 채소를 구하기 어려웠어요. 그래서 겨울이 오기 전에 김치를 한꺼번에 많이 담가 두었는데, 이것을 <b>김장</b>이라고 해요.',
       vis: svg(560, 190, bg(560, 190) + ['80, 120', '150, 120', '205, 120'].map((p, i) => { const [x, y] = p.split(',').map(Number); return H0('g33-m' + i, emo(x, y, ['🥬', '🌶️', '🧄'][i], [52, 40, 36][i])); }).join('') + emo(80, 120, '🥬', 52) + emo(150, 120, '🌶️', 40) + emo(205, 120, '🧄', 36) + '<text x="270" y="118" font-size="36" font-weight="800" fill="#a8661f">→</text>' +
@@ -1599,18 +1624,20 @@ const Voice = (function () {
     { say: '옛날 집 <b>한옥</b>에는 여름과 겨울을 나는 지혜가 있어요. 앞뒤가 트인 <b>대청마루</b>는 바람이 잘 통해 여름에 시원했고, <b>온돌방</b>은 아궁이에 불을 때 데운 방바닥으로 겨울에 따뜻했어요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          let t = 0;
-          for (let i = 0; i < 50; i++) { if (!el.isConnected) return; t += .05; b.innerHTML = svg(560, 280, hanokG('summer', 0, 'maru', t, 'thin', '😊'), 480); await wait(60); }
-          for (let i = 0; i < 60; i++) { if (!el.isConnected) return; t += .05; b.innerHTML = svg(560, 280, hanokG('winter', Math.min(1, i / 20), 'room', t, 'thick', i > 20 ? '😊' : '🥶'), 480); await wait(60); }
-        }
+        const show = s => { b.innerHTML = svg(560, 280, s, 480); };
+        const summer = t => hanokG('summer', 0, 'maru', t, 'thin', '😊'), winter = t => hanokG('winter', clamp((t - .2) / 1, 0, 1), 'room', t, 'thick', t > 1.2 ? '😊' : '🥶');
+        if (!R.still()) { if (!await flow(el, 3, t => show(summer(t)))) return; if (!await flow(el, 3.6, t => show(winter(t)))) return; }
+        // 마지막에는 같은 한옥을 반으로 나눠, 겨울의 온돌방과 여름의 대청마루를 나란히 보여 주고 쉰다
+        await flow(el, 6.35, t => show(`<svg x="0" y="0" width="278" height="280" viewBox="0 0 291 280">${winter(t)}</svg><svg x="308" y="0" width="252" height="280" viewBox="297 0 263 280">${summer(t)}</svg>` + lbl(132, 34, '❄️ 겨울에는 따뜻하게', 17) + lbl(410, 34, '☀️ 여름에는 시원하게', 17)), { from: 4 });
       },
       check: { q: '겨울에 방바닥을 따뜻하게 데운 것은 무엇일까요?', a: ['온돌', '대청마루', '마당'], hint: '아궁이의 불이 어디를 지나갔나요?' } },
     { say: `날래 ${BIRD}는 더 먼 나라까지 날아가요. 세계에는 우리 고장보다 훨씬 덥거나 훨씬 추운 곳도 있어요.`,
       init: async el => {
         const b = box(el), L = [[2, 1, '아주 덥고 비가 많은 곳'], [2, 0, '아주 덥고 비가 거의 안 오는 곳'], [0, 1, '아주 추운 곳']];
-        let t = 0;
-        while (el.isConnected) for (const [h, r, n] of L) for (let i = 0; i < 36; i++) { if (!el.isConnected) return; t += .05; b.innerHTML = svg(560, 260, climG(h, r, t, false) + lbl(280, 34, n, 18) + emo(60 + i * 12, 80, BIRD, 26, 1), 480); await wait(60); }
+        // 세 곳을 한 번씩 날아 본 다음, 세 곳을 나란히 놓은 그림에서 쉰다
+        if (!R.still()) for (const [h, r, n] of L) if (!await flow(el, 2, t => { b.innerHTML = svg(560, 312, climG(h, r, t, false) + emo(60 + t * 220, 80, BIRD, 26, 1) + lbl(280, 290, n, 18), 480); })) return;
+        const cut = (x, from, s) => `<svg x="${x}" y="0" width="182" height="260" viewBox="${from} 0 182 260">${s}</svg>`;
+        await flow(el, 2.2, t => { b.innerHTML = svg(560, 312, cut(0, 84, climG(2, 1, t, false)) + cut(189, 372, climG(2, 0, t, false)) + cut(378, 20, climG(0, 1, t, false)) + [['아주 덥고', '비가 많은 곳'], ['아주 덥고', '비가 거의 없는 곳'], ['아주', '추운 곳']].map((n, i) => lbl(91 + i * 189, 281, n[0], 17) + lbl(91 + i * 189, 304, n[1], 17)).join('') + emo(60 + t * 184, 110 - Math.sin(t * 5) * 6, BIRD, 30, 1), 480); });
       } },
     { say: '덥다고 다 같지 않아요! 덥고 <b>비가 많이 오는 곳</b>에는 나무가 빽빽한 <b>숲</b>이 있고, 덥고 <b>비가 거의 안 오는 곳</b>은 모래와 바위가 많은 <b>사막</b>이에요.',
       vis: svg(560, 172, `<g transform="scale(.5)">${climG(2, 1, 0, false)}</g><g transform="translate(284 0) scale(.5)">${climG(2, 0, 0, false)}</g>` + H0('g33-d1', '<path d="M390 40 q-5 9 0 12 q5 -3 0 -12Z" fill="#4a7fb0"/>') + G('g33-k0', lbl(140, 160, '더워요 + 비 많이 → 숲', 17)) + G('g33-k1', lbl(424, 160, '더워요 + 비 조금 → 사막', 17))),

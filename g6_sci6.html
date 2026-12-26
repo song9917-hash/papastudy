@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1348,7 +1351,7 @@ const Voice = (function () {
     s += `<path d="${trackPath(hill)} L430 262 L30 262 Z" fill="#d8ecf3"/>`;
     s += `<path d="${trackPath(hill)}" fill="none" stroke="#5b6b7a" stroke-width="6" stroke-linejoin="round"/>`;
     for (let x = 40; x <= 420; x += 30) s += `<path d="M${x} ${f1(TY(trackH(x, hill)))} V262" stroke="#9fb3c2" stroke-width="3"/>`;
-    s += `<path d="M330 ${TY(0.3)} H440" stroke="#5b6b7a" stroke-width="6"/>` + LB(400, TY(0.3) - 14, '🏁 도착', 13);
+    s += `<path d="M330 ${TY(0.3)} H440" stroke="#5b6b7a" stroke-width="6"/>` + LB(400, TY(0.3) - 40, '🏁 도착', 13);
     if (o.marks) o.marks.forEach(([mx, L]) => { const y = TY(trackH(mx, hill)); const on = o.sel === L; s += `<circle cx="${mx}" cy="${f1(y - 26)}" r="17" fill="${on ? '#0e8fb3' : '#fff'}" stroke="#0e8fb3" stroke-width="3"/><text x="${mx}" y="${f1(y - 20)}" text-anchor="middle" font-size="18" font-weight="900" fill="${on ? '#fff' : '#0e8fb3'}">${L}</text>`; });
     if (st.x != null) {
       const h = trackH(st.x, hill), y = TY(h), d = (trackH(st.x + 1, hill) - trackH(st.x - 1, hill)) * 40 / 2, a = Math.atan2(-d, 1) * 180 / Math.PI;
@@ -1759,10 +1762,18 @@ const Voice = (function () {
     { say: '에너지가 없으면 어떻게 될까요? 휴대 전화는 배터리의 에너지를 다 쓰면 꺼지고, 우리도 오래 굶으면 힘이 없어요. 에너지가 있어야 움직이고, 자라고, 일할 수 있어요.',
       init: async el => {
         const b = stage(el);
-        b.innerHTML = '<div style="text-align:center;font-weight:800"><div class="ph" style="font-size:64px">📱</div><div style="width:200px;height:22px;border:3px solid #555;border-radius:6px;margin:6px auto"><div class="lv" style="height:100%"></div></div><div class="tx"></div></div>';
-        const ph = $('.ph', b), lv = $('.lv', b), tx = $('.tx', b);
-        while (el.isConnected) {
-          if (!await tween(el, 3000, t => { const p = Math.round(100 * (1 - t)); lv.style.width = p + '%'; lv.style.background = p > 20 ? '#2e9e6a' : '#e4572e'; ph.style.filter = p < 3 ? 'grayscale(1)' : ''; ph.style.opacity = p < 3 ? '.5' : '1'; tx.textContent = p < 3 ? '😴 에너지를 다 써서 꺼졌어요' : '🔋 ' + p + '%'; })) return;
+        // 휴대 전화의 에너지가 다 되어 꺼지고, 이어서 나도 배가 고파 힘이 빠진다. 둘을 나란히 둔 그림에서 쉰다
+        const col = e => `<div style="width:150px"><div class="ph" style="font-size:60px;line-height:1.3">${e}</div><div style="height:20px;border:3px solid #555;border-radius:6px;margin:6px 10px"><div class="lv" style="height:100%"></div></div><div class="tx" style="line-height:1.6;min-height:3.2em"></div></div>`;
+        b.innerHTML = `<div style="display:flex;justify-content:center;gap:16px;text-align:center;font-weight:800">${col('📱')}${col('🏃')}</div>`;
+        const [ph, me] = [...b.firstChild.children].map(c => ({ e: $('.ph', c), lv: $('.lv', c), tx: $('.tx', c) }));
+        const bar = (o, p) => { o.lv.style.width = p + '%'; o.lv.style.background = p > 20 ? '#2e9e6a' : '#e4572e'; };
+        const phone = p => { bar(ph, p); ph.e.style.filter = p < 3 ? 'grayscale(1)' : ''; ph.e.style.opacity = p < 3 ? '.5' : '1'; ph.tx.innerHTML = p < 3 ? '배터리를 다 써서<br>꺼졌어요' : '🔋 ' + p + '%'; };
+        const kid = p => { bar(me, p); me.e.textContent = p > 60 ? '🏃' : p > 15 ? '🚶' : '🥱'; me.tx.innerHTML = p > 60 ? '🍚 힘이 나요!' : p > 15 ? '조금 배고파요' : '오래 굶으면<br>힘이 없어요'; };
+        const move = R.still() ? (e, ms, fn) => { fn(1); return true; } : tween;   // 움직임 줄이기: 곧바로 끝 모습
+        for (const last of R.twice(el)) {
+          phone(100); kid(100);
+          if (!await move(el, 2400, t => phone(Math.round(100 * (1 - t))))) return;
+          if (!await move(el, 2400, t => kid(Math.round(100 - 92 * t))) || last) return;
           await wait(1600);
         }
       } },
@@ -1798,7 +1809,11 @@ const Voice = (function () {
       init: async el => {
         el.innerHTML = KSTYLE + XSTYLE + '<div class="bx"></div><div></div>';
         const sim = coasterSim(el.children[2], el.children[3], 3); sim.place(5);
-        while (el.isConnected) { await wait(800); if (!await sim.run()) return; await wait(1500); sim.place(5); }
+        // 두 번 달린 뒤 도착한 자리에서, 내려올 때와 올라갈 때 무엇이 무엇으로 바뀌었는지 길 위에 적어 두고 쉰다
+        if (!R.still()) for (const last of R.twice(el)) { await wait(800); if (!await sim.run()) return; if (!last) { await wait(1500); sim.place(5); } }
+        sim.st.x = 425; sim.st.E = 4.35; sim.draw();   // 도착한 모습
+        const arrow = (d, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+        $('svg', el.children[2]).insertAdjacentHTML('beforeend', arrow('M96 74 L132 142 M133 127 L132 142 L119 134', FORM.kin.c) + LB(122, 80, '내려오면 위치 → 운동', 15, 'start', FORM.kin.c) + arrow('M196 190 L222 134 M207 143 L222 134 L225 151', FORM.pot.c) + LB(272, 116, '올라가면 운동 → 위치', 15, 'middle', FORM.pot.c));
       } },
     { say: '이렇게 에너지의 형태가 바뀌는 것을 <b>에너지 전환</b>이라고 해요. 롤러코스터에서는 위치 에너지와 운동 에너지가 서로 바뀌어요.',
       // 내려오는 동안 위치 막대가 줄어든 만큼 운동 막대가 늘고, 언덕을 오르면 거꾸로 바뀌었다가, 되돌아 맨 아래에 온다
@@ -1853,11 +1868,12 @@ const Voice = (function () {
     { say: '밥의 에너지를 거슬러 올라가면 벼를 지나 <b>태양</b>에 닿아요. 그럼 자동차를 달리게 하는 석유, 전등을 켜는 전기는 어디까지 거슬러 올라갈까요? 직접 따라가 봐요.',
       init: async el => {
         const L = [['☀️', '태양'], ['🌾', '벼'], ['🍚', '밥'], ['🏃', '달리는 나']];
-        el.innerHTML = KSTYLE + XSTYLE + '<div class="flow">' + L.map((x, j) => (j ? '<div class="ar"><b>➡</b></div>' : '') + `<div class="nd"><span class="e">${x[0]}</span>${x[1]}</div>`).join('') + '</div>';
+        el.innerHTML = KSTYLE + XSTYLE + '<div class="flow" style="flex-wrap:nowrap;width:100%">' + L.map((x, j) => (j ? '<div class="ar"><b>➡</b></div>' : '') + `<div class="nd" style="flex:0 1 84px;min-width:0;padding:4px 0;font-size:14px;text-align:center"><span class="e">${x[0]}</span>${x[1]}</div>`).join('') + '</div>';
         const parts = [...$('.flow', el).children];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           parts.forEach(p => { p.style.opacity = '0'; });
           for (let i = 0; i < parts.length; i++) { parts[i].style.transition = 'opacity .4s'; parts[i].style.opacity = '1'; await wait(i % 2 ? 300 : 700); if (!el.isConnected) return; }
+          if (last) return;
           await wait(2200);
         }
       } },

@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -902,6 +905,11 @@ const Voice = (function () {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const f = v => (+v).toFixed(1);
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
   const cap = (html, text) => `<figure>${html}<figcaption>${text}</figcaption></figure>`;
   const stage = el => {
     el.innerHTML = '<div style="animation:none;display:flex;justify-content:center;align-items:center;gap:22px;flex-wrap:wrap"></div>';
@@ -909,6 +917,7 @@ const Voice = (function () {
   };
   function tween(el, from, to, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(to); return res(true); }   // 움직임을 줄인 기기에서는 곧바로 끝 모습
       const t0 = performance.now();
       (function step(t) {
         if (!el.isConnected) return res(false);
@@ -1191,19 +1200,20 @@ const Voice = (function () {
     { say: '강낭콩 싹의 키를 날마다 재어 표에 적었어요. 그런데 수만 보고는 <b>어떻게 자라고 있는지</b> 한눈에 보기 어려워요.',
       init: async el => {
         const box = stage(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let n = 0; n <= 5; n++) {
             box.innerHTML = potsSvg(n) + tableHtml(CTX.plant, DAYS(5), PLANT.map((v, i) => i < n ? v : null));
             await wait(n ? 700 : 900);
             if (!el.isConnected) return;
           }
+          if (last) return;
           await wait(2600);
         }
       } },
     { say: '날마다 잰 키를 <b>점</b>으로 찍고, 점과 점을 <b>선</b>으로 이어요.<br>이렇게 그린 그래프를 <b>꺾은선그래프</b>라고 해요.',
       init: async el => {
         const box = stage(el), draw = (pts, line, txt) => { box.innerHTML = cap(graphSvg(Object.assign({}, P1, { vs: PLANT, pts, line })), txt); };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let p = 0; p <= 5; p++) {
             draw(p, 0, p < 5 ? '날마다 잰 키에 맞게 점을 찍어요' : '점을 다 찍었어요');
             await wait(p ? 650 : 900);
@@ -1211,6 +1221,7 @@ const Voice = (function () {
           }
           if (!await tween(el, 0, 4, 2400, k => draw(5, k, '점과 점을 선으로 이어요'))) return;
           draw(5, 4, '선이 점마다 꺾여요 → 꺾은선그래프');
+          if (last) return;
           await wait(3200);
         }
       } },
@@ -1218,7 +1229,7 @@ const Voice = (function () {
       check: { q: '3일에 강낭콩 싹의 키는 몇 cm였을까요?', a: ['5 cm', '3 cm', '8 cm'], hint: '"3"은 날짜예요. 3일 위의 점에서 왼쪽 세로 눈금까지 곧게 따라가요.' },
       init: async el => {
         const box = stage(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           box.innerHTML = cap(graphSvg(Object.assign({}, P1, { vs: PLANT })), '3일의 키는 얼마일까요?');
           await wait(1500);
           if (!el.isConnected) return;
@@ -1229,6 +1240,7 @@ const Voice = (function () {
             } })), '3일에서 위로 올라가 점을 만나고, 왼쪽으로…');
           })) return;
           box.innerHTML = cap(graphSvg(Object.assign({}, P1, { vs: PLANT, over: guide(2, 5, '5 cm') })), '3일의 키는 5 cm!');
+          if (last) return;
           await wait(3500);
         }
       } },
@@ -1242,13 +1254,12 @@ const Voice = (function () {
           [{ seg: a => d[a] === 0 ? { c: FLAT, w: 7 } : { c: '#ccc' } }, '→ 평평한 선: 기온이 그대로예요'],
           [{ seg: a => ({ c: signColor(d[a]), w: 5 }), over: segMarks(TEMP) }, '한 시간마다 변한 만큼']
         ];
-        while (el.isConnected) {
-          for (const [o, t] of fr) {
-            box.innerHTML = cap(graphSvg(Object.assign({}, T1, { vs: TEMP }, o)), t);
-            await wait(2000);
-            if (!el.isConnected) return;
-          }
-          await wait(1500);
+        hold(box, ...fr.map(([, t]) => cap(graphSvg(Object.assign({}, T1, { vs: TEMP })), t)));
+        for (const [o, t] of fr) {
+          box.innerHTML = cap(graphSvg(Object.assign({}, T1, { vs: TEMP }, o)), t);
+          if (t === fr[fr.length - 1][1]) return;   // 오른 것, 내린 것, 그대로인 것을 모두 칠한 그림에서 멈춘다
+          await wait(2000);
+          if (!el.isConnected) return;
         }
       } },
     { say: '옆으로 똑같이 <b>1시간</b> 가는 동안 <b>위로 몇 칸</b> 올라갔는지 봐요.<br>선이 <b>가파를수록</b> 많이 변한 거예요.',
@@ -1261,9 +1272,10 @@ const Voice = (function () {
           [{ seg: a => a === 0 ? { c: UP, w: 6 } : a === 1 ? { c: '#b3261e', w: 6 } : { c: '#ccc' },
             over: all(stair(TEMP, 0, 1, UP, '+2 °C'), stair(TEMP, 1, 2, '#b3261e', '+4 °C')) }, '더 가파른 선 = 더 많이 변했어요']
         ];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (const [o, t] of fr) {
             box.innerHTML = cap(graphSvg(Object.assign({}, base, o)), t);
+            if (last && t === fr[2][1]) return;
             await wait(2300);
             if (!el.isConnected) return;
           }
@@ -1280,11 +1292,16 @@ const Voice = (function () {
           [{ seg: a => a === 3 ? { c: DOWN, w: 7 } : { c: '#ccc' }, over: stair(PL2, 3, 4, DOWN, '+1 cm') }, '가장 높은 곳의 선: 1 cm만 자랐어요'],
           [{ seg: a => a === 0 ? { c: UP, w: 7 } : { c: '#ccc' }, over: stair(PL2, 0, 1, UP, '+4 cm') }, '가장 가파른 선: 4 cm나 자랐어요!']
         ];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (const [o, t] of fr) {
             box.innerHTML = cap(graphSvg(Object.assign({}, base, o)), t);
             await wait(2400);
             if (!el.isConnected) return;
+          }
+          if (last) {   // 가장 높은 선과 가장 가파른 선을 함께 짚고 멈춘다
+            box.innerHTML = cap(graphSvg(Object.assign({}, base, { seg: a => a === 0 ? { c: UP, w: 7 } : a === 3 ? { c: DOWN, w: 7 } : { c: '#ccc' },
+              over: all(stair(PL2, 0, 1, UP, '+4 cm'), stair(PL2, 3, 4, DOWN, '+1 cm')) })), '높은 곳은 <b style="color:#1565c0">+1 cm</b>, 가파른 곳은 <b style="color:#e2574c">+4 cm</b>');
+            return;
           }
           await wait(1200);
         }
@@ -1294,11 +1311,12 @@ const Voice = (function () {
         const box = stage(el);
         const empty = g => `<rect x="${g.L + 2}" y="${f(g.Y(130))}" width="${f(g.W - g.RM - g.L - 4)}" height="${f(g.base - g.Y(130) - 1)}" fill="#f4efe6"/>` +
           T((g.L + g.W) / 2, (g.Y(130) + g.base) / 2 + 6, '점이 하나도 없는 빈 곳', { size: 18, c: '#b9a98f', w: 800 });
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           box.innerHTML = cap(graphSvg(Object.assign({}, ME0, { vs: ME })), '0부터 눈금을 그렸더니…');
           await wait(2000);
           if (!el.isConnected) return;
           box.innerHTML = cap(graphSvg(Object.assign({}, ME0, { vs: ME, under: empty })), '선이 거의 평평하고, 아래는 텅 비었어요');
+          if (last) return;
           await wait(3400);
         }
       } },
@@ -1307,11 +1325,12 @@ const Voice = (function () {
         hint: '물결선 아래에는 원래 0, 10, 20, … 130 눈금이 있었어요. 그 눈금은 어디로 갔을까요?' },
       init: async el => {
         const box = stage(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           box.innerHTML = cap(morphSvg(ME, ME0, ME1, 0), '한 칸 = 10 cm · 변화가 잘 안 보여요');
           await wait(1800);
           if (!await tween(el, 0, 1, 2200, k => { box.innerHTML = cap(morphSvg(ME, ME0, ME1, k), '아랫부분을 줄이는 중…'); })) return;
           box.innerHTML = cap(morphSvg(ME, ME0, ME1, 1), '≈ 물결선 · 한 칸 = 1 cm · 이제 잘 보여요!');
+          if (last) return;
           await wait(3600);
         }
       } },
@@ -1327,16 +1346,15 @@ const Voice = (function () {
               (k >= 1 ? T(g.L + 8, y - 10, lab, { a: 'start', c: '#a8720a', size: 17, w: 800, halo: 1 }) : '');
           } })), k >= 1 ? `${HRS[i]}에는 ${lab}${hasB(lab) ? '이었을' : '였을'} 거예요` : `${HRS[i]}에는 재지 않았어요. 선을 보고 짐작해요`);
         };
-        while (el.isConnected) {
-          box.innerHTML = cap(graphSvg(base), '빨간 시각에는 재지 않았어요');
-          await wait(1600);
-          for (const [i, v] of [[1, 8], [3, 13]]) {
-            if (!await tween(el, 0, 1, 2000, k => look(i, v, k, `약 ${v} °C`))) return;
-            look(i, v, 1, `약 ${v} °C`);
-            await wait(2400);
-            if (!el.isConnected) return;
-          }
+        box.innerHTML = cap(graphSvg(base), '빨간 시각에는 재지 않았어요');
+        await wait(1600);
+        for (const [i, v] of [[1, 8], [3, 13]]) {
+          if (!await tween(el, 0, 1, 2000, k => look(i, v, k, `약 ${v} °C`))) return;
+          look(i, v, 1, `약 ${v} °C`);
+          await wait(2400);
+          if (!el.isConnected) return;
         }
+        box.innerHTML = cap(graphSvg(Object.assign({}, base, { over: all(guide(1, 8, '약 8 °C'), guide(3, 13, '약 13 °C')) })), '10시에는 약 8 °C, 12시에는 약 13 °C');   // 두 짐작을 함께 두고 멈춘다
       } },
     { say: '막대그래프의 막대 끝을 점으로 바꾸어 이으면 꺾은선그래프가 돼요.<br>선이 있으면 <b>늘고 줄어드는 모습</b>이 더 잘 보여요.',
       init: async el => {
@@ -1346,7 +1364,7 @@ const Voice = (function () {
           box.innerHTML = cap(graphSvg(Object.assign({}, o, { pts: dots ? 9 : 0, line,
             under: () => PLANT.map((v, i) => `<rect x="${f(g.X(i) - bw / 2)}" y="${f(g.Y(v))}" width="${f(bw)}" height="${f(g.base - g.Y(v))}" fill="#f0a05a" fill-opacity="${bar}" rx="3"/>`).join('') })), txt);
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           draw(1, false, 0, '막대그래프로 그린 강낭콩 싹의 키');
           await wait(1800);
           if (!el.isConnected) return;
@@ -1355,6 +1373,7 @@ const Voice = (function () {
           if (!await tween(el, 0, 4, 2000, k => draw(1, true, k, '점과 점을 이어요'))) return;
           if (!await tween(el, 1, 0.12, 1400, k => draw(k, true, 4, '막대를 지우면…'))) return;
           draw(0.12, true, 4, '꺾은선그래프! 자라는 모습이 한눈에 보여요');
+          if (last) return;
           await wait(3200);
         }
       } },
@@ -1363,17 +1382,18 @@ const Voice = (function () {
         hint: '몸무게가 달마다 "변하는 모습"을 보려는 거예요.' },
       init: async el => {
         const box = stage(el);
-        const tSm = Object.assign({}, T1, { w: 316, h: 260, vs: TEMP, title: '하루 동안의 기온', lab: 5 });
+        const tSm = Object.assign({}, T1, { w: 316, h: 260, vs: TEMP, title: '하루 동안의 기온', lab: 5, xs: T1.xs.map((h, i) => i % 6 ? parseInt(h, 10) : h) });   // 좁은 그림: 가운데 시각은 수만 적어 서로 붙지 않게
         const nonsense = g => {
           let s = '';
           FRUIT.vs.slice(1).forEach((v, i) => { s += Ln(g.X(i), g.Y(FRUIT.vs[i]), g.X(i + 1), g.Y(v), '#999', 3, DASH); });
           return s + T((g.L + g.W) / 2, g.TOP + 14, '사과~귤 사이의 선? 🤔', { size: 16, c: '#c0392b', w: 800, halo: 1 });
         };
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           box.innerHTML = cap(barsSvg(FRUIT), '견주기 → 막대그래프') + cap(graphSvg(tSm), '변하는 모습 → 꺾은선그래프');
           await wait(2600);
           if (!el.isConnected) return;
           box.innerHTML = cap(barsSvg(Object.assign({}, FRUIT, { over: nonsense })), '과일 사이를 이으면 뜻이 없어요') + cap(graphSvg(tSm), '시각 사이에도 기온은 이어져요');
+          if (last) return;
           await wait(3400);
         }
       } }
@@ -1457,7 +1477,7 @@ const Voice = (function () {
     const box = $('#wb', el), note = $('#wn', el), btn = $('#wt', el);
     const tell = () => {
       note.innerHTML = sel == null ? (on ? '한 칸이 <b>1 cm</b>예요. 변화가 잘 보이죠? 두 달 사이를 눌러 봐요.' : '한 칸이 <b>10 cm</b>예요. 선이 거의 평평해요.')
-        : `<b>${xs[sel]}~${xs[sel + 1]}</b>: ${d[sel] ? d[sel] + ' cm 자랐어요' : '그대로예요'}` + (on ? '' : ' <small>(물결선이 없으면 거의 안 보이죠?)</small>');
+        : `<b>${xs[sel]}~${xs[sel + 1]}</b>: ${d[sel] ? d[sel] + ' cm 자랐어요' : '그대로예요'}` + (on || !d[sel] ? '' : ' <small>(물결선이 없으면 거의 안 보이죠?)</small>');
     };
     const T0 = tapBoard(box, {
       geo: () => geo(o1),

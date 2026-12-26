@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1303,8 +1306,8 @@ const Voice = (function () {
     '.room button .e{font-size:30px;line-height:1.1}.room button.fix{border-color:#2e9e6a;background:#e5f6ec}.room button.good{border-color:var(--accent);background:var(--soft)}' +
     '.cb{touch-action:manipulation;cursor:pointer}' +
     '</style>';
-  // 전기가 흐르는 길 위의 흰 점 (장면에도 쓰므로 모양을 그림 안에 넣는다)
-  const FL = (d, dur) => `<style>@keyframes fl{to{stroke-dashoffset:-18}}.fl{animation:fl 1s linear infinite}</style><path class="fl" d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 16"${dur ? ` style="animation-duration:${dur}s"` : ''}/>`;
+  // 전기가 흐르는 길 위의 흰 점 (장면에도 쓰므로 모양을 그림 안에 넣는다). 설명 장면(.vis)에서는 6초쯤 흐른 뒤 점이 길 위에 놓인 채로 쉰다
+  const FL = (d, dur) => `<style>@keyframes fl{to{stroke-dashoffset:-18}}.fl{animation:fl 1s linear infinite}.vis .fl{animation-iteration-count:var(--n,6)}</style><path class="fl" d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 16"${dur ? ` style="animation-duration:${dur}s;--n:${Math.round(6 / dur)}"` : ''}/>`;
   const WCOL = ['#d6453d', '#2f6fd0', '#2e9e6a', '#e08a24', '#8a5cc7', '#6b5a4a'];
 
   // 전지 한 개 (가로). plusRight: (+)극이 오른쪽. 볼록 튀어나온 쪽이 (+)극
@@ -1398,7 +1401,8 @@ const Voice = (function () {
         return;
       }
       s += `<path d="M${a} Q${f1(m[0])} ${f1(m[1])} ${b}" stroke="${col}" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
-      if (fwd) { const [p, q] = fwd(w) ? [a, b] : [b, a]; s += FL(`M${p} Q${f1(m[0])} ${f1(m[1])} ${q}`); }
+      if (fwd) { const [p, q] = fwd(w) ? [a, b] : [b, a]; s += FL(`M${p} Q${f1(m[0])} ${f1(m[1])} ${q}`);
+        if (st.arrow) { const u = qpt(p, m, q, .5), v = qpt(p, m, q, .54); s += `<path d="M-11 -11 L11 0 L-11 11Z" transform="translate(${f1(u[0])} ${f1(u[1])}) rotate(${f1(Math.atan2(v[1] - u[1], v[0] - u[0]) * 180 / Math.PI)})" fill="${col}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`; } }
     });
     if (!mini) s += `<g stroke="#f6f9fc" stroke-width="5" paint-order="stroke">${T(358, 128, '꼭지쇠', 15, '#555')}${T(204, 128, '꼭지쇠', 15, '#555')}${T(236, 176, '꼭지', 15, '#555')}</g>`;
     // 잇는 점
@@ -1699,10 +1703,20 @@ const Voice = (function () {
     const g = el.querySelector('svg'); if (!g || window.Move.still()) return;
     g.innerHTML = draw(0); window.SciLib.tween(el, sec * 1000, k => { g.innerHTML = draw(k * sec); });
   } });
+  // 전구 둘을 켜 두었다가 하나를 빼기를 두 번 보여 주고, 두 모습을 나란히 두고 쉰다
+  const pair = async (el, b, kind, t1, t2) => {
+    for (let i = 0; i < 4; i++) { b.innerHTML = spSvg(kind, [true, i % 2 === 0]); await wait(1800); if (!el.isConnected) return; }
+    const two = (here, x) => part2(spSvg(kind, here).replace(/<text[^>]*>빈자리<\/text>/, ''), '56 0 448 300', x, 72, 264, 177);
+    b.innerHTML = svg(560, 300, bg(560, 300, '#f6f9fc') + two([true, true], 8) + two([true, false], 288) + T(140, 52, t1, 20, '#b8720b') + T(420, 52, t2, 20, '#5b6672'));
+  };
   const go = (t, a, b) => { const k = window.SciLib.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };   // a초에서 b초 사이에 0 → 1
   const { clamp } = window.SciLib;
   const op = (o, s) => o > 0 ? `<g opacity="${f1(o)}">${s}</g>` : '';
   const inner = s => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  // 움직임 줄이기에서는 곧바로 끝 모습
+  const move = (el, ms, fn) => { if (R.still()) { fn(1); return Promise.resolve(el.isConnected); } return tween(el, ms, fn); };
+  // 되풀이가 끝나면 두세 모습을 나란히 두고 쉰다: part2(그림, 보여 줄 부분(viewBox), x, y, w, h)
+  const part2 = (s, vb, x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb}">${inner(s)}</svg>`;
   // 길 d 를 k(0~1) 만큼만 그린다 (rev: 끝에서부터)
   const part = (d, k, col, w, rev) => k > 0 ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="${k < 1 ? 'butt' : 'round'}"${k < 1 ? ` pathLength="1" stroke-dasharray="${k.toFixed(3)} 2"${rev ? ` stroke-dashoffset="${(k - 1).toFixed(3)}"` : ''}` : ''}/>` : '';
   const NO = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#d9453a" stroke-width="5"/><line x1="${f1(x - r * .7)}" y1="${f1(y - r * .7)}" x2="${f1(x + r * .7)}" y2="${f1(y + r * .7)}" stroke="#d9453a" stroke-width="5"/>`;
@@ -1733,14 +1747,16 @@ const Voice = (function () {
     { say: '전지의 <b>(+)극</b>에서 나온 전기가 전선 → 전구 → 전선을 지나 <b>(−)극</b>으로 돌아와요. 끊긴 곳 없이 한 바퀴 이어지면 불이 켜져요. 흰 점이 전기가 흐르는 길이에요.',
       // (+)극에서 나온 전선이 전구까지, 전구에서 나온 전선이 (−)극까지 이어진다. 한 바퀴가 다 이어진 순간 불이 켜지고 흰 점이 흐른다
       ...once(3.9, CW, CH, t => {
-        if (t >= 3.8) return inner(circSvg({ wires: OKW, sw: null }));
+        if (t >= 3.8) return inner(circSvg({ wires: OKW, sw: null, arrow: 1 }));   // 화살표: 멈춘 뒤에도 흐르는 쪽이 보이게
         const dark = inner(circSvg({ wires: OKW, sw: null, dark: true })), k = [go(t, .4, 1.7), go(t, 2.1, 3.4)];
         let n = 0;
         return dark.replace(/<path d="(M[\d.,]+ Q[^"]+)" stroke="(#\w+)" stroke-width="6" fill="none" stroke-linecap="round"\/>/g, (m, d, c) => part(d, k[n], c, 6, n++ === 1));
       }),
       check: { q: '불이 켜지려면 전기가 지나는 길이 어때야 할까요?', a: ['끊김 없이 한 바퀴 이어져요', '전선이 아주 길어야 해요', '전지가 전구에 붙어야 해요'], hint: '흰 점이 어디서 나와 어디로 돌아갔나요?' } },
     { say: '<b>스위치</b>는 전기가 지나는 길을 이었다 끊었다 하는 문이에요. 스위치를 닫으면 길이 이어져 불이 켜지고, 열면 길이 끊겨 불이 꺼져요.',
-      init: async el => { const b = stage(el); let on = false; const w = [{ a: 'N', b: 'S1' }, { a: 'S2', b: 'K1' }, { a: 'P', b: 'K2' }]; while (el.isConnected) { b.innerHTML = circSvg({ wires: w, sw: on }); await wait(1500); on = !on; } } },
+      init: async el => { const b = stage(el); let on = false; const w = [{ a: 'N', b: 'S1' }, { a: 'S2', b: 'K1' }, { a: 'P', b: 'K2' }]; for (let i = 0; i < 4; i++) { b.innerHTML = circSvg({ wires: w, sw: on }); await wait(1500); if (!el.isConnected) return; on = !on; }
+        const two = (sw, x) => part2(circSvg({ wires: w, sw, mini: true }), '36 0 344 286', x, 70, 262, 218);
+        b.innerHTML = svg(560, 300, bg(560, 300, '#f6f9fc') + two(true, 9) + two(false, 289) + T(140, 52, '닫으면 불이 켜져요', 20, '#b8720b') + T(420, 52, '열면 불이 꺼져요', 20, '#5b6672')); } },
     { say: '전구 <b>두 개</b>를 전지 하나에 잇는 방법은 두 가지예요. 기차처럼 <b>한 줄로</b> 잇거나, 길을 <b>두 갈래로 나눠</b> 나란히 이어요.',
       // 전지에서 나온 전선이 이어져 간다: 왼쪽은 전구 둘을 한 길로 차례차례 지나고, 오른쪽은 길이 두 갈래로 갈라져 전구 하나씩 지난 뒤 다시 만난다 (밝기는 활동에서 알아본다)
       vis: `<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><div class="g6s4-a" style="text-align:center;font-weight:800">🚂 한 줄로<br>${spSvg('ser', null, { light: false, w: 250 })}</div><div class="g6s4-b" style="text-align:center;font-weight:800">🚦 나란히<br>${spSvg('par', null, { light: false, w: 250 })}</div></div>`,
@@ -1756,17 +1772,39 @@ const Voice = (function () {
         put(0); tween(el, 5700, k => put(k * 5.7));
       } },
     { say: '한 줄로 이은 것을 <b>직렬연결</b>이라고 해요. 전기가 두 전구를 <b>차례로</b> 지나느라 느려져서, 두 전구 <b>모두</b> 하나일 때보다 <b>어두워요</b>. 전구 하나를 빼면 길이 끊겨 <b>다른 전구도 꺼져요</b>.',
-      init: async el => { const b = stage(el); let k = 0; while (el.isConnected) { b.innerHTML = spSvg('ser', [true, k % 2 === 0]); await wait(1800); k++; } } },
+      init: async el => { const b = stage(el); await pair(el, b, 'ser', '둘 다 어두워요', '하나 빼면 다른 것도 꺼져요'); } },
     { say: '나란히 이은 것을 <b>병렬연결</b>이라고 해요. 전구마다 길이 따로 있어서 전구 하나일 때만큼 <b>밝고</b>, 하나를 빼도 <b>다른 전구는 켜져 있어요</b>. 우리 집 전등도 이렇게 이어져 있어요.',
-      init: async el => { const b = stage(el); let k = 0; while (el.isConnected) { b.innerHTML = spSvg('par', [true, k % 2 === 0]); await wait(1800); k++; } },
+      init: async el => { const b = stage(el); await pair(el, b, 'par', '둘 다 밝아요', '하나 빼도 하나는 켜져요'); },
       check: { q: '병렬로 이은 전구 하나를 빼면 남은 전구는?', a: ['계속 켜져 있어요', '같이 꺼져요', '깜빡깜빡해요'], hint: '전구마다 길이 따로 있었어요.' } },
     { say: '이번엔 쇠못에 <b>에나멜선</b>을 여러 번 감았어요. 에나멜선 끝은 사포로 문질러 겉의 막을 벗겨야 전기가 통해요. 전지에 잇고 스위치를 켜면… 못에 클립이 붙어요!',
-      init: el => { const b = stage(el); b.innerHTML = emSvg({ n: 1, on: false, dir: true }); tween(el, 900, t => { b.innerHTML = emSvg({ n: 1, on: true, dir: true, k0: 0, t }); }); } },
+      init: el => { const b = stage(el); b.innerHTML = emSvg({ n: 1, on: false, dir: true }); move(el, 900, t => { b.innerHTML = emSvg({ n: 1, on: true, dir: true, k0: 0, t }); }); } },
     { say: '스위치를 끄면 클립이 <b>툭 떨어져요</b>. 이렇게 전기가 흐를 때만 자석이 되는 것을 <b>전자석</b>이라고 해요.',
-      init: async el => { const b = stage(el); let on = true; while (el.isConnected) { const k0 = on ? 0 : 3; if (!await tween(el, 700, t => { b.innerHTML = emSvg({ n: 1, on, dir: true, k0, t }); })) return; await wait(1500); on = !on; } },
+      init: async el => { const b = stage(el); let on = true; for (let i = 0; i < 4; i++) { const k0 = on ? 0 : 3; if (!await move(el, 700, t => { b.innerHTML = emSvg({ n: 1, on, dir: true, k0, t }); })) return; await wait(1500); if (!el.isConnected) return; on = !on; }
+        const two = (o, x) => part2(emSvg({ n: 1, on: o, dir: true }), '320 -6 240 256', x, 34, 200, 213);   // 스위치와 못 끝, 클립만 크게
+        b.innerHTML = svg(560, 250, bg(560, 250, '#f6f9fc') + two(true, 42) + two(false, 318) + T(142, 27, '켜면 붙어요', 19, '#2e9e6a') + T(418, 27, '끄면 떨어져요', 19, '#5b6672')); },
       check: { q: '전자석이 자석이 되는 때는?', a: ['전기가 흐를 때만', '언제나', '못이 차가울 때만'], hint: '스위치를 끄자 클립이 어떻게 되었나요?' } },
     { say: '전지를 <b>더 많이 한 줄로</b> 이으면 클립이 더 많이 붙어요. 에나멜선을 더 많이 감아도 힘이 세져요. 전지의 <b>방향을 바꾸면</b> 나침반 바늘이 반대로 돌아요. N극과 S극이 바뀐 거예요.',
-      init: async el => { const b = stage(el); const ss = [{ n: 1, dir: true }, { n: 3, dir: true }, { n: 3, dir: false }]; let i = 0; while (el.isConnected) { const s = ss[i % 3]; b.innerHTML = emSvg({ n: s.n, on: true, dir: s.dir }); await wait(1800); i++; } },
+      // 전지 1개 → 3개 → 전지를 반대로 를 두 번 보여 주고, 세 가지(전지 수, 감은 수, 전지 방향)를 한 장에 견주어 두고 쉰다
+      init: async el => {
+        const b = stage(el), full = s => { b.innerHTML = svg(560, 400, bg(560, 400, '#f6f9fc') + s); };   // 처음부터 같은 높이라 아래 글이 오르내리지 않는다
+        const ss = [[1, true, '전지 1개'], [3, true, '전지 3개'], [3, false, '전지를 반대로']];
+        for (let i = 0; i < 6; i++) { const [n, dir, w] = ss[i % 3]; full(T(280, 52, w, 24, '#c0392b') + part2(emSvg({ n, on: true, dir }), '0 0 560 250', 0, 88, 560, 250)); await wait(1800); if (!el.isConnected) return; }
+        // 작은 전자석: x, y 못 머리의 왼쪽과 못의 높이, n 전지 수, c 감은 수, k 붙은 클립 수
+        const em = (x, y, n, c, k, dir) => {
+          const bx = x + 56 - n * 23, lx = Math.min(x + 20, bx - 8), rx = Math.max(x + 88, bx + n * 46 + 8);
+          let s = `<path d="M${x + 20} ${y - 12} V${y - 28} H${lx} V${y - 54} H${rx} V${y - 28} H${x + 88} V${y - 12}" fill="none" stroke="#c0392b" stroke-width="4" stroke-linejoin="round"/>`;
+          for (let i = 0; i < n; i++) s += batt(bx + 3 + i * 46, y - 54, 38, dir, false);
+          s += `<rect x="${x}" y="${y - 20}" width="10" height="40" rx="3" fill="#8a949e"/><path d="M${x + 10} ${y - 7} H${x + 100} L${x + 122} ${y} L${x + 100} ${y + 7} H${x + 10}Z" fill="#9aa4ae"/>`;
+          for (let i = 0; i < c; i++) s += `<ellipse cx="${f1(x + 20 + 68 * i / (c - 1))}" cy="${y}" rx="3.5" ry="15" fill="none" stroke="#c8762e" stroke-width="3"/>`;
+          for (let i = 0; i < k; i++) s += clipG(x + 108 + (i % 3 - 1) * 15, y + 22 + Math.floor(i / 3) * 23, 0);
+          return s;
+        };
+        // 나침반 바늘의 빨간 쪽(N극)은 못 머리가 S극이면 끌려오고, N극이면 밀려난다
+        const pole = (x, dir) => { const g = dir ? 1 : -1, y = 334; return em(x + 98, y, 1, 7, 0, dir) + `<circle cx="${x + 46}" cy="${y}" r="36" fill="#fff" stroke="#7a8794" stroke-width="3"/><path d="M${x + 46 + 29 * g} ${y} L${x + 46} ${y - 8} V${y + 8}Z" fill="#d6453d"/><path d="M${x + 46 - 29 * g} ${y} L${x + 46} ${y - 8} V${y + 8}Z" fill="#2f6fd0"/><circle cx="${x + 46}" cy="${y}" r="4" fill="#333"/>` +
+          T(x + 46, y + 56, '나침반', 17, '#777') + T(x + 103, y + 44, dir ? 'S' : 'N', 22, dir ? '#2f6fd0' : '#d6453d', 900) + T(x + 206, y + 36, dir ? 'N' : 'S', 22, dir ? '#d6453d' : '#2f6fd0', 900); };
+        full(em(24, 122, 1, 7, 3, true) + em(216, 122, 3, 7, 9, true) + em(410, 122, 1, 15, 6, true) + T(82, 34, '처음', 21, '#5b6672') + T(272, 34, '전지 3개', 21, '#c0392b') + T(468, 34, '더 많이 감기', 21, '#b8600b') +
+          '<path d="M16 216 H544 M280 228 V392" stroke="#c9d3dc" stroke-width="2" stroke-dasharray="5 6"/>' + pole(24, true) + pole(304, false) + T(140, 246, '처음', 21, '#5b6672') + T(420, 246, '전지를 반대로', 21, '#2f6fd0'));
+      },
       check: { q: '전자석의 N극과 S극을 바꾸려면?', a: ['전지 방향을 반대로 해요', '전지를 더 많이 이어요', '스위치를 빨리 눌러요'], hint: '나침반 바늘이 반대로 돈 것은 무엇을 바꿨을 때였나요?' } },
     { say: '전자석은 켜고 끌 수 있고, 세기와 극을 바꿀 수 있어서 쓸모가 많아요. 고철을 들었다 놓는 <b>기중기</b>, <b>자기 부상 열차</b>, 선풍기를 돌리는 <b>전동기</b>, <b>스피커</b>에도 전자석이 들어 있어요.',
       // 기중기가 전기를 켜서 고철을 들어 옮기고 꺼서 놓는다. 열차가 선로에서 떠올라 달리고, 선풍기가 돌고, 스피커가 떨려 소리가 난다

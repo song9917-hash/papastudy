@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1017,6 +1020,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1515,19 +1519,20 @@ const Voice = (function () {
         const m = clamp((k - .3) / .25, 0, 1), e = m * m * (3 - 2 * m), up = Math.sin(e * Math.PI) * 70;
         return bowlS(90, 200, 120, 70, '#ffd9c2', '따뜻한 물') + bowlS(430, 200, 120, 70, '#cfe9ff', '얼음물') + bowlS(260, 200, 160, 70, '#e3f0ea', '미지근한 물') +
           `<text x="${f1(90 + 135 * e)}" y="${f1(168 - up)}" font-size="40" text-anchor="middle">🤚</text><text x="${f1(430 - 135 * e)}" y="${f1(168 - up)}" font-size="40" text-anchor="middle">✋</text>` +
-          (k > .62 ? bubble(190, 60, '어, 차갑네?') + bubble(332, 60, '어, 따뜻하네?') : '');
+          (k > .62 ? '<path d="M96 128 Q158 74 208 120" fill="none" stroke="#d08a5e" stroke-width="3" stroke-dasharray="6 5"/><path d="M216 128 L200 122 L211 111Z" fill="#d08a5e"/><path d="M424 128 Q362 74 312 120" fill="none" stroke="#5a9fd0" stroke-width="3" stroke-dasharray="6 5"/><path d="M304 128 L320 122 L309 111Z" fill="#5a9fd0"/>' + bubble(190, 60, '어, 차갑네?') + bubble(332, 60, '어, 따뜻하네?') : '');
       }) },
     { say: '손의 느낌은 이렇게 그때그때 달라요. 그래서 차갑고 따뜻한 정도를 <b>숫자</b>로 나타내요. 이것이 <b>온도</b>이고, 온도를 재는 도구가 <b>온도계</b>예요.',
       check: { q: '같은 물인데 두 손이 다르게 느꼈어요. 물이 얼마나 따뜻한지 정확히 알려면?', a: ['온도계로 온도를 재요', '손을 더 오래 담가요', '더 따뜻하다는 손을 믿어요'], hint: '손의 느낌은 조금 전에 무엇을 만졌는지에 따라 달라졌어요.' },
       init: loopScene(3500, 520, 260, k => { const v = 22 + 13 * Math.min(1, k * 1.4); return bowlS(200, 240, 160, 80, '#e3f0ea', window.PhoneText.on() ? '' : '미지근한 물') + (window.PhoneText.on() ? T(330, 200, '미지근한 물', 16, '#555') : '') + thermo(200, 30, 170, v) + T(330, 120, Math.round(v) + ' ℃', 40, '#e2574c') + T(330, 150, '누가 재도 같은 숫자!', 15, '#555'); }) },
     { say: '곰 요리사가 뜨거운 코코아 컵을 찬물 그릇에 담갔어요. 코코아는 점점 <b>식고</b>, 찬물은 점점 <b>따뜻해져요</b>.',
-      init: async el => { const b = box(el); while (el.isConnected) { if (!await tween(el, 5000, k => { b.innerHTML = mixSvg(70, 10, k, true); })) return; await wait(1800); if (!el.isConnected) return; } } },
+      init: async el => { const b = box(el); for (const last of R.twice(el)) { if (!await tween(el, 5000, k => { b.innerHTML = mixSvg(70, 10, k, true); }) || last) return; await wait(1800); if (!el.isConnected) return; } } },
     { say: '온도가 다른 두 물체가 닿으면 <b>열</b>이 온도가 <b>높은 쪽에서 낮은 쪽으로</b> 옮겨 가요. 두 온도가 같아지면 열은 더 옮겨 가지 않아요.',
       check: { q: '뜨거운 국에 차가운 숟가락을 담가 두면 숟가락은 어떻게 될까요?', a: ['따뜻해져요', '더 차가워져요', '그대로예요'], hint: '국과 숟가락 가운데 어느 쪽 온도가 높은가요? 열은 어느 쪽으로 갈까요?' },
       init: loopScene(4000, 520, 230, k => {
         const e = (1 - Math.exp(-4 * k)) / (1 - Math.exp(-4)), a = 80 - 30 * e, c = 20 + 30 * e;
         return `<rect x="70" y="60" width="150" height="110" rx="14" fill="${heatCol((a - 5) / 80)}"/><rect x="300" y="60" width="150" height="110" rx="14" fill="${heatCol((c - 5) / 80)}"/>` +
-          T(145, 122, Math.round(a) + ' ℃', 28, '#fff') + T(375, 122, Math.round(c) + ' ℃', 28, '#fff') + T(145, 196, '온도가 높은 물체', 15, '#555') + T(375, 196, '온도가 낮은 물체', 15, '#555') +
+          T(145, 122, Math.round(a) + ' ℃', 28, '#fff') + T(375, 122, Math.round(c) + ' ℃', 28, '#fff') + (a - c > 2 ? T(145, 196, '온도가 높은 물체', 15, '#555') + T(375, 196, '온도가 낮은 물체', 15, '#555')
+            : T(145, 196, '처음에 80 ℃', 15, '#c0452f') + T(375, 196, '처음에 20 ℃', 15, '#2a6fc9') + '<path d="M150 50 Q260 6 366 48 M352 36 L366 48 L349 53" fill="none" stroke="#e67e22" stroke-width="4" stroke-linecap="round"/>' + T(260, 52, '열이 옮겨 갔어요', 15, '#c0660f')) +
           (a - c > 2 ? T(260 + (k * 6 % 1) * 10 - 5, 124, '열 ➡', 22, '#e67e22') : T(260, 124, '=', 30, '#0e8fb3'));
       }) },
     { say: '불 위에 올려 둔 쇠 국자는 불에 닿지 않은 <b>손잡이까지</b> 뜨거워져요. 고체에서는 열이 뜨거운 곳에서부터 <b>물질을 따라 차례로</b> 옮겨 가요.',
@@ -1564,7 +1569,7 @@ const Voice = (function () {
           const q = ((k * 1.5 + i / 10) % 1) * 4, seg = Math.floor(q), u = q - seg, pts = [[137, 180], [137, 62], [400, 62], [400, 212], [137, 212]], a = pts[seg], bb = pts[Math.min(4, seg + 1)];
           s += `<circle cx="${f1(a[0] + (bb[0] - a[0]) * u)}" cy="${f1(a[1] + (bb[1] - a[1]) * u)}" r="7" fill="${heatCol(seg === 0 ? .9 : seg === 1 ? .9 - u * .5 : seg === 2 ? .3 : .15)}"/>`;
         }
-        return s;
+        return s + T(172, 132, '⬆', 26, '#e2574c') + T(264, 88, '➡', 20, '#a5607a') + T(366, 145, '⬇', 24, '#2a6fc9') + T(264, 200, '⬅', 20, '#2a6fc9');
       }, 300) },
     { say: '곰 요리사는 산에 갈 때 코코아를 <b>보온병</b>에 담아요. 보온병은 열이 밖으로 빠져나가는 길을 막아서, 코코아가 오래 따뜻해요. 열이 오가지 못하게 막는 것, 직접 해 볼까요?',
       init: loopScene(5000, 520, 240, k => {

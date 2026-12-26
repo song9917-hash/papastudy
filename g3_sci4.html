@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1085,6 +1088,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1495,10 +1499,10 @@ const Voice = (function () {
   const scenes = [
     { say: '우주 탐험선 별똥호 🚀에 탔어요! 로봇 삐삐 🤖가 창밖을 가리켜요. “저기 봐요, <b>지구</b>예요!” 우리가 사는 지구는 <b>둥근 공 모양</b>이에요.',
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 6000, k => { b.innerHTML = svg(480, 220, bg(480, 220, '#1c2233') + stars(480, 220) + earthG(240, 110, 84, k * 3.2) + emo(60, 190, '🚀', 40)); })) return;
-        }
+        // 우주선 안: 창밖에 지구가 보이고, 삐삐가 창밖을 가리킨다. 지구는 한 바퀴 천천히 돌고 쉰다
+        const b = box(el), room = bg(480, 220, '#b4bdca') + '<rect x="112" y="10" width="356" height="200" rx="44" fill="#1c2233" stroke="#6b7686" stroke-width="8"/><svg x="124" y="20" width="332" height="180">' + stars(332, 180) + '</svg>',
+          pip = emo(48, 176, '🤖', 58) + '<path d="M78 150 L104 128" stroke="#6b7686" stroke-width="8" stroke-linecap="round"/>' + emo(118, 128, '👉', 30) + emo(48, 62, '🚀', 34) + lab(50, 88, '별똥호', '#2f3a4a', 16);
+        await tween(el, 6000, k => { b.innerHTML = svg(480, 220, room + earthG(300, 110, 84, k * 3.2) + pip); });
       } },
     { say: '그런데 땅에 서서 보면 지구는 <b>평평해</b> 보여요. 둥근 공인데 왜 평평해 보일까요? 공 위에 개미를 올려놓고 알아봐요.',
       // 둘러보는 눈길은 평평한 땅을 따라가는데, 머릿속 지구는 둥글다. 까닭은 활동에서 알아낸다
@@ -1521,7 +1525,7 @@ const Voice = (function () {
     { say: '지구는 눈에 보이지 않는 <b>공기</b>로 둘러싸여 있어요. 보이지 않는데 정말 있을까요? 빈 봉지로 잡아 봐요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 두 번 불고, 바람 줄기와 나뭇잎이 떠 있는 채로 쉰다
           if (!await tween(el, 3000, k => {
             let s = bg(480, 190, '#cfeaff') + '<rect y="160" width="480" height="30" fill="#9ccf7a"/>' + emo(90, 160, '🌳', 60) + emo(380, 150, '🧍', 44);
             for (let i = 0; i < 5; i++) { const x = ((k * 480 + i * 110) % 560) - 40; s += `<path d="M${f1(x)} ${40 + i * 22} q20 -8 40 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`; }

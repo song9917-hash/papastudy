@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -739,6 +742,7 @@ const Voice = (function () {
 .bn-read{font-size:28px;font-weight:800;text-align:center;margin:6px 0}
 .bn-big{font-size:30px;font-weight:800;text-align:center}
 .bn-big b{color:var(--accent)}
+.bn-fit{font-size:clamp(20px,6.6vw,30px);white-space:nowrap}   /* 휴대폰에서도 한 줄 */
 .bn-sub{font-size:18px;color:#776;text-align:center}
 .bn-cut{display:flex;justify-content:center;margin:8px auto;user-select:none}
 .bn-cut .dg{width:38px;display:flex;flex-direction:column;align-items:center;border-radius:8px}
@@ -991,6 +995,11 @@ const Voice = (function () {
     return el.firstChild;
   };
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start'; box.style.justifyContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
   function tween(el, ms, fn) {
     return new Promise(res => {
       const t0 = performance.now();
@@ -1003,7 +1012,7 @@ const Voice = (function () {
     });
   }
   const loop = steps => async el => {
-    const box = stage(el);
+    const box = stage(el); hold(box, ...steps.map(x => x[0]));
     if (R.still()) { box.innerHTML = steps[steps.length - 1][0]; return; }   // 움직임을 줄인 기기에서는 끝 그림만
     for (let i = 0; i < 2; i++) {   // 두 번 보여 주고 끝 그림에서 멈춘다
       for (const [html, ms] of steps) {
@@ -1040,40 +1049,39 @@ const Voice = (function () {
   const scenes = [
     { say: '🐿️ 다람쥐가 1000짜리 블록을 하나씩 모아요. 천, 이천, 삼천 … 구천, 그리고 <b>10개</b>가 되면?<br>1000이 10개면 <b>10000</b>, <b>만</b>이라고 읽어요.',
       init: async el => {
-        const box = stage(el);
-        while (el.isConnected) {
-          for (let k = 1; k <= 10; k++) {
-            if (!el.isConnected) return;
-            box.innerHTML = blocksSvg(k, false) + `<div class="bn-big">🐿️ 1000이 ${k}개 → <b>${fmt(k * 1000)}</b> (${readKo(k * 1000)})</div>`;
-            await wait(k === 10 ? 900 : 700);
-          }
+        const box = stage(el), end = blocksSvg(10, true) + `<div class="bn-big bn-fit">🐿️ 1000이 10개 → <b>10000</b> = <b>만</b>!</div><div class="bn-sub">9999보다 1 큰 수도 10000이에요.</div>`;
+        hold(box, end);
+        for (let k = 1; k <= 10; k++) {
           if (!el.isConnected) return;
-          box.innerHTML = blocksSvg(10, true) + `<div class="bn-big">🐿️ 1000이 10개 → <b>10000</b> = <b>만</b>!</div><div class="bn-sub">9999보다 1 큰 수도 10000이에요.</div>`;
-          await wait(3800);
+          box.innerHTML = blocksSvg(k, false) + `<div class="bn-big bn-fit">🐿️ 1000이 ${k}개 → <b>${fmt(k * 1000)}</b> (${readKo(k * 1000)})</div>`;
+          await wait(k === 10 ? 900 : 700);
         }
+        if (!el.isConnected) return;
+        box.innerHTML = end;
       } },
     { say: '1부터 <b>10배</b>씩 해 봐요. 1이 어느 자리로 가는지 잘 보세요!<br>일, 십, 백, 천 다음은 <b>만</b>, 그다음은 <b>십만, 백만, 천만</b>!',
       init: async el => {
-        const box = stage(el);
-        while (el.isConnected) {
-          for (let k = 0; k <= 8; k++) {
-            if (!el.isConnected) return;
-            box.innerHTML = pv(pow10(k), { groups: 3, hi: [k] }) +
-              `<div class="bn-big">${fmt(pow10(k))} · <b>${placeName(k)}</b>${k ? '' : '의 자리'}</div>`;
-            await wait(k === 8 ? 2600 : 1150);
-          }
+        const box = stage(el), pic = k => pv(pow10(k), { groups: 3, hi: [k] }) + `<div class="bn-big">${fmt(pow10(k))} · <b>${placeName(k)}</b>${k ? '' : '의 자리'}</div>`;
+        hold(box, pic(0), pic(8));
+        for (let k = 0; k <= 8; k++) {
+          if (!el.isConnected) return;
+          box.innerHTML = pic(k);
+          if (k < 8) await wait(1150);
         }
       } },
     { say: '조심! 만 다음이 바로 억이 아니에요.<br>만에서 <b>10배를 네 번</b> 해야 억이에요. 그래서 <b>만이 만 개</b> 모이면 1억!',
       check: { q: '10000이 10000개 모이면 얼마일까요?', a: ['1억', '10만', '1000만'], hint: '만 → 십만 → 백만 → 천만 → 억. 만에서 10배를 네 번 해야 억이 돼요. 10배를 네 번 하면 10000배예요.' },
       init: async el => {
         const box = stage(el), nm = ['만', '십만', '백만', '천만', '억'];
-        while (el.isConnected) {
+        const pic = k => pv(pow10(4 + k), { groups: 3, hi: [4 + k] }) +
+          `<div class="bn-big bn-fit">${nm.slice(0, k + 1).map((x, i) => i === k ? `<b>${x}</b>` : x).join(' → ')}</div>` +
+          `<div class="bn-sub">${k ? `만에서 10배를 <b>${TIMES[k]} 번</b>` : '여기서 출발!'}${k === 4 ? ' = 만의 <b>만 배</b>' : ''}</div>`;
+        hold(box, pic(0), pic(4));
+        for (const last of R.twice(el)) {
           for (let k = 0; k <= 4; k++) {
             if (!el.isConnected) return;
-            box.innerHTML = pv(pow10(4 + k), { groups: 3, hi: [4 + k] }) +
-              `<div class="bn-big">${nm.slice(0, k + 1).map((x, i) => i === k ? `<b>${x}</b>` : x).join(' → ')}</div>` +
-              `<div class="bn-sub">${k ? `만에서 10배를 <b>${TIMES[k]} 번</b>` : '여기서 출발!'}${k === 4 ? ' = 만의 <b>만 배</b>' : ''}</div>`;
+            box.innerHTML = pic(k);
+            if (k === 4 && last) return;
             await wait(k === 4 ? 3000 : 1300);
           }
         }
@@ -1081,11 +1089,14 @@ const Voice = (function () {
     { say: '억도 똑같아요. 억, 십억, 백억, 천억 다음은 <b>조</b>예요.<br><b>억이 만 개</b> 모이면 1조! 만 → 억 → 조, 네 자리마다 새 이름이 나와요.',
       init: async el => {
         const box = stage(el), nm = ['억', '십억', '백억', '천억', '조'];
-        while (el.isConnected) {
+        const pic = k => pv(pow10(8 + k), { groups: 4, hi: [8 + k] }) +
+          `<div class="bn-big bn-fit">${nm.slice(0, k + 1).map((x, i) => i === k ? `<b>${x}</b>` : x).join(' → ')}</div>`;
+        hold(box, pic(0), pic(4));
+        for (const last of R.twice(el)) {
           for (let k = 0; k <= 4; k++) {
             if (!el.isConnected) return;
-            box.innerHTML = pv(pow10(8 + k), { groups: 4, hi: [8 + k] }) +
-              `<div class="bn-big">${nm.slice(0, k + 1).map((x, i) => i === k ? `<b>${x}</b>` : x).join(' → ')}</div>`;
+            box.innerHTML = pic(k);
+            if (k === 4 && last) return;
             await wait(k === 4 ? 2800 : 1200);
           }
         }
@@ -1102,38 +1113,40 @@ const Voice = (function () {
       check: { q: '큰 수를 읽을 때는 어떻게 끊을까요?', a: ['오른쪽 끝부터 네 자리씩', '쉼표대로 세 자리씩', '왼쪽 끝부터 네 자리씩'], hint: '일·십·백·천이 한 묶음이니까 네 자리씩! 일의 자리가 있는 오른쪽 끝에서 시작해요.' },
       init: async el => {
         const box = stage(el), s = '52370000', s2 = '3060500072000';
-        while (el.isConnected) {
-          const steps = [
-            [cutHTML(s), '52370000 · 어떻게 읽을까요?', 1600],
-            [cutHTML(s, { count: true }), '오른쪽 끝부터 1, 2, 3, 4 …', 1700],
-            [cutHTML(s, { count: true, lines: rightLines(s) }), '네 자리마다 선을 그어요', 1600],
-            [cutHTML(s, { lines: rightLines(s), groups: true }), `<span class="bn-read">${readHTML(s)}</span>`, 2600],
-            [cutHTML(s, { commas: true }), '쉼표는 세 자리마다: 52,370,000', 2200],
-            [cutHTML(s2, { lines: rightLines(s2), groups: true }), `<span class="bn-read">${readHTML(s2)}</span>`, 3400]
-          ];
-          for (const [h, c, ms] of steps) {
-            if (!el.isConnected) return;
-            box.innerHTML = h + `<div class="bn-big" style="font-size:24px">${c}</div>`;
-            await wait(ms);
-          }
+        const steps = [
+          [cutHTML(s), '52370000 · 어떻게 읽을까요?', 1600],
+          [cutHTML(s, { count: true }), '오른쪽 끝부터 1, 2, 3, 4 …', 1700],
+          [cutHTML(s, { count: true, lines: rightLines(s) }), '네 자리마다 선을 그어요', 1600],
+          [cutHTML(s, { lines: rightLines(s), groups: true }), `<span class="bn-read">${readHTML(s)}</span>`, 2600],
+          [cutHTML(s, { commas: true }), '쉼표는 세 자리마다: 52,370,000', 2200],
+          [cutHTML(s2, { lines: rightLines(s2), groups: true }), `<span class="bn-read">${readHTML(s2)}</span>`, 3400],
+          // 처음 수로 돌아와, 네 자리씩 끊어 읽은 것과 쉼표를 찍은 것을 위아래로 두고 멈춘다
+          [cutHTML(s, { count: true, lines: rightLines(s), groups: true }) + `<div class="bn-read">${readHTML(s)}</div>` + cutHTML(s, { commas: true }), '쉼표는 세 자리마다: 52,370,000', 0]
+        ];
+        const pic = ([h, c]) => h + `<div class="bn-big" style="font-size:24px">${c}</div>`;
+        hold(box, ...steps.map(pic));
+        for (const [h, c, ms] of steps) {
+          if (!el.isConnected) return;
+          box.innerHTML = pic([h, c]);
+          if (ms) await wait(ms);
         }
       } },
     { say: '52370000의 5는 그냥 5일까요? 자리 판에 넣어 보면 5는 <b>천만의 자리</b>에 있어요.<br>그래서 이 5가 나타내는 값은 <b>5천만</b>(50000000)이에요.',
       init: async el => {
-        const box = stage(el), s = '52370000';
-        while (el.isConnected) {
-          box.innerHTML = pv(s, { groups: 2 }) + '<div class="bn-big">숫자마다 어떤 값일까요?</div>';
-          await wait(1500);
-          for (const p of [7, 6, 5, 4]) {
-            if (!el.isConnected) return;
-            const d = +s[s.length - 1 - p];
-            box.innerHTML = pv(s, { groups: 2, hi: [p] }) +
-              `<div class="bn-big"><b>${d}</b>${hasJong(d) ? '은' : '는'} ${placeName(p)}의 자리 → <b>${valLabel(d, p)}</b> = ${fmt(d + '0'.repeat(p))}</div>`;
-            await wait(1800);
-          }
-          box.innerHTML = pv(s, { groups: 2, vals: true }) + '<div class="bn-big" style="font-size:24px">50000000 + 2000000 + 300000 + 70000</div>';
-          await wait(3000);
+        const box = stage(el), s = '52370000', eq = t => `<span style="white-space:nowrap">= ${t}</span>`;
+        const end = pv(s, { groups: 2, vals: true, hi: [7] }) + `<div class="bn-big"><b>5</b>는 천만의 자리 → <b>5천만</b> ${eq('50000000')}</div><div class="bn-sub">50000000 + 2000000 + 300000 + 70000</div>`;
+        hold(box, end);
+        box.innerHTML = pv(s, { groups: 2 }) + '<div class="bn-big">숫자마다 어떤 값일까요?</div>';
+        await wait(1500);
+        for (const p of [7, 6, 5, 4]) {
+          if (!el.isConnected) return;
+          const d = +s[s.length - 1 - p];
+          box.innerHTML = pv(s, { groups: 2, hi: [p] }) +
+            `<div class="bn-big"><b>${d}</b>${hasJong(d) ? '은' : '는'} ${placeName(p)}의 자리 → <b>${valLabel(d, p)}</b> ${eq(fmt(d + '0'.repeat(p)))}</div>`;
+          await wait(1800);
         }
+        if (!el.isConnected) return;
+        box.innerHTML = end;
       } },
     { say: '자리에 아무것도 없으면 <b>0</b>을 써서 <b>자리를 지켜요</b>. 읽을 때는 그 자리를 읽지 않아요.<br>30405 → <b>삼만 사백오</b>',
       check: { q: '"삼만 사백오"를 숫자로 쓰면?', a: ['30405', '3405', '300405'], hint: '삼만이니까 만의 자리에 3, 그 아래 네 칸(천·백·십·일)에 405를 맞춰 넣어요. 천의 자리가 비어 있으면 0으로 지켜요.' },

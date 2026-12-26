@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -828,8 +831,13 @@ const Voice = (function () {
     return el.firstChild;
   };
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // 가장 키 큰 그림을 먼저 재어 자리를 잡아 둔다 → 그림이 바뀌어도 아래 글(say)이 오르내리지 않는다
+  const hold = (box, ...htmls) => {
+    box.style.alignContent = 'flex-start'; box.style.justifyContent = 'flex-start';
+    box.style.minHeight = Math.max(...htmls.map(h => { box.innerHTML = h; return Math.ceil(box.getBoundingClientRect().height); })) + 'px'; box.innerHTML = '';
+  };
   const loop = steps => async el => {
-    const box = stage(el);
+    const box = stage(el); hold(box, ...steps.map(x => x[0]));
     if (R.still()) { box.innerHTML = steps[steps.length - 1][0]; return; }   // 움직임을 줄인 기기에서는 끝 그림만
     for (let i = 0; i < 2; i++) {   // 두 번 보여 주고 끝 그림에서 멈춘다
       for (const [html, ms] of steps) {
@@ -1145,14 +1153,17 @@ const Voice = (function () {
           g += `<text x="${fx}" y="80" text-anchor="middle" font-size="30">🐸</text>`;
           return `<svg width="500" height="124" viewBox="0 0 500 124">${g}</svg>`;
         };
-        while (el.isConnected) {
+        const end = line(ts.length - 1) + seqSvg([2, 5, 8, 11, 14, '□'], { top: ['+3', '+3', '+3', '+3', '+3'] }) + '<div class="pt-big">다음 수는 14 + 3 = <b>17</b></div>';
+        hold(box, end);
+        for (const last of R.twice(el)) {
           for (let k = 0; k < ts.length; k++) {
             if (!el.isConnected) return;
             box.innerHTML = line(k) + `<div class="pt-big">${ts.slice(0, k + 1).join(', ')}${k === ts.length - 1 ? ' · 사이가 모두 <b>3</b>!' : ''}</div>`;
             await wait(k === ts.length - 1 ? 2600 : 900);
           }
           if (!el.isConnected) return;
-          box.innerHTML = seqSvg([2, 5, 8, 11, 14, '□'], { top: ['+3', '+3', '+3', '+3', '+3'] }) + '<div class="pt-big">다음 수는 14 + 3 = <b>17</b></div>';
+          box.innerHTML = end;
+          if (last) return;
           await wait(2800);
         }
       } },
@@ -1167,11 +1178,14 @@ const Voice = (function () {
           for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) g += `<rect x="${10 + c * w}" y="${10 + r * h}" width="${w - 2}" height="${h - 2}" fill="#fff7e0" stroke="#d4a514" stroke-width="2"/>`;
           return `<svg width="140" height="100" viewBox="0 0 140 100">${g}</svg>`;
         };
-        while (el.isConnected) {
+        const pic = k => paper(ts[k]) + `<div class="pt-sub">${k ? `${k}번 접었다 펼치면 ` : '접기 전 '}<b>${ts[k]}칸</b></div>` +
+          seqSvg(ts.slice(0, k + 1), { top: ts.slice(1, k + 1).map(() => '×2'), bot: diffs(ts.slice(0, k + 1)).map(signed) });
+        hold(box, ...ts.map((_, k) => pic(k)));
+        for (const last of R.twice(el)) {
           for (let k = 0; k < ts.length; k++) {
             if (!el.isConnected) return;
-            box.innerHTML = paper(ts[k]) + `<div class="pt-sub">${k ? `${k}번 접었다 펼치면 ` : '접기 전 '}<b>${ts[k]}칸</b></div>` +
-              seqSvg(ts.slice(0, k + 1), { top: ts.slice(1, k + 1).map(() => '×2'), bot: diffs(ts.slice(0, k + 1)).map(signed) });
+            box.innerHTML = pic(k);
+            if (last && k === ts.length - 1) return;
             await wait(k === ts.length - 1 ? 2800 : 1300);
           }
         }
@@ -1179,15 +1193,17 @@ const Voice = (function () {
     // 5 계단 모양
     { say: '🧱 모양 배열은 <b>새로 붙는 부분</b>에 색을 칠해 보면 규칙이 보여요.<br>계단은 새로 붙는 줄이 2개, 3개, 4개 … 하나씩 더 길어져요.',
       init: async el => {
-        const box = stage(el);
-        while (el.isConnected) {
+        const box = stage(el), end = figsHTML('stair', 4, { s: 22, count: true }) + seqSvg([1, 3, 6, 10, '□'], { top: ['+2', '+3', '+4', '+?'] }) + '<div class="pt-big">다섯째는 10 + 5 = <b>15개</b></div>';
+        hold(box, end);
+        for (const last of R.twice(el)) {
           for (let n = 1; n <= 4; n++) {
             if (!el.isConnected) return;
             box.innerHTML = figsHTML('stair', n, { s: 22, count: true }) + `<div class="pt-big">${n === 1 ? '1개에서 시작' : `주황 칸 <b>${n}개</b>가 새로 붙었어요`}</div>`;
             await wait(1500);
           }
           if (!el.isConnected) return;
-          box.innerHTML = figsHTML('stair', 4, { s: 22, count: true }) + seqSvg([1, 3, 6, 10, '□'], { top: ['+2', '+3', '+4', '+?'] }) + '<div class="pt-big">다섯째는 10 + 5 = <b>15개</b></div>';
+          box.innerHTML = end;
+          if (last) return;
           await wait(3200);
         }
       } },
@@ -1195,15 +1211,17 @@ const Voice = (function () {
     { say: '➕ 십자 모양은 네 팔 끝에 하나씩 붙어서 언제나 <b>4개씩</b> 늘어요.<br>그래서 다섯째 모양은 그리지 않아도 셀 수 있어요.',
       check: { q: '1개, 5개, 9개, 13개로 늘어나는 십자 모양에서 다섯째 모양은 몇 개일까요?', a: ['17개', '15개', '14개'], hint: '모양이 하나 넘어갈 때마다 네 팔에 하나씩, 몇 개가 붙었나요? 13에 그만큼 더해요.' },
       init: async el => {
-        const box = stage(el);
-        while (el.isConnected) {
+        const box = stage(el), end = figsHTML('plus', 4, { s: 16, count: true }) + seqSvg([1, 5, 9, 13, '□'], { top: ['+4', '+4', '+4', '+4'] }) + '<div class="pt-big">늘 4개씩 늘어나니까 다음 수도 구할 수 있어요</div>';
+        hold(box, end);
+        for (const last of R.twice(el)) {
           for (let n = 1; n <= 4; n++) {
             if (!el.isConnected) return;
             box.innerHTML = figsHTML('plus', n, { s: 16, count: true }) + `<div class="pt-big">${n === 1 ? '1개에서 시작' : '네 팔 끝에 하나씩 → <b>+4</b>'}</div>`;
             await wait(1500);
           }
           if (!el.isConnected) return;
-          box.innerHTML = seqSvg([1, 5, 9, 13, '□'], { top: ['+4', '+4', '+4', '+4'] }) + '<div class="pt-big">늘 4개씩 늘어나니까 다음 수도 구할 수 있어요</div>';
+          box.innerHTML = end;
+          if (last) return;
           await wait(3000);
         }
       } },
@@ -1211,14 +1229,18 @@ const Voice = (function () {
     { say: '🧮 계산식이 줄지어 있어요. 한 줄 내려갈 때 <b>무엇이 얼마나 바뀌는지</b> 보면,<br>다음 줄은 계산하지 않고도 알 수 있어요.',
       init: async el => {
         const box = stage(el), F = { line: i => simpleLine(100 + i, '+', 200 + i) };
-        while (el.isConnected) {
+        const pic = k => k < 5 ? calcHTML(F, 1, k, { hi: true }) + `<div class="pt-big">${k === 1 ? '101 + 201 = 302' : '두 수가 1씩 커지면 합은 <b>2씩</b> 커져요'}</div>`
+          : calcHTML(F, 1, 5, { hi: true, newRow: 5 }) + '<div class="pt-big">다음 줄: 308 + 2 = <b>310</b></div>';
+        hold(box, pic(4), pic(5));
+        for (const last of R.twice(el)) {
           for (let k = 1; k <= 4; k++) {
             if (!el.isConnected) return;
-            box.innerHTML = calcHTML(F, 1, k, { hi: true }) + `<div class="pt-big">${k === 1 ? '101 + 201 = 302' : '두 수가 1씩 커지면 합은 <b>2씩</b> 커져요'}</div>`;
+            box.innerHTML = pic(k);
             await wait(1600);
           }
           if (!el.isConnected) return;
-          box.innerHTML = calcHTML(F, 1, 5, { hi: true, newRow: 5 }) + '<div class="pt-big">다음 줄: 308 + 2 = <b>310</b></div>';
+          box.innerHTML = pic(5);
+          if (last) return;
           await wait(3000);
         }
       } },
@@ -1226,10 +1248,13 @@ const Voice = (function () {
     { say: '11 × 11, 111 × 111 …처럼 1을 하나씩 늘려 곱하면 답이 <b>1, 2, 3 …</b> 올라갔다가 다시 내려와요.<br>규칙을 찾으면 큰 곱셈도 짐작할 수 있어요.',
       init: async el => {
         const box = stage(el), F = calcFam('ones');
-        while (el.isConnected) {
+        const pic = k => calcHTML(F, 1, k, { newRow: k }) + `<div class="pt-big">${k < 3 ? '&nbsp;' : k === 3 ? '1 2 3 4 3 2 1 · 가운데가 <b>4</b>' : '1이 다섯 개면 가운데가 <b>5</b>!'}</div>`;
+        hold(box, pic(3), pic(4));
+        for (const last of R.twice(el)) {
           for (let k = 1; k <= 4; k++) {
             if (!el.isConnected) return;
-            box.innerHTML = calcHTML(F, 1, k, { newRow: k }) + `<div class="pt-big">${k < 3 ? '&nbsp;' : k === 3 ? '1 2 3 4 3 2 1 · 가운데가 <b>4</b>' : '1이 다섯 개면 가운데가 <b>5</b>!'}</div>`;
+            box.innerHTML = pic(k);
+            if (last && k === 4) return;
             await wait(k === 4 ? 3200 : 1700);
           }
         }
@@ -1247,30 +1272,33 @@ const Voice = (function () {
           [[3, 5], [4, 4], '3 + 5 <span class="sg ok">=</span> 4 + 4', 2400],
           [[3, 5], [2, 6], '3 + 5 <span class="sg ok">=</span> 2 + 6', 2400]
         ];
-        while (el.isConnected) {
-          for (const [l, r, t, ms] of steps) {
-            if (!el.isConnected) return;
-            B.set(l, r); be.innerHTML = t;
-            await wait(ms);
-          }
+        const both = ['8', '4 + 4'].map(x => `<span style="display:inline-block;white-space:nowrap;background:#e8f7ee;border-radius:12px;padding:0 12px;margin:3px 6px">3 + 5 <span class="sg ok">=</span> ${x}</span>`).join(' ');
+        hold(be, both);
+        for (const [l, r, t, ms] of steps) {
+          if (!el.isConnected) return;
+          B.set(l, r); be.innerHTML = t;
+          await wait(ms);
         }
+        if (!el.isConnected) return;
+        B.set([3, 5], [4, 4]); be.innerHTML = both;   // 맞는 식 둘을 함께 두고 멈춘다
       } },
     // 10 = 는 "답은"이 아니에요
     { say: `${nw('3 + 5 = □ + 4')}에서 □에 <b>8</b>을 넣으면 오른쪽이 ${nw('8 + 4 = 12')}가 되어 저울이 기울어요.<br><b>=</b>는 "답은"이 아니라 <b>양쪽이 같다</b>는 뜻이에요.`,
       check: { q: '3 + 5 = □ + 4에서 □에 알맞은 수는?', a: ['4', '8', '12'], hint: '왼쪽은 3 + 5 = 8이에요. 오른쪽 □ + 4도 8이 되어야 저울이 수평이에요.' },
       init: async el => {
         const box = stage(el);
-        box.innerHTML = '<div class="pt-eqn">3 + 5 = <span class="bx">□</span> + 4</div><div id="bh"></div><div class="pt-eqrow" id="be"></div>';
+        box.innerHTML = '<div class="pt-eqn">3 + 5 = <span class="bx">□</span> + 4</div><div id="bh"></div><div class="pt-eqrow" id="be" style="font-size:clamp(20px,6.4vw,28px)"></div>';
         const B = balance(box.querySelector('#bh')), be = box.querySelector('#be'), bx = box.querySelector('.bx');
         const steps = [
-          ['□', true, '□에 무엇을 넣을까요?', 1600],
-          [8, false, '8을 넣으면 오른쪽은 8 + 4 = 12 · <b style="color:#c0392b">기울어요 ❌</b>', 2800],
-          [4, false, '4를 넣으면 오른쪽은 4 + 4 = 8 · <b style="color:#17683a">수평 ⭕</b>', 2800]
+          ['□', true, '□에 무엇을 넣을까요?<br>&nbsp;', 1600],
+          [8, false, '8을 넣으면 오른쪽은 8 + 4 = 12<br><b style="color:#c0392b">기울어요 ❌</b>', 2800],
+          [4, false, '4를 넣으면 오른쪽은 4 + 4 = 8<br><b style="color:#17683a">수평 ⭕</b>', 2800]
         ];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (const [v, lock, t, ms] of steps) {
             if (!el.isConnected) return;
             bx.textContent = v; B.set([3, 5], [{ q: 1, v: v === '□' ? null : v }, 4], { locked: lock }); be.innerHTML = t;
+            if (last && v === 8) return;   // 8을 넣어 기울어진 저울에서 멈춘다 (퀴즈의 답 4는 멈춘 그림에 남기지 않는다)
             await wait(ms);
           }
         }

@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -837,6 +840,7 @@ const Voice = (function () {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function tween(el, ms, fn) {
     return new Promise(res => {
+      if (R.still()) { fn(1); return res(true); }   // 움직임 줄이기: 곧바로 끝 모습
       const t0 = performance.now();
       (function f(t) {
         if (!el.isConnected) return res(false);
@@ -1017,7 +1021,7 @@ const Voice = (function () {
     }
     if (o.labels) s += ph ? lbl(460, 147, '큰길', 15) + lbl(259, 14, '작은길', 15) + lbl(470, 278, '강', 17) + lbl(259, 313, '다리', 15)
       : lbl(460, 145, '큰길', 12) + lbl(259, 10, '작은길', 12) + lbl(470, 276, '강', 14) + lbl(259, 312, '다리', 12);
-    if (o.hl) { const k = o.hl; if (P[k].r) { const r = P[k].r; s += `<rect x="${r[0] - 4}" y="${r[1] - 4}" width="${r[2] + 8}" height="${r[3] + 8}" rx="8" fill="none" stroke="#e8463a" stroke-width="4" stroke-dasharray="8 5"/>`; } }
+    if (o.hl) [].concat(o.hl).forEach(k => { if (P[k].r) { const r = P[k].r; s += `<rect x="${r[0] - 4}" y="${r[1] - 4}" width="${r[2] + 8}" height="${r[3] + 8}" rx="8" fill="none" stroke="#e8463a" stroke-width="4" stroke-dasharray="8 5"/>`; } });
     return s;
   }
   const BIRD = (x, y, s = 1) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(30 * s)}" text-anchor="middle">🕊️</text>`;
@@ -1310,16 +1314,18 @@ const Voice = (function () {
     { say: '여기는 <b>바람 고장</b>이에요. 길잡이 비둘기 <b>구구</b> 🕊️가 고장 구경을 시켜 준대요. 여러분은 내 고장을 떠올리면 어떤 곳이 가장 먼저 생각나나요?',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
-          if (!await tween(el, 5000, k => { b.innerHTML = svg(TW, TH, town({ labels: true }) + BIRD(-20 + k * 560, 60 + Math.sin(k * 12) * 10), 460); })) return;
+        for (const last of R.twice(el)) {   // 두 번째에는 구구가 고장 위에 머문 채로 쉰다
+          if (!await tween(el, 5000, k => { b.innerHTML = svg(TW, TH, town({ labels: true }) + BIRD(-20 + k * (last ? 440 : 560), 60 + Math.sin(k * 12) * 10), 460); })) return;
+          if (last) return;
           await wait(500);
         }
       } },
     { say: '내 머릿속에 떠오르는 고장의 모습을 그린 지도를 <b>마음 지도</b>라고 해요. 자주 가는 곳, 기억에 남는 곳을 떠올려 그려요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let n = 0; n <= 4; n++) { b.innerHTML = svg(440, 290, mindSvg(n), 400); await wait(900); if (!el.isConnected) return; }
+          if (last) return;   // 떠올린 네 곳이 다 그려진 지도에서 쉰다
           await wait(2200);
         }
       },
@@ -1338,7 +1344,7 @@ const Voice = (function () {
     { say: '땅에서 보면 건물의 <b>앞모습</b>이 보여요. 하늘에서 <b>내려다보면</b> 건물의 <b>지붕</b>이 보여요. 높은 아파트에 가려진 곳도 하늘에서는 다 보여요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {   // 구구가 지붕 위를 두 번 돌고 쉰다
           if (!await tween(el, 2600, k => {
             b.innerHTML = svg(560, 230, bg(560, 230) + `<g transform="translate(10 14)">${sideView()}</g>` + `<text x="140" y="226" text-anchor="middle" font-size="15" font-weight="800" fill="#665">땅에서 본 모습</text>` +
               `<g transform="translate(300 10)">${topView()}</g><text x="420" y="226" text-anchor="middle" font-size="15" font-weight="800" fill="#665">하늘에서 내려다본 모습</text>` + BIRD(420 + Math.sin(k * 6.28) * 60, 40));
@@ -1349,13 +1355,14 @@ const Voice = (function () {
     { say: '구구가 높이 날아오르면 고장이 어떻게 보일까요? 지붕이 점점 작아지고, 둘레의 장소가 하나둘 화면에 들어와요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (const d of [1, -1]) {
             if (!await tween(el, 3000, k => {
               const h = d > 0 ? k : 1 - k, s = 1 + 2.3 * (1 - h);
               b.innerHTML = svg(TW, TH, `<defs><clipPath id="zc"><rect width="${TW}" height="${TH}"/></clipPath></defs><g clip-path="url(#zc)"><g transform="translate(${f1(65 - 65 * s)} ${f1(209 - 209 * s)}) scale(${f1(s)})">${town({ labels: true })}</g></g>` +
                 `<rect x="430" y="10" width="80" height="34" rx="10" fill="#fff" opacity=".9"/><text x="470" y="33" text-anchor="middle" font-size="15" font-weight="800" fill="#a8661f">${h > .85 ? '아주 높이' : h > .4 ? '조금 높이' : '낮게'}</text>`, 460);
             })) return;
+            if (last) return;   // 아주 높이 올라가 고장이 다 보이는 데서 쉰다
             await wait(1400); if (!el.isConnected) return;
           }
         }
@@ -1363,30 +1370,32 @@ const Voice = (function () {
       check: { q: '구구가 높이 날아오를수록 고장이 어떻게 보일까요?', a: ['더 넓은 곳이 작게 보여요', '더 좁은 곳이 크게 보여요', '높이와 상관없이 똑같아요'], hint: '그림에서 높이 올라갈 때 지붕의 크기와 보이는 장소의 수를 봐요.' } },
     { say: '사람은 날 수 없지만, <b>비행기나 인공위성</b>에서 찍은 사진으로 고장을 내려다볼 수 있어요. 컴퓨터나 휴대 전화에서는 이 사진을 크게, 작게 바꿔 가며 볼 수 있어요.',
       init: async el => {
-        const b = box(el);
-        while (el.isConnected) {
-          for (const z of [[1, 2.2], [2.2, 1]]) {
-            if (!await tween(el, 2200, k => {
-              const s = z[0] + (z[1] - z[0]) * k;
-              b.innerHTML = svg(300, 380, '<rect x="10" y="4" width="280" height="372" rx="34" fill="#333"/><rect x="24" y="40" width="252" height="300" rx="6" fill="#fff"/>' +
-                `<defs><clipPath id="pc"><rect x="24" y="40" width="252" height="300"/></clipPath></defs><g clip-path="url(#pc)"><g transform="translate(${f1(150 - 160 * s * .5)} ${f1(190 - 170 * s * .5)}) scale(${f1(s * .5)})">${town({ labels: false })}</g></g>` +
-                `<circle cx="248" cy="300" r="16" fill="#fff" stroke="#999"/><text x="248" y="306" text-anchor="middle" font-size="18" font-weight="800">${z[1] > z[0] ? '+' : '−'}</text>`, 200);
-            })) return;
-            await wait(900); if (!el.isConnected) return;
-          }
+        // 같은 사진을 전화 두 대로: 왼쪽은 작게(−), 오른쪽은 크게(+) 바꾼다. 두 모습을 나란히 둔 채로 쉰다
+        const b = box(el), Z = 1.4;
+        const phone = (x, s, sign, on, t) => `<g transform="translate(${x} 0)"><rect x="10" y="4" width="280" height="372" rx="34" fill="#333"/><rect x="24" y="40" width="252" height="300" rx="6" fill="#e9f0d8"/>` +
+          `<svg x="24" y="40" width="252" height="300" viewBox="24 40 252 300"><g transform="translate(${f1(150 - 260 * s * .5)} ${f1(190 - 170 * s * .5)}) scale(${(s * .5).toFixed(3)})">${town({ labels: false })}</g></svg>` +
+          `<circle cx="240" cy="302" r="${on ? 27 : 22}" fill="${on ? '#a8661f' : '#fff'}" stroke="#a8661f" stroke-width="3"/><text x="240" y="313" text-anchor="middle" font-size="34" font-weight="800" fill="${on ? '#fff' : '#a8661f'}">${sign}</text></g>` + lbl(x + 150, 410, t, 26);
+        const draw = (p, q) => { b.innerHTML = svg(620, 424, phone(0, Z - (Z - .98) * p, '−', p > 0 && p < 1, '작게: 넓은 곳이 보여요') + phone(320, Z + (2.6 - Z) * q, '+', q > 0 && q < 1, '크게: 가까이 보여요'), 420); };
+        for (const last of R.twice(el)) {
+          if (!await tween(el, 2000, k => draw(k, 0))) return;
+          await wait(700);
+          if (!await tween(el, 2000, k => draw(1, k))) return;
+          if (last) return;
+          await wait(1500);
         }
       } },
     { say: '고장에는 여러 <b>장소</b>가 있어요. 사람들은 장소마다 <b>다른 일</b>을 해요. 시장에서는 물건을 사고팔고, 도서관에서는 책을 빌리고, 공원에서는 쉬어요.',
       init: async el => {
         const b = box(el), ks = ['market', 'lib', 'park', 'hosp', 'school', 'post'];
-        while (el.isConnected) {
           for (let i = 0; i < ks.length; i++) {
             const k = ks[i], [x, y] = k === 'school' ? [313, 80] : ctr(k);
             b.innerHTML = svg(TW, TH, town({ labels: true, hl: k }) + `<rect x="${f1(clamp(x - 110, 6, TW - 226))}" y="${f1(y < 170 ? y + 34 : y - 70)}" width="220" height="34" rx="10" fill="#fff" stroke="#a8661f" stroke-width="2"/>` +
               `<text x="${f1(clamp(x, 116, TW - 116))}" y="${f1((y < 170 ? y + 34 : y - 70) + 23)}" text-anchor="middle" font-size="14" font-weight="800" fill="#4a3a28">${P[k].n}: ${DO[k]}</text>`, 460);
             await wait(1700); if (!el.isConnected) return;
           }
-        }
+        // 한 곳씩 다 둘러본 다음, 여섯 곳에서 하는 일이 모두 보이는 지도에서 쉰다
+        const fs = isPhone() ? 17 : 15, DS = { market: '사고팔아요', lib: '책을 빌려요', park: '쉬어요', hosp: '치료받아요', school: '공부해요', post: '편지를 보내요' };
+        b.innerHTML = svg(TW, TH, town({ labels: true, hl: ks }) + ks.map(k => { const r = P[k].r, w = DS[k].length * fs + 6, x = r[0] + r[2] / 2, y = k === 'school' ? 98 : r[1] + r[3] + 5; return `<rect x="${f1(x - w / 2)}" y="${y}" width="${w}" height="25" rx="8" fill="#fff" stroke="#a8661f" stroke-width="2"/><text x="${f1(x)}" y="${y + 18}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#4a3a28">${DS[k]}</text>`; }).join(''), 460);
       } },
     { say: '같은 공원이라도 할머니께는 산책하는 곳, 나에게는 자전거 타는 곳이에요. 장소마다 하는 일도, 떠오르는 느낌도 사람마다 조금씩 달라요.',
       vis: svg(480, 190, bg(480, 190) + '<text x="240" y="92" text-anchor="middle" font-size="64">🌳</text>' + lbl(240, 124, '공원', 16) +
@@ -1401,8 +1410,9 @@ const Voice = (function () {
     { say: '지도에서 건물과 이름을 지우고 <b>산, 강, 길</b>처럼 큰 줄기만 남겨 보았어요. 이렇게 비어 있는 지도에 장소를 하나씩 채워 넣어 볼 거예요.',
       init: async el => {
         const b = box(el);
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           if (!await tween(el, 2600, k => { b.innerHTML = svg(TW, TH, town({ labels: true, op: 1 - k }), 460); })) return;
+          if (last) return;   // 산, 강, 길만 남은 지도에서 쉰다
           await wait(1800); if (!el.isConnected) return;
           if (!await tween(el, 1200, k => { b.innerHTML = svg(TW, TH, town({ labels: true, op: k }), 460); })) return;
           await wait(1200);
@@ -1411,7 +1421,7 @@ const Voice = (function () {
     { say: '단서 카드: “시장은 <b>다리</b>를 건너 올라오면 바로 오른쪽에 있어요.” 손가락을 따라가 봐요. 먼저 다리를 찾고, 위로 올라가서, 오른쪽을 봐요.',
       init: async el => {
         const b = box(el), path = [[259, 330], [259, 271], [259, 215], [339, 211]];
-        while (el.isConnected) {
+        for (const last of R.twice(el)) {
           for (let i = 0; i < path.length - 1; i++) {
             const a = path[i], c = path[i + 1];
             if (!await tween(el, 1100, k => {
@@ -1420,6 +1430,7 @@ const Voice = (function () {
                 `<text x="${f1(x + 6)}" y="${f1(y + 18)}" font-size="34">👆</text>`, 460);
             })) return;
           }
+          if (last) return;   // 손가락이 시장 자리에 닿은 채로 쉰다
           await wait(1800);
         }
       },

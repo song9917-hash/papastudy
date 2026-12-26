@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -1371,8 +1374,9 @@ const Voice = (function () {
     box.innerHTML = svg(420, 300, s, o.w);
     const sv = $('svg', box), bd = [...sv.querySelectorAll('.bd')], ht = $('.ht', sv), cl = [...sv.querySelectorAll('.cl')];
     const st = { v: 0, U: 0, total: 0, g: 0.5, beats: 0 };
-    let sq = 0, autoT = 0, last = performance.now();
+    let sq = 0, autoT = 0, last = performance.now(), off = false;
     const ctl = { st, auto: o.auto || 0,
+      stop() { off = true; },   // 장면용: 심장이 펴진 순간에 멈춰 쉰다
       beat() { st.v = Math.min(0.7, st.v + 0.14); sq = 0.2; st.beats++; } };
     const draw = () => {
       bd.forEach((c, i) => {
@@ -1386,17 +1390,20 @@ const Voice = (function () {
       cl.forEach((c, i) => c.setAttribute('fill', lv > (i + 1) / 7 ? '#ff9e80' : '#e8d6cc'));
     };
     const frame = t => {
-      if (!box.isConnected) return;
-      const dt = Math.min(0.05, (t - last) / 1000); last = t;
-      if (ctl.auto) { autoT += dt; if (autoT >= 1 / ctl.auto) { autoT = 0; ctl.beat(); } }
+      if (!box.isConnected || (off && sq <= 0)) return;
+      step(Math.min(0.05, (t - last) / 1000)); last = t;
+      requestAnimationFrame(frame);
+    };
+    const step = dt => {
+      if (ctl.auto && !off) { autoT += dt; if (autoT >= 1 / ctl.auto) { autoT = 0; ctl.beat(); } }
       st.v *= Math.exp(-dt * 1.0); if (st.v < 0.004) st.v = 0;
       st.U = (st.U + st.v * dt) % 1; st.total += st.v * dt;
       st.g = clamp(st.g + (st.v * 0.9 - 0.05) * dt, 0, 1);
       if (sq > 0) sq = Math.max(0, sq - dt);
       draw();
       if (o.on) o.on(st);
-      requestAnimationFrame(frame);
     };
+    ctl.run = sec => { for (let i = 0; i < sec * 20; i++) step(0.05); };   // 움직임 줄이기: 그만큼 흐른 뒤의 모습
     draw(); requestAnimationFrame(frame);
     svgTap(box, 420, 300, (x, y) => { if (o.tap && Math.hypot(x - 110, y - 160) < 70) o.tap(); });
     return ctl;
@@ -1404,7 +1411,7 @@ const Voice = (function () {
   const speedWord = v => v < 0.02 ? '멈춤 ⏸️' : v < 0.15 ? '느리게 🐢' : v < 0.3 ? '보통 🚶' : '빠르게 🏃';
 
   // ===== 콩팥 (흉내 내기) =====
-  // o: { tap: 눌러서 거르기, auto: 저절로 거르기, on(일, 정보) } → { st, set auto, empty() }
+  // o: { tap: 눌러서 거르기, auto: 저절로 거르기, on(일, 정보), lv: 처음에 찬 만큼, flow: 차면 저절로 내보내기, until(상태, 알갱이, 내보내는 중): 참이면 그 그림에서 쉰다(장면용) } → { st, set auto, empty() }
   function kidneySim(host, o) {
     o = o || {};
     const id = 'kc' + (++GID);
@@ -1422,17 +1429,16 @@ const Voice = (function () {
     box.innerHTML = svg(420, 340, s, o.w);
     const sv = $('svg', box), pp = $('.pp', sv), ur = $('.ur', sv);
     const COL = { w: '#7a5230', n: '#43a047', o: '#1e88e5' };
-    const st = { lv: 0, caught: 0, autoN: 0, waste: 0 };
+    const st = { lv: o.lv || 0, caught: 0, autoN: 0, waste: 0 };
     const P = [];
     'nowonwnowonw'.split('').forEach((t, i) => P.push({ x: -10 + i * 38, y: 108 + (rnd(i + 3) - 0.5) * 18, t, go: null }));
-    let last = performance.now(), gen = 0, pour = 0;
+    let last = performance.now(), gen = 0, pour = 0, hold = 0, seq = 0;
     const ctl = { st, auto: !!o.auto, full: () => st.lv >= 1,
       empty() { if (st.lv <= 0 || pour) return false; pour = 1; return true; } };
     const divert = (q, how) => { q.go = { k: 0, from: [q.x, q.y] }; if (how === 'auto') st.autoN++; else st.caught++; };
-    const frame = t => {
-      if (!box.isConnected) return;
-      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    const step = dt => {
       gen += dt;
+      if (o.flow && st.lv >= 1 && !pour && (hold += dt) > 0.8) { hold = 0; ctl.empty(); }
       if (gen > 4.5) { gen = 0; const q = P.find(q => !q.go && q.t !== 'w' && q.x < 20); if (q && P.filter(z => z.t === 'w' && !z.go).length < 7) { q.t = 'w'; if (o.on) o.on('new'); } }
       let html = '';
       P.forEach(q => {
@@ -1440,7 +1446,7 @@ const Voice = (function () {
           q.go.k += dt / 1.4;
           const path = [q.go.from, [210, 124], [210, 236], [210 + (rnd(q.y) - 0.5) * 50, 286]], p = along(path, q.go.k);
           q.x = p[0]; q.y = p[1];
-          if (q.go.k >= 1) { q.go = null; st.lv = Math.min(1, st.lv + 0.2); q.t = rnd(t) > 0.5 ? 'n' : 'o'; q.x = -30; q.y = 108 + (rnd(t + 1) - 0.5) * 18; if (o.on) o.on(st.lv >= 1 ? 'full' : 'in'); }
+          if (q.go.k >= 1) { q.go = null; st.lv = Math.min(1, st.lv + 0.2); q.t = rnd(++seq * 7) > 0.5 ? 'n' : 'o'; q.x = -30; q.y = 108 + (rnd(seq * 7 + 1) - 0.5) * 18; if (o.on) o.on(st.lv >= 1 ? 'full' : 'in'); }
         } else {
           q.x += 30 * dt; if (q.x > 440) q.x = -20;
           if (ctl.auto && q.t === 'w' && q.x > 205 && q.x < 216 && st.lv < 1) divert(q, 'auto');
@@ -1456,9 +1462,15 @@ const Voice = (function () {
       ur.setAttribute('y', f1(306 - 68 * st.lv)); ur.setAttribute('height', f1(68 * st.lv));
       st.waste = P.filter(q => q.t === 'w' && !q.go).length;
       if (o.on) o.on('tick');
-      requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    const done = () => !!o.until && o.until(st, P, pour);
+    const frame = t => {
+      if (!box.isConnected) return;
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      step(dt);
+      if (!done()) requestAnimationFrame(frame);
+    };
+    if (o.until && R.still()) { for (let i = 0; i < 1200 && !done(); i++) step(0.05); } else requestAnimationFrame(frame);
     if (o.tap) svgTap(box, 420, 340, (x, y) => {
       let best = null, bd = 34;
       P.forEach(q => { const d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = q; } });
@@ -1619,13 +1631,13 @@ const Voice = (function () {
         draw(dots, ['lung', 'tube']);
       });
       busy = false; full = inh;
-      if (inh) { S.inh = true; g.reveal(0); fx.innerHTML = '😮‍💨 폐가 <b>부풀었어요</b>! 공기가 코 → 기관 → 기관지 → 폐로 들어왔어요. 폐에서 <b>산소</b>를 몸속으로 받아들여요.'; }
-      else { S.exh = true; S.n++; $('.cnt', rd).textContent = `숨 쉰 횟수 ${S.n}번`; fx.innerHTML = '😮 폐가 <b>줄어들었어요</b>. 몸에서 생긴 <b>이산화 탄소</b>가 많은 공기가 밖으로 나갔어요.'; }
+      if (inh) { S.inh = true; g.reveal(0); fx.innerHTML = '👃 폐가 <b>부풀었어요</b>! 공기가 코 → 기관 → 기관지 → 폐로 들어왔어요. 폐에서 <b>산소</b>를 몸속으로 받아들여요.'; }
+      else { S.exh = true; S.n++; $('.cnt', rd).textContent = `숨 쉰 횟수 ${S.n}번`; fx.innerHTML = '😮‍💨 폐가 <b>줄어들었어요</b>. 몸에서 생긴 <b>이산화 탄소</b>가 많은 공기가 밖으로 나갔어요.'; }
       draw();
       update(Object.assign({}, S));
     };
     const bt = document.createElement('div'); bt.className = 'sbtn'; el.appendChild(bt);
-    bt.innerHTML = '<button data-k="i">😮‍💨 숨 들이마시기</button><button data-k="o">😮 숨 내쉬기</button>';
+    bt.innerHTML = '<button data-k="i">👃 숨 들이마시기</button><button data-k="o">😮‍💨 숨 내쉬기</button>';
     bt.querySelectorAll('button').forEach(b => { b.onclick = () => run(b.dataset.k === 'i'); });
     const fx = cheer(el);
     draw();
@@ -1790,6 +1802,9 @@ const Voice = (function () {
   const go = (t, a, b) => { const k = window.SciLib.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };   // a초에서 b초 사이에 0 → 1
   const op = (o, s) => o > 0 ? `<g opacity="${f1(o)}">${s}</g>` : '';
   const inner = s => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  // 움직임 줄이기에서는 곧바로 끝 모습
+  const move = (el, ms, fn) => { if (R.still()) { fn(1); return Promise.resolve(el.isConnected); } return tween(el, ms, fn); };
+  const plus = (s, more) => s.replace(/<\/svg>$/, more + '</svg>');   // 그림 위에 더 그리기
   const scenes = [
     { say: '🚀 아주 작아진 탐험선을 타고 우리 몸속을 여행해요! 몸속에는 저마다 맡은 일을 하는 <b>기관</b>이 있어요. 먼저 몸을 받치는 뼈부터 만나 봐요.',
       // 탐험선이 점점 작아지며 입으로 들어간다. 지나가는 곳마다 몸속 기관이 비쳐 보인다
@@ -1821,14 +1836,20 @@ const Voice = (function () {
       }, 300),
       check: { q: '심장과 폐를 둘러싸 지키는 뼈는?', a: ['갈비뼈', '머리뼈', '다리뼈'], hint: '가슴을 새장처럼 둘러싼 뼈를 찾아봐요.' } },
     { say: '뼈는 몸의 <b>모양</b>을 만들고 몸을 <b>받쳐</b> 줘요. 머리뼈는 뇌를, 갈비뼈는 심장과 폐를 <b>지켜</b> 줘요.',
-      init: async el => { const b = stage(el); const L = [['skull', '머리뼈: 뇌를 지켜요', 250], ['ribs', '갈비뼈: 심장과 폐를 지켜요', 250], ['spine', '척추뼈: 몸통을 받쳐요', 250], ['leg', '다리뼈: 몸무게를 받쳐요', 250]]; let i = 0; while (el.isConnected) { const [k, c] = L[i % 4]; b.innerHTML = skel(k, { w: 300, cap: c, capY: 252 }); await wait(1700); i++; } } },
+      init: async el => { const b = stage(el); const L = [['skull', '머리뼈: 뇌를 지켜요', 250], ['ribs', '갈비뼈: 심장과 폐를 지켜요', 250], ['spine', '척추뼈: 몸통을 받쳐요', 250], ['leg', '다리뼈: 몸무게를 받쳐요', 250]]; for (let i = 0; i < 8; i++) { const [k, c] = L[i % 4]; b.innerHTML = skel(k, { w: 300, cap: c, capY: 252 }); await wait(1700); if (!el.isConnected) return; }
+        // 넷이 하는 일을 한 그림에 모아 두고 쉰다
+        const J = [[198, 46, 38, '머리뼈', '뇌를 지켜요'], [200, 150, 132, '갈비뼈', '심장·폐 지켜요'], [170, 262, 236, '척추뼈', '몸통 받쳐요'], [188, 430, 412, '다리뼈', '몸무게 받쳐요']];
+        b.innerHTML = plus(skel(L.map(x => x[0]), { w: 300 }), J.map(([x, y, ty, n, j]) => lead(x, y, 236, ty + 4) + LB(238, ty, n, 15, 'start') + LB(238, ty + 18, j, 12, 'start', '#0b6f8c')).join('')); } },
     { say: '뼈는 혼자 움직이지 못해요. 뼈에 붙은 <b>근육</b>이 줄어들었다 늘어났다 하며 뼈를 당겨요. 팔을 굽힐 때는 팔 앞쪽 근육이 <b>줄어들며</b> 불룩해져요.',
-      init: async el => { const b = stage(el); let up = true; while (el.isConnected) { const a = up ? 170 : 45, z = up ? 45 : 170; if (!await tween(el, 1300, t => { b.innerHTML = armSvg(a + (z - a) * t, { lab: true, st: true, w: 320 }).s; })) return; await wait(1100); up = !up; } },
+      init: async el => { const b = stage(el); const arm = (a, z) => move(el, 1300, t => { b.innerHTML = armSvg(a + (z - a) * t, { lab: true, st: true, w: 320 }).s; });
+        for (const last of R.twice(el)) { if (!await arm(170, 45) || last) return; await wait(1100); if (!await arm(45, 170)) return; await wait(1100); } },
       check: { q: '팔을 굽힐 때 팔 앞쪽 근육은?', a: ['짧아져요', '길어져요', '그대로예요'], hint: '팔이 굽혀질 때 앞쪽 근육의 모양을 봐요.' } },
     { say: '이번엔 먹은 음식물을 따라가요. 음식물은 <b>입 → 식도 → 위 → 작은창자 → 큰창자 → 항문</b>으로 지나가요. 음식물을 잘게 쪼개 흡수하는 일을 <b>소화</b>라고 해요.',
-      init: async el => { const b = stage(el); const all = DORD.flatMap(k => DSEG[k]); while (el.isConnected) { if (!await tween(el, 6000, t => { const p = along(all, t); b.innerHTML = digSvg({ lab: DORD, food: [p[0], p[1], 12 - 6 * t, t < 0.6 ? '#f0c75a' : '#a87b45'], w: 300 }); })) return; await wait(1200); } } },
+      init: async el => { const b = stage(el); const all = DORD.flatMap(k => DSEG[k]); for (const last of R.twice(el)) { if (!await move(el, 6000, t => { const p = along(all, t); b.innerHTML = digSvg({ lab: DORD, food: [p[0], p[1], 12 - 6 * t, t < 0.6 ? '#f0c75a' : '#a87b45'], w: 300 }); })) return; if (!last) await wait(1200); }
+        // 지나온 길 위에 음식물을 남겨 두고 쉰다 (갈수록 잘게 쪼개진다)
+        b.innerHTML = plus(digSvg({ lab: DORD, w: 300 }), [.02, .1, .17, .24, .34, .44, .54, .64, .74, .84, .93, 1].map(t => dot(along(all, t), 11 - 6 * t, t < .6 ? '#f0c75a' : '#a87b45', 'stroke="#7a5a2a" stroke-width="2"')).join('')); } },
     { say: '<b>위</b>는 음식물을 위액과 섞어 더 잘게 쪼개요. <b>작은창자</b>는 영양소를 흡수하고, <b>큰창자</b>는 남은 찌꺼기에서 물을 흡수해요.',
-      init: async el => { const b = stage(el); const L = ['sto', 'si', 'li']; let i = 0; while (el.isConnected) { b.innerHTML = digSvg({ hl: [L[i % 3]], lab: [L[i % 3]], w: 300 }); await wait(1600); i++; } },
+      init: async el => { const b = stage(el); const L = ['sto', 'si', 'li']; for (let i = 0; i < 6; i++) { b.innerHTML = digSvg({ hl: [L[i % 3]], lab: [L[i % 3]], w: 300 }); await wait(1600); if (!el.isConnected) return; } b.innerHTML = digSvg({ hl: L, lab: L, w: 300 }); },
       check: { q: '음식물에서 영양소를 흡수하는 곳은?', a: ['작은창자', '큰창자', '식도'], hint: '길고 구불구불한 곳을 떠올려요.' } },
     { say: '<b>간, 쓸개, 이자</b>에는 음식물이 지나가지 않아요. 하지만 소화를 돕는 액을 만들거나 모았다가 작은창자로 보내 소화를 도와요.',
       // 음식물은 식도와 위를 지나 작은창자로만 간다. 간의 액은 쓸개에 모였다가, 이자의 액은 바로 작은창자로 흘러나와 음식물과 섞인다
@@ -1844,20 +1865,38 @@ const Voice = (function () {
         return s;
       }, 300) },
     { say: '숨을 들이마시면 공기가 <b>코 → 기관 → 기관지 → 폐</b>로 들어가요. 기관은 나뭇가지처럼 갈라져 기관지가 되어 폐 속으로 퍼져요.',
-      init: async el => { const b = stage(el); while (el.isConnected) { if (!await tween(el, 2200, t => { const dots = []; for (let i = 0; i < 10; i++) { const k = clamp(t * 1.5 - i * 0.05, 0, 1); if (k > 0 && k < 1) { const p = along(i % 2 ? AIRL : AIRR, k); dots.push([p[0], p[1], '#1e88e5']); } } b.innerHTML = lungSvg(1 + 0.12 * t, { lab: true, dots, w: 300 }); })) return; await wait(700); if (!await tween(el, 1600, t => { b.innerHTML = lungSvg(1.12 - 0.12 * t, { lab: true, w: 300 }); })) return; await wait(500); } } },
+      init: async el => { const b = stage(el); for (const last of R.twice(el)) {
+        if (last && R.still()) break;
+        if (!await tween(el, 2200, t => { const dots = []; for (let i = 0; i < 10; i++) { const k = clamp(t * 1.5 - i * 0.05, 0, 1); if (k > 0 && k < 1) { const p = along(i % 2 ? AIRL : AIRR, k); dots.push([p[0], p[1], '#1e88e5']); } } b.innerHTML = lungSvg(1 + 0.12 * t, { lab: true, dots, w: 300 }); })) return; if (last) break; await wait(700); if (!await tween(el, 1600, t => { b.innerHTML = lungSvg(1.12 - 0.12 * t, { lab: true, w: 300 }); })) return; await wait(500); }
+        // 부푼 폐와, 공기가 지나는 길에 놓인 파란 점에서 쉰다
+        const at = [[AIRL, 0], [AIRL, .22], [AIRL, .4], [AIRL, .58], [AIRL, .8], [AIRL, 1], [AIRR, .8], [AIRR, 1]].map(([p, k]) => [...along(p, k), '#1e88e5']);
+        b.innerHTML = lungSvg(1.12, { lab: true, dots: at, w: 300 }); } },
     { say: '숨을 들이마시면 폐가 <b>부풀고</b>, 내쉬면 <b>줄어들어요</b>. 폐에서는 몸에 필요한 <b>산소</b>를 받아들이고, 몸에서 생긴 <b>이산화 탄소</b>를 내보내요.',
-      init: async el => { const b = stage(el); let i = 0; while (el.isConnected) { const inh = i % 2 === 0; if (!await tween(el, 1500, t => { const s = inh ? 1 + 0.15 * t : 1.15 - 0.15 * t; b.innerHTML = lungSvg(s, { lab: true, w: 300, hl: ['lung'] }).replace('</svg>', LB(160, 432, inh ? '😮‍💨 들이마셔요: 산소를 받아들여요' : '😮 내쉬어요: 이산화 탄소를 내보내요', 16, 'middle', inh ? '#1565c0' : '#616161') + '</svg>'); })) return; await wait(600); i++; } },
+      init: async el => { const b = stage(el); for (let i = 0; i < 4; i++) { const inh = i % 2 === 0; if (!await move(el, 1500, t => { const s = inh ? 1 + 0.15 * t : 1.15 - 0.15 * t; b.innerHTML = lungSvg(s, { lab: true, w: 300, hl: ['lung'] }).replace('</svg>', LB(160, 432, inh ? '👃 들이마셔요: 산소를 받아들여요' : '😮‍💨 내쉬어요: 이산화 탄소를 내보내요', 16, 'middle', inh ? '#1565c0' : '#616161') + '</svg>'); })) return; await wait(600); }
+        if (!el.isConnected) return;
+        // 부푼 폐와 줄어든 폐를 위아래로 견주어 두고 쉰다
+        const half = (s, y) => `<svg x="42" y="${y}" width="236" height="182" viewBox="66 154 188 145">${inner(lungSvg(s, {}))}</svg>`;
+        b.innerHTML = svg(320, 440, bg(320, 440, '#f4f8fb') + half(1.15, 8) + half(1, 226) + LB(160, 211, '들이마셔요: 산소를 받아들여요', 16, 'middle', '#1565c0') + LB(160, 429, '내쉬어요: 이산화 탄소를 내보내요', 16, 'middle', '#616161'), 300); },
       check: { q: '숨을 들이마실 때 폐는?', a: ['부풀어 커져요', '줄어들어요', '그대로예요'], hint: '들이마실 때 분홍색 폐의 크기를 봐요.' } },
     { say: '<b>심장</b>은 주먹만 한 크기의 근육 주머니예요. 펌프처럼 쉬지 않고 오므라들었다 펴지며 <b>혈액</b>을 <b>혈관</b>으로 내보내요. 혈액은 온몸을 돌고 다시 심장으로 돌아와요.',
-      init: el => { const b = stage(el); heartSim(b, { auto: 1.3, w: 400 }); } },
+      init: async el => { const h = heartSim(stage(el), { auto: 1.3, w: 400 }); if (R.still()) h.run(7.5); else await wait(7500); h.stop(); } },
     { say: '혈액은 온몸에 <b>산소와 영양소</b>를 날라요. 운동을 하면 심장이 <b>더 빨리</b> 뛰어 혈액이 더 빨리 돌아요. 심장과 혈관은 <b>순환 기관</b>이에요.',
-      init: async el => { const b = stage(el); const cap = document.createElement('div'); cap.className = 'cheer'; b.appendChild(cap); const h = heartSim(b, { auto: 1.1, w: 400 }); let fast = false; while (el.isConnected) { h.auto = fast ? 3.2 : 1.1; cap.innerHTML = fast ? '🏃 운동한 뒤: 심장이 빨리 뛰어요' : '🧘 쉴 때: 심장이 천천히 뛰어요'; await wait(4200); fast = !fast; } },
+      init: async el => { const b = stage(el); const cap = document.createElement('div'); cap.className = 'cheer'; b.appendChild(cap); const h = heartSim(b, { auto: 1.1, w: 400 });
+        // 글 두 줄의 자리는 처음부터 잡아 둔다. 끝에는 같은 시간 동안 뛴 수를 ♥ 로 나란히 견준다 (1.1 과 3.2: 약 세 배)
+        const say = (a, z) => { cap.innerHTML = [['🧘 쉴 때: 천천히 뛰어요', '♥ ─ ─ ♥ ─ ─ ♥ ─ ─', a], ['🏃 운동한 뒤: 빨리 뛰어요', '♥ ♥ ♥ ♥ ♥ ♥ ♥ ♥ ♥', z]].map(([w, m, on]) => `<div style="visibility:${on ? 'visible' : 'hidden'}">${w}<br><span style="color:#e0475b;white-space:nowrap">${m}</span></div>`).join(''); };
+        if (R.still()) h.run(7.5); else for (const fast of [false, true, false, true]) { h.auto = fast ? 3.2 : 1.1; say(!fast, fast); await wait(3600); if (!el.isConnected) return; }
+        say(true, true); h.stop(); },
       check: { q: '심장이 빨리 뛰면 혈액은?', a: ['더 빨리 돌아요', '더 천천히 돌아요', '멈춰요'], hint: '운동한 뒤 빨간 점들이 움직이는 빠르기를 봐요.' } },
     { say: '몸 곳곳에서 일하고 나면 <b>노폐물</b>이 생겨 혈액에 섞여요. 등 쪽 허리 높이에 두 개 있는 강낭콩 모양의 <b>콩팥</b>이 혈액에서 노폐물을 걸러 <b>오줌</b>을 만들어요.',
-      init: el => { const b = stage(el); const k = kidneySim(b, { auto: true, w: 400 }); (async () => { while (el.isConnected) { await wait(700); if (k.st.lv >= 1) { await wait(1500); k.empty(); } } })(); },
+      init: el => { const b = stage(el); // 노폐물 하나가 콩팥에서 걸러져 오줌관을 내려가고, 방광에 오줌이 조금 모인 그림에서 쉰다
+        kidneySim(b, { auto: true, w: 400, until: (st, P) => st.lv >= 0.4 && P.some(q => q.go && q.y > 175 && q.y < 215) });
+        // 뒤에서 본 몸: 콩팥은 등 쪽 허리 높이에 두 개
+        const bean = m => `<path d="M0 -13 C9 -13 11 -5 10 1 C9 9 4 13 -1 12 C-6 11 -5 5 -3 1 C-2 -3 -7 -4 -7 -8 C-6 -12 -4 -13 0 -13Z" transform="translate(${365 + 17 * m} 262) scale(${m} 1)" fill="#a5493f" stroke="#7d342c" stroke-width="1.5"/>`;
+        $('svg', b).insertAdjacentHTML('beforeend', `<circle cx="365" cy="190" r="14" fill="#6b4a35"/><path d="M340 300 V262 L330 222 Q330 206 348 206 H382 Q400 206 400 222 L390 262 V300Z" fill="#fde1cf" stroke="#e0b592" stroke-width="2"/><path d="M365 212 V296" stroke="#e0b592" stroke-width="3" stroke-dasharray="5 4"/>${bean(1)}${bean(-1)}` + LB(365, 322, '등 쪽에 두 개', 14, 'middle', '#7d342c')); },
       check: { q: '혈액 속 노폐물을 걸러 내는 곳은?', a: ['콩팥', '방광', '위'], hint: '갈색 알갱이가 어디에서 빠져나갔나요?' } },
     { say: '오줌은 <b>오줌관</b>을 지나 <b>방광</b>에 모였다가, 차면 <b>요도</b>를 지나 몸 밖으로 나가요. 콩팥, 오줌관, 방광, 요도를 <b>배설 기관</b>이라고 해요.',
-      init: el => { const b = stage(el); const k = kidneySim(b, { auto: true, w: 400 }); (async () => { while (el.isConnected) { await wait(700); if (k.st.lv >= 1) { await wait(800); k.empty(); } } })(); } },
+      init: el => { const b = stage(el); // 방광이 차서 오줌이 요도로 나가고 있는 그림에서 쉰다
+        kidneySim(b, { auto: true, w: 400, lv: 0.6, flow: true, until: (st, P, pour) => pour && st.lv < 0.6 && (pour * 120) % 30 > 12 && (pour * 120) % 30 < 20 }); } },
     { say: '우리 몸은 <b>눈, 귀, 코, 혀, 피부</b>로 주변을 느껴요. 이것들을 <b>감각 기관</b>이라고 해요. 빛, 소리, 냄새, 맛, 뜨겁고 차가움처럼 감각 기관이 받아들이는 것을 <b>자극</b>이라고 해요.',
       // 빛은 눈에, 소리는 귀에, 냄새는 코에, 맛은 혀에, 뜨거움은 피부에 차례로 닿는다. 닿는 순간 그 기관에 동그라미가 켜진다
       ...once(6, 320, 420, t => {
@@ -1879,7 +1918,7 @@ const Voice = (function () {
         return s;
       }, 300) },
     { say: '공이 날아오면 <b>눈</b>이 보고, 그 소식이 <b>신경</b>을 따라 <b>뇌</b>로 가요. 뇌가 “잡아!” 하고 정하면, 명령이 신경을 따라 <b>손</b>으로 가서 근육이 움직여요.',
-      init: async el => { const b = stage(el); const go = async (pts, hl) => tween(el, 1100, t => { b.innerHTML = senseSvg({ hl, path: pts, sig: along(pts, t), w: 300 }); }); while (el.isConnected) { if (!await go(SN.eye.to, { eye: '#ff8f00' })) return; if (!await go(SN.hand.from, { eye: '#ff8f00', brain: '#ff8f00' })) return; b.innerHTML = senseSvg({ hl: { eye: '#ff8f00', brain: '#ff8f00', hand: '#2e7d32' }, w: 300 }); await wait(1500); } },
+      init: async el => { const b = stage(el); const go = async (pts, hl) => move(el, 1100, t => { b.innerHTML = senseSvg({ hl, path: pts, sig: along(pts, t), w: 300 }); }); for (const last of R.twice(el)) { if (!await go(SN.eye.to, { eye: '#ff8f00' })) return; if (!await go(SN.hand.from, { eye: '#ff8f00', brain: '#ff8f00' })) return; b.innerHTML = senseSvg({ hl: { eye: '#ff8f00', brain: '#ff8f00', hand: '#2e7d32' }, path: SN.eye.to.concat(SN.hand.from), w: 300 }); if (last) return; await wait(1500); } },
       check: { q: '감각 기관이 보낸 소식을 받아 명령을 내리는 곳은?', a: ['뇌', '눈', '손'], hint: '신호가 위로 올라갔다가 다시 내려온 곳을 떠올려요.' } },
     { say: '줄넘기를 하면 근육이 일을 많이 해서 산소와 영양소가 더 필요해요. 그래서 <b>숨</b>이 가빠지고 <b>심장</b>이 빨리 뛰어요. 우리 몸의 기관은 이렇게 <b>서로 도우며</b> 일해요.',
       // 천천히 넘던 줄넘기가 빨라지자 폐가 더 자주 부풀고 심장이 더 자주 뛰고, 산소와 영양소가 다리 근육으로 더 빨리 간다

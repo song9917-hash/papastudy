@@ -539,6 +539,9 @@ const R = {
     }
     return a;
   },
+  // 되풀이하는 장면: for (const last of R.twice(el)) { …보여 주기…; if (last) return; …처음으로 되돌리기… }
+  // 두 바퀴만 돌고(움직임 줄이기에서는 한 바퀴) 장면을 떠나면 멈춘다. 마지막 바퀴에는 last 가 true: 다 보이는 그림에서 끝낸다
+  twice: function* (el) { const n = R.still() ? 1 : 2; for (let i = 1; i <= n && el.isConnected; i++) yield i === n; },
   still: () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } }   // 기기에서 '움직임 줄이기'를 켰나
 };
 const $ = (s, el = document) => el.querySelector(s);
@@ -922,7 +925,7 @@ const Voice = (function () {
       '.d2-rd{text-align:center;font-size:21px;font-weight:700;min-height:84px;margin-top:6px}' +
       '.d2-rd .num{font-size:32px;color:var(--accent);font-weight:800}' +
       '.d2-rd small{display:block;font-size:18px;color:#776;font-weight:700}' +
-      '.d2-big{font-size:32px;font-weight:800;color:var(--accent)}' +
+      '.d2-big{display:block;white-space:nowrap;font-size:32px;line-height:1.35;font-weight:800;color:var(--accent)}' +
       '.d2-acc{color:var(--accent)}' +
       '.d2-in{width:74px;font-size:26px;font-weight:800;text-align:center;padding:4px;border-radius:12px;border:3px solid #e5ddd0;color:#2b2b2b}' +
       '.d2-in.s1{width:52px}' +
@@ -1132,7 +1135,7 @@ const Voice = (function () {
     const hund = N >= 100, G = geoB(hund, p), kinds = hund ? [0, 1, 2] : [1, 2];
     const st = { pile: [Math.floor(N / 100), Math.floor(N / 10) % 10, N % 10], tr: Array.from({ length: p }, () => [0, 0, 0]) };
     el.innerHTML = cap(`<svg width="${BW}" height="${G.H}" viewBox="0 0 ${BW} ${G.H}"><g class="bb"></g><g class="bf"></g></svg>`,
-      qbHTML(hund) + `<div class="d2-lines d2-tx" style="text-align:center;min-height:62px"></div>`);
+      qbHTML(hund) + `<div class="d2-lines d2-tx" style="text-align:center;min-height:78px"></div>`);
     const bb = $('.bb', el), bf = $('.bf', el), tx = $('.d2-tx', el);
     let hl = null;
     const draw = () => { bb.innerHTML = boardSVG(st, G, { hl }); };
@@ -1157,11 +1160,11 @@ const Voice = (function () {
       if (!q) {
         say(1000, `${NM[k]} <b>${n}개</b>, 친구는 <b>${p}명</b>. 한 명에 하나씩도 <b>못 줘요!</b>`);
         const s0 = started;
-        steps.push([1500, () => { setQ(el, k, s0 ? 0 : null); tx.innerHTML += s0 ? `<br>${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리에 <b>0</b>`
-          : `<br>${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리는 <b>비워요</b>`; }]);
+        steps.push([2300, () => { setQ(el, k, s0 ? 0 : null); tx.innerHTML = s0 ? `${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리에 <b>0</b>`
+          : `${NM[k]}${NE[k]} 받은 친구가 없어요 → 몫의 ${PL[k]}의 자리는 <b>비워요</b>`; }]);
       } else {
         say(900, `${NM[k]} <b>${n}개</b>를 ${p}명에게 하나씩 돌아가며 줘요.`);
-        for (let t = 0; t < q * p; t++) steps.push([t ? 280 : 900, () => fly(k, t % p)]);
+        for (let t = 0; t < q * p; t++) steps.push([!t ? 900 : t < p ? 280 : 100, () => fly(k, t % p)]);   // 첫 바퀴는 천천히, 그다음 바퀴는 빠르게
         steps.push([500, () => { setQ(el, k, q); tx.innerHTML = `한 명에 ${NM[k]} <b>${q}개</b>씩!` + (r ? ` <b>${r}개</b>가 남았어요.` : ''); }]);
         started = true;
       }
@@ -1214,7 +1217,7 @@ const Voice = (function () {
   // ── ① 보기 ──────────────────────────────────────────
   const scenes = [
     { vis: '',
-      init(el) { blockFilm(el, 46, 3, { end: '십 막대부터, 남으면 풀어서! &nbsp;' }); },
+      init(el) { blockFilm(el, 46, 3, { end: '십 막대부터, 남으면 풀어서!' }); },
       say: '지난번에 배운 <b>46 ÷ 3</b>을 다시 봐요.<br>십 막대부터 나누고, 남은 막대는 <b>낱개 10개로 풀어서</b> 나눠요.' },
     { vis: '',
       init(el) { ldFilm(el, 46, 3); },
@@ -1245,7 +1248,7 @@ const Voice = (function () {
       check: { q: '736 ÷ 3에서 백 판 7개를 3명에게 나눠 주면, 남는 판은 몇 개일까요?', a: ['1개', '2개', '4개'],
         hint: '3명에게 한 바퀴 주면 판이 3개씩 줄어요. 두 바퀴 주면 몇 개를 줬을까요?' } },
     { vis: '',
-      init(el) { blockFilm(el, 256, 4, { end: '판을 받은 친구가 없어서 몫은 두 자리! &nbsp;' }); },
+      init(el) { blockFilm(el, 256, 4, { end: '판을 받은 친구가 없어서 몫은 두 자리!' }); },
       say: '<b>256 ÷ 4</b>는 백 판이 2개뿐인데 친구는 4명이에요.<br>판을 받는 친구가 없으면 몫은 어떻게 될까요?' },
     { vis: '',
       init(el) {
@@ -1258,7 +1261,7 @@ const Voice = (function () {
       check: { q: '328 ÷ 4의 몫은 몇 자리 수일까요?', a: ['두 자리 수', '세 자리 수', '한 자리 수'],
         hint: '백 판 3개를 4명에게 하나씩 줄 수 있나요?' } },
     { vis: '',
-      init(el) { blockFilm(el, 618, 6, { end: '판 1개, 막대 0개, 낱개 3개! &nbsp;' }); },
+      init(el) { blockFilm(el, 618, 6, { end: '판 1개, 막대 0개, 낱개 3개!' }); },
       say: '<b>618 ÷ 6</b>에서 판은 한 명에 하나씩 줄 수 있지만, 막대는 1개뿐이에요.<br>막대를 받은 친구는 몇 명일까요?' },
     { vis: '',
       init(el) {
@@ -1275,7 +1278,7 @@ const Voice = (function () {
       init(el) {
         const p = 3, G = geoB(false, p), st = { pile: [0, 0, 1], tr: [[0, 5, 2], [0, 5, 2], [0, 5, 2]] };
         el.innerHTML = cap(`<svg width="${BW}" height="${G.H}" viewBox="0 0 ${BW} ${G.H}">${boardSVG(st, G, { group: true })}</svg>`,
-          `<div class="d2-lines d2-tx" style="text-align:center;min-height:96px"></div>`);
+          `<div class="d2-lines d2-tx" style="text-align:center;min-height:114px"></div>`);
         const tx = $('.d2-tx', el), steps = [[600, () => { tx.innerHTML = '<b>157 ÷ 3 = 52 … 1</b>이 맞을까요? 나눈 것을 <b>다시 모아</b> 봐요.'; }]];
         for (let j = 0; j < p; j++) steps.push([j ? 900 : 1500, () => { const g = el.querySelector(`[data-tr="${j}"]`); g.style.transform = `translate(${f1(200 + j * 58 - (G.tx(j) + 7))}px,${12 - (G.TY + 8)}px)`; }]);
         steps.push([1300, () => { tx.innerHTML = '<p>친구 3명 × 52 = <b>156</b></p>'; }]);
