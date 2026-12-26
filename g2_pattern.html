@@ -863,10 +863,9 @@ const Voice = (function () {
     row: k => Array(k).fill(1),                        // 옆으로 1, 2, 3 … (1개씩)
     row2: k => Array(k).fill(2),                       // 두 층으로 옆으로 2, 4, 6 … (2개씩)
     wall3: k => [k, k, k],                             // 3, 6, 9 … (3개씩)
-    J: k => Array(k - 1).fill(1).concat([k]),          // ㄴ을 뒤집은 모양 1, 3, 5 … (2개씩, 왼쪽으로 자람)
-    stairL: k => Array.from({ length: k }, (_, i) => k - i)   // 높은 쪽이 왼쪽인 계단 1, 3, 6, 10 …
+    J: k => Array(k - 1).fill(1).concat([k])           // ㄴ을 뒤집은 모양 1, 3, 5 … (2개씩, 왼쪽으로 자람)
   };
-  const LEFT = { T: 1, J: 1, stairL: 1 };   // 왼쪽에 기둥이 새로 붙는 모양 (풀이에서 새로 놓은 쌓기나무를 칠할 때 한 칸 밀어 본다)
+  const LEFT = { T: 1, J: 1 };   // 왼쪽에 기둥이 새로 붙는 모양 (풀이에서 새로 놓은 쌓기나무를 칠할 때 한 칸 밀어 본다)
 
   // 덧셈표(a: 세로줄, b: 가로줄), 곱셈표
   const ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
@@ -1133,18 +1132,20 @@ const Voice = (function () {
           } };
       }
       case 'stack': {
-        // 쌓은 모양: 넷째 모양에 쌓기나무 몇 개? 1단계: 1·2개씩, 2단계: 2·3개씩, 3단계: 계단(늘어나는 수도 늘어남)
-        const key = LV === 1 ? R.pick(['tower', 'wall', 'row']) : LV === 2 ? R.pick(['L', 'T', 'wall', 'J', 'row2', 'wall3']) : R.pick(['stair', 'stairL']);
-        const c = [1, 2, 3, 4].map(k => total(STACK[key](k))), ans = c[3], d = c[2] - c[1];
-        return { type, data: { key }, prompt: '규칙대로 쌓았어요. <b>넷째</b> 모양에는 쌓기나무가 몇 개 필요할까요?', speak: '규칙대로 쌓았어요. 넷째 모양에는 쌓기나무가 몇 개 필요할까요?',
-          visual: ST + `<div class="p2 p2-q">${[1, 2, 3].map(k => `<div class="p2-col">${cubes(STACK[key](k), { minH: 3 })}<span>${ORD[k - 1]}</span></div>`).join('')}<div class="p2-col" style="font-size:40px;align-self:center">?</div></div>`,
-          solution: ST + `<div class="p2">${[1, 2, 3, 4].map(k => `<div class="p2-col">${cubes(STACK[key](k), { minH: 3, hi: (cc, rr) => k > 1 && !(STACK[key](k - 1)[LEFT[key] ? cc - 1 : cc] > rr) })}<span>${c[k - 1]}개</span></div>`).join('')}</div>` +
-            `<div class="p2-word">${key.startsWith('stair') ? '2개, 3개, 4개 늘어나요. 늘어나는 수가 1씩 커져요.' : `<b>${d}개씩</b> 늘어나요.`} 넷째는 <b>${ans}개</b>.</div>`,
+        // 쌓은 모양: 다음 모양에 쌓기나무 몇 개? 1단계: 1·2개씩, 2단계: 2·3개씩, 3단계: 하나 건너 다섯째 모양.
+        // 계단 모양(1, 3, 6, 10)은 늘어나는 수도 바뀌어 활동에서 쌓아 보기만 하고 문제로 묻지 않는다
+        const key = LV === 1 ? R.pick(['tower', 'wall', 'row']) : LV === 2 ? R.pick(['L', 'T', 'wall', 'J', 'row2', 'wall3']) : R.pick(['L', 'T', 'J', 'row2', 'wall3']);
+        const N = LV === 3 ? 5 : 4, nth = N === 5 ? '다섯째' : '넷째';
+        const c = [1, 2, 3, 4, 5].slice(0, N).map(k => total(STACK[key](k))), ans = c[N - 1], d = c[2] - c[1];
+        return { type, data: { key }, prompt: `규칙대로 쌓았어요. <b>${nth}</b> 모양에는 쌓기나무가 몇 개 필요할까요?`, speak: `규칙대로 쌓았어요. ${nth} 모양에는 쌓기나무가 몇 개 필요할까요?`,
+          visual: ST + `<div class="p2 p2-q">${[1, 2, 3].map(k => `<div class="p2-col">${cubes(STACK[key](k), { minH: 3 })}<span>${ORD[k - 1]}</span></div>`).join('')}${N === 5 ? `<div class="p2-col"><div style="font-size:40px;line-height:1.5">… ?</div><span>${nth}</span></div>` : '<div class="p2-col" style="font-size:40px;align-self:center">?</div>'}</div>`,
+          solution: ST + `<div class="p2">${[1, 2, 3, 4, 5].slice(0, N).map(k => `<div class="p2-col">${cubes(STACK[key](k), { minH: 3, hi: (cc, rr) => k > 1 && !(STACK[key](k - 1)[LEFT[key] ? cc - 1 : cc] > rr) })}<span>${c[k - 1]}개</span></div>`).join('')}</div>` +
+            `<div class="p2-word"><b>${d}개씩</b> 늘어나요. ${nth}는 <b>${ans}개</b>.</div>`,
           custom(el, submit) {
             const kp = keypad(el, { len: 2, unit: '개', onOk: v => {
               if (v === ans) return submit(true, 'ok', '');
-              if (v === c[2]) return submit(false, 'same', '셋째와 같은 수예요. 넷째는 셋째보다 쌓기나무가 <b>더</b> 있어요.');
-              if (key.startsWith('stair') && v === c[2] + d) return submit(false, 'step', `늘어나는 수를 봐요. 둘째에서 2개, 셋째에서 3개 늘었어요. 넷째에서는 몇 개가 늘까요?`);
+              if (v === c[2]) return submit(false, 'same', `셋째와 같은 수예요. ${nth}는 셋째보다 쌓기나무가 <b>더</b> 있어요.`);
+              if (N === 5 && v === c[3]) return submit(false, 'step', '그것은 <b>넷째</b> 모양이에요. 다섯째 모양은 그다음이에요. 한 번 더 늘려 봐요.');
               if (d !== 1 && v === c[2] + 1) return submit(false, 'one', '한 개씩 늘어나나요? 앞 모양과 견주어 <b>몇 개씩</b> 늘어나는지 세어 봐요.');
               submit(false, 'miss', '첫째, 둘째, 셋째의 개수를 세어 쓰고, 몇 개씩 늘어나는지 봐요.');
             } });
@@ -1840,7 +1841,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center" style="margin-bottom:8px"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);

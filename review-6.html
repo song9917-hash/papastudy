@@ -75931,15 +75931,16 @@ b.hl,.hl{color:#d1477a}
   }
   // 지도 그리기. o: rot(돌린 각), labels, list(놓인 기호), char:[c,r], legend, scale(1칸 = ? m), tape, marks:[{c,r,color}], rose:false
   function mapSvg(o = {}) {
-    const rot = o.rot || 0, list = o.list || PLACES, labels = o.labels !== false;
+    const rot = o.rot || 0, list = o.list || PLACES, labels = o.labels !== false, fs = o.fs || 11;   // fs: 이름 글자 크기 (커지면 기호를 조금 올려 글자에 가리지 않게)
+    const NM = k => k !== 'mt' && k !== 'rice' && k !== 'orch';   // 이름을 쓰는 기호
     let g = `<rect x="${GX}" y="${GY}" width="${NC * CW}" height="${NR * CW}" fill="#eaf3e2" stroke="#b9c9a8" stroke-width="2"/>`;
     for (let c = 1; c < NC; c++) g += `<line x1="${GX + c * CW}" y1="${GY}" x2="${GX + c * CW}" y2="${GY + NR * CW}" stroke="#d6e2c8"/>`;
     for (let r = 1; r < NR; r++) g += `<line x1="${GX}" y1="${GY + r * CW}" x2="${GX + NC * CW}" y2="${GY + r * CW}" stroke="#d6e2c8"/>`;
     (o.marks || []).forEach(m => { const [x, y] = cellXY(m.c, m.r); g += `<rect x="${x - CW / 2 + 3}" y="${y - CW / 2 + 3}" width="${CW - 6}" height="${CW - 6}" rx="8" fill="${m.color || '#ffe680'}" opacity=".75"/>`; });
     list.forEach(p => {
       const [x, y] = cellXY(p.c, p.r);
-      g += `<g transform="rotate(${-rot} ${x} ${y})">${sym(p.k, x, y - (labels ? 5 : 0))}` +
-        (labels && p.k !== 'mt' && p.k !== 'rice' && p.k !== 'orch' ? `<text x="${x}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="800" fill="#333" stroke="#eaf3e2" stroke-width="3" paint-order="stroke">${SYM[p.k]}</text>` : '') + `</g>`;
+      g += `<g transform="rotate(${-rot} ${x} ${y})">${sym(p.k, x, y - (labels ? 5 : 0) - (NM(p.k) ? (fs - 11) * .35 : 0))}` +
+        (labels && NM(p.k) ? `<text x="${x}" y="${f1(y + 20 + (fs - 11) * .6)}" text-anchor="middle" font-size="${f1(fs)}" font-weight="800" fill="#333" stroke="#eaf3e2" stroke-width="3" paint-order="stroke">${SYM[p.k]}</text>` : '') + `</g>`;
     });
     if (o.trail) g += `<path d="M${o.trail.map(([c, r]) => cellXY(c, r).join(' ')).join('L')}" fill="none" stroke="#f08a24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`;
     if (o.tape) {
@@ -76279,7 +76280,7 @@ b.hl,.hl{color:#d1477a}
           if (!await tween(el, 3000, k => {
             const s = 1 - k * .7;
             b.innerHTML = `<svg viewBox="0 0 520 260" width="520"><rect width="520" height="260" rx="16" fill="#f6f1e8"/>` +
-              `<g transform="translate(260 ${f1(130 - k * 20)}) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
+              `<g transform="translate(260 ${f1(130 - k * 20)}) scale(${f1(s * 1.6)}) translate(-245 -225)">${mapSvg({ rose: false, fs: Math.max(11, 10.5 / (s * 1.6)) }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` +
               `<rect x="120" y="231" width="280" height="27" rx="13" fill="#f6f1e8" opacity=".94"/><text x="260" y="250" text-anchor="middle" font-size="16" font-weight="900" fill="#1d4f8f">${k < .95 ? '줄이는 중…' : '실제 100 m → 지도에서 1 cm'}</text></svg>`;
           }) || last) return;
           await wait(2200); if (!el.isConnected) return;
@@ -77126,7 +77127,7 @@ window.LESSON = (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center" style="margin-bottom:8px"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);

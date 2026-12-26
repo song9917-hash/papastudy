@@ -527,7 +527,7 @@ window.Papa = (function () {
 (function (localStorage) {
 var __P = Papa.need();
 window.CHILD = { id: 'k', name: Papa.label(__P) };
-window.NEXT = {"id": "g2_kor5", "label": "인물의 마음", "sub": "말과 행동에서 마음 찾기, 마음을 나타내는 말, 내가 인물이라면"};
+window.NEXT = {"id": "g2_kor9", "label": "소개하는 글", "sub": "본 적 없는 사람에게 알려 줘요, 이름·생김새·하는 일, 이름부터 차례대로"};
 const R = {
   int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
   pick: a => a[Math.floor(Math.random() * a.length)],
@@ -966,11 +966,12 @@ const Voice = (function () {
   window.Kor12 = { CSS, CHO, JUNG, JONG, NAME, vname, jm, syl, split, lay, block, WORDS, say };
 })();
 
-//@ grade=2 | subject=국어 | order=60 | label=겪은 일 쓰기 | sub=언제·어디서·누구와·무엇을, 생각이나 느낌 한 문장, 일어난 차례 | area=낱말과 문장 | lib=pic,young,kor12
-// 2학년 국어 · 겪은 일 쓰기 — 언제·누구와·어디서·무엇을 했는지 쓰면 그림처럼 떠올라요 → 생각이나 느낌을 한 문장 더 → 일어난 차례대로.
+//@ grade=2 | subject=국어 | order=60 | label=겪은 일 쓰기 | sub=언제·어디서·누구와·무엇을, 생각이나 느낌 한 문장, 일어난 차례, 그림일기 | area=낱말과 문장 | lib=pic,young,kor12
+// 2학년 국어 · 겪은 일 쓰기 — 언제·누구와·어디서·무엇을 했는지 쓰면 그림처럼 떠올라요 → 생각이나 느낌을 한 문장 더 → 일어난 차례대로 → 모아서 그림일기.
 // 1학년 '차례대로 말해요'(g1_kor6)는 말하기 차례이고, 여기는 글로 쓰는 차례다. 겪은 일 이야기는 모두 직접 지었다.
 // 차례 문제는 앞뒤가 분명한 일(갔다 → 샀다 → 만들었다 → 먹었다)만 쓴다. 느낌 문장은 맨 끝에 미리 놓아 두고 차례를 묻지 않는다(느낌은 글 가운데에 써도 되므로).
 // 쓰기는 키보드로 하지 않고 낱말 카드를 눌러 고른다(설계서: 쓰지 않고 누르기).
+// 그림일기(2국03-04, 2국06-02): 앞의 세 개념을 모아 쓰는 자리. 그림에 안 보이는 것(소리, 마음)을 글이 알려 준다는 것이 이유다. 아이가 꾸민 것은 채점하지 않고, 저장하지도 않는다.
 (function () {
   const Pic = window.Pic;
   const { P, film } = window.YoungLib;
@@ -1054,6 +1055,129 @@ const Voice = (function () {
   const tagged = (d, keys) => (keys || SLOTS).map(k => `<b style="color:${TAGC[k]}">${d[k][0]}</b>`).join(' ') + '.';
   const DAY0 = { 언제: TIME[0], 누구와: WITH[1], 어디서: [PLACE[1].w, PLACE[1].e], 무엇을: PLACE[1].acts[0] };
 
+  // ── 그림일기의 그림판 (장면·활동·문제가 함께 쓴다) ── 320×200. 곳(배경) + 날씨 + 사람·물건 + 손으로 그은 줄
+  const WX = { 맑음: '☀️', 흐림: '☁️', 비: '🌧️', 눈: '❄️', 바람: '🍃' };
+  const emo = (e, fs) => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}">${e}</text>`;
+  const cld = (x, y, k, c) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}"><circle cx="-18" cy="3" r="12"/><circle r="17" cy="-4"/><circle cx="19" cy="3" r="13"/><rect x="-26" y="2" width="54" height="13" rx="6.5"/></g>`;
+  const SUN = `<g transform="translate(272 34)"><path d="${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = a * Math.PI / 180; return `M${(23 * Math.cos(r)).toFixed(1)} ${(23 * Math.sin(r)).toFixed(1)} L${(31 * Math.cos(r)).toFixed(1)} ${(31 * Math.sin(r)).toFixed(1)}`; }).join(' ')}" stroke="#f7a823" stroke-width="4" stroke-linecap="round"/><circle r="18" fill="#ffc83d"/></g>`;
+  const SKYC = { 맑음: '#bfe5fb', 흐림: '#d5dbe1', 비: '#b7c5d2', 눈: '#b4c6d9', 바람: '#cdeaf2' };
+  const drops = [[30, 66], [66, 86], [100, 60], [138, 84], [172, 62], [206, 88], [240, 64], [276, 84], [304, 62], [50, 104], [120, 106], [190, 108], [258, 106]];
+  // 하늘에서 보이는 날씨. 날씨 카드를 바꾸면 그림도 바로 바뀐다
+  const wx = w => w === '맑음' ? SUN + cld(70, 34, .8, '#fff')
+    : w === '흐림' ? cld(60, 34, 1.15, '#a9b3bd') + cld(158, 26, 1.3, '#96a1ac') + cld(258, 36, 1.15, '#a9b3bd')
+    : w === '비' ? cld(70, 28, 1.1, '#8593a1') + cld(170, 24, 1.3, '#768593') + cld(262, 30, 1.1, '#8593a1') + `<path d="${drops.map(([x, y]) => `M${x} ${y} l-5 14`).join(' ')}" stroke="#4f8fd0" stroke-width="3.5" stroke-linecap="round"/>`
+    : w === '눈' ? cld(80, 26, 1.1, '#93a5b8') + cld(230, 26, 1.2, '#93a5b8') + `<g fill="#fff" stroke="#a8bdd2" stroke-width="1">${drops.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6.5"/>`).join('')}</g>`
+    : w === '바람' ? cld(250, 30, .9, '#fff') + '<path d="M20 34 H116 q17 0 17 -12 t-13 -11 M46 54 H176 q18 0 18 -13 t-14 -11 M14 74 H92 q14 0 14 11 t-12 9" fill="none" stroke="#6fa9bd" stroke-width="4.5" stroke-linecap="round"/><path d="M206 66 q10 -11 20 -2 q-8 11 -20 2Z M126 86 q8 -10 17 -2 q-7 10 -17 2Z" fill="#5fae4c"/>' : '';
+  const sky = w => `<rect width="320" height="200" fill="${SKYC[w] || '#e6f3fa'}"/>${wx(w)}`;
+  // 방 안에서는 창밖 하늘이 날씨를 알려 준다. 해·비·눈이 한눈에 보이게 하늘의 오른쪽을 크게 보여 준다(창살은 왼쪽에 두어 해를 가리지 않게)
+  const win = (w, x) => `<rect x="${x - 5}" y="13" width="134" height="80" rx="5" fill="#a9794b"/><svg x="${x}" y="18" width="124" height="70" viewBox="136 0 177 100" preserveAspectRatio="xMidYMid slice">${sky(w)}</svg><path d="M${x + 48} 18 V88" stroke="#a9794b" stroke-width="4"/>`;
+  const tree = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-6" y="-26" width="12" height="28" fill="#8a5f3a"/><circle cy="-48" r="26" fill="#58a64a"/><circle cx="-18" cy="-36" r="17" fill="#66b556"/><circle cx="18" cy="-36" r="17" fill="#4c983f"/></g>`;
+  const BG = {
+    park: { n: '공원', at: '공원에서', d: w => sky(w) + '<path d="M0 130 Q80 104 170 124 T320 116 V200 H0Z" fill="#9ed07c"/><path d="M130 200 Q150 156 214 121 L232 121 Q200 158 206 200Z" fill="#ecd9ac"/>' + tree(36, 136, 1.05) + tree(290, 128, .85) + '<path d="M58 152 H112 M58 143 H112" stroke="#a5713f" stroke-width="6" stroke-linecap="round"/><path d="M66 154 V166 M104 154 V166" stroke="#6d4a2a" stroke-width="4"/>' },
+    play: { n: '놀이터', at: '놀이터에서', d: w => sky(w) + '<rect y="122" width="320" height="78" fill="#f0d9a4"/><path d="M34 62 V150 M62 62 V150 M34 84 H62 M34 104 H62 M34 124 H62" stroke="#d8563f" stroke-width="6" stroke-linecap="round"/><path d="M32 62 H66 Q82 64 92 96 T132 146" fill="none" stroke="#3f7fd6" stroke-width="13" stroke-linecap="round"/><path d="M212 150 L226 58 L240 150 M286 150 L300 58 L314 150 M222 58 H304" fill="none" stroke="#6f9a1a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M248 60 V124 M276 60 V124" stroke="#777" stroke-width="2.5"/><path d="M242 126 H282" stroke="#d8563f" stroke-width="7" stroke-linecap="round"/>' },
+    sea: { n: '바닷가', at: '바닷가에서', d: w => sky(w) + '<rect y="92" width="320" height="50" fill="#4fa9d8"/><path d="M0 104 q20 -9 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/><path d="M0 134 q20 -11 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V200 H0Z" fill="#fff"/><path d="M0 141 q20 -11 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V200 H0Z" fill="#f4dca6"/>' },
+    home: { n: '집', at: '집에서', d: w => '<rect width="320" height="200" fill="#fdf0dc"/><rect y="138" width="320" height="62" fill="#d9ab74"/>' + win(w, 24) + '<path d="M196 116 q0 -20 20 -20 h68 q20 0 20 20 v34 h-108Z" fill="#7fb0a0"/><rect x="186" y="112" width="22" height="42" rx="9" fill="#689a8a"/><rect x="292" y="112" width="22" height="42" rx="9" fill="#689a8a"/><rect x="224" y="28" width="52" height="40" rx="3" fill="#fff" stroke="#a9794b" stroke-width="4"/><path d="M228 64 L242 46 L252 56 L260 48 L272 64Z" fill="#8cc27a"/><ellipse cx="130" cy="182" rx="106" ry="14" fill="#f3d3a0"/>' },
+    school: { n: '학교', at: '학교에서', d: w => '<rect width="320" height="200" fill="#eef3e2"/><rect y="142" width="320" height="58" fill="#d6b184"/><rect x="162" y="20" width="146" height="78" rx="4" fill="#2f6b52" stroke="#a9794b" stroke-width="6"/><path d="M178 46 H234 M178 62 H216" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/><circle cx="268" cy="54" r="15" fill="none" stroke="#ffe27a" stroke-width="4"/>' + win(w, 18) + '<path d="M232 136 H306 V145 H232Z" fill="#c58a4e"/><path d="M240 145 V176 M298 145 V176" stroke="#8b8f98" stroke-width="5"/>' },
+    blank: { n: '빈 종이', at: '', d: w => '<rect width="320" height="200" fill="#fffef9"/>' + wx(w).replace(/fill="#fff"/g, 'fill="#cfe3f0"') }
+  };
+  // 사람: hair(머리 모양) c(옷 색) k(키)
+  const MAN = {
+    me: { n: '나', h: '#3b2b20', c: '#ffb52e', k: 1, tuft: 1 }, pal: { n: '친구', h: '#7a4a24', c: '#4b8fe0', k: 1, bob: 1 }, sib: { n: '동생', h: '#3b2b20', c: '#e8604c', k: .8, tuft: 1 },
+    mom: { n: '엄마', h: '#3b2b20', c: '#3f9b62', k: 1.18, bob: 1 }, dad: { n: '아빠', h: '#2b211a', c: '#4d5a86', k: 1.22 },
+    gma: { n: '할머니', h: '#b9b4ae', c: '#a06cc0', k: 1.12, perm: 1, gl: 1 }, gpa: { n: '할아버지', h: '#d6d2cb', c: '#9a7248', k: 1.16, side: 1, gl: 1 }
+  };
+  const FACES = { joy: ['😊', '웃는 얼굴'], fun: ['😆', '신난 얼굴'], sad: ['😢', '슬픈 얼굴'], oh: ['😮', '놀란 얼굴'], mad: ['😠', '화난 얼굴'] };
+  const faceG = f => f === 'fun' ? '<path d="M-11 -23 l4 -4 l4 4 M3 -23 l4 -4 l4 4" fill="none" stroke="#33261c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-7 -17 H7 Q6 -7 0 -7 T-7 -17Z" fill="#b8402f"/>'
+    : f === 'sad' ? '<circle cx="-7" cy="-23" r="2.4" fill="#33261c"/><circle cx="7" cy="-23" r="2.4" fill="#33261c"/><path d="M-11 -27 L-4 -30 M11 -27 L4 -30" stroke="#33261c" stroke-width="2" stroke-linecap="round"/><path d="M-6 -10 Q0 -16 6 -10" fill="none" stroke="#a5402e" stroke-width="2.6" stroke-linecap="round"/><path d="M9 -20 q4 6 0 8 q-4 -2 0 -8Z" fill="#5aa9e6"/>'
+    : f === 'oh' ? '<circle cx="-7" cy="-23" r="4.4" fill="#fff" stroke="#33261c" stroke-width="1.6"/><circle cx="7" cy="-23" r="4.4" fill="#fff" stroke="#33261c" stroke-width="1.6"/><circle cx="-7" cy="-23" r="1.9" fill="#33261c"/><circle cx="7" cy="-23" r="1.9" fill="#33261c"/><ellipse cy="-11.5" rx="3.8" ry="4.8" fill="#b8402f"/>'
+    : f === 'mad' ? '<circle cx="-7" cy="-22" r="2.4" fill="#33261c"/><circle cx="7" cy="-22" r="2.4" fill="#33261c"/><path d="M-12 -30 L-4 -26 M12 -30 L4 -26" stroke="#33261c" stroke-width="2.6" stroke-linecap="round"/><path d="M-6 -11 Q0 -15 6 -11" fill="none" stroke="#a5402e" stroke-width="2.6" stroke-linecap="round"/>'
+    : '<circle cx="-7" cy="-23" r="2.4" fill="#33261c"/><circle cx="7" cy="-23" r="2.4" fill="#33261c"/><path d="M-7 -15 Q0 -8 7 -15" fill="none" stroke="#a5402e" stroke-width="2.6" stroke-linecap="round"/>';
+  const man = (k, f) => {
+    const m = MAN[k];
+    return `<g transform="scale(${m.k})">` + (m.bob ? `<path d="M-19 -22 a19 19 0 0 1 38 0 V-4 H-19Z" fill="${m.h}"/>` : '') + (m.perm ? `<g fill="${m.h}">${[[-17, -26], [-15, -36], [-5, -42], [6, -42], [16, -35], [18, -25], [-18, -15], [18, -15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8"/>`).join('')}</g>` : '') +
+      `<path d="M-9 22 V39 M9 22 V39" stroke="#4a5568" stroke-width="8" stroke-linecap="round"/><path d="M-13 2 L-23 16 M13 2 L23 16" stroke="${m.c}" stroke-width="8" stroke-linecap="round"/><circle cx="-24" cy="18" r="4.5" fill="#ffd9b0"/><circle cx="24" cy="18" r="4.5" fill="#ffd9b0"/><path d="M-13 -4 H13 L17 27 H-17Z" fill="${m.c}"/>` +
+      `<circle cy="-20" r="17" fill="#ffd9b0" stroke="#e3ac76" stroke-width="1"/>` +
+      (m.side ? `<path d="M-17 -24 q-6 6 -1 13 q4 -3 3 -12Z M17 -24 q6 6 1 13 q-4 -3 -3 -12Z" fill="${m.h}" stroke="#a9a49c" stroke-width="1"/><path d="M-9 -35 Q0 -41 9 -35" fill="none" stroke="#a9a49c" stroke-width="3" stroke-linecap="round"/>` : m.perm ? '' : `<path d="M-17.5 -21 A17.5 17.5 0 0 1 17.5 -21 Q9 -33 0 -31 Q-9 -33 -17.5 -21Z" fill="${m.h}"/>`) +
+      (m.tuft ? `<path d="M-3 -36 q-2 -8 4 -10 q0 6 4 9Z" fill="${m.h}"/>` : '') + (k === 'me' ? '<path d="M0 3 l2.6 5.4 l5.9 .8 l-4.3 4.1 l1 5.9 l-5.2 -2.8 l-5.2 2.8 l1 -5.9 l-4.3 -4.1 l5.9 -.8Z" fill="#fff"/>' : '') +
+      faceG(f) + (m.gl ? '<g fill="none" stroke="#6a5a4a" stroke-width="1.5"><circle cx="-7" cy="-23" r="5.8"/><circle cx="7" cy="-23" r="5.8"/><path d="M-1.3 -23 H1.3"/></g>' : '') + '</g>';
+  };
+  // 물건: g(그림) do(그 물건으로 한 일) y(놓이는 높이)
+  const CASTLE = '<path d="M-26 20 V-4 H-20 V-10 H-14 V-4 H-8 V-16 H-3 V-22 H3 V-16 H8 V-4 H14 V-10 H20 V-4 H26 V20Z" fill="#e2b768" stroke="#b98a3e" stroke-width="2" stroke-linejoin="round"/><path d="M-6 20 V9 a6 6 0 0 1 12 0 V20Z" fill="#a87a33"/><path d="M0 -22 V-36" stroke="#8a5f3a" stroke-width="2"/><path d="M0 -36 L12 -31 L0 -27Z" fill="#e2453f"/>';
+  const IT = {
+    ball: { n: '공', e: '⚽', do: '공을 찼어요' }, bike: { n: '자전거', e: '🚲', do: '자전거를 탔어요' }, kite: { n: '연', e: '🪁', do: '연을 날렸어요', y: 44 }, book: { n: '책', e: '📖', do: '책을 읽었어요' },
+    puz: { n: '퍼즐', e: '🧩', do: '퍼즐을 맞췄어요' }, rice: { n: '밥', e: '🍚', do: '밥을 먹었어요' }, cake: { n: '케이크', e: '🎂', do: '케이크를 먹었어요' }, dog: { n: '강아지', e: '🐶', do: '강아지를 쓰다듬었어요' },
+    bug: { n: '나비', e: '🦋', do: '나비를 보았어요', y: 70 }, flw: { n: '꽃', e: '🌷', do: '꽃을 보았어요' }, castle: { n: '모래성', g: CASTLE, do: '모래성을 쌓았어요' }, clam: { n: '조개', g: Pic.at('clam', 0, 0, 36), do: '조개를 주웠어요' }
+  };
+  const itG = k => IT[k].g || emo(IT[k].e, 40);
+  // 연은 손에서 이어진 실과 함께 (to: 실을 쥔 손)
+  const put = o => (o.to ? `<path d="M${o.to[0]} ${o.to[1]} Q${(o.to[0] + o.x) / 2 + 12} ${(o.to[1] + o.y) / 2 + 14} ${o.x} ${o.y}" fill="none" stroke="#7a6a58" stroke-width="1.8"/>` : '') + `<g data-n="1" transform="translate(${o.x.toFixed(1)} ${o.y.toFixed(1)}) scale(${o.s || 1})">${o.m ? man(o.m, o.f || 'joy') : itG(o.i)}</g>`;
+  const inner = o => (BG[o.bg] || BG.blank).d(o.w) + (o.its || []).map(put).join('');
+  const stage = (o, cls) => `<svg class="k26-st ${cls || ''}" viewBox="0 0 320 200" role="img" aria-label="그림일기의 그림">${inner(o)}</svg>`;
+  const thumb = (h, lab) => `<svg class="k26-th" viewBox="-30 -50 60 98" role="img" aria-label="${lab}">${h}</svg>`;
+  const itTh = k => IT[k].g ? `<svg class="k26-ith" viewBox="-28 -38 56 60">${IT[k].g}</svg>` : `<span class="k26-ie">${IT[k].e}</span>`;
+  // 글과 어울리는 그림 하나: 곳, 함께한 사람, 물건, 내 표정
+  const comp = s => ({ bg: s.bg, w: s.w, its: [{ m: 'me', x: s.it === 'kite' ? 118 : 104, y: 146, s: 1.05, f: s.f || 'joy' }].concat(s.who ? [{ m: s.who, x: 218, y: 144, s: 1.05 }] : [], s.it ? [{ i: s.it, x: s.it === 'kite' ? 168 : 162, y: IT[s.it].y || 172, s: s.it === 'kite' ? 1.25 : 1, to: s.it === 'kite' && [143, 163] }] : []) });
+  const sentOf = s => `${BG[s.bg].at} ${MAN[s.who].n}${P(MAN[s.who].n, '과', '와')} ${IT[s.it].do}.`;
+  const EVS = [['park', 'ball'], ['park', 'bike'], ['park', 'kite'], ['park', 'flw'], ['play', 'ball'], ['play', 'bug'], ['sea', 'castle'], ['sea', 'clam'], ['sea', 'ball'], ['sea', 'kite'], ['home', 'rice'], ['home', 'cake'], ['home', 'puz'], ['home', 'book'], ['school', 'book'], ['school', 'puz']];
+  const WHO = ['pal', 'sib', 'mom', 'dad', 'gma', 'gpa'];
+  const near = (a, b) => a === b || (a === 'park' && b === 'play') || (a === 'play' && b === 'park');   // 공원에 미끄럼틀이 있기도 하므로 공원과 놀이터는 나란히 보기로 내지 않는다
+  // 철에 맞는 달과 날씨: 바닷가·꽃·나비는 추운 달에 나오지 않고, 밖에서 논 날은 비나 눈이 아니다
+  const monthsOf = s => s.it === 'flw' ? [4, 5] : s.it === 'bug' || s.bg === 'sea' ? [5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  function pickPage() {
+    const [bg, it] = R.pick(EVS), s = { bg, it, who: R.pick(bg === 'school' ? ['pal'] : WHO) }, mon = R.pick(monthsOf(s)), cold = mon === 12 || mon < 3, inside = bg === 'home' || bg === 'school';
+    s.w = R.pick(inside ? ['맑음', '흐림', cold ? '눈' : '비'] : ['맑음', '흐림', '바람']); s.mon = mon;
+    s.date = `${mon}월 ${R.int(1, 28)}일 ${R.pick([...'월화수목금토일'])}요일`;
+    return s;
+  }
+  const wxT = w => `${WX[w]} ${w}`;
+  // 그림일기 한 쪽. o: { date, w(날씨 글), pic(그림 HTML), txt: [문장], hole: 물음표로 보일 자리 }
+  const page = o => `<div class="k26-dy"><div class="hd"><span class="dt${o.hole === 'date' ? ' q' : ''}">${o.hole === 'date' ? '❓' : o.date || '&nbsp;'}</span><span class="wt${o.hole === 'w' ? ' q' : ''}">${o.hole === 'w' ? '❓' : o.w ? wxT(o.w) : '&nbsp;'}</span></div>` +
+    `<div class="pc${o.hole === 'pic' ? ' q' : ''}">${o.hole === 'pic' ? '❓' : o.pic || ''}</div><div class="tx${o.hole === 'txt' ? ' q' : ''}">${o.hole === 'txt' ? '<p>❓</p>' : (o.txt && o.txt.length ? o.txt : ['&nbsp;']).map(t => `<p>${t}</p>`).join('')}</div></div>`;
+  const DYC = `<style>
+.k26-dy{width:100%;max-width:400px;margin:0 auto;border:3px solid #e0d3bd;border-radius:16px;background:#fffdf7;overflow:hidden;box-sizing:border-box}
+.k26-dy .hd{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-bottom:3px solid #efe6d6;font-size:18px;font-weight:800;min-height:28px;line-height:28px}
+.k26-dy .hd span{min-width:84px}.k26-dy .wt{text-align:right}
+.k26-dy .pc{line-height:0;border-bottom:3px solid #efe6d6;aspect-ratio:8/5;background:#fff}
+.k26-dy .pc.sm{width:78%;margin:0 auto}
+.k26-dy .tx{padding:0 12px;background-image:repeating-linear-gradient(transparent 0 35px,#efe6d6 35px 37px)}
+.k26-dy .tx p{margin:0;font-size:18px;font-weight:700;line-height:37px;text-align:left}
+@media (max-width:380px){.k26-dy .tx p{font-size:17px}}
+.k26-dy .hd .q,.k26-dy .tx.q p{text-align:center;color:#c9bfb0;border:3px dashed #e8b9c9;border-radius:10px;background:#fff7fa;line-height:22px}
+.k26-dy .tx.q{padding:4.5px 12px;background-image:none}
+.k26-dy .pc.q{display:grid;place-items:center;font-size:56px;line-height:1;border:3px dashed #e8b9c9;background:#fff7fa}
+.k26-st{display:block;width:100%;height:auto}
+.k26-th{display:block;width:34px;height:52px}.k26-ith{display:block;width:42px;height:44px}.k26-ie{font-size:36px;line-height:44px}
+.k26-tr{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.k26-tr button{display:grid;justify-items:center;align-content:center;gap:1px;min-width:58px;min-height:58px;padding:3px 5px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:14px;font-weight:800;line-height:1.2;cursor:pointer;font-family:inherit;touch-action:manipulation;color:#2b2b2b}
+.k26-tr button.on{border-color:var(--accent);background:var(--soft)}
+.k26-tr button:disabled{opacity:.45}
+.k26-tr button .k26-st{width:84px;border-radius:7px}
+.k26-tr button em{font-style:normal;font-size:28px;line-height:1.15}
+.k26-tr button.s{order:1;min-width:0;width:100%;max-width:400px;min-height:52px;font-size:17px;padding:4px 10px}
+.k26-tr button.s.h{width:calc(50% - 3px);max-width:197px;font-size:16px;padding:4px}
+.k26-tr.lo{margin-top:6px}.k26-tr.lo button{min-height:50px;padding:1px 5px}.k26-tr.lo .k26-ith,.k26-tr.lo .k26-ie{height:40px;line-height:40px;font-size:32px}
+.k26-tr i.dot{display:block;width:34px;height:34px;border-radius:50%}
+.k26-step{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-width:400px;margin:0 auto 8px}
+.k26-step button,.k26-sub button{min-height:48px;padding:2px;border:3px solid #e5ddd0;border-radius:12px;background:#fff;font-size:15px;font-weight:800;line-height:1.2;cursor:pointer;font-family:inherit;touch-action:manipulation;color:#2b2b2b}
+.k26-step button.on,.k26-sub button.on{border-color:var(--accent);background:var(--soft)}
+.k26-sub{display:flex;gap:5px;max-width:400px;margin:8px auto 0}.k26-sub button{flex:1}
+.k26-sub button.ok::after{content:' ✔';color:#1a8a4e}
+.k26-dy svg.k26-can{touch-action:none;cursor:grab}
+.k26-ask small{display:block;margin-top:4px;font-size:15px;font-weight:700;color:#6b6055}
+.k26-tr.g{max-width:400px;margin-left:auto;margin-right:auto}
+.k26-dq .k26-msg:empty{min-height:0;margin-top:0}
+.k26-ask{max-width:400px;margin:8px auto 0;font-size:16px;font-weight:800;text-align:center}
+</style>`;
+  // 물건마다 그때 마음이 드러나는 문장: [표정, 문장] — 3단계에서 내 표정을 고른다. 세 표정(웃음·슬픔·놀람) 가운데 하나만 맞는다
+  const MIND = {
+    ball: [['joy', '공이 멀리 날아가서 신났어요.'], ['oh', '공이 갑자기 튀어 올라 깜짝 놀랐어요.']], bike: [['joy', '쌩쌩 달려서 신났어요.'], ['sad', '넘어져서 무릎이 아파 울었어요.']],
+    kite: [['joy', '연이 높이 올라가서 기뻤어요.'], ['sad', '연이 찢어져서 슬펐어요.']], flw: [['joy', '꽃이 예뻐서 기분이 좋았어요.'], ['oh', '꽃에서 벌이 나와 깜짝 놀랐어요.']],
+    bug: [['joy', '나비가 예뻐서 기분이 좋았어요.'], ['oh', '나비가 내 코에 앉아 깜짝 놀랐어요.']], castle: [['joy', '모래성이 멋져서 기뻤어요.'], ['sad', '모래성이 무너져서 슬펐어요.']],
+    clam: [['joy', '예쁜 조개를 찾아서 기뻤어요.'], ['oh', '조개 옆에서 게가 나와 깜짝 놀랐어요.']], rice: [['joy', '밥이 맛있어서 기분이 좋았어요.'], ['oh', '밥이 너무 뜨거워 깜짝 놀랐어요.']],
+    cake: [['joy', '케이크가 달콤해서 기뻤어요.'], ['sad', '케이크를 떨어뜨려서 슬펐어요.']], puz: [['joy', '퍼즐을 다 맞춰서 기뻤어요.'], ['sad', '퍼즐 조각을 잃어버려서 슬펐어요.']],
+    book: [['joy', '책이 재미있어서 많이 웃었어요.'], ['sad', '주인공이 떠나는 이야기라서 슬펐어요.']]
+  };
+
   // ── ① 장면 ──────────────────────────────────────────
   const scenes = [
     { vis: ST + `<div class="k26"><div class="k26-col"><span class="k26-face">📔</span><div class="k26-diary"><p>오늘 나는 …</p></div></div></div>`,
@@ -1100,6 +1224,50 @@ const Voice = (function () {
       say: '처음 한 일, 다음 한 일, 마지막 한 일을 차례대로 쓰고, 끝에 생각이나 느낌을 덧붙이면 한 편의 글이 돼요.',
       check: { q: '이 글에서 느낌을 쓴 문장은 어디에 있나요?', a: ['맨 끝', '맨 처음'] } }
   ];
+
+  // ── 그림일기 장면 ── reel: draw(t) 는 t(ms) 때의 그림. 다 끝난 모습 draw(T) 가 vis 이고 init 은 거기까지 한 번 보여 준 뒤 멈춘다
+  const ez = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const tx = (x, y, s, fs, c, an, o) => `<text x="${x}" y="${y}" font-size="${fs || 17}" font-weight="800" fill="${c || '#4a4036'}" text-anchor="${an || 'middle'}" opacity="${o == null ? 1 : o.toFixed(2)}">${s}</text>`;
+  const reel = (W, H, T, label, draw) => ({ vis: ST + DYC + `<svg class="k26-rl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}" style="width:100%;max-width:${Math.round(W * 1.3)}px;height:auto;display:block">${draw(T)}</svg>`, init(el) {
+    const s = el.querySelector('.k26-rl'); if (!s || R.still()) return;
+    s.style.animation = 'none'; s.innerHTML = draw(0); const t0 = performance.now();
+    (function f() { if (!s.isConnected) return; const t = Math.min(T, performance.now() - t0); s.innerHTML = draw(t); if (t < T) requestAnimationFrame(f); })();
+  } });
+  const shot = (x, y, w, h, o) => `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">${inner(o)}</svg>`;
+  const KITE = { bg: 'park', w: '바람', its: [{ m: 'me', x: 112, y: 146, s: 1.05, f: 'fun' }, { m: 'dad', x: 200, y: 144, s: 1, f: 'joy' }, { i: 'kite', x: 170, y: 44, s: 1.25, to: [137, 163] }] };
+  const WAVE = { bg: 'sea', w: '맑음', its: [{ m: 'me', x: 96, y: 144, s: 1.1, f: 'oh' }, { m: 'gma', x: 236, y: 142, s: 1, f: 'joy' }, { i: 'castle', x: 164, y: 168, s: 1.1 }] };
+  // 7: 하루 일이 하나씩 떠오르고, 그 가운데 하나가 커지며 일기장의 그림이 된다
+  const sc7 = reel(340, 262, 5400, '아침에 일어나기, 밥 먹기, 연날리기, 씻기 가운데 연날리기가 커져서 그림일기의 그림이 돼요', t => {
+    const DAY = [['⏰', '일어나기'], ['🍚', '밥 먹기'], ['', '연날리기'], ['🛁', '씻기']], pick = ez(t, 2300, 2700), g = ez(t, 3100, 4100);
+    return `<rect x="46" y="92" width="248" height="164" rx="12" fill="#fffdf7" stroke="#e0d3bd" stroke-width="3" opacity="${ez(t, 2700, 3100).toFixed(2)}"/>` +
+      DAY.map(([e, n], i) => { const on = ez(t, 150 + i * 480, 480 + i * 480), x = 5 + i * 83.5, hot = i === 2;
+        return on ? `<g opacity="${(on * (hot ? 1 : 1 - .55 * pick)).toFixed(2)}" transform="translate(0 ${(10 * (1 - on)).toFixed(1)})"><rect x="${x}" y="5" width="79" height="78" rx="12" fill="${hot && pick > .5 ? '#fbe3ec' : '#fff'}" stroke="${hot && pick > .5 ? '#d1477a' : '#e5ddd0'}" stroke-width="3"/>` + (hot ? shot(x + 6, 11, 67, 44, KITE) : `<g transform="translate(${x + 39.5} 33)">${emo(e, 34)}</g>`) + tx(x + 39.5, 74, n, 15) + '</g>' : ''; }).join('') +
+      (g > 0 ? shot(178 + (54 - 178) * g, 11 + (100 - 11) * g, 67 + (232 - 67) * g, 44 + (148 - 44) * g, KITE) : '');
+  });
+  // 8: 일기장의 네 자리가 위에서부터 하나씩 채워진다
+  const sc8 = reel(340, 292, 5600, '그림일기의 네 자리: 맨 위에 날짜와 날씨, 가운데에 그림, 아래에 글', t => {
+    const a = [ez(t, 300, 700), ez(t, 1400, 1800), ez(t, 2500, 3000), ez(t, 3800, 4300)], no = (x, y, n, k) => `<g transform="translate(${x} ${y}) scale(${(.6 + .4 * k).toFixed(2)})" opacity="${k.toFixed(2)}"><circle r="13" fill="#d1477a"/>${tx(0, 6, n, 17, '#fff')}</g>`;
+    const hole = (x, y, w, h, k) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#fff7fa" stroke="#e8b9c9" stroke-width="2.5" stroke-dasharray="7 6" opacity="${(1 - k).toFixed(2)}"/>`;
+    return '<rect x="22" y="4" width="296" height="284" rx="16" fill="#fffdf7" stroke="#e0d3bd" stroke-width="3"/><path d="M22 48 H318 M22 212 H318 M36 248 H304 M36 280 H304" stroke="#efe6d6" stroke-width="3"/>' +
+      hole(46, 12, 142, 30, a[0]) + hole(218, 12, 90, 30, a[1]) + hole(48, 54, 244, 152, a[2]) + hole(48, 216, 256, 62, a[3]) +
+      tx(120, 33, '5월 3일 토요일', 17, 0, 0, a[0]) + tx(268, 33, '🍃 바람', 17, 0, 0, a[1]) + `<g opacity="${a[2].toFixed(2)}">${shot(48, 54, 244, 152, KITE)}</g>` +
+      tx(50, 241, '공원에서 아빠와 연을 날렸어요.', 16, 0, 'start', a[3]) + tx(50, 273, '“더 높이!” 하고 외쳤어요.', 16, 0, 'start', a[3]) +
+      no(33, 28, 1, a[0]) + no(208, 28, 2, a[1]) + no(33, 130, 3, a[2]) + no(33, 246, 4, a[3]);
+  });
+  // 9: 그림만 볼 때 떠오르는 궁금한 것 둘이, 글을 읽으면 풀린다
+  const sc9 = reel(340, 268, 5800, '바닷가 그림만 보면 소리와 마음을 알 수 없어요. 글을 쓰면 파도 소리와 두근두근한 마음까지 알 수 있어요', t => {
+    const q = [ez(t, 700, 1100), ez(t, 1500, 1900)], a = [ez(t, 2900, 3300), ez(t, 4200, 4600)], ROW = [['👂', '무슨 소리가 났을까?', '철썩! 파도 소리가 크게 났어요.'], ['💗', '마음은 어땠을까?', '가슴이 두근두근 뛰었어요.']];
+    return '<rect x="20" y="4" width="300" height="164" rx="12" fill="#fffdf7" stroke="#e0d3bd" stroke-width="3"/>' + shot(42, 10, 256, 152, WAVE) +
+      ROW.map(([e, h, s], i) => { const y = 176 + i * 46, d = a[i] > .5; return `<g opacity="${q[i].toFixed(2)}"><rect x="8" y="${y}" width="324" height="40" rx="12" fill="${d ? '#fbe3ec' : '#f4f1ec'}" stroke="${d ? '#d1477a' : '#d8cdbd'}" stroke-width="2.5"${d ? '' : ' stroke-dasharray="7 6"'}/><g transform="translate(30 ${y + 20})">${emo(e, 22)}</g>` +
+        tx(52, y + 26, '❓ ' + h, 17, '#8a7f70', 'start', 1 - ez(t, 2900 + i * 1300, 3080 + i * 1300)) + tx(52, y + 26, s, 17, '#b8325f', 'start', ez(t, 3100 + i * 1300, 3300 + i * 1300)) + '</g>'; }).join('');
+  });
+  scenes.push(
+    { ...sc7, say: '오늘 한 일이 참 많아요. 그 가운데 <b>가장 기억에 남는 한 장면</b>을 골라 그림일기에 담아요.',
+      check: { q: '그림일기에는 하루 일을 어떻게 담을까요?', a: ['기억에 남는 한 장면을 골라요', '아침부터 밤까지 모두 담아요'], hint: '여러 그림 가운데 몇 개가 일기장으로 들어갔나요?' } },
+    { ...sc8, say: '그림일기에는 자리가 넷 있어요. 맨 위에 <b>날짜</b>와 <b>날씨</b>, 가운데에 <b>그림</b>, 아래에 <b>글</b>이에요.' },
+    { ...sc9, say: '그림만 보면 어떤 <b>소리</b>가 났는지, <b>마음</b>이 어땠는지 알기 어려워요. 그런 것을 글로 써요.',
+      check: { q: '그림만 보고는 알기 어려운 것은 무엇일까요?', a: ['내가 들은 소리', '내가 있던 곳'], hint: '그림을 다시 봐요. 눈에 보이는 것과 안 보이는 것이 있어요.' } }
+  );
 
   // ── ② 활동 ──────────────────────────────────────────
   const activities = [
@@ -1201,6 +1369,111 @@ const Voice = (function () {
         { text: '다른 일기도 차례대로 매기기', test: s => s.n >= 2 }
       ] }
   ];
+
+  // ── 그림일기 활동 ── 다른 화면에 다녀와도 꾸민 그림이 남아 있게 활동 밖에 둔다(쪽을 닫으면 사라진다)
+  const fresh = () => ({ step: 0, sub: 'bg', ask: 'do', date: '', w: '', bg: '', its: [], ink: [], sel: -1, pen: '#e2453f', ln: { do: null, hear: null, mind: null }, tuned: false, read: false });
+  let D = fresh();
+  const INK = [['#2b2b2b', '검정'], ['#e2453f', '빨강'], ['#f2a51e', '노랑'], ['#3f9b4a', '초록'], ['#3f7fd6', '파랑']];
+  activities.push({ title: '나만의 그림일기를 만들어요. 네 단추를 차례로 눌러 채워요.',
+    play(el, update) {
+      const STEP = ['☀️ 날짜<br>날씨', '🎨 그림', '✏️ 글', '🗣️ 읽어<br>주기'], SUB = [['bg', '곳'], ['man', '사람'], ['it', '물건'], ['ink', '그리기']], ASK = [['do', '무엇을 했어?'], ['hear', '무슨 소리?'], ['mind', '마음은?']];
+      el.innerHTML = ST + DYC + `<div class="k26-step">${STEP.map((s, i) => `<button type="button" data-p="${i}">${s}</button>`).join('')}</div>` +
+        '<div class="k26-dy"><div class="hd"><span class="dt"></span><span class="wt"></span></div><div class="pc"><svg class="k26-st k26-can" viewBox="0 0 320 200" role="img" aria-label="내 그림일기의 그림"></svg></div><div class="tx"></div></div><div class="k26-tool"></div><div class="k26-msg"></div>';
+      const $c = c => el.querySelector(c), can = $c('.k26-can'), tool = $c('.k26-tool'), msg = $c('.k26-msg');
+      const tell = h => { msg.innerHTML = h; say(msg.textContent); show(); };
+      const show = () => { const r = msg.getBoundingClientRect(); if (r.bottom > innerHeight - 90) window.scrollBy({ top: r.bottom - innerHeight + 100, behavior: 'smooth' }); };
+      const friend = () => { const x = D.its.find(o => o.m && o.m !== 'me'); return x && MAN[x.m].n; }, things = () => [...new Set(D.its.filter(o => o.i).map(o => o.i))];
+      const inkG = s => `<path d="M${s.p.map(q => q.map(v => v.toFixed(1)).join(' ')).join(' L')}" fill="none" stroke="${s.c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      // 글: 고른 카드의 이름만 기억하고 문장은 그때그때 그림에 맞춰 만든다(나중에 곳이나 사람을 바꾸어도 어긋나지 않게)
+      const where = () => D.bg && BG[D.bg].at ? BG[D.bg].at + ' ' : '';
+      const doOf = k => { const f = friend(), w = f ? f + P(f, '과', '와') + ' ' : ''; return (where() + w || '나는 ') + (IT[k] ? IT[k].do : { g0: '즐겁게 놀았어요', g1: '노래를 불렀어요', g2: '푹 쉬었어요' }[k]) + '.'; };
+      const hearOf = k => { const f = friend(); if (k === 'who') return !f ? '' : f === '친구' || f === '동생' ? `${f}${P(f, '이', '가')} “또 놀자!” 하고 말했어요.` : `${f}${/할/.test(f) ? '께서' : '가'} “재미있니?” 하고 물으셨어요.`;
+        return k === 'me' ? '나는 “우아!” 하고 외쳤어요.' : k === 'sky' ? (D.w === '비' ? '빗소리가 토독토독 났어요.' : D.w === '바람' ? '바람 소리가 쌩쌩 났어요.' : '하하 웃는 소리가 들렸어요.') : ''; };
+      const lineOf = a => D.ln[a] == null ? '' : a === 'do' ? doOf(D.ln.do) : a === 'hear' ? hearOf(D.ln.hear) : FEEL[D.ln.mind][0];
+      const lines = () => ASK.map(a => lineOf(a[0])).filter(Boolean);
+      const st = () => ({ head: !!(D.date && D.w), pic: !!D.bg && D.its.length >= 2, tuned: D.tuned, n: lines().length });
+      const paint = () => { can.innerHTML = inner({ bg: D.bg || 'blank', w: D.w }) + D.its.map((o, i) => (i === D.sel && D.step === 1 ? `<ellipse cx="${o.x}" cy="${o.y}" rx="${34 * o.s}" ry="${(o.m ? 46 : 30) * o.s}" fill="#fff" fill-opacity=".45" stroke="#d1477a" stroke-width="3" stroke-dasharray="7 5"/>` : '') + put(o)).join('') + D.ink.map(inkG).join(''); };
+      const head = () => { $c('.dt').innerHTML = D.date || '<span style="color:#c9bfb0">날짜</span>'; $c('.wt').innerHTML = D.w ? wxT(D.w) : '<span style="color:#c9bfb0">날씨</span>'; };
+      const text = () => { const l = lines(), box = $c('.k26-dy .tx'); box.style.display = D.step > 1 ? '' : 'none'; $c('.pc').classList.toggle('sm', D.step === 2); box.innerHTML = (l.length ? l : ['&nbsp;']).map(t => `<p>${t}</p>`).join(''); };
+      const all = () => { can.style.pointerEvents = D.step === 1 ? '' : 'none'; head(); paint(); text(); tools(); el.querySelectorAll('.k26-step button').forEach((b, i) => b.classList.toggle('on', i === D.step)); };
+      const each = (s, f) => tool.querySelectorAll(s).forEach(b => { b.onclick = () => f(b.dataset.k, b); });
+      const dayOf = n => { const d = new Date(Date.now() - n * 864e5); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`; };
+      function tools() {
+        if (D.step === 0) {
+          tool.innerHTML = `<div class="k26-tr">${[['오늘', 0], ['어제', 1]].map(([n, k]) => `<button type="button" class="d${D.date === dayOf(k) ? ' on' : ''}" data-k="${k}"><em>${parseInt(dayOf(k).split(' ')[1], 10)}일</em>${n}</button>`).join('')}</div><div class="k26-tr">${Object.keys(WX).map(k => `<button type="button" class="w${D.w === k ? ' on' : ''}" data-k="${k}"><em>${WX[k]}</em>${k}</button>`).join('')}</div>`;
+          each('.d', k => { D.date = dayOf(+k); all(); tell(`<b>${D.date}</b>의 일기예요.`); update(st()); });
+          each('.w', k => { D.w = k; all(); tell({ 맑음: '그림에도 <b>해</b>가 떴어요.', 흐림: '그림에도 <b>구름</b>이 끼었어요.', 비: '그림에도 <b>비</b>가 내려요.', 눈: '그림에도 <b>눈</b>이 내려요.', 바람: '그림에도 <b>바람</b>이 불어요.' }[k]); update(st()); });
+        } else if (D.step === 1) {
+          const o = D.its[D.sel];
+          tool.innerHTML = `<div class="k26-sub">${SUB.map(([k, n]) => `<button type="button" data-k="${k}" class="${D.sub === k ? 'on' : ''}">${n}</button>`).join('')}</div>` + (D.sub === 'bg' ? `<div class="k26-tr">${Object.keys(BG).map(k => `<button type="button" class="b${D.bg === k ? ' on' : ''}" data-k="${k}">${stage({ bg: k, w: D.w })}${BG[k].n}</button>`).join('')}</div>`
+            : D.sub === 'ink' ? `<div class="k26-tr">${INK.map(([c, n]) => `<button type="button" class="c${D.pen === c ? ' on' : ''}" data-k="${c}" aria-label="${n}"><i class="dot" style="background:${c}"></i></button>`).join('')}<button type="button" class="u"><em>↩️</em>한 줄 지우기</button></div>`
+            : `<div class="k26-tr"><button type="button" class="t" data-k="up"${o ? '' : ' disabled'}><em>➕</em>크게</button><button type="button" class="t" data-k="dn"${o ? '' : ' disabled'}><em>➖</em>작게</button><button type="button" class="t" data-k="f"${o && o.m ? '' : ' disabled'}><em>${o && o.m ? FACES[o.f][0] : '😊'}</em>표정</button><button type="button" class="t" data-k="x"${o ? '' : ' disabled'}><em>🗑️</em>빼기</button></div>` +
+              `<div class="k26-tr">${D.sub === 'man' ? Object.keys(MAN).map(k => `<button type="button" class="a" data-k="${k}">${thumb(man(k, 'joy'), MAN[k].n)}${MAN[k].n}</button>`).join('') : Object.keys(IT).map(k => `<button type="button" class="a" data-k="${k}" aria-label="${IT[k].n}">${itTh(k)}</button>`).join('')}</div>`);
+          each('.k26-sub button', k => { D.sub = k; D.sel = -1; paint(); tools(); tell({ bg: '가장 기억에 남는 일은 <b>어디</b>에서 있었나요?', man: '누가 있었나요? 누르면 그림에 들어가요.', it: '무엇이 있었나요? 누르면 그림에 들어가요.', ink: '그림 위에 <b>손가락</b>으로 그려 봐요.' }[k]); });
+          each('.b', k => { D.bg = k; all(); tell(k === 'blank' ? '빈 종이예요. 마음껏 꾸며요.' : `<b>${BG[k].n}</b>에서 있었던 일이군요.`); update(st()); });
+          each('.a', k => {
+            const isMan = D.sub === 'man';
+            if (D.its.length >= 10) return tell('그림이 꽉 찼어요. 하나를 누르고 🗑️로 빼요.');
+            if (isMan && D.its.some(z => z.m === k)) { D.sel = D.its.findIndex(z => z.m === k); paint(); tools(); return tell(`${MAN[k].n}${P(MAN[k].n, '은', '는')} 벌써 있어요. 끌어서 옮겨 봐요.`); }
+            const n = D.its.filter(z => isMan ? z.m : z.i).length;
+            D.its.push(isMan ? { m: k, x: [104, 216, 52, 160, 270, 130, 240][n % 7], y: 146, s: 1, f: 'joy' } : { i: k, x: [160, 80, 250, 120, 210, 40, 290, 180][n % 8], y: IT[k].y || 172, s: 1 });
+            D.sel = D.its.length - 1; paint(); tools(); const w = isMan ? MAN[k].n : IT[k].n; tell(`<b>${w}</b>${P(w, '을', '를')} 넣었어요. 끌어서 옮겨 봐요.`); update(st());
+          });
+          each('.t', k => {
+            if (k === 'x') { D.its.splice(D.sel, 1); D.sel = -1; }
+            else { D.tuned = true; if (k === 'f') { const f = Object.keys(FACES); o.f = f[(f.indexOf(o.f) + 1) % f.length]; tell(`${FACES[o.f][0]} ${FACES[o.f][1]}이에요.`); } else o.s = Math.max(.6, Math.min(1.9, o.s * (k === 'up' ? 1.2 : 1 / 1.2))); }
+            paint(); tools(); update(st());
+          });
+          each('.c', k => { D.pen = k; tools(); });
+          each('.u', () => { D.ink.pop(); paint(); });
+        } else if (D.step === 2) {
+          const T = things(), off = Object.keys(IT).find(k => !T.includes(k) && (D.bg === 'sea' ? k !== 'castle' && k !== 'clam' : true) && k !== 'dog'), a = D.ask;
+          const opts = a === 'do' ? T.slice(0, 3).concat(T.length ? [] : ['g0', 'g1'].concat(friend() ? [] : 'g2'), off ? [off] : []).map(k => [k, doOf(k)]) : a === 'hear' ? ['who', 'me', 'sky'].map(k => [k, hearOf(k)]).filter(z => z[1]) : [0, 7, 5, 4, 3].map(i => [i, `${FEEL[i][1]} ${FEEL[i][0]}`]);
+          tool.innerHTML = '<div class="k26-ask">💬 그림을 본 가족이 궁금해해요</div>' + `<div class="k26-sub">${ASK.map(([k, n]) => `<button type="button" data-k="${k}" class="${a === k ? 'on' : ''}${lineOf(k) ? ' ok' : ''}">${n}</button>`).join('')}</div><div class="k26-tr">${opts.map(([k, t]) => `<button type="button" class="s${a === 'mind' ? ' h' : ''}${String(D.ln[a]) === String(k) ? ' on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>`;
+          each('.k26-sub button', k => { D.ask = k; tools(); tell({ do: '한 일을 알려 줄 문장을 골라요.', hear: '그림에는 <b>소리</b>가 안 보여요. 글로 알려 줘요.', mind: '그때 <b>마음</b>을 글로 알려 줘요.' }[k]); });
+          each('.s', k => {
+            D.ln[a] = a === 'mind' ? +k : k; text(); tools(); const m = D.its.find(o => o.m === 'me'), t = lineOf(a);
+            if (a === 'do' && IT[k] && !T.includes(k)) tell(`🤔 그림에 ${IT[k].n}${P(IT[k].n, '이', '가')} 있나요? 없으면 그려 넣거나 <b>그림에 맞는 문장</b>으로 바꿔요.`);
+            else if (a === 'mind' && m && (FEEL[+k][2] === 'joy') !== (m.f === 'joy' || m.f === 'fun') && m.f !== 'oh') tell(`그림 속 나는 <b>${FACES[m.f][1]}</b>이에요. 표정도 바꿔 볼까요?`);
+            else { msg.innerHTML = { do: '아하! <b>한 일</b>을 알았어요.', hear: '아하! 그림에 안 보이던 <b>소리</b>를 알았어요.', mind: '아하! 그림에 안 보이던 <b>마음</b>까지 알았어요.' }[a]; say(t); show(); }
+            update(st());
+          });
+        } else {
+          const miss = [!D.date && '날짜', !D.w && '날씨', !D.bg && !D.its.length && !D.ink.length && '그림', !lines().length && '글'].filter(Boolean);
+          tool.innerHTML = `<div class="k26-ask">${miss.length ? `아직 빈 자리가 있어요: ${miss.join(', ')}` : '그림을 가리키며 천천히 읽어 줘요.<small>이 화면을 닫으면 일기도 사라져요.<br>마음에 들면 공책에 옮겨 그려요.</small>'}</div><div class="k26-tr"><button type="button" class="h"><em>🔊</em>들어 보기</button><button type="button" class="r${D.read ? ' on' : ''}"><em>👏</em>읽어 줬어요</button><button type="button" class="n"><em>📔</em>새 일기</button></div>`;
+          each('.h', () => { say([D.date, D.w && '날씨 ' + D.w].concat(lines()).filter(Boolean).join('. ') || '아직 쓴 글이 없어요.'); });
+          each('.r', () => { D.read = true; tools(); tell('👏 이번에는 가족에게 물어봐요. “오늘 <b>가장 기억에 남는 일</b>은 뭐예요?”'); });
+          let sure = false;
+          each('.n', () => { if (!sure) { sure = true; return tell('지금 일기는 지워져요. 새로 쓰려면 📔를 <b>한 번 더</b> 눌러요.'); } D = fresh(); msg.innerHTML = ''; all(); });
+        }
+      }
+      el.querySelectorAll('.k26-step button').forEach(b => { b.onclick = () => { D.step = +b.dataset.p; D.sel = -1; all(); tell(['날짜와 날씨를 골라요.', '가장 기억에 남는 <b>한 장면</b>을 꾸며요. 어디에서 있었나요?', '가족이 궁금해하는 것을 글로 알려 줘요.', '다 만든 일기를 가족에게 읽어 줘요. 혼자 있으면 🔊를 눌러 들어 봐요.'][D.step]); }; });
+      // 끌기: 사람·물건은 옮기고, '그리기'에서는 줄을 긋는다
+      let drag = null;
+      const at = e => { const r = can.getBoundingClientRect(), c = (v, a, b) => Math.max(a, Math.min(b, v)); return [c((e.clientX - r.left) / r.width * 320, 2, 318), c((e.clientY - r.top) / r.height * 200, 2, 198)]; };
+      can.addEventListener('pointerdown', e => {
+        if (D.step !== 1) return;
+        const [x, y] = at(e); e.preventDefault(); try { can.setPointerCapture(e.pointerId); } catch (z) {}
+        if (D.sub === 'ink') { D.ink.push({ c: D.pen, p: [[x, y], [x + .1, y]] }); can.insertAdjacentHTML('beforeend', inkG(D.ink[D.ink.length - 1])); drag = { ink: D.ink[D.ink.length - 1], g: can.lastElementChild }; return; }
+        let hit = -1; D.its.forEach((o, i) => { if (Math.abs(x - o.x) < 28 * o.s + 4 && Math.abs(y - o.y) < (o.m ? 46 : 26) * o.s + 4) hit = i; });
+        D.sel = hit; if (hit >= 0) { const o = D.its[hit]; if (D.sub === 'bg') D.sub = o.m ? 'man' : 'it'; drag = { o, dx: o.x - x, dy: o.y - y }; }
+        paint(); tools();
+      });
+      can.addEventListener('pointermove', e => {
+        if (!drag) return; const [x, y] = at(e);
+        if (drag.ink) { drag.ink.p.push([x, y]); drag.g.setAttribute('d', 'M' + drag.ink.p.map(q => q.map(v => v.toFixed(1)).join(' ')).join(' L')); return; }
+        drag.o.x = Math.max(14, Math.min(306, x + drag.dx)); drag.o.y = Math.max(20, Math.min(186, y + drag.dy)); paint();
+      });
+      const end = () => { if (!drag) return; if (drag.ink) D.tuned = true; drag = null; update(st()); };
+      can.addEventListener('pointerup', end); can.addEventListener('pointercancel', end);
+      all(); msg.innerHTML = lines().length ? '' : '날짜와 날씨부터 골라요.';
+    },
+    missions: [
+      { text: '날짜와 날씨 쓰기 (날씨를 바꾸면 그림은 어떻게 되나요?)', test: s => s.head },
+      { text: '곳을 고르고 사람이나 물건 두 개 놓기', test: s => s.pic },
+      { text: '크기나 표정을 바꾸거나 손가락으로 그려 보기', test: s => s.tuned },
+      { text: '그림에 맞는 글을 두 문장 붙이기', test: s => s.n >= 2 }
+    ] });
 
   // ── ③ 문제 ──────────────────────────────────────────
   function make(type, level) {
@@ -1306,6 +1579,58 @@ const Voice = (function () {
             return { lock() { locked = true; el.querySelectorAll('button').forEach(y => { y.disabled = true; }); } };
           } };
       }
+      case 'dgap': {   // 그림일기에 빠진 것을 찾아 알맞은 카드로 채우기
+        const s = pickPage(), KN = { date: '날짜', w: '날씨', pic: '그림', txt: '글' }, miss = R.pick(LV === 3 ? ['w', 'pic', 'txt'] : ['date', 'w', 'pic', 'txt']);
+        let o; do { o = pickPage(); } while (near(o.bg, s.bg) || o.it === s.it || o.who === s.who && o.bg !== 'school' || o.date === s.date);
+        const cold = s.mon === 12 || s.mon < 3, badW = { 맑음: cold ? '눈' : '비', 흐림: '맑음', 비: '맑음', 눈: '맑음', 바람: cold ? '눈' : '비' }[s.w];
+        const wrong = { date: o.date, w: badW, pic: { ...o, w: s.w, f: 'joy' }, txt: sentOf(o) }, right = { date: s.date, w: s.w, pic: s, txt: sentOf(s) };
+        // 1단계: 빈자리에 ❓, 카드 셋 · 2단계: 표시 없이, 카드 넷 · 3단계: 빠진 자리의 카드가 둘(하나는 그림·글과 어긋난다)
+        const others = R.shuffle(Object.keys(KN).filter(k => k !== miss)).slice(0, LV === 1 ? 2 : LV === 2 ? 3 : 2);
+        const cards = R.shuffle([{ k: miss, v: right[miss], ok: 1 }].concat(LV === 3 ? [{ k: miss, v: wrong[miss] }] : [], others.map(k => ({ k, v: wrong[k] }))));
+        const face = c => c.k === 'pic' ? stage(comp(c.v)) : c.k === 'w' ? `<em>${WX[c.v]}</em>${c.v}` : c.k === 'date' ? c.v : c.v;
+        const show = c => { const v = { date: s.date, w: s.w, pic: s, txt: sentOf(s) }; if (c) v[c.k] = c.v; else v[miss] = null; if (c && c.k !== miss) v[miss] = null;
+          return page({ date: v.date, w: v.w, pic: v.pic && stage(comp(v.pic)), txt: v.txt ? [v.txt] : [], hole: LV === 1 && !v[miss] ? miss : '' }); };
+        const pr = '그림일기에 <b>빠진 것</b>이 하나 있어요. 어울리는 카드를 골라 채워요.';
+        return { type, data: [s.bg, s.it, s.who, s.w, miss], ans: KN[miss], prompt: pr, speak: pr,
+          solution: ST + DYC + page({ date: s.date, w: s.w, pic: stage(comp(s)), txt: [sentOf(s)] }) + `맨 위에 날짜와 날씨, 가운데에 그림, 아래에 글이 있어야 해요. 빠진 것은 <b>${KN[miss]}</b>${P(KN[miss], '이었', '였')}어요.`,
+          custom(el, submit) {
+            let sel = -1, locked = false;
+            el.innerHTML = ST + DYC + `<div class="k26-pg">${show()}</div><div class="k26-dq"><div class="k26-tr g">${cards.map((c, i) => `<button type="button" data-i="${i}" class="${c.k === 'txt' ? 's' : ''}">${face(c)}</button>`).join('')}</div><div class="k26-msg"></div><div class="k26-ok"><button type="button" class="big k26-go">확인</button></div></div>`;
+            const msg = el.querySelector('.k26-msg');
+            el.querySelectorAll('.k26-tr button').forEach(b => { b.onclick = () => { if (locked) return; sel = +b.dataset.i; el.querySelectorAll('.k26-tr button').forEach(y => y.classList.toggle('on', y === b)); el.querySelector('.k26-pg').innerHTML = show(cards[sel]); msg.innerHTML = ''; }; });
+            el.querySelector('.k26-go').onclick = () => {
+              if (locked) return; if (sel < 0) { msg.innerHTML = '카드를 하나 골라요.'; return; }
+              const c = cards[sel]; if (c.ok) return submit(true, 'ok');
+              if (c.k !== miss) return submit(false, 'have', `고른 카드는 <b>${KN[c.k]}</b>${P(KN[c.k], '이에요', '예요')}. 이 일기에 ${KN[c.k]}${P(KN[c.k], '은', '는')} 벌써 있었어요. 맨 위부터 짚으며 빈 곳을 찾아요.`);
+              submit(false, 'match', miss === 'w' ? `날씨가 빠진 것은 맞아요. 그런데 <b>${s.bg === 'home' || s.bg === 'school' ? '그림 속 창밖' : '그림 속 하늘'}</b>을 다시 봐요. 고른 날씨와 같나요?` : miss === 'pic' ? '그림이 빠진 것은 맞아요. 그런데 <b>아래의 글</b>을 다시 읽어 봐요. 고른 그림과 같은 이야기인가요?' : '글이 빠진 것은 맞아요. 그런데 <b>위의 그림</b>을 다시 봐요. 고른 글과 같은 이야기인가요?');
+            };
+            return { lock() { locked = true; el.querySelectorAll('button').forEach(y => { y.disabled = true; }); } };
+          } };
+      }
+      case 'dpic': {   // 글을 읽고 글에 맞게 그림 꾸미기
+        const [bg, it] = R.pick(EVS), who = R.pick(bg === 'school' ? ['pal', 'sib'] : WHO), md = R.pick(MIND[it]), rows = LV === 1 ? ['bg', 'it'] : LV === 2 ? ['bg', 'who', 'it'] : ['bg', 'who', 'it', 'f'];
+        const s = { bg, it, who, f: md[0] }, txt = [LV === 1 ? `${BG[bg].at} ${IT[it].do}.` : sentOf(s)].concat(LV === 3 ? [md[1]] : []);
+        const bgs = [bg]; R.shuffle(['park', 'play', 'sea', 'home', 'school']).forEach(k => { if (bgs.length < 3 && !bgs.some(b => near(b, k))) bgs.push(k); });
+        const CH = { bg: R.shuffle(bgs), who: R.shuffle([who].concat(R.shuffle(WHO.filter(k => k !== who)).slice(0, 2))), it: R.shuffle([it].concat(R.shuffle(Object.keys(IT).filter(k => k !== it)).slice(0, 2))), f: R.shuffle(['joy', 'sad', 'oh']) };
+        const NM = { bg: '곳', who: '사람', it: '물건', f: '내 표정' }, fc = { bg: k => stage({ bg: k, w: '맑음' }), who: k => thumb(man(k, 'joy'), MAN[k].n) + MAN[k].n, it: itTh, f: k => `<em>${FACES[k][0]}</em>` };
+        const pr = '글을 읽고, 글에 <b>맞게</b> 그림을 꾸며요.', lineH = `<div class="k26-dy"><div class="tx">${txt.map(t => `<p>${t}</p>`).join('')}</div></div>`;
+        return { type, data: [bg, it, who, md[1], LV], ans: rows.map(k => s[k]).join(' '), prompt: pr, speak: pr + ' ' + txt.join(' '),
+          solution: ST + DYC + page({ w: '맑음', pic: stage(comp({ ...s, w: '맑음', who: LV > 1 && who, f: LV === 3 ? s.f : 'joy' })), txt }).replace(/<div class="hd">.*?<\/div>/, '') + `글에서 ${rows.map(r => `<b>${{ bg: '어디', who: '누구', it: '무엇', f: '마음' }[r]}</b>`).join(', ')}을 하나씩 짚으며 그림에 넣어요.`,
+          custom(el, submit) {
+            const got = {}; let locked = false;
+            el.innerHTML = ST + DYC + `<div class="k26-dq">${lineH}<div class="k26-dy" style="margin-top:8px;max-width:${LV === 3 ? 236 : 340}px"><div class="pc"></div></div>${rows.map(r => `<div class="k26-tr k26-r${LV === 3 ? ' lo' : ''}" aria-label="${NM[r]}">${CH[r].map(k => `<button type="button" data-r="${r}" data-k="${k}">${fc[r](k)}</button>`).join('')}</div>`).join('')}<div class="k26-msg"></div><div class="k26-ok"><button type="button" class="big k26-go">확인</button></div></div>`;
+            const pc = el.querySelector('.pc'), msg = el.querySelector('.k26-msg');
+            const draw = () => { const c = comp({ bg: got.bg || 'blank', w: got.bg ? '맑음' : '', who: got.who, it: got.it, f: got.f || 'joy' }); pc.innerHTML = stage(c); };
+            draw();
+            el.querySelectorAll('.k26-r button').forEach(b => { b.onclick = () => { if (locked) return; got[b.dataset.r] = b.dataset.k; el.querySelectorAll(`.k26-r button[data-r="${b.dataset.r}"]`).forEach(y => y.classList.toggle('on', y === b)); msg.innerHTML = ''; draw(); }; });
+            el.querySelector('.k26-go').onclick = () => {
+              if (locked) return; const no = rows.find(r => !got[r]); if (no) { msg.innerHTML = `<b>${NM[no]}</b>도 골라요.`; return; }
+              const bad = rows.find(r => got[r] !== s[r]); if (!bad) return submit(true, 'ok');
+              submit(false, bad, bad === 'bg' ? `그림은 지금 <b>${BG[got.bg].n}</b>${P(BG[got.bg].n, '이에요', '예요')}. 글에서 <b>‘에서’</b>가 붙은 말을 찾아 읽어 봐요.` : bad === 'who' ? `그림에는 지금 <b>${MAN[got.who].n}</b>${P(MAN[got.who].n, '이', '가')} 있어요. 글에는 누구와 했다고 썼나요?` : bad === 'it' ? `그림에는 지금 <b>${IT[got.it].n}</b>${P(IT[got.it].n, '이', '가')} 있어요. 글에는 무엇을 했다고 썼나요?` : `그림 속 나는 지금 <b>${FACES[got.f][1]}</b>이에요. 마지막 문장을 쓴 나는 어떤 마음일까요?`);
+            };
+            return { lock() { locked = true; el.querySelectorAll('button').forEach(y => { y.disabled = true; }); } };
+          } };
+      }
     }
   }
 
@@ -1326,12 +1651,18 @@ const Voice = (function () {
       { title: '일어난 차례대로 써요', scenes: [5, 6], activity: 2, types: ['order'],
         sum: '겪은 일은 <b>일어난 차례대로</b> 써요. 갔어요 → 했어요 → 돌아왔어요, 그리고 끝에 느낌.',
         why: { q: '겪은 일은 왜 일어난 차례대로 쓸까요?', a: ['차례가 바뀌면 무슨 일인지 헷갈려서', '첫 문장이 가장 길어야 보기 좋아서', '선생님이 그렇게 쓰라고 하셔서'],
-          hint: '뒤죽박죽 그대로 읽었을 때 어땠나요?', say: '일어난 차례대로 써야 잘 알 수 있어요.' } }
+          hint: '뒤죽박죽 그대로 읽었을 때 어땠나요?', say: '일어난 차례대로 써야 잘 알 수 있어요.' } },
+      { title: '그림과 글로 그림일기를 써요', scenes: [7, 8, 9], activity: 3, types: ['dpic', 'dgap'],
+        sum: '<b>그림일기</b>에는 날짜와 날씨, 기억에 남는 한 장면의 <b>그림</b>, 그리고 <b>글</b>을 담아요. 다 쓰면 가족에게 읽어 줘요.',
+        why: { q: '그림일기에는 왜 그림과 글을 함께 담을까요?', a: ['그림에 안 보이는 것도 알려 주려고', '일기장에 칸이 둘로 나뉘어 있어서', '그림만 있으면 종이가 많이 남아서'],
+          hint: '그림만 본 가족은 무엇을 궁금해했나요? 무엇을 붙이니 알게 되었나요?', say: '그림은 모습을 보여 주고, 글은 소리와 마음을 알려 줘요.' },
+        promise: { what: '그림일기의 <b>맨 위</b>에는 날짜와 날씨를 써요.', tip: '일기장에 모자를 씌워요. 🎩 모자는 맨 위에 쓰지요? <b>날짜, 날씨</b>, 둘 다 ‘날’로 시작하는 날날 모자예요!',
+          q: '그림일기의 맨 위에는 무엇을 쓸까요?', a: ['날짜와 날씨', '이름과 나이'], hint: '‘날’로 시작하는 말 두 개를 떠올려 봐요.' } }
     ],
     scenes, activities, make,
-    practice: ['w4', 'w4', 'feel', 'feel', 'order', 'missing', 'kind', 'order', 'w4', 'missing'],
-    test: ['w4', 'feel', 'order', 'missing', 'kind', 'order', 'w4', 'feel'],
-    typeNames: { w4: '언제·누구와·어디서·무엇을 넣어 문장 만들기', missing: '겪은 일 문장에 빠진 것 찾기', feel: '마음에 맞는 느낌 문장 붙이기', kind: '생각이나 느낌을 쓴 문장 알기', order: '일어난 차례대로 번호 매기기' }
+    practice: ['w4', 'feel', 'order', 'missing', 'kind', 'dpic', 'dgap', 'w4', 'order', 'dpic'],
+    test: ['w4', 'feel', 'order', 'missing', 'kind', 'dpic', 'dgap', 'w4'],
+    typeNames: { w4: '언제·누구와·어디서·무엇을 넣어 문장 만들기', missing: '겪은 일 문장에 빠진 것 찾기', feel: '마음에 맞는 느낌 문장 붙이기', kind: '생각이나 느낌을 쓴 문장 알기', order: '일어난 차례대로 번호 매기기', dpic: '글에 맞게 그림 꾸미기', dgap: '그림일기에서 빠진 것 채우기' }
   };
 })();
 
@@ -1909,7 +2240,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center" style="margin-bottom:8px"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);

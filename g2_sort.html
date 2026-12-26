@@ -848,6 +848,8 @@ const Voice = (function () {
 .so-bask .in i.ck::after{content:'✔';position:absolute;right:-2px;top:-4px;font-size:15px;color:#43a047;font-weight:900}
 .so-bask .n{font-size:22px;font-weight:900;color:var(--accent);min-height:26px}
 button.so-bask{cursor:pointer;font:inherit;color:inherit}
+/* 접시 두 개: 바구니가 아니라 둥근 접시로 보이게 */
+.so-plates .so-bask{border:4px solid #d5dbe3;border-radius:46px;background:#fff;box-shadow:inset 0 0 0 5px #f1f4f7;padding:14px 16px}
 button.so-bask.on{border-color:var(--accent);background:var(--soft)}
 .so-tray{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0;min-height:64px}
 .so-tray button{width:60px;height:60px;padding:0;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:34px;cursor:pointer;display:grid;place-items:center}
@@ -1066,6 +1068,61 @@ button.so-bask.on{border-color:var(--accent);background:var(--soft)}
         { text: '기준 두 가지로 모두 나누어 보기', test: s => s.used >= 2 },
         { text: '가장 많은 무리를 찾아 누르기', test: s => s.most },
         { text: '가장 적은 무리를 찾아 누르기', test: s => s.least }
+      ] },
+    // 스스로 정한 기준(2수04-01): 아이가 마음대로 나누면, 두 접시를 견주어 어떤 기준으로 나눴는지 되묻는다
+    { title: '이번에는 기준도 내가 정해요! 단추를 누르고 접시를 눌러 내 마음대로 나눠 봐요.',
+      play(el, update) {
+        const KEYS = { co: ['색깔', { r: '빨간 단추', b: '파란 단추' }], sh: ['모양', { c: '둥근 단추', s: '네모난 단추' }], h: ['구멍 수', { 2: '구멍 두 개짜리 단추', 4: '구멍 네 개짜리 단추' }] };
+        const btn = o => { const f = colOf(o.co)[2], hs = o.h === 4 ? [[15, 15], [25, 15], [15, 25], [25, 25]] : [[14, 20], [26, 20]];
+          return `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g fill="${f}" stroke="#5a4632" stroke-width="2.5">${o.sh === 'c' ? '<circle cx="20" cy="20" r="17"/>' : '<rect x="4" y="4" width="32" height="32" rx="5"/>'}</g>${hs.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.4" fill="#fff" stroke="#5a4632" stroke-width="1.5"/>`).join('')}</svg>`; };
+        const items = R.shuffle(['r', 'b'].flatMap(co => ['c', 's'].flatMap(sh => [2, 4].map(h => ({ co, sh, h, name: `${co === 'r' ? '빨간' : '파란'} ${sh === 'c' ? '둥근' : '네모난'} 단추, 구멍 ${h === 2 ? '두' : '네'} 개` }))))).map((o, i) => ({ ...o, idx: i, html: btn(o) }));
+        let where = items.map(() => null), sel = -1, asked = null; const found = new Set();
+        el.innerHTML = ST + `<div class="so-tray"></div><div class="so so-plates"></div><div class="so-sum"></div><div class="so-ctl so-ask"></div><div class="so-ctl"><button type="button" class="ghost so-re">🔄 다른 기준으로 다시 나누기</button></div>`;
+        const tr = el.querySelector('.so-tray'), pl = el.querySelector('.so-plates'), sm = el.querySelector('.so-sum'), ask = el.querySelector('.so-ask');
+        const st = () => ({ n: found.size });
+        // 접시 0에 a 무리, 접시 1에 나머지를 둔 것으로 볼 때 어긋난 단추의 수 (두 방향 가운데 작은 쪽)
+        const off = k => { const v = Object.keys(KEYS[k][1])[0], bad = items.filter((o, i) => (String(o[k]) === v) !== (where[i] === 0)).length; return Math.min(bad, items.length - bad); };
+        const tell = (h, quiet) => { sm.innerHTML = h; if (!quiet) { say(sm.textContent); if (ask.scrollIntoView) ask.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+        const judge = () => {
+          asked = Object.keys(KEYS).find(k => off(k) === 0) || null;
+          if (asked) {
+            tell('다 나눴네요! 어떤 <b>기준</b>으로 나눴나요?');
+            ask.innerHTML = Object.keys(KEYS).map(k => `<button type="button" class="ghost" data-ans="${k}">${KEYS[k][0]}</button>`).join('');
+            ask.querySelectorAll('[data-ans]').forEach(b => { b.onclick = () => {
+              const k = b.dataset.ans;
+              ask.querySelectorAll('[data-ans]').forEach(x => x.classList.toggle('on', x === b));
+              if (k !== asked) return tell(`한 접시에 ${Object.values(KEYS[k][1]).join('도, ')}도 있어요. 접시마다 <b>모두 같은 것</b>을 찾아봐요.`);
+              found.add(k);
+              const names = [0, 1].map(d => KEYS[k][1][items.find((o, i) => where[i] === d)[k]]);
+              tell(`맞아요! 기준은 <b>${KEYS[k][0]}</b>. 한 접시는 ${names[0]}, 다른 접시는 ${names[1]}예요.` + (found.size < 3 ? ' 다른 기준도 있을까요?' : ' 같은 단추를 세 가지로 나눴어요!'));
+              update(st());
+            }; });
+            return;
+          }
+          const near = Object.keys(KEYS).sort((x, y) => off(x) - off(y))[0];
+          tell(where.every(w => w === where[0]) ? '모두 한 접시에 있어요. <b>두 접시</b>로 나눠 봐요.'
+            : off(near) === 1 ? `혹시 <b>${KEYS[near][0]}</b>${P(KEYS[near][0], '으로', '로')} 나눴나요? 다른 접시로 가야 할 단추가 하나 있어요. 눌러서 꺼내 봐요.`
+              : '담은 단추끼리 <b>모두 같은 점</b>이 없는 접시가 있어요. 색깔, 모양, 구멍을 살펴봐요. 접시 속 단추를 누르면 꺼내져요.');
+        };
+        const draw = () => {
+          tr.innerHTML = items.map((o, i) => where[i] == null ? `<button type="button" data-i="${i}" class="${sel === i ? 'on' : ''}" aria-label="${o.name}">${o.html}</button>` : '').join('');
+          pl.innerHTML = [0, 1].map(d => basket([d, d ? '둘째 접시' : '첫째 접시', ''], items.filter((o, i) => where[i] === d), { btn: 1, tapItem: 1 })).join('');
+          tr.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => { sel = +b.dataset.i; draw(); }; });
+          pl.querySelectorAll('[data-g]').forEach(b => { b.onclick = e => {
+            const back = e.target.closest('[data-back]');
+            if (sel < 0) { if (!back) return; where[+back.dataset.back] = null; ask.innerHTML = ''; tell('꺼낸 단추를 누르고 접시를 눌러요.', 1); draw(); return; }
+            where[sel] = +b.dataset.g; sel = -1; draw();
+            if (where.every(w => w != null)) judge(); else tell(`남은 단추 <b>${where.filter(w => w == null).length}개</b>`, 1);
+            update(st());
+          }; });
+        };
+        el.querySelector('.so-re').onclick = () => { where = items.map(() => null); sel = -1; ask.innerHTML = ''; tell('무엇이 같은 것끼리 모을지 먼저 정해요.', 1); draw(); };
+        tell('무엇이 같은 것끼리 모을지 먼저 정해요.', 1); draw();
+      },
+      missions: [
+        { text: '내가 정한 기준으로 두 접시에 나누기', test: s => s.n >= 1 },
+        { text: '다른 기준으로 한 번 더 나누기', test: s => s.n >= 2 },
+        { text: '세 번째 기준도 찾기', test: s => s.n >= 3 }
       ] }
   ];
 
@@ -1199,7 +1256,7 @@ button.so-bask.on{border-color:var(--accent);background:var(--soft)}
         sum: '기준대로 나누어 담고, <b>✔ 표시</b>를 하며 하나씩 세요.',
         why: { q: '하나씩 세며 ✔ 표시를 하면 왜 좋을까요?', a: ['빠뜨리거나 두 번 안 세니까', '같은 색끼리 모아지니까', '많은 것부터 셀 수 있으니까'],
           hint: '바구니 속 블록을 셀 때 ✔가 붙은 것은 또 세었나요?', say: '✔ 표시를 하면 빠짐없이 셀 수 있어요.' } },
-      { title: '결과를 보고 말해요', scenes: [5, 6], activity: 2, types: ['most'],
+      { title: '결과를 보고 말해요', scenes: [5, 6], activity: [3, 2], types: ['most'],
         sum: '분류해 세면 <b>가장 많은 것, 가장 적은 것</b>을 알 수 있어요. 기준을 바꾸면 결과도 달라져요.',
         why: { q: '가게 주인은 왜 가장 많이 팔린 맛을 더 준비할까요?', a: ['많은 사람이 찾는 맛이라서', '가장 많이 남은 맛이라서', '가게 주인이 좋아하는 맛이라서'],
           hint: '팔린 맛을 분류해 세었더니 무엇을 알 수 있었나요?', say: '분류해 세면 무엇이 가장 많은지 알 수 있어요.' } }
@@ -1785,7 +1842,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center" style="margin-bottom:8px"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);

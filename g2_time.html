@@ -1328,7 +1328,7 @@ const Voice = (function () {
           if (left > 0 && left <= 30) {
             w.children[0].insertAdjacentHTML('afterend', `<path data-w="1" d="${CR.wedgePath(mm(T), 60)}" fill="#ffd0c4"/>`);
           }
-          sm.innerHTML = left > 0 && left <= 30 ? `${tName(T)} = <b>3시 ${left}분 전</b>` : left <= 0 ? `<b>${tName(T)}</b> — 3시가 지났어요` : `<b>${tName(T)}</b>`;
+          sm.innerHTML = left > 0 && left <= 30 ? `${tName(T)} = <b>3시 ${left}분 전</b>` : left === 0 ? '긴바늘이 12에 왔어요. 딱 <b>3시</b>!' : left < 0 ? `<b>${tName(T)}</b> — 3시가 지났어요` : `<b>${tName(T)}</b>`;
           say(sm.textContent);
           update({ left });
         });
@@ -1338,7 +1338,7 @@ const Voice = (function () {
       missions: [
         { text: '3시 5분 전 만들기', test: s => s.left === 5 },
         { text: '3시 10분 전 만들기', test: s => s.left === 10 },
-        { text: '3시 15분 전 만들기', test: s => s.left === 15 }
+        { text: '긴바늘을 12까지 돌려 3시 만들기', test: s => s.left === 0 }
       ] },
     { title: '1시부터 긴바늘을 돌려요. 시간 띠에 지난 시간이 칠해져요.',
       play(el, update) {
@@ -1457,7 +1457,7 @@ const Voice = (function () {
           } };
       }
       case 'before': {
-        const h = R.int(2, 11), left = LV === 1 ? R.pick([5, 10]) : R.pick([5, 10, 15]), T = h * 60 - left, m = mm(T), hb = h12(T);
+        const h = R.int(2, 11), left = R.pick([5, 10]), T = h * 60 - left, m = mm(T), hb = h12(T);
         if (LV === 3) {
           const opts = R.shuffle([{ html: `${hb}시 ${m}분`, ok: 1 }, { html: `${h}시 ${m}분`, why: 'hour' }, { html: `${hb}시 ${left}분`, why: 'left' }]);
           return { type, layout: 'row', noShuffle: true, prompt: `<b>${h}시 ${left}분 전</b>은 몇 시 몇 분일까요?`, choices: opts,
@@ -2148,7 +2148,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center" style="margin-bottom:8px"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);

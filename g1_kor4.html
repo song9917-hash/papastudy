@@ -1010,13 +1010,18 @@ const Voice = (function () {
   window.Kor12 = { CSS, CHO, JUNG, JONG, NAME, vname, jm, syl, split, lay, block, WORDS, say };
 })();
 
-//@ grade=1 | subject=국어 | order=40 | label=문장 부호 | sub=마침표 . 물음표 ? 느낌표 ! 쉼표 , | area=낱말과 문장 | lib=move,young,kor12
+//@ grade=1 | subject=국어 | order=40 | label=문장 부호 | sub=마침표 . 물음표 ? 느낌표 ! 쉼표 , 띄어 읽기 | area=낱말과 문장 | lib=move,young,kor12
 // 1학년 국어 · 문장 부호 — 앞 단원(g1_kor3 낱말이 모여 문장)을 이어받아, 문장 끝의 . ? ! 와 잠깐 쉬는 , 를 배운다.
 // 사실의 근거: 한글 맞춤법 부록 '문장 부호'(2015 개정). 마침표 — 서술·명령·청유 문장의 끝. 물음표 — 의문문의 끝. 느낌표 — 감탄문·감탄사, 강한 명령의 끝.
 //   쉼표 — 같은 자격의 어구를 열거할 때 그 사이(사과, 배, 귤), 부르거나 대답하는 말 뒤(토끼야, / 네,).
 //   규정에는 '감탄·물음의 정도가 약하면 마침표를 쓸 수도 있다'는 붙임이 있다. 그래서 문제는 "가장 어울리는 부호"를 묻고,
 //   느낌표 문제에는 감탄이 뚜렷한 말(깜짝이야, 만세 …)만, 물음표 문제에는 묻는 낱말(어디, 무엇 …)이나 대답이 보이는 말만 쓴다.
 // 억양: '끝을 올려 읽는다'는 대답이 네/아니요인 물음(비가 와요?)에만 말한다. 어디·무엇으로 묻는 말은 끝을 내려 읽기도 해서 규칙으로 말하지 않는다.
+// 다섯째 개념 '뜻 덩어리로 띄어 읽기'(2국02-02): 쉼표가 없는 문장도 뜻이 이어지는 낱말끼리 붙여 읽고 덩어리 사이에서 살짝 쉰다. 쉬는 자리는 ∨ 로 보인다(띄어 읽기 표시일 뿐, 글에 쓰는 문장 부호가 아니다).
+//   · 뜻이 정말 두 가지인 문장만 쓴다(모두 직접 지었다): ① 꾸미는 말 + 누구의 + 무엇(작은 토끼의 집) ② 누구는 + 누구와 + 누구를(여우는 토끼와 곰을 불렀어요)
+//     띄어쓰기는 두 뜻이 똑같고 쉬는 자리만 다르다. 문제(cut)는 뜻이 갈리는 두 자리만 누르게 하고, 그림과 그 뜻을 글로도 보인다.
+//   · 띄어 읽는 자리는 하나로 정해지지 않는 때가 많다. 그래서 덩어리 나누기(chunk)는 덩어리 수를 알려 주고, 그 수로 나눌 때 꾸미는 말이 끊기지 않는 답이 하나뿐인 문장만 쓴다.
+//   · '엄마 곰이 왔어요'처럼 부르는 말이 든 것은 쉼표를 찍는 것이 규정이라, 쉼표가 있는 장면에만 쓰고 문제로는 내지 않는다.
 (function () {
   const { J, P, film } = window.YoungLib, M = window.Move;
   const { CSS, say } = window.Kor12;
@@ -1044,6 +1049,38 @@ const Voice = (function () {
   const FRUIT = ['사과', '배', '귤', '포도', '수박', '딸기', '참외'], ANI = ['토끼', '곰', '여우', '오리', '사자', '돼지'], COLOR = ['빨강', '노랑', '파랑', '초록'];
   const CALL_END = ['같이 놀자', '이리 와', '고마워', '잘 자', '밥 먹자'];
 
+  // ── 띄어 읽기 자료 (직접 지었다) ─────────────────────
+  // 쉬는 자리 표시. 화면에는 ∨ 가 보이고, 읽어 주기는 쉼표처럼 잠깐 쉰다
+  const vm = '<span class="k4-v"><i>,</i></span>', vs = '<span class="k4-v"></span>';   // vs: 설명 글 속에 보이기만 하는 ∨
+  // [그림, 덩어리…]. 1단계 두 덩어리 · 2단계 세 덩어리(다섯 낱말) · 3단계 세 덩어리(여섯 낱말)
+  const CH = {
+    1: [['🐦', '작은 새가', '크게 노래해요'], ['🌨️', '하얀 눈이', '펑펑 내려요'], ['🦋', '파란 나비가', '훨훨 날아요'], ['👶', '귀여운 아기가', '방긋 웃어요'], ['🐻', '커다란 곰이', '쿨쿨 자요'],
+      ['🚗', '빨간 자동차가', '쌩쌩 달려요'], ['🐷', '배고픈 돼지가', '꿀꿀 울어요'], ['🐢', '착한 거북이', '천천히 걸어요']],
+    2: [['🐿️', '작은 다람쥐가', '둥근 밤을', '주워요'], ['🐰', '하얀 토끼가', '맛있는 당근을', '먹어요'], ['👶', '배고픈 아기가', '따뜻한 우유를', '마셔요'], ['🤖', '커다란 로봇이', '무거운 상자를', '들어요'],
+      ['🐱', '졸린 고양이가', '푹신한 방석을', '찾아요'], ['🐶', '신난 강아지가', '동그란 공을', '굴려요'], ['🐵', '배고픈 원숭이가', '노란 바나나를', '먹어요'], ['🦆', '귀여운 오리가', '파란 우산을', '써요']],
+    3: [['🐰', '작은 토끼가', '넓은 풀밭에서', '깡충깡충 뛰어요'], ['🦆', '작은 오리가', '맑은 냇물에서', '천천히 헤엄쳐요'], ['🦁', '용감한 사자가', '높은 언덕에서', '크게 외쳐요'], ['👧', '씩씩한 동생이', '넓은 운동장에서', '신나게 달려요'],
+      ['🦋', '파란 나비가', '예쁜 꽃밭에서', '훨훨 날아요'], ['🐻', '커다란 곰이', '깊은 숲에서', '열심히 일해요'], ['🧒', '다정한 친구가', '조용한 교실에서', '작게 말해요'], ['🐱', '졸린 고양이가', '따뜻한 방에서', '쿨쿨 자요']]
+  };
+  // 뜻이 둘인 문장. 쉬는 자리 두 곳(gaps)마다 그림(pic)과 뜻(cap)이 있다
+  const px = (e, n) => `<span style="font-size:${n}px;line-height:1">${e}</span>`;
+  // ① [꾸미는 말, 나타내는 법(작게 s · 크게 b · 표시), 누구, 그림, 무엇, 그림, 어떠해요]
+  const OWN = [['작은', 's', '토끼', '🐰', '집', '🏠', '작아요'], ['커다란', 'b', '개미', '🐜', '모자', '🎩', '커요'], ['반짝이는', '✨', '물고기', '🐟', '왕관', '👑', '반짝여요'], ['시끄러운', '📢', '앵무새', '🦜', '나팔', '🎺', '시끄러워요'],
+    ['젖은', '💧', '강아지', '🐶', '신발', '👟', '젖었어요'], ['작은', 's', '코끼리', '🐘', '피아노', '🎹', '작아요'], ['커다란', 'b', '다람쥐', '🐿️', '밤', '🌰', '커요'], ['반짝이는', '✨', '로봇', '🤖', '열쇠', '🔑', '반짝여요']];
+  const own = ([adj, k, a, ea, b, eb, end]) => {
+    const one = (e, on) => k === 's' ? px(e, on ? 32 : 72) : k === 'b' ? px(e, on ? 80 : 32) : `<span class="k4-tag">${px(e, 54)}<b>${on ? k : ''}</b></span>`;
+    return { ws: [adj, a + '의', b], end: '', gaps: [0, 1], pic: { 0: one(ea, 0) + one(eb, 1), 1: one(ea, 1) + one(eb, 0) }, cap: { 0: J(b, '이', '가') + ' ' + end, 1: J(a, '이', '가') + ' ' + end } };
+  };
+  // ② [누구는, 누구와, 누구를, 하는 일, 표시]
+  const TOG = [['여우', '🦊', '토끼', '🐰', '곰', '🐻', '불렀어요', '📣'], ['오리', '🦆', '닭', '🐔', '돼지', '🐷', '찾아요', '🔍'], ['사자', '🦁', '원숭이', '🐵', '코끼리', '🐘', '기다려요', '⏳'],
+    ['강아지', '🐶', '고양이', '🐱', '쥐', '🐭', '도와줘요', '🤝'], ['판다', '🐼', '호랑이', '🐯', '개구리', '🐸', '안아 줬어요', '🤗']];
+  const tog = ([a, ea, b, eb, c, ec, v, m]) => {
+    const box = x => `<span class="k4-grp">${x.map(e => px(e, 40)).join('')}</span>`, row = (x, y) => box(x) + `<span class="k4-to">${m} ➜</span>` + box(y);
+    return { ws: [J(a, '은', '는'), J(b, '과', '와'), J(c, '을', '를'), v], end: '.', gaps: [0, 1], pic: { 0: row([ea], [eb, ec]), 1: row([ea, eb], [ec]) }, cap: { 0: `${a} 혼자 ${v}`, 1: `${J(a, '이랑', '랑')} ${J(b, '이', '가')} 함께 ${v}` } };
+  };
+  // 쉬는 자리에서 둘로 나뉜 문장(풀이·오답 그림)
+  const carLine = (o, g) => `<div class="k4-cars"><span class="k4-car">${o.ws.slice(0, g + 1).join(' ')}</span>${vm}<span class="k4-car b">${o.ws.slice(g + 1).join(' ')}${o.end}</span></div>`;
+  const picBox = (o, g, small) => `<div class="k4-pic${small ? ' sm' : ''}">${o.pic[g]}</div><div class="k4-w"><b>${o.cap[g]}</b></div>`;
+
   const ST = CSS + `<style>
 .k4{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
 .k4-col{display:grid;justify-items:center;gap:8px}
@@ -1063,6 +1100,7 @@ const Voice = (function () {
 .k4-marks button span{font-size:14px;font-weight:800;color:#6a6258}
 .k4-marks button.on{border-color:var(--accent);background:var(--soft)}
 .k4-line{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;row-gap:10px;margin:8px 0}
+.k4-un{display:inline-flex;align-items:center}
 .k4-wd{font-size:26px;font-weight:900;padding:0 2px;line-height:52px;border-radius:8px}
 .k4-wd.hl{background:#fff1b8}
 .k4-g{width:36px;height:52px;margin:0 2px;padding:0;border:0;border-bottom:3px dashed #d8cdbd;border-radius:8px 8px 0 0;background:#fffaf2;font-size:36px;font-weight:900;color:#c73737;font-family:inherit;line-height:1;cursor:pointer;touch-action:manipulation}
@@ -1090,9 +1128,25 @@ const Voice = (function () {
 .k4-m0{display:inline-block;padding:0 4px;border-radius:9px;background:#ffe9a8;color:#c73737;font-style:normal;line-height:1.15}
 .k4-bub .t,.k4-bub .k4-end{display:inline-block}
 .k4-bub .k4-end{line-height:1}
+.k4-v{display:inline-block;color:#c73737;font-weight:900}.k4-v::before{content:'∨'}
+.k4-v i{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.k4-cars{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;font-size:24px;font-weight:900;line-height:1.35;margin:6px 0}
+.k4-cars .k4-car{padding:4px 10px}.k4-cars .k4-car.b{background:#e3ecfb}.k4-cars .k4-v{font-size:26px}
+.k4-cars .w{display:inline-block}
+.k4-pic{display:flex;gap:10px;align-items:flex-end;justify-content:center;min-height:86px}
+.k4-pic.sm{zoom:.7}
+.k4-tag{position:relative;display:inline-block;line-height:1;padding:14px 16px 0 0}.k4-tag b{position:absolute;right:0;top:0;font-size:24px;line-height:1}
+.k4-grp{display:inline-flex;gap:2px;padding:6px 8px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;align-self:center}
+.k4-pic>span:not(.k4-grp):not(.k4-to){align-self:flex-end}.k4-pic>.k4-to{align-self:center;color:#b9ad9c;font-size:26px}
+.k4-two{display:grid;gap:12px}.k4-two>div{display:grid;justify-items:center;gap:2px;padding:8px 12px;border:3px solid #eee5d8;border-radius:18px;background:#fff}
+.k4-line.cut .k4-wd{border-radius:0;padding:0 5px}.k4-line.cut .k4-wd.a{background:#dcf3e4}.k4-line.cut .k4-wd.b{background:#e3ecfb}.k4-line.cut .k4-wd.hl{background:#fff1b8}
+.k4-line.cut .k4-sp{width:8px}
+.k4-line.cut .k4-g{width:44px}
 .vis:has(> .k4-q){min-height:0;margin:4px 0}
 @media (max-width:480px){.k4-wd{font-size:22px}.k4-bub{font-size:22px;padding:10px 12px}.k4-big{font-size:24px}.k4-marks button{width:76px}}
 </style>`;
+  // 정리·왜 그럴까처럼 단원 그림이 없는 화면에서도 글 속의 부호(mk)와 쉬는 자리(∨)가 보이게, 그 모양만 문서에 한 번 넣어 둔다
+  if (typeof document !== 'undefined' && document.head && !document.getElementById('k4-css')) document.head.insertAdjacentHTML('beforeend', "<style id=\"k4-css\">.k4-mk::before{content:attr(data-m);font-weight:900;color:#c73737;font-size:1.15em;padding:0 2px}.k4-v{display:inline-block;color:#c73737;font-weight:900}.k4-v::before{content:'∨'}.k4-v i{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>");
   const bubble = (t, slot, cls) => `<span class="k4-bub${cls ? ' ' + cls : ''}">${t}${slot === undefined ? '' : `<span class="k4-slot${slot ? ' on' : ''}">${slot}</span>`}</span>`;
   const words = s => s.split(' ');
 
@@ -1101,14 +1155,25 @@ const Voice = (function () {
     const on = new Set();
     let locked = false;
     const draw = () => {
-      box.innerHTML = `<div class="k4-line">${ws.map((w, i) => `<span class="k4-wd" data-w="${i}">${w}</span>` +
-        (i === ws.length - 1 && fixedEnd ? `<span class="k4-end">${fixedEnd}</span>` : `<button type="button" class="k4-g${on.has(i) ? ' on' : ''}" data-g="${i}" aria-label="${w} 뒤">${on.has(i) ? mark : ''}</button>`)).join('')}</div>`;
+      box.innerHTML = `<div class="k4-line">${ws.map((w, i) => `<span class="k4-un"><span class="k4-wd" data-w="${i}">${w}</span>` +
+        (i === ws.length - 1 && fixedEnd ? `<span class="k4-end">${fixedEnd}</span>` : `<button type="button" class="k4-g${on.has(i) ? ' on' : ''}" data-g="${i}" aria-label="${w} 뒤">${on.has(i) ? mark : ''}</button>`) + '</span>').join('')}</div>`;
       box.querySelectorAll('.k4-g').forEach(b => {
         b.onclick = () => { if (locked) return; const i = +b.dataset.g; on.has(i) ? on.delete(i) : on.add(i); draw(); onToggle(new Set(on), i); };
       });
     };
     draw();
     return { on, draw, lock() { locked = true; box.querySelectorAll('button').forEach(b => { b.disabled = true; }); } };
+  }
+  // 쉬는 자리를 하나만 고르는 줄. 뜻이 갈리는 자리(o.gaps)만 누를 수 있다. 고르면 앞뒤가 두 덩어리(두 빛깔)로 나뉜다
+  function cutLine(box, o, onPick) {
+    let g = -1, locked = false;
+    const draw = () => {
+      box.innerHTML = `<div class="k4-line cut">${o.ws.map((w, i) => `<span class="k4-un"><span class="k4-wd${g < 0 ? '' : i <= g ? ' a' : ' b'}">${w}${i === o.ws.length - 1 ? o.end : ''}</span>` +
+        (i === o.ws.length - 1 ? '' : o.gaps.includes(i) ? `<button type="button" class="k4-g${g === i ? ' on' : ''}" data-g="${i}" aria-label="${w} 뒤에서 쉬기">${g === i ? '∨' : ''}</button>` : `<span class="k4-sp"></span>`) + '</span>').join('')}</div>`;
+      box.querySelectorAll('.k4-g').forEach(b => { b.onclick = () => { if (locked) return; g = +b.dataset.g; draw(); onPick(g); }; });
+    };
+    draw();
+    return { get: () => g, read() { say(o.ws.map((w, i) => w + (i === g ? ',' : '')).join(' ') + o.end); readAlong(box, o.ws, o.ws.map((w, i) => i === g ? ',' : '')); }, lock() { locked = true; box.querySelectorAll('button').forEach(b => { b.disabled = true; }); } };
   }
   // 낱말을 차례로 밝히며 읽는 모양(쉼표·마침표에서 더 오래 쉰다)
   function readAlong(box, ws, marks, done) {
@@ -1221,7 +1286,38 @@ const Voice = (function () {
         M.turn(el, el.querySelectorAll('.k4-face')[1], { at: 2000, before: '🐇' }); M.show(el, t[1], { at: 3500, from: 'left', ms: 600 });
       },
       say: '누구를 <b>부르는</b> 말 뒤에도 쉼표를 찍어요. "토끼야," 하고 부른 뒤 잠깐 쉬고 말을 이어요.',
-      check: { q: '쉼표를 보면 어떻게 읽을까요?', a: ['잠깐 쉬어 읽어요', '끝을 올려 읽어요', '크게 소리쳐요'] } }
+      check: { q: '쉼표를 보면 어떻게 읽을까요?', a: ['잠깐 쉬어 읽어요', '끝을 올려 읽어요', '크게 소리쳐요'] } },
+    { vis: ST + `<div class="k4"><div class="k4-two"><div class="k4-c1"><div class="k4-cars"><span class="k4-car">엄마<b style="color:#c73737">,</b></span><span class="k4-car b">곰이 왔어요!</span></div><div class="k4-pic">${px('🧒', 44)}${px('👩', 60)}<span style="width:14px"></span>${px('🐻', 48)}</div><div class="k4-w"><b>엄마를 불러요</b></div></div>` +
+        `<div class="k4-c2"><div class="k4-cars"><span class="k4-car">엄마 곰이</span><span class="k4-car b">왔어요!</span></div><div class="k4-pic">${px('🐻', 76)}${px('🐻', 34)}</div><div class="k4-w"><b>엄마 곰이에요</b></div></div></div></div>`,
+      // 엄마를 부르고 잠깐 쉰 뒤 곰 이야기를 한다. 아래는 '엄마 곰이'를 붙여 말하자 엄마 곰과 아기 곰이 나온다
+      init(el) {
+        const go = (c, t, gap) => { const k = el.querySelector(c), w = k.querySelectorAll('.k4-car'), p = k.querySelector('.k4-pic'); M.show(el, w[0], { at: t }); M.show(el, w[1], { at: t + gap }); M.show(el, p, { at: t + gap + 500 }); M.show(el, k.querySelector('.k4-w'), { at: t + gap + 900 }); };
+        go('.k4-c1', 300, 1200); go('.k4-c2', 3300, 600);
+      },
+      say: '“엄마<b>,</b> 곰이 왔어요!” 하고 <b>쉬면</b> 엄마를 부르는 말이에요. “엄마 곰이” 하고 <b>붙여</b> 읽으면 엄마 곰이 온 거예요.',
+      check: { q: '‘엄마 곰이’를 쉬지 않고 붙여 읽으면 누가 왔을까요?', a: ['🐻 엄마 곰', '👩 우리 엄마'], hint: '아래 그림을 봐요. ‘엄마’와 ‘곰이’가 한 덩어리예요.' } },
+    { vis: ST + `<div class="k4"><div class="k4-col"><div class="k4-pic">${px('🐻', 80)}${px('🍯', 46)}</div><div class="k4-cars">${[['커다란', '곰이'], ['맛있는', '꿀을'], ['먹어요.']].map((c, i) => (i ? vm : '') + `<span class="k4-car${i === 1 ? ' b' : ''}">${c.map(w => `<span class="w">${w}</span>`).join(' ')}</span>`).join('')}</div></div></div>`,
+      // 하나하나 뚝뚝 떨어져 있던 낱말이 뜻이 이어지는 것끼리 다가와 붙고, 덩어리 사이에 쉬는 자리가 생긴다
+      init(el) {
+        const cars = el.querySelectorAll('.k4-car'), ws = el.querySelectorAll('.w'); M.show(el, []); if (M.still()) return;
+        ws.forEach((w, i) => M.mark(el, w, { at: 300 + i * 480 }));
+        cars.forEach((c, i) => {
+          const t = 3000 + i * 700, p = c.querySelectorAll('.w');
+          c.animate([{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent' }], { duration: t + 350 });
+          if (p.length > 1) p.forEach((w, k) => { const far = `translateX(${k ? 9 : -9}px)`; w.animate([{ transform: far }, { transform: far, offset: t / (t + 400) }, { transform: 'none' }], { duration: t + 400, composite: 'add' }); });
+          if (i) M.show(el, el.querySelectorAll('.k4-v')[i - 1], { at: 4900 + (i - 1) * 400, from: 'pop' });
+        });
+      },
+      say: `낱말마다 뚝뚝 끊으면 뜻이 잘 안 들려요. <b>뜻이 이어지는 낱말끼리</b> 한 덩어리로 붙여 읽고, 덩어리 사이 ${vs} 에서 살짝 쉬어요.`,
+      check: { q: '‘커다란’은 어느 낱말과 한 덩어리로 붙여 읽을까요?', a: ['곰이', '꿀을', '먹어요'], hint: '무엇이 커다란가요? 그림을 봐요.' } },
+    { vis: ST + `<div class="k4"><div class="k4-two">${[1, 0].map(g => `<div class="k4-c${g}">${carLine(own(OWN[0]), g)}${picBox(own(OWN[0]), g)}</div>`).join('')}</div></div>`,
+      // 똑같은 세 낱말인데, 쉬는 자리가 한 칸 앞으로 옮겨 가자 작은 것이 토끼에서 집으로 바뀐다
+      init(el) {
+        [1, 0].forEach((g, i) => { const k = el.querySelector('.k4-c' + g), c = k.querySelectorAll('.k4-car'), t = 300 + i * 3000;
+          M.show(el, c[0], { at: t }); M.show(el, k.querySelector('.k4-v'), { at: t + 600, from: 'pop' }); M.show(el, c[1], { at: t + 1100 }); M.show(el, k.querySelector('.k4-pic'), { at: t + 1700, from: 'pop' }); M.show(el, k.querySelector('.k4-w'), { at: t + 2100 }); });
+      },
+      say: `똑같은 낱말인데 쉬는 자리가 달라요. ‘작은 토끼의’를 붙여 읽으면 <b>토끼</b>가 작고, ‘토끼의 집’을 붙여 읽으면 <b>집</b>이 작아요.`,
+      check: { q: `‘작은 ${vm} 토끼의 집’처럼 쉬면 무엇이 작을까요?`, a: ['🏠 집', '🐰 토끼'], hint: '‘토끼의 집’이 한 덩어리예요. 그 덩어리가 작다는 말이에요.' } }
   ];
 
   // ── ② 활동 ──────────────────────────────────────────
@@ -1357,6 +1453,36 @@ const Voice = (function () {
         { text: '쉼표를 찍고 ‘읽어 보기’ 듣기', test: s => s.read >= 1 },
         { text: '늘어놓은 낱말 사이에 쉼표 바르게 찍기', test: s => s.list },
         { text: '부르는 말 뒤에 쉼표 바르게 찍기', test: s => s.call }
+      ] },
+    { title: `쉬는 자리 ${vs} 를 옮겨 봐요. 그림이 어떻게 바뀔까요?`,
+      play(el, update) {
+        const LS = [own(OWN[0]), own(OWN[1]), tog(TOG[0])], ASKQ = ['무엇이 작을까요?', '무엇이 클까요?', '누가 불렀을까요?'], saw = LS.map(() => new Set());
+        let k = 0, heard = 0, line;
+        el.innerHTML = ST + `<div class="k4-pb" style="min-height:124px"></div><div class="k4-ln"></div><div class="k4-msg"></div><div class="k4-ok"><button type="button" class="big k4-rd">🔊 들어 보기</button><button type="button" class="ghost k4-nx">다른 문장 ▶</button></div>`;
+        const pb = el.querySelector('.k4-pb'), ln = el.querySelector('.k4-ln'), msg = el.querySelector('.k4-msg');
+        const st = () => ({ heard, both: saw.filter(x => x.size > 1).length });
+        const show = () => {
+          const o = LS[k];
+          pb.innerHTML = `<div class="k4-pic" style="align-items:center">${px('❓', 56)}</div><div class="k4-w">${ASKQ[k]}</div>`;
+          msg.innerHTML = '점선 칸을 눌러 쉬는 자리를 정해요.';
+          line = cutLine(ln, o, g => {
+            pb.innerHTML = picBox(o, g); M.show(pb, '.k4-pic', { from: 'pop' }); saw[k].add(g);
+            msg.innerHTML = saw[k].size > 1 ? `같은 문장인데 <b>뜻이 바뀌었어요!</b> ${o.cap[g]}.` : `${o.cap[g]}. 쉬는 자리를 <b>다른 칸</b>으로도 옮겨 봐요.`;
+            line.read(); reveal(msg); update(st());
+          });
+        };
+        el.querySelector('.k4-rd').onclick = () => {
+          line.read(); if (line.get() >= 0) heard++;
+          msg.innerHTML = line.get() >= 0 ? `노란 불이 ${vs} 에서 <b>잠깐</b> 쉬었다 가요. 따라 읽어 봐요.` : '쉬지 않고 읽으면 어느 뜻인지 알기 어려워요.';
+          reveal(msg); update(st());
+        };
+        el.querySelector('.k4-nx').onclick = () => { k = (k + 1) % LS.length; show(); };
+        show();
+      },
+      missions: [
+        { text: '쉬는 자리를 옮겨 그림 두 가지 모두 보기', test: s => s.both >= 1 },
+        { text: '쉬는 자리를 정하고 ‘들어 보기’ 누르기', test: s => s.heard >= 1 },
+        { text: '‘다른 문장’에서도 그림 두 가지 보기', test: s => s.both >= 2 }
       ] }
   ];
 
@@ -1476,6 +1602,45 @@ const Voice = (function () {
             return { lock: g.lock };
           } };
       }
+      case 'chunk': {   // 뜻이 이어지는 낱말끼리 덩어리로 나누기. 덩어리 수를 알려 주므로 답이 하나다
+        const [e, ...cs] = R.pick(CH[LV]), ws = cs.flatMap(words), ends = new Set(), N = ['', '한', '두', '세', '네', '다섯', '여섯'], n = cs.length;
+        let c = -1; cs.slice(0, -1).forEach(x => { c += words(x).length; ends.add(c); });
+        return { type, ans: [...ends].join(','), prompt: `뜻이 이어지는 낱말끼리 묶어 <b>${N[n]} 덩어리</b>로 나눠요. 쉬는 자리를 눌러 ${vs} 를 넣어요.`, speak: `${ws.join(' ')}. 뜻이 이어지는 낱말끼리 묶어 ${N[n]} 덩어리로 나눠요. 쉬는 자리를 눌러요.`,
+          visual: ST + `<div class="k4 k4-q">${px(e, 56)}</div>`,
+          solution: ST + `<div class="k4-cars">${cs.map((x, i) => (i ? vm : '') + `<span class="k4-car${i % 2 ? ' b' : ''}">${x}${i === n - 1 ? '.' : ''}</span>`).join('')}</div>${cs.filter(x => words(x).length > 1).map(x => `‘${x}’`).join(', ')}처럼 뜻이 이어지는 낱말끼리 붙여 읽어요.`,
+          custom(el, submit) {
+            el.innerHTML = ST + `<div class="k4-ln"></div><div class="k4-msg">지금 한 덩어리</div><div class="k4-ok"><button type="button" class="big k4-go">확인</button></div>`;
+            const msg = el.querySelector('.k4-msg');
+            const g = gapLine(el.querySelector('.k4-ln'), ws, '∨', '.', on => { msg.innerHTML = `지금 <b>${N[on.size + 1]} 덩어리</b>`; });
+            el.querySelector('.k4-go').onclick = () => {
+              if (!g.on.size) { msg.innerHTML = '아직 쉬는 자리가 없어요. 낱말 사이 칸을 눌러요.'; return; }
+              const extra = [...g.on].filter(x => !ends.has(x)).sort((a, b) => a - b), miss = [...ends].filter(x => !g.on.has(x));
+              if (!extra.length && !miss.length) return submit(true, 'ok');
+              if (extra.length) { const i = extra[0]; return submit(false, 'cut', `‘${ws[i]}’에서 쉬면 뜻이 뚝 끊겨요. ‘${ws[i]}’${P(ws[i], '은', '는')} <b>바로 뒤 낱말</b>과 뜻이 이어져요.`); }
+              submit(false, 'miss', `지금은 <b>${N[g.on.size + 1]} 덩어리</b>예요. 아직 이어 붙은 덩어리에서 쉴 곳을 하나 더 찾아봐요.`);
+            };
+            return { lock: g.lock };
+          } };
+      }
+      case 'cut': {   // 그림의 뜻에 맞게 쉬는 자리 고르기: 1 누구의 무엇 · 2 거기에 누구와 누구를 · 3 뜻을 글로 알려 주지 않고 그림만 보고
+        const o = LV === 1 || R.int(0, 1) ? own(R.pick(OWN)) : tog(R.pick(TOG));
+        const ans = R.pick(o.gaps), other = o.gaps.find(x => x !== ans);
+        return { type, ans: ans + ':' + o.ws.join(' '), prompt: '문장의 뜻이 그림과 같아지게, <b>쉬는 자리</b>를 하나 골라요.', speak: `${LV === 3 ? '그림을 보고 무슨 뜻인지 먼저 말해 봐요' : `그림의 뜻은, ${o.cap[ans]}`}. 문장의 뜻이 그림과 같아지게, 쉬는 자리를 하나 골라요.`,
+          visual: ST + `<div class="k4 k4-q"><div class="k4-col" style="gap:4px">${LV === 3 ? `<div class="k4-pic">${o.pic[ans]}</div><div class="k4-w">그림의 뜻을 먼저 말해 봐요</div>` : picBox(o, ans)}</div></div>`,
+          solution: ST + carLine(o, ans) + `여기서 잠깐 쉬면 <b>“${o.cap[ans]}”</b>라는 뜻이 돼요.`,
+          custom(el, submit) {
+            el.innerHTML = ST + `<div class="k4-ln"></div><div class="k4-ok"><button type="button" class="ghost k4-rd" disabled>🔊 들어 보기</button><button type="button" class="big k4-go" disabled>확인</button></div>`;
+            const go = el.querySelector('.k4-go'), rd = el.querySelector('.k4-rd');
+            const line = cutLine(el.querySelector('.k4-ln'), o, () => { go.disabled = false; rd.disabled = false; line.read(); });
+            rd.onclick = () => line.read();
+            go.onclick = () => {
+              if (line.get() < 0) return;
+              if (line.get() === ans) return submit(true, 'ok');
+              submit(false, 'other', ST + `<div class="k4-col" style="gap:0">${picBox(o, other, 1)}</div>거기서 쉬면 이런 뜻이 돼요. 위의 그림과 <b>무엇이 다른지</b> 견줘 봐요.`);
+            };
+            return { lock() { line.lock(); go.disabled = true; } };
+          } };
+      }
     }
   }
 
@@ -1505,12 +1670,16 @@ const Voice = (function () {
         sum: `낱말을 늘어놓을 때 사이에, 누구를 부르는 말 뒤에 <b>쉼표</b> ${mk(',')}를 찍어요. 쉼표에서는 잠깐 쉬어 읽어요.`,
         promise: { what: '낱말을 늘어놓을 때 그 사이에, 누구를 부르는 말 뒤에 <b>쉼표(,)</b>를 찍어요.', vis: commaVis,
           tip: '‘쉼표’의 ‘쉼’은 ‘쉬다’예요. 꼬리 달린 점을 보면 숨을 한 번 쉬고 읽어요.',
-          q: '‘사과 배 귤을 샀어요.’에서 사과와 배 사이에 찍는 부호는?', a: ['쉼표', '마침표', '느낌표'], hint: '숨을 한 번 쉬어 가는 부호의 이름은 무엇이었나요?' } }
+          q: '‘사과 배 귤을 샀어요.’에서 사과와 배 사이에 찍는 부호는?', a: ['쉼표', '마침표', '느낌표'], hint: '숨을 한 번 쉬어 가는 부호의 이름은 무엇이었나요?' } },
+      { title: '뜻 덩어리로 띄어 읽기', scenes: [9, 10, 11], activity: 4, types: ['chunk', 'cut'],
+        sum: `뜻이 이어지는 낱말끼리 <b>한 덩어리</b>로 붙여 읽고, 덩어리 사이 ${vs} 에서 살짝 쉬어요. 쉬는 자리가 바뀌면 <b>뜻도</b> 달라져요. ${vs} 는 <b>읽을 때만</b> 쓰는 표시예요. 글을 쓸 때는 넣지 않아요.`,
+        why: { q: '문장을 읽을 때 왜 쉬는 자리를 잘 골라야 할까요?', a: ['쉬는 자리에 따라 뜻이 달라지니까', '많이 쉴수록 글이 더 길어지니까', '낱말마다 꼭 한 번씩 쉬어야 하니까'],
+          hint: '쉬는 자리를 옮겼을 때, 같은 문장인데 그림이 어떻게 되었나요?', say: '뜻이 이어지는 낱말끼리 붙여 읽어요.' } }
     ],
     scenes, activities, make,
-    practice: ['dot', 'ask', 'feel', 'comma', 'read', 'dot', 'ask', 'feel', 'read', 'comma'],
-    test: ['dot', 'ask', 'feel', 'comma', 'read', 'feel', 'ask', 'comma'],
-    typeNames: { dot: '마침표 찍기', ask: '묻는 말과 알려 주는 말 부호', feel: '가장 어울리는 부호 붙이기', read: '부호를 보고 어떤 말인지 알기', comma: '쉼표 찍기' }
+    practice: ['dot', 'ask', 'feel', 'comma', 'read', 'chunk', 'ask', 'feel', 'comma', 'cut'],
+    test: ['dot', 'ask', 'feel', 'comma', 'read', 'chunk', 'comma', 'cut'],
+    typeNames: { dot: '마침표 찍기', ask: '묻는 말과 알려 주는 말 부호', feel: '가장 어울리는 부호 붙이기', read: '부호를 보고 어떤 말인지 알기', comma: '쉼표 찍기', chunk: '뜻 덩어리로 나누어 읽기', cut: '뜻에 맞게 쉬는 자리 고르기' }
   };
 })();
 
@@ -2088,7 +2257,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     const t0 = Date.now(), two = !q.custom && q.choices.length === 2;
     const rec = (ok, why, msg) => log('ans', { m: opt.tag || (mode === 'test' ? 't' : 'p'), ty: q.type, ok: ok ? 1 : 0, n: tries + 1, why: ok ? undefined : why, wt: ok || tries ? undefined : brief(msg || (q.feedback && q.feedback[why])) || undefined, ms: Date.now() - t0, x: opt.extra ? 1 : 0, lv: opt.lv });
     host.innerHTML =
-      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
+      `<div class="q">${q.prompt}</div>${YOUNG ? '<div class="center" style="margin-bottom:8px"><button class="ghost small" id="qtts">🔊 다시 듣기</button></div>' : ''}` +
       `${q.visual ? `<div class="vis">${q.visual}</div>` : ''}` +
       `<div id="ans"></div><div id="fb"></div><div class="btns end" id="qb"></div>`;
     const ans = $('#ans', host), fb = $('#fb', host), qb = $('#qb', host);
