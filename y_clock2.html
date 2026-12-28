@@ -204,6 +204,34 @@ html.k-class .k-prev,html.k-class .k-next{width:100px;height:170px;border-radius
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* 별 받은 뒤 다음 놀이가 가장 큰 단추 (2026-12-22) */
 .k-btn.k-next{background:var(--c);color:#fff;font-size:1.15rem;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 5px 0 rgba(0,0,0,.22);flex-basis:100%;max-width:520px}
+
+/* 교실 방식의 가로 화면: 글자와 간격을 너비뿐 아니라 높이에도 맞춰(누르는 것은 88px 이상 그대로), 낮은 노트북(1366×768)이나 주소 줄이 있는 1920×1080 에서도
+   장면과 놀이가 내리지 않고 한 화면에 들어오게 한다. 재는 법: KM=class KH=768 tools/phone.sh 1366 kplay, 1920 은 KH=940 · 1080 */
+@media (min-width:641px) and (orientation:landscape){
+  html.k-class{--btn:clamp(88px,min(6.5vw,10vh),150px);font-size:clamp(22px,min(1.75vw,2.9vh),38px)}
+}
+@media (min-width:641px) and (orientation:landscape) and (max-height:1000px){
+  html.k-class #app{padding-top:6px}
+  html.k-class .k-dots{margin:0}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-vis svg{max-height:40vh}
+  html.k-class .k-q svg{max-height:28vh}
+}
+/* 틀린 뒤 힌트가 떠도 다시 고를 카드가 화면에 남게 */
+@media (min-width:641px) and (orientation:landscape) and (max-height:1100px){
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+  html.k-class .k-q:has(+ .k-hintvis:not(:empty)){zoom:.75}
+}
+/* 태블릿을 세워 쓸 때 */
+@media (min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  html.k-class{font-size:22px}
+  html.k-class #app{padding:6px 24px 110px}
+  html.k-class .k-nav{top:auto;align-items:flex-end;padding:14px 18px}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -777,6 +805,7 @@ const Voice = (function () {
 //@ grade=유치원 | subject=시간 | order=50 | label=몇 시 30분 | sub=긴바늘이 반 바퀴, 짧은바늘은 지나온 숫자 | area=시계 | lib=clockruler
 // 유치원 시간나라 ⑤. 긴바늘이 반 바퀴(12 → 6) 가면 30분, 그동안 짧은바늘은 두 숫자의 한가운데까지 간다.
 // 읽는 법(약속): 짧은바늘이 지나온 숫자 + 긴바늘 6 → "○시 30분"(○시 반). 4시 30분으로 읽는 착각(다음 숫자 읽기)을 짚는다.
+// 4살은 “긴바늘이 맨 아래까지 내려오면 반”만 보고 만진다(숫자·30분·지나온 숫자 읽기는 5살부터). 장면은 끝의 둘(ages: [4]), 놀이는 번호 그대로 두고 안에서 갈린다.
 // 디지털 시계와 짝 짓기는 6~7살만. 정각과 30분까지만 한다(몇 분·초·시간 계산은 3학년 g3_time). 시계 그림과 바늘 돌리기 틀은 y_clock1 과 같다.
 (function () {
   const md = (a, n) => ((a % n) + n) % n;
@@ -899,7 +928,7 @@ const Voice = (function () {
 .k-q svg.yc-face{width:min(300px,64vw);max-height:36vh}
 .k-it svg.yc-face,.k-slot svg.yc-face{width:2.6em;height:2.6em}
 .yc-big{cursor:grab}
-html.k-class .yc-big{width:min(560px,40vw,44vh)}
+html.k-class .yc-big{width:min(560px,40vw,42vh)}
 .yc-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px;touch-action:none}
 .yc-sky{width:min(220px,60vw);height:auto;display:block}
 .yc-big{width:min(360px,80vw,50vh)}
@@ -930,6 +959,14 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
   border-radius:14px;padding:6px 14px;box-shadow:inset 0 0 0 4px #39476b}
 .yc-ask .yc-dg{font-size:1em}
 .yc-big3 small{font-size:.6em;opacity:.8}
+@media (max-width:640px) and (max-height:700px){html:not(.k-class) .yc-col{gap:6px}html:not(.k-class) .yc-col .yc-face{width:min(56vw,28vh)}}
+@media (min-width:900px){html.k-class .k-scene .yc-col{flex-direction:row;gap:36px}html.k-class .k-scene .yc-leg{flex-direction:column}}
+.yc-two{display:flex;gap:16px;justify-content:center}
+.yc-two > div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:1.5rem;font-weight:900;opacity:.45;transition:opacity .4s}.yc-two > div.on{opacity:1}
+.yc-two svg.yc-face{width:min(38vw,34vh,260px)}
+.k-c svg.yc-face{width:min(33vw,30vh,260px);height:auto}
+.k-c svg.yc-half,.k-m svg.yc-half{width:1.7em;height:1.7em;vertical-align:middle}
+.yc-ask svg.yc-half{width:1.8em;height:1.8em}
 </style>`);
   // 긴바늘이 12에서 a 도까지 지나간 자리(피자 조각)
   const pie = a => {
@@ -939,6 +976,53 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
     return `M120 120 L120 17 A103 103 0 ${a > 180 ? 1 : 0} 1 ${(120 + Math.sin(r) * 103).toFixed(1)} ${(120 - Math.cos(r) * 103).toFixed(1)}Z`;
   };
   const addPie = svg => { svg.querySelector('circle').insertAdjacentHTML('afterend', '<path class="yc-pie" d=""/>'); return svg.querySelector('.yc-pie'); };
+
+  // ───── 4살: 긴바늘이 맨 위 / 맨 아래(반) ─────
+  const four = () => !!window.Kinder && window.Kinder.age === 4;
+  // 긴바늘 자리만 그린 작은 그림: 맨 위, 또는 반쪽이 칠해진 맨 아래
+  const half = on => `<svg class="yc-half" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#fff"/>${on ? '<path d="M24 3 A21 21 0 0 1 24 45z" fill="#ffd36b"/>' : ''}` +
+    `<circle cx="24" cy="24" r="21" fill="none" stroke="#8a6242" stroke-width="4"/><path d="M24 24V${on ? 40 : 8}" stroke="#2f6fd0" stroke-width="6" stroke-linecap="round"/></svg>`;
+  const ban = m => HN[h12(m)] + ' 시' + (m % 60 ? ' 반' : '');   // "세 시 반"
+  // 긴바늘만 돌린다. 끌거나, 시계를 누르거나, 단추로 4분의 1바퀴씩. 닿으면 바로 끝나고, 덜 갔을 때는 틀림으로 세지 않고 말로만 이끈다
+  function halfGame(el, api) {
+    const want = api.round === 1 ? 0 : 30;   // 반 → 맨 위 → 반
+    let t = R.int(1, 11) * 60 + (want ? 0 : 30), over = false, down = false, moved = false, lastA = 0, from = t;
+    el.innerHTML = `<button class="yc-ask" aria-label="다시 듣기">${half(want)}<span class="yc-e">🔊</span></button><div class="yc-wrap">` + face(t, { cls: 'yc-big', grab: true }) + '</div>' +
+      '<div class="yc-btns"><button class="k-btn yc-b" aria-label="긴바늘을 거꾸로"><b class="k-key">1</b>↺</button><button class="k-btn yc-b" aria-label="긴바늘을 앞으로"><b class="k-key">2</b>↻</button></div>';
+    const svg = el.querySelector('.yc-big'), p = addPie(svg), bs = el.querySelectorAll('.yc-b');
+    const paint = smooth => { setHands(svg, t, smooth); p.setAttribute('d', pie(over && !want ? 360 : md(t, 60) * 6)); };
+    const ask = want ? '긴바늘을 맨 아래까지 돌려요. 반을 만들어요.' : '긴바늘을 맨 위까지 돌려요.';
+    const end = () => { over = true; bs.forEach(b => { b.disabled = true; }); paint(true); };
+    const look = () => {   // 손을 뗐을 때
+      if (over) return;
+      const d = md(t - want + 30, 60) - 30;   // 닿을 자리까지 남은 분
+      if (Math.abs(d) <= 4) { t = Math.round(t - d); end(); api.done(true, want ? `긴바늘이 맨 아래! ${ban(t)}이에요.` : `긴바늘이 맨 위! ${ban(t)}예요.`); return; }
+      paint(true); api.tone('tap');
+      const w = want ? '맨 아래' : '맨 위';   // 조금 지나쳤을 때 “더 돌려요”라고 하면 한 바퀴를 또 돌게 된다
+      api.say(Math.abs(d) <= 10 ? `거의 다 왔어요! 긴바늘 끝을 ${w}에 딱 맞춰요.` : `긴바늘을 ${w}까지 더 돌려요.`);
+    };
+    paint(false);
+    api.ask(ask);
+    el.querySelector('.yc-ask').onclick = () => api.say(ask);
+    const ang = e => { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const v = q.matrixTransform(svg.getScreenCTM().inverse()); return md(Math.atan2(v.x - 120, 120 - v.y) * 180 / Math.PI, 360); };
+    svg.addEventListener('pointerdown', e => { if (over) return; down = true; moved = false; from = t; lastA = ang(e); try { svg.setPointerCapture(e.pointerId); } catch (x) {} });
+    svg.addEventListener('pointermove', e => {
+      if (!down || over) return;
+      const a = ang(e), d = md(a - lastA + 180, 360) - 180;
+      lastA = a; if (Math.abs(d) > 0.5) moved = true;
+      if (moved) { t += d / 6; paint(false); }
+    });
+    svg.addEventListener('pointerup', () => {
+      if (!down || over) return;
+      down = false;
+      if (!moved) t += md(Math.round(lastA / 90) * 15 - t + 30, 60) - 30;   // 누르기: 긴바늘이 누른 쪽(위·오른쪽·아래·왼쪽)으로
+      if (moved || Math.abs(t - from) > 0.5) look();
+    });
+    svg.addEventListener('pointercancel', () => { down = false; t = from; paint(true); });
+    const act = n => { if (over || n > 1) return; t += n ? 15 : -15; look(); };
+    bs.forEach((b, i) => { b.onclick = () => act(i); });
+    return { key: act, reveal() { if (over) return; t += md(want - t + 30, 60) - 30; end(); } };
+  }
   let prevWant = -1;   // 바늘 돌리기에서 바로 앞 라운드의 시각
   const jo = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? a : b);   // 받침이 있으면 a
   const say = m => HN[h12(m)] + ' 시' + (m % 60 ? ' 삼십 분' : '');                  // "세 시 삼십 분"
@@ -951,7 +1035,7 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
   window.LESSON = {
     id: 'y_clock2', title: '몇 시 30분', land: '시간', color: '#e8705a', soft: '#fde6e0',
     scenes: [
-      { vis: '<div class="yc-col">' + face(180, { label: '긴바늘이 반 바퀴 돌아요' }) + '<div class="yc-big3">30분</div></div>',
+      { ages: [5, 6], vis: '<div class="yc-col">' + face(180, { label: '긴바늘이 반 바퀴 돌아요' }) + '<div class="yc-big3">30분</div></div>',
         say: '세 시예요. 긴바늘이 12에서 <b>6</b>까지 빙 돌아요. 시계의 <b>반 바퀴</b>, 피자 반쪽만큼! 긴바늘이 반 바퀴 가면 <b>30분</b>이 지난 거예요.',
         tip: '종이 접시를 반으로 접어 보며 “반”이 무엇인지 먼저 이야기해 보세요. 긴바늘이 한 바퀴 돌면 한 시간, 반 바퀴 돌면 30분이에요.',
         group: '다 같이 한 팔을 머리 위(12)로 쭉 뻗었다가, 천천히 돌려 발끝(6)까지! 반 바퀴, 30분!',
@@ -966,7 +1050,7 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
             }, 70);
           }, 1200);
         } },
-      { vis: '<div class="yc-col">' + face(180, { label: '짧은바늘이 두 숫자 사이에 와요' }) + '<div class="yc-big3">3 ↔ 4</div></div>',
+      { ages: [5, 6], vis: '<div class="yc-col">' + face(180, { label: '짧은바늘이 두 숫자 사이에 와요' }) + '<div class="yc-big3">3 ↔ 4</div></div>',
         say: '긴바늘이 반 바퀴 가는 동안, 짧은바늘도 조금 움직였어요. <b>3과 4의 한가운데</b>까지 왔어요. 아직 4에는 닿지 않았어요.',
         tip: '바늘 시계가 있으면 긴바늘을 직접 돌려 보며 짧은바늘이 조금씩 따라 움직이는 것을 함께 보세요. 둘은 안에서 톱니로 이어져 있어요.',
         group: '두 팔로 짧은바늘을 만들어 3과 4 사이를 가리켜요. 어느 숫자에 더 가까워요? 딱 한가운데!',
@@ -982,26 +1066,60 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
             }, 70);
           }, 1200);
         } },
-      { vis: '<div class="yc-col">' + face(210, { label: '3시 30분', glow: [3, 6] }) + '<div class="yc-big3 on">3시 30분<small> = 3시 반</small></div>' + LEG2 + '</div>',
+      { ages: [5, 6], vis: '<div class="yc-col">' + face(210, { label: '3시 30분', glow: [3, 6] }) + '<div class="yc-big3 on">3시 30분<small> = 3시 반</small></div>' + LEG2 + '</div>',
         say: '짧은바늘은 지나온 숫자 <b>3</b>을 읽어요. 아직 4에 닿지 않았으니까 4시가 아니에요. 긴바늘이 6이면 <b>30분</b>. 그래서 <b>3시 30분</b>! “3시 반”이라고도 해요.',
         tip: '“4시 30분”이라고 읽는 일이 아주 많아요. 그럴 땐 “짧은바늘이 4에 닿았어?” 하고 물어봐 주세요. 아직 닿지 않았으면 지나온 숫자를 읽어요.',
         group: '다 같이 외쳐요. “긴바늘 6! 삼십 분!” 그리고 짧은바늘이 지나온 숫자를 크게 말해요.',
         init(el, ctx) {
           const svg = el.querySelector('svg');
           ctx.after(() => { svg.classList.add('pulse-m'); setTimeout(() => { svg.classList.remove('pulse-m'); svg.classList.add('pulse-h'); }, 900); setTimeout(() => svg.classList.remove('pulse-h'), 1800); });
+        } },
+      { ages: [4], vis: '<div class="yc-col">' + face(180, { label: '긴바늘이 맨 아래까지 내려와요' }) + '<div class="yc-big3">반!</div></div>',
+        say: '파란 긴바늘을 봐요. 맨 위에서 맨 아래까지 빙 돌아 내려와요. 딱 반 바퀴, <b>반</b>이에요!',
+        tip: '4살은 숫자를 읽지 않아도 돼요. “긴바늘이 맨 아래에 왔네, 반이다!” 하고 집에 있는 시계를 같이 보세요. 몇 시 30분 읽기는 5살부터 나와요.',
+        group: '다 같이 한 팔을 머리 위로 쭉! 천천히 돌려 발끝까지 내려요. “반!”',
+        init(el, ctx) {
+          const svg = el.querySelector('svg'), p = addPie(svg), big = el.querySelector('.yc-big3'), done = ctx.wait();
+          let m = 180;
+          svg.classList.add('pulse-m');
+          setTimeout(() => {
+            const t = setInterval(() => {
+              if (!ctx.alive()) { clearInterval(t); done(); return; }
+              m += 0.5; setHands(svg, m, false); p.setAttribute('d', pie((m - 180) * 6));
+              if (m >= 210) { clearInterval(t); svg.classList.remove('pulse-m'); big.classList.add('on'); done(); }
+            }, 70);
+          }, 1500);
+        } },
+      { ages: [4], vis: '<div class="yc-two">' + [180, 210].map(m => '<div>' + face(m, { label: '시계' }) + (m % 60 ? '세 시 반' : '세 시') + '</div>').join('') + '</div>',
+        say: '두 시계의 긴바늘을 봐요.',
+        tip: '두 시계에서 긴바늘 끝을 손가락으로 짚으며 “위, 아래” 하고 말해 보세요. 짧은바늘도 조금 움직였지만 지금은 몰라도 괜찮아요.',
+        group: '팔을 위로 뻗으며 “세 시!”, 아래로 내리며 “세 시 반!” 하고 외쳐요.',
+        init(el, ctx) {
+          const ds = el.querySelectorAll('.yc-two > div');
+          ctx.after(() => {
+            const done = ctx.wait(), L = ['긴바늘이 맨 위에 있으면 세 시.', '긴바늘이 맨 아래에 있으면 세 시 반.'];
+            let i = 0;
+            const next = () => {
+              ds.forEach(d => d.querySelector('svg').classList.remove('pulse-m'));
+              if (!ctx.alive() || i >= L.length) { done(); return; }
+              ds[i].classList.add('on'); ds[i].querySelector('svg').classList.add('pulse-m'); ctx.say(L[i++], next);
+            };
+            next();
+          });
         } }
     ],
     plays: [
       { title: '바늘 돌려 몇 시 30분 만들기', kind: 'custom', rounds: 3,
-        say: '바늘을 돌려 시계를 맞춰요. 짧은바늘을 돌려도 되고, 긴바늘 끝을 잡고 돌려도 돼요. 다 되면 ✔를 눌러요.',
+        get say() { return four() ? '파란 긴바늘 끝을 잡고 돌려요.' : '바늘을 돌려 시계를 맞춰요. 짧은바늘을 돌려도 되고, 긴바늘 끝을 잡고 돌려도 돼요. 다 되면 ✔를 눌러요.'; },
         hint: '긴바늘이 6을 가리키면 30분, 12를 가리키면 정각이에요. 30분일 때 짧은바늘은 그 숫자를 지나 다음 숫자까지 반만 가 있어요.',
-        tip: '긴바늘을 한 바퀴 돌리면 짧은바늘이 한 칸 가는 것을 직접 보게 해 주세요. “긴바늘을 반만 돌리면?” 하고 물어보며 30분을 만들어 보세요.',
-        group: '선생님이 시각을 말하면 다 같이 한 팔은 긴바늘, 한 팔은 짧은바늘! 친구가 나와서 시계 바늘을 돌려요.',
+        get tip() { return four() ? '긴바늘이 지나간 자리가 노랗게 칠해져요. 맨 아래에 닿으면 “시계 반쪽이 노래졌네!” 하고 말해 주세요. 시계의 아래쪽을 톡 눌러도 바늘이 가요.' : '긴바늘을 한 바퀴 돌리면 짧은바늘이 한 칸 가는 것을 직접 보게 해 주세요. “긴바늘을 반만 돌리면?” 하고 물어보며 30분을 만들어 보세요.'; },
+        get group() { return four() ? '친구가 나와서 긴바늘을 돌려요. 맨 아래에 닿으면 다 같이 “반!”' : '선생님이 시각을 말하면 다 같이 한 팔은 긴바늘, 한 팔은 짧은바늘! 친구가 나와서 시계 바늘을 돌려요.'; },
         play(el, api) {
+          if (api.age === 4) return halfGame(el, api);
           let H, half, want;
           do {   // 바로 앞 라운드와 같은 시각은 다시 내지 않는다
-            H = api.age === 4 ? R.pick([12, 3, 6, 9]) : R.int(1, 12);
-            half = api.age === 4 ? R.pick([0, 1]) : api.age === 5 ? 1 : R.pick([1, 1, 0]);
+            H = R.int(1, 12);
+            half = api.age === 5 ? 1 : R.pick([1, 1, 0]);
             want = (H % 12) * 60 + (half ? 30 : 0);
           } while (want === prevWant);
           prevWant = want;
@@ -1009,15 +1127,23 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
           return clockGame(el, api, { step: 30, want, top, ask: jo(say(want) + (half ? '' : ' 정각'), '을', '를') + ' 만들어요.' });
         } },
       { title: '몇 시 몇 분일까요?', kind: 'pick',
-        say: '시계를 보고 몇 시 몇 분인지 골라요.',
-        tip: '“4시 30분”을 고르면 짧은바늘이 4에 닿았는지 같이 봐 주세요. 긴바늘을 못 보고 “3시”를 고르면 “긴바늘은 어디 있지?” 하고 물어봐 주세요.',
-        group: '다 같이 긴바늘부터 봐요. “긴바늘 6! 삼십 분!” 그다음 짧은바늘이 지나온 숫자를 외쳐요.',
+        get say() { return four() ? '긴바늘을 보고 시계를 골라요.' : '시계를 보고 몇 시 몇 분인지 골라요.'; },
+        get tip() { return four() ? '시계의 숫자는 몰라도 돼요. “긴바늘이 위에 있어, 아래에 있어?” 하고 물어봐 주세요.' : '“4시 30분”을 고르면 짧은바늘이 4에 닿았는지 같이 봐 주세요. 긴바늘을 못 보고 “3시”를 고르면 “긴바늘은 어디 있지?” 하고 물어봐 주세요.'; },
+        get group() { return four() ? '다 같이 팔로 긴바늘을 만들어요. 위로 쭉! 아래로 쭉, “반!”' : '다 같이 긴바늘부터 봐요. “긴바늘 6! 삼십 분!” 그다음 짧은바늘이 지나온 숫자를 외쳐요.'; },
         make(age) {
+          if (age < 5) quietNums();
+          if (age === 4) {   // 같은 시의 두 시계(정각 / 반)에서 긴바늘만 보고 고른다
+            const h = R.int(1, 11) * 60, w = h + R.pick([30, 30, 0]);
+            return {
+              say: `${ban(w)}${w % 60 ? '은' : '는'} 어느 시계일까요?`,
+              hint: w % 60 ? '반은 긴바늘이 맨 아래까지 내려와 있어요.' : '반이 아니에요. 긴바늘이 맨 위에 있는 시계를 찾아요.',
+              choices: [w, h + 30 - (w - h)].map((x, i) => ({ html: face(x, { label: '시계', quiet: true }), ok: i === 0 ? 1 : 0 }))
+            };
+          }
           const H = R.int(1, 12), m = (H % 12) * 60 + 30;
           const nx = md(H, 12) + 1;
           const wrong = [(nx % 12) * 60 + 30, (H % 12) * 60, (nx % 12) * 60];   // 다음 숫자를 읽음, 긴바늘을 못 봄, 둘 다
-          const n = age === 4 ? 1 : age === 5 ? 2 : 3;
-          const opts = [m].concat(age === 4 ? [wrong[1]] : wrong.slice(0, n));
+          const opts = [m].concat(wrong.slice(0, age === 5 ? 2 : 3));
           return {
             say: '몇 시 몇 분일까요?',
             vis: '<div class="yc-col">' + face(m, { label: '몇 시 몇 분일까요' }) + (age < 6 ? LEG2 : '') + '</div>',
@@ -1028,17 +1154,19 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
           };
         } },
       { title: '같은 시각끼리 짝 짓기', kind: 'match',
-        say: '같은 시각끼리 짝 지어요. 시계를 누르고, 짝을 눌러요.',
-        tip: '6~7살은 디지털 시계와 짝을 지어요. 디지털 시계의 앞 숫자는 시, 뒤 숫자는 분이에요. 집의 전자레인지·휴대폰 시계를 같이 읽어 보세요.',
+        get say() { return four() ? '긴바늘을 보고 짝을 지어요. 시계를 누르고, 짝을 눌러요.' : '같은 시각끼리 짝 지어요. 시계를 누르고, 짝을 눌러요.'; },
+        get tip() { return four() ? '오른쪽 카드는 누르면 말해 줘요. 반쪽이 노란 그림이 “반”이에요. “긴바늘이 어디 있어?” 하고 물어봐 주세요.' : '6~7살은 디지털 시계와 짝을 지어요. 디지털 시계의 앞 숫자는 시, 뒤 숫자는 분이에요. 집의 전자레인지·휴대폰 시계를 같이 읽어 보세요.'; },
         group: '친구가 나와서 짝을 지어요. 맞으면 다 같이 팔로 그 시계 모양을 만들어요!',
         make(age) {
           if (age < 6) quietNums();
-          let ts;
-          if (age === 4) { const H = R.int(1, 12); ts = [(H % 12) * 60, (H % 12) * 60 + 30]; }
-          else {   // 정각과 30분이 섞이게, 같은 숫자를 짧은바늘이 가리키는 둘(3시와 3시 30분)도 자주
-            const H = R.int(1, 12), o = (R.int(1, 11) + H) % 12;
-            ts = R.shuffle([(H % 12) * 60 + 30, R.pick([(H % 12) * 60, (o % 12) * 60 + 30]), (o % 12) * 60]);
+          if (age === 4) {
+            const h = R.int(1, 11) * 60;
+            return { say: '시계와 같은 짝을 찾아요.', hint: '긴바늘이 맨 아래에 있으면 반이에요.', readCards: true,
+              pairs: R.shuffle([h, h + 30]).map(t => [face(t, { label: '시계', quiet: true }), { html: half(t % 60) + ` <small>${h12(t)}시${t % 60 ? ' 반' : ''}</small>`, say: ban(t) }]) };
           }
+          // 정각과 30분이 섞이게, 같은 숫자를 짧은바늘이 가리키는 둘(3시와 3시 30분)도 자주
+          const H = R.int(1, 12), o = (R.int(1, 11) + H) % 12;
+          const ts = R.shuffle([(H % 12) * 60 + 30, R.pick([(H % 12) * 60, (o % 12) * 60 + 30]), (o % 12) * 60]);
           return {
             say: age === 6 ? '바늘 시계와 디지털 시계를 짝 지어요. 디지털 시계는 앞 숫자가 시, 뒤 숫자가 분이에요.' : '바늘 시계와 시각을 짝 지어요.',
             hint: age === 6 ? '디지털 시계에서 30은 30분, 00은 정각이에요. 바늘 시계의 긴바늘이 6이면 30분이에요.' : '긴바늘이 12면 정각, 6이면 30분이에요. 짧은바늘이 지나온 숫자도 봐요.',
@@ -1047,7 +1175,7 @@ html.k-class .k-m svg.yc-face{width:2em;height:2em}
           };
         } }
     ],
-    star: '긴바늘이 반 바퀴 가서 6에 오면 30분! 짧은바늘은 지나온 숫자를 읽어요. 3시 30분, 3시 반!',
+    get star() { return four() ? '긴바늘이 맨 아래까지 내려오면 반! 세 시 반이에요.' : '긴바늘이 반 바퀴 가서 6에 오면 30분! 짧은바늘은 지나온 숫자를 읽어요. 3시 30분, 3시 반!'; },
     after: '초등학교에 가면 몇 시 몇 분까지 읽고, 3학년 “시간” 단원에서 초와 시간 계산을 배워요.'
   };
 })();

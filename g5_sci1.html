@@ -162,6 +162,10 @@ table.vt tr.r td{border-top:4px solid #333}
 .acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
 .acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #warn{margin:10px 0 0}
+#newc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 16px;border-radius:18px;background:#fff6d6;font-size:18px;word-break:keep-all}
+#newc[hidden]{display:none}
+#newc b{display:block;font-size:20px}
+#newc button{padding:10px 20px;font-size:18px;margin-left:auto}
 
 .cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
@@ -1464,6 +1468,59 @@ const Voice = (function () {
     mark(); draw();
   }
 
+  // ===== 활동 6: 난로 앞의 손과 가림판 =====
+  // 난로: (x, by) 는 난로 바닥 가운데
+  const stove = (x, by) => `<rect x="${x - 34}" y="${by - 92}" width="68" height="84" rx="10" fill="#7a5a4a" stroke="#4f3a30" stroke-width="3"/><rect x="${x - 24}" y="${by - 80}" width="48" height="56" rx="8" fill="#ffb84d"/><text x="${x}" y="${by - 38}" text-anchor="middle" font-size="34">🔥</text><path d="M${x - 24} ${by - 8} v8 M${x + 24} ${by - 8} v8" stroke="#4f3a30" stroke-width="6"/>`;
+  // 곧바로 나아가는 열: x0 에서 x1 까지 물결 조각들이 ph(0~1)만큼 흘러간 모습
+  function beams(x0, x1, ys, ph, op) {
+    let s = '';
+    ys.forEach((y, i) => { for (let x = x0 + ((ph + i * .37) % 1) * 44 - 44; x < x1 - 20; x += 44) if (x >= x0) s += `<path d="M${f1(x)} ${y} q5 -9 10 0 t10 0" fill="none" stroke="#ef7d3b" stroke-width="4" stroke-linecap="round"/>`; });
+    return `<g opacity="${op == null ? 1 : f1(op)}">${s}</g>`;
+  }
+  const warmWord = v => v > .7 ? '아주 따뜻해요' : v > .35 ? '조금 따뜻해요' : '서늘해요';
+  function playRad(el, update) {
+    const W = 400, H = 240, PX = 172;
+    el.innerHTML = STYLE + '<style>#pp .r{min-height:26px}@media (max-width:640px){#pp .r{min-height:52px}}</style><div id="pp"></div><div class="sx-row"><div id="rd"></div></div><p class="tip">손을 잡고 옆으로, 가림판을 잡고 아래위로 끌어 봐요. 손은 난로에 <b>닿지 않아요</b>.</p>';
+    const fx = cheer(el), bx = $('#rd', el), S = { warm: false, block: false, far: false };
+    const pr = predict($('#pp', el), '난로와 손 사이에 가림판을 넣으면 손은 어떨까요?', ['금세 서늘해져요', '그대로 따뜻해요', '더 뜨거워져요']);
+    let hx = 330, py = 58, v = .5, bd = 0, ph = 0, what = '', touched = false, last = performance.now(), said = '';
+    const inn = () => py > 110, goal = () => inn() ? .05 : clamp(1.05 - (hx - 225) / 190, .3, 1);
+    const draw = () => {
+      let s = BG(W, H) + '<rect x="0" y="206" width="400" height="34" fill="#e6d8c3"/>' + stove(50, 208);
+      s += '<path d="M104 208 V150 M122 208 V150 M98 160 H128 M98 190 H128" stroke="#8a96a3" stroke-width="4" stroke-linecap="round"/>';   // 난로 둘레의 안전 울타리
+      s += beams(90, inn() ? PX - 4 : hx - 24, [128, 148, 168], ph);
+      s += `<rect x="${PX - 9}" y="${f1(py - 48)}" width="18" height="96" rx="5" fill="rgb(${Math.round(150 + 80 * bd)},${Math.round(160 - 30 * bd)},${Math.round(172 - 90 * bd)})" stroke="#555" stroke-width="2.5"/>` + (py < 110 ? T(PX + 16, py - 28, '가림판', 15, '#555', 'start') + T(PX + 16, py - 8, '↕', 18, '#0e8fb3', 'start') : T(PX, py - 56, '가림판 ↕', 15, '#555'));
+      s += `<circle cx="${f1(hx)}" cy="148" r="34" fill="${heatCol(v)}" opacity=".35"/><text x="${f1(hx)}" y="164" text-anchor="middle" font-size="44">✋</text>` + T(hx, 202, '↔', 18, '#0e8fb3');
+      s += T(clamp(hx, 262, 340), 100, warmWord(v), 17, '#b0452f');
+      bx.innerHTML = svg(W, H, s);
+    };
+    dragSvg(bx, W, H, {
+      down(p) { what = Math.abs(p[0] - hx) < 44 && p[1] > 100 ? 'h' : Math.abs(p[0] - PX) < 46 && Math.abs(p[1] - py) < 66 ? 'p' : ''; if (!what) return false; this.d = what === 'h' ? p[0] - hx : p[1] - py; touched = true; },
+      move(p) { if (what === 'h') hx = clamp(p[0] - this.d, 225, 365); else py = clamp(p[1] - this.d, 58, 158); draw(); },
+      up() { if (what === 'p') py = py > 105 ? 158 : 58; draw(); }
+    });
+    (function loop(now) {
+      if (!el.isConnected) return;
+      const dt = Math.min(.05, ((now || last) - last) / 1000); last = now || last;
+      const g = goal();
+      v += (g - v) * Math.min(1, dt * 3); bd += ((inn() ? 1 : 0) - bd) * Math.min(1, dt * 1.2);
+      if (!R.still()) ph = (ph + dt * 1.6) % 1;
+      if (touched && Math.abs(g - v) < .04) {
+        const st = inn() ? 'b' : v > .7 ? 'w' : v < .42 ? 'f' : 'm';
+        if (st !== said) {
+          said = st;
+          if (st === 'b') { S.block = true; fx.innerHTML = '곧바로 오던 열이 가림판에 막혔어요. 난로는 그대로인데 손은 <b>금세 서늘</b>해요.'; pr.reveal(0, '열이 오던 길이 막혔어요.'); }
+          if (st === 'w') { S.warm = true; fx.innerHTML = '난로에 닿지 않았는데도 손이 <b>따뜻해요</b>! 열이 곧바로 왔어요.'; }
+          if (st === 'f') { S.far = true; fx.innerHTML = '난로에서 멀어지니 열이 덜 와요.'; }
+          if (st === 'm') fx.innerHTML = '조금 따뜻해요. 난로 쪽으로 더 옮겨 볼까요?';
+          update(Object.assign({}, S));
+        }
+      }
+      draw(); requestAnimationFrame(loop);
+    })();
+    draw();
+  }
+
   const activities = [
     { title: '온도계를 여러 컵에 담가 온도를 재 봐요.', play: playMeasure,
       missions: [
@@ -1494,6 +1551,12 @@ const Voice = (function () {
         { text: '코코아: 한쪽만 두꺼운 솜으로 싸고 30분 지나 보기', test: s => s.hot },
         { text: '얼음: 한쪽만 두꺼운 솜으로 싸고 30분 지나 보기', test: s => s.ice },
         { text: '종이 한 겹과 두꺼운 솜을 견줘 보기', test: s => s.pc }
+      ] },
+    { title: '난로 앞에 손을 두고, 사이에 가림판을 넣었다 빼 봐요.', play: playRad,
+      missions: [
+        { text: '난로에 닿지 않고 손을 아주 따뜻하게 하기', test: s => s.warm },
+        { text: '가림판을 넣어 손을 서늘하게 하기', test: s => s.block },
+        { text: '가림판 없이 손을 멀리 옮겨 보기', test: s => s.far }
       ] }
   ];
 
@@ -1576,6 +1639,31 @@ const Voice = (function () {
         const a = 20 + 50 * Math.exp(-1.6 * k), b2 = 20 + 50 * Math.exp(-.3 * k);
         return bowlS(150, 200, 80, 90, heatCol((a - 5) / 80), '그냥 컵') + T(150, 80, Math.round(a) + ' ℃', 24, '#d0453a') +
           `<rect x="330" y="70" width="80" height="140" rx="16" fill="#dfe6ec" stroke="#7a8696" stroke-width="4"/><rect x="342" y="84" width="56" height="116" rx="8" fill="${heatCol((b2 - 5) / 80)}"/><rect x="340" y="52" width="60" height="22" rx="6" fill="#0e8fb3"/>` + T(370, 232, '보온병', 14, '#555') + T(370, 40, Math.round(b2) + ' ℃', 24, '#d0453a') + T(260, 130, `⏱ ${Math.round(k * 60)}분`, 17, '#555');
+      }) },
+    { say: '눈을 맞고 온 곰 요리사가 난로 앞에 섰어요. 난로에 <b>닿지도 않았는데</b> 난로 쪽 얼굴과 배가 금세 따뜻해요. 그런데 등은 아직 서늘하대요!',
+      // 난로에서 나온 열이 곧바로 곰에게 가고, 난로 쪽 절반만 붉어진다
+      ...once(5, 400, 230, t => {
+        const k = go(t, .3, 1.8), w = go(t, 1.8, 3);
+        return BG(400, 230) + '<rect x="0" y="198" width="400" height="32" fill="#e6d8c3"/>' + stove(56, 200) + `<path d="M280 84 A56 56 0 0 0 280 196 Z" fill="#ff8a5c" opacity="${f1(w * .6)}"/><path d="M280 84 A56 56 0 0 1 280 196 Z" fill="#8fc3ea" opacity="${f1(w * .6)}"/><text x="280" y="170" text-anchor="middle" font-size="78">🐻</text>` +
+          beams(98, 98 + 130 * k, [118, 142, 166], Math.min(t, 3) * 1.2 % 1) + `<g opacity="${f1(go(t, 3, 3.5))}">` + T(210, 66, '난로 쪽은 따뜻해요', 16, '#c0452f') + T(332, 218, '등은 서늘해요', 16, '#2a6fc9') + '</g>';
+      }) },
+    { say: '햇볕에 서면 따뜻하고, <b>그늘</b>에 들어가면 금세 시원해요. 해와 지구 사이는 공기도 거의 없는 텅 빈 곳인데, 해의 열은 그곳을 지나 <b>곧바로</b> 와요.',
+      check: { q: '햇볕에 있다가 나무 그늘에 들어가면 시원한 까닭은?', a: ['해에서 곧바로 오던 열이 가려져서', '나무가 찬 기운을 만들어 내보내서', '그늘에는 따뜻한 공기가 없어서'], hint: '그림에서 해에서 온 물결이 나뭇잎을 만나면 어떻게 되었나요?' },
+      // 햇볕이 내려온다. 한 친구는 햇볕을 그대로 받고, 나무 아래 친구에게는 나뭇잎이 막아 준다
+      ...once(5, 400, 250, t => {
+        const down = (x, y0, y1, a, b) => { const e = y0 + (y1 - y0) * go(t, a, b); let s = ''; for (let y = y0; y < e - 14; y += 26) s += `<path d="M${x} ${y} q-9 5 0 10 t0 10" fill="none" stroke="#f39a2d" stroke-width="4" stroke-linecap="round"/>`; return s; };
+        return BG(400, 250, '#e3f3fc') + '<rect x="0" y="212" width="400" height="38" fill="#cfe5b0"/><text x="200" y="50" text-anchor="middle" font-size="46">☀️</text>' +
+          '<rect x="283" y="130" width="18" height="84" fill="#8a6242"/><ellipse cx="292" cy="112" rx="82" ry="32" fill="#5fa84f"/><ellipse cx="306" cy="216" rx="78" ry="10" fill="#7f9f6a" opacity=".8"/>' +
+          [70, 95, 120].map((x, i) => down(x, 62, 164, .4 + i * .15, 2 + i * .15)).join('') + [250, 285, 320].map((x, i) => down(x, 58, 84, .4 + i * .15, 1.2 + i * .15)).join('') +
+          '<text x="95" y="212" text-anchor="middle" font-size="44">🐰</text><text x="336" y="212" text-anchor="middle" font-size="44">🦊</text>' + `<g opacity="${f1(go(t, 2.6, 3.2))}">` + T(95, 238, '햇볕: 따뜻해요', 16, '#b8560f') + T(300, 238, '그늘: 시원해요', 16, '#2a6fc9') + '</g>';
+      }) },
+    { say: '난로의 열은 <b>닿지 않아도</b> 와요. 그래서 너무 가까이 가면 화상을 입을 수 있어요. 난로 가까이에 옷이나 종이를 두면 <b>불이 날</b> 수도 있어요.',
+      // 난로 곁의 빨래와 종이를 멀리 치우고, 손도 울타리 밖으로 물러난다
+      ...once(5, 400, 220, t => {
+        const a = go(t, .8, 2), b = go(t, 2.2, 3.4), w = 1 - go(t, 1, 3.4);
+        return BG(400, 220) + '<rect x="0" y="188" width="400" height="32" fill="#e6d8c3"/>' + stove(64, 190) + beams(106, 176, [122, 146], Math.min(t, 3.4) * 1.2 % 1) +
+          `<path d="M190 34 V200" stroke="#2e9e6a" stroke-width="4" stroke-dasharray="9 7"/>` + `<rect x="112" y="46" width="66" height="134" rx="12" fill="#ff8a70" opacity="${f1(w * .35)}"/>` +
+          `<text x="${f1(146 + 104 * a)}" y="104" text-anchor="middle" font-size="40">👕</text><text x="${f1(146 + 184 * b)}" y="172" text-anchor="middle" font-size="40">📰</text>` + `<g opacity="${f1(go(t, 3.6, 4.2))}">` + T(292, 52, '멀리 두면 안전해요', 16, '#2e7d55') + '</g>';
       }) }
   ];
 
@@ -1638,9 +1726,30 @@ const Voice = (function () {
         w: [['금방 따뜻해져요', '보온병은 열이 오가는 길을 막아요. 밖의 열이 들어오는 것도 막아요.'], ['보온병이 물을 데워요', '보온병은 열을 내지 않아요.']] },
       { lv: [3], q: '집을 지을 때 벽 속에 단열재를 넣는 까닭은?', ok: '열이 덜 오가게 하려고',
         w: [['집을 스스로 데우게 하려고', '단열재는 열을 내지 않아요. 열이 오가는 길을 막아요.'], ['벽을 더 무겁게 하려고', '무게 때문이 아니에요. 단열의 "단"은 무엇을 끊는다는 뜻이었나요?']] }
+    ],
+    radq: [
+      { lv: [1], q: '난로에 손을 대지 않았는데 손이 따뜻해요. 난로의 열은 어떻게 왔을까요?', ok: '난로에서 곧바로 왔어요',
+        w: [['막대를 따라 차례로 왔어요', '난로와 손 사이에 이어진 막대가 있었나요?'], ['손이 스스로 열을 냈어요', '가림판을 넣으면 손이 금세 서늘해졌어요. 열은 어디에서 오던 것일까요?']] },
+      { lv: [1, 2], q: '난로와 손 사이에 가림판을 넣으면 손은 어떻게 될까요?', ok: '금세 서늘해져요',
+        w: [['그대로 따뜻해요', '곧바로 오던 열이 가림판을 만나면 어떻게 되었나요?'], ['더 따뜻해져요', '가림판은 난로와 손 <b>사이</b>에 있어요. 열이 오던 길이 어떻게 되었나요?']] },
+      { lv: [1, 2], q: '더운 날 운동장에서 햇볕을 피하려면 어디에 있는 것이 좋을까요?', ok: '나무 그늘 아래',
+        w: [['운동장 한가운데', '그곳에는 해에서 오는 열을 가려 주는 것이 없어요.'], ['햇볕이 드는 담 앞', '해에서 오는 열이 곧바로 닿는 곳이에요.']] },
+      { lv: [1, 2], q: '난로 앞에 서 있으면 어느 쪽이 가장 따뜻할까요?', ok: '난로를 보는 쪽',
+        w: [['난로를 등진 쪽', '난로에서 곧바로 온 열은 어느 쪽 몸에 먼저 닿을까요?'], ['어느 쪽이나 똑같아요', '난로 앞의 곰은 얼굴과 등이 다르게 느꼈어요.']] },
+      { lv: [2, 3], q: '해와 지구 사이는 공기도 거의 없는 텅 빈 곳이에요. 해의 열은 어떻게 지구에 올까요?', ok: '빈 곳을 지나 곧바로 와요',
+        w: [['공기가 돌면서 날라 줘요', '사이에 공기가 거의 없어요. 날라 줄 공기가 없는데도 열이 와요.'], ['고체를 따라 차례로 와요', '해와 지구 사이에 이어진 고체가 있나요?']] },
+      { lv: [2, 3], q: '햇볕이 드는 여름 창가를 시원하게 하려고 해요. 해에서 곧바로 오는 열을 막는 방법은?', ok: '창에 햇빛 가리개를 쳐요',
+        w: [['창을 깨끗이 닦아 둬요', '깨끗한 유리로는 햇빛이 더 잘 들어와요.'], ['창가에 쇠 의자를 둬요', '의자는 창으로 들어오는 햇볕을 가려 주지 못해요.']] },
+      { lv: [2, 3], q: '모닥불 앞에 앉아 있는데 얼굴이 너무 뜨거워요. 가장 좋은 방법은?', ok: '모닥불에서 뒤로 물러나요',
+        w: [['모닥불 쪽으로 더 다가가요', '가까이 갈수록 곧바로 오는 열이 많아져요. 델 수 있어요.'], ['그 자리에서 가만히 있어요', '닿지 않아도 열은 계속 와요. 델 수 있으니 피해야 해요.']] },
+      { lv: [3], q: '난로 앞에 선 친구의 <b>뒤</b>에 서면 난로의 열이 덜 느껴지는 까닭은?', ok: '앞 친구가 열을 가려서',
+        w: [['앞 친구가 열을 다 써서', '열이 없어진 것이 아니에요. 앞 친구가 가림판과 같은 자리에 있어요.'], ['뒤에는 공기가 없어서', '뒤에도 공기가 있어요. 난로와 나 사이에 무엇이 있나요?']] },
+      { lv: [3], q: '전도, 대류와 견주어 <b>복사</b>만의 특징은?', ok: '사이에 아무것도 없어도 열이 와요',
+        w: [['물이 돌면서 열을 날라 줘요', '물이나 공기가 돌며 나르는 것은 대류였어요.'], ['닿은 고체를 따라 열이 가요', '닿은 곳을 따라 차례로 가는 것은 전도였어요.']] }
     ]
   };
   const SOL = {
+    radq: '열이 사이에 있는 것을 거치지 않고 <b>곧바로</b> 옮겨 가는 것이 <b>복사</b>예요. 해, 난로, 모닥불의 열은 닿지 않아도 와요. 사이를 <b>가리면</b> 덜 와요.',
     tempq: '차갑고 따뜻한 정도를 숫자로 나타낸 것이 <b>온도</b>예요. 손의 느낌은 그때그때 달라서 <b>온도계</b>로 재고, 단위는 <b>℃(섭씨 도)</b>를 써요. 물이 어는 온도를 0 ℃, 끓는 온도를 100 ℃로 약속했어요.',
     mat: '고체에서는 열이 뜨거운 곳에서부터 물질을 따라 <b>차례로</b> 옮겨 가요(<b>전도</b>). 금속은 빠르고, 나무와 플라스틱은 느려요.',
     insul: '열이 오가는 길을 막는 것이 <b>단열</b>이에요. 솜, 두꺼운 옷, 보온병은 열을 내는 것이 아니라 <b>열이 지나가는 것을 막아요</b>. 그래서 따뜻한 것은 오래 따뜻하고, 차가운 것은 오래 차가워요.'
@@ -1659,12 +1768,43 @@ const Voice = (function () {
     전도: ['뜨거운 국에 담근 쇠숟가락의 손잡이가 뜨거워져요', '프라이팬에 닿은 고기가 익어요', '뜨거운 컵을 쥔 손이 따뜻해져요', '다리미가 닿은 옷이 뜨거워져요'],
     대류: ['바닥만 데운 주전자의 물 전체가 뜨거워져요', '난로를 켠 방 전체가 따뜻해져요', '에어컨을 켠 방 전체가 시원해져요', '국을 끓이면 건더기가 위아래로 빙글빙글 돌아요']
   };
+  const RAD = ['햇볕을 받은 얼굴이 따뜻해져요', '난로 앞에 서면 난로 쪽 얼굴이 따뜻해져요', '모닥불에 닿지 않게 뻗은 손이 따뜻해져요', '햇볕이 비친 바위가 따뜻해져요'];
+  const NORAD = { 전도: WAYS.전도, 대류: [WAYS.대류[0], WAYS.대류[2], WAYS.대류[3]] };
+  // 위에서 내려다본 난로와 네 친구. 자리 0 위 · 1 오른쪽 · 2 아래 · 3 왼쪽. near[i] 는 난로까지 가까운지, pan 은 가림판을 둔 자리들
+  const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  function campSvg(who, near, pan, o) {
+    o = o || {};
+    let s = BG(360, 320, '#f7f1e6');
+    DIRS.forEach(([dx, dy], i) => {
+      const d = near[i] ? 102 : 136, x = 180 + dx * d * (dx ? 1.05 : 1), y = 160 + dy * d * .95, on = pan.includes(i), a = dx ? (dx > 0 ? 0 : 180) : dy > 0 ? 90 : -90;
+      if (o.rays) s += `<g transform="translate(180 160) rotate(${a})">${beams(32, on ? 58 : d - 22, [-9, 9], 0)}</g>`;
+      if (on || o.slots) s += `<rect x="${f1(180 + dx * 62 - (dx ? 9 : 30))}" y="${f1(160 + dy * 62 - (dx ? 30 : 9))}" width="${dx ? 18 : 60}" height="${dx ? 60 : 18}" rx="5" fill="${on ? '#8b98a8' : '#fff'}" stroke="${on ? '#4c5866' : '#8a96a3'}" stroke-width="2.5"${on ? '' : ' stroke-dasharray="6 5"'}/>`;
+      if (o.sel === i) s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="27" fill="#d8f1f8" stroke="#0e8fb3" stroke-width="4"/>`;
+      s += `<text x="${f1(x)}" y="${f1(y + 13)}" text-anchor="middle" font-size="36">${who[i]}</text>`;
+    });
+    return s + '<circle cx="180" cy="160" r="28" fill="#7a5a4a"/><text x="180" y="173" text-anchor="middle" font-size="34">🔥</text>';
+  }
+  function campBoard(host, who, near, pan, pick) {
+    host.innerHTML = STYLE + '<div class="sx-row"><div class="cp"></div></div><p class="tip">위에서 내려다본 그림이에요. ' + (pick ? '친구를 눌러 골라요.' : '점선 칸을 누르면 가림판이 놓이고, 다시 누르면 치워져요.') + '</p>';
+    const bx = $('.cp', host), st = { pan: pan.slice(), sel: -1 }; let locked = false;
+    const draw = () => { bx.innerHTML = svg(360, 320, campSvg(who, near, st.pan, { slots: !pick, sel: st.sel })); };
+    bx.onclick = e => {
+      if (locked) return;
+      const r = bx.querySelector('svg').getBoundingClientRect(), x = (e.clientX - r.left) * 360 / r.width - 180, y = (e.clientY - r.top) * 320 / r.height - 160, d = Math.hypot(x, y);
+      const i = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : y > 0 ? 2 : 0;
+      if (pick ? d < 74 : d < 32 || d > 100) return;
+      if (pick) st.sel = i; else st.pan = st.pan.includes(i) ? st.pan.filter(k => k !== i) : st.pan.concat(i);
+      draw();
+    };
+    draw();
+    return { st, lock() { locked = true; } };
+  }
   const KEEP = { y: [['보온병', '🍼'], ['아이스박스', '🧊'], ['두꺼운 겨울옷', '🧥'], ['오븐 장갑', '🧤'], ['두 겹 유리창', '🪟'], ['뜨거운 컵에 끼우는 컵 홀더', '🥤']], n: [['프라이팬 바닥', '🍳'], ['다리미 바닥', '♨️'], ['쇠 국자', '🥄'], ['구리 냄비', '🍲']] };
 
   function make(type, level) {
     const lv = level || 2;
     switch (type) {
-      case 'tempq': case 'mat': case 'insul': return bankQ(BANK, SOL, type, lv);
+      case 'tempq': case 'mat': case 'insul': case 'radq': return bankQ(BANK, SOL, type, lv);
       case 'thermo': {
         let o, v;
         if (lv === 1) { o = { lo: 0, hi: 100, step: 10, lab: 10 }; v = R.int(1, 9) * 10; }
@@ -1781,6 +1921,52 @@ const Voice = (function () {
           custom: (el, submit) => withBtn(el, w => tapPick(w, items, false, '', true), b => { if (!b.sel.length) return '알맞은 것을 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, 'way', r.msg); })
         };
       }
+      case 'rad': {
+        const n = lv === 1 ? 1 : 2, m = lv === 3 ? 3 : 2;
+        const good = R.shuffle(RAD).slice(0, n), c = R.pick(NORAD.전도), v = R.pick(NORAD.대류), bad = [c, v].concat(m > 2 ? [R.pick(NORAD.전도.concat(NORAD.대류).filter(t => t !== c && t !== v))] : []);
+        const items = R.shuffle(good.concat(bad)).map(t => ({ key: t, name: t }));
+        const judge = sel => {
+          if (sameSet(sel, good)) return { ok: true };
+          const x = sel.find(t => bad.includes(t));
+          if (x) return { ok: false, msg: `“${x}” — ${WAYS.전도.includes(x) ? '뜨거운 것에 <b>직접 닿아서</b> 열이 갔어요' : '물이나 공기가 <b>돌면서</b> 열을 날랐어요'}. 닿지 않아도 곧바로 온 열일까요?` };
+          return { ok: false, msg: '아직 덜 골랐어요. 해나 불에서 곧바로 온 열이 더 있어요.' };
+        };
+        return {
+          type, judge, data: { good },
+          prompt: `닿지 않아도 <b>곧바로</b> 온 열(복사)을 ${n > 1 ? '<b>모두</b> ' : ''}눌러 보세요.`,
+          solution: `해나 불의 열이 닿지 않아도 곧바로 오는 것이 <b>복사</b>예요 → <b>${good.join(' / ')}</b>`,
+          custom: (el, submit) => withBtn(el, w => tapPick(w, items, false, '', true), b => { if (!b.sel.length) return '알맞은 것을 눌러 골라요.'; const r = judge(b.sel); submit(r.ok, 'rad', r.msg); })
+        };
+      }
+      case 'shade': {
+        const NM = { '🐻': '곰', '🐰': '토끼', '🦊': '여우', '🐼': '판다', '🐯': '호랑이', '🐨': '코알라' }, who = R.shuffle(Object.keys(NM)).slice(0, 4), ord = R.shuffle([0, 1, 2, 3]);
+        const nm = i => `${who[i]} ${NM[who[i]]}`;
+        if (lv < 3) {   // 가림판을 놓아 정해진 친구에게 가는 열만 막기
+          const want = ord.slice(0, lv), near = [1, 1, 1, 1];
+          const judge = pan => {
+            if (sameSet(pan, want)) return { ok: true };
+            const x = pan.find(i => !want.includes(i));
+            if (x != null) return { ok: false, msg: `${nm(x)} 쪽 길을 막았어요. 열은 난로에서 <b>곧바로</b> 나아가요. 막아야 할 친구와 난로 사이는 어디인가요?` };
+            return { ok: false, msg: '한 친구에게는 아직 열이 곧바로 가고 있어요.' };
+          };
+          return {
+            type, judge, data: { want },
+            prompt: `너무 뜨겁대요! <b>${want.map(nm).join(', ')}</b>에게 곧바로 가는 난로의 열만 가림판으로 막아 주세요.`,
+            solution: `열은 난로에서 <b>곧바로</b> 나아가요. 난로와 그 친구 <b>사이</b>를 가리면 돼요.<div class="sx-row">${svg(360, 320, campSvg(who, near, want, { rays: 1 }), 280)}</div>`,
+            custom: (el, submit) => withBtn(el, w => campBoard(w, who, near, []), b => { if (!b.st.pan.length) return '점선 칸을 눌러 가림판을 놓아요.'; const r = judge(b.st.pan); submit(r.ok, 'shade', r.msg); })
+          };
+        }
+        // 가장 따뜻한 친구: 가깝고 가려지지 않은 친구는 하나뿐이다
+        const [a, b1, c, d] = ord, near = [0, 0, 0, 0], pan = [b1].concat(R.int(0, 1) ? [d] : []);
+        near[a] = near[b1] = 1;
+        const judge = i => i === a ? { ok: true } : { ok: false, msg: pan.includes(i) ? '그 친구와 난로 사이에 무엇이 있나요? 열이 곧바로 갈 수 있을까요?' : '그 친구에게도 열이 곧바로 가요. 그런데 난로에서 더 가까운 친구는 없을까요?' };
+        return {
+          type, judge, data: { a, pan, near, c },
+          prompt: '난로의 열이 곧바로 가서 <b>가장 따뜻한</b> 친구를 눌러 보세요.',
+          solution: `가림판이 없고 난로에서 <b>가까운</b> 친구가 가장 따뜻해요 → <b>${nm(a)}</b><div class="sx-row">${svg(360, 320, campSvg(who, near, pan, { rays: 1, sel: a }), 280)}</div>`,
+          custom: (el, submit) => withBtn(el, w => campBoard(w, who, near, pan, 1), b => { if (b.st.sel < 0) return '친구를 하나 눌러 골라요.'; const r = judge(b.st.sel); submit(r.ok, 'shade', r.msg); })
+        };
+      }
       case 'keep': {
         const ys = R.shuffle(lv === 3 ? KEEP.y : KEEP.y.filter(k => k[0] !== '아이스박스')).slice(0, lv === 1 ? 1 : lv === 2 ? 2 : 3);
         if (lv === 3 && !ys.some(k => k[0] === '아이스박스')) ys[0] = KEEP.y[1];
@@ -1844,15 +2030,24 @@ const Voice = (function () {
         promise: { what: '열이 오가지 못하게 막는 것을 <b>단열</b>이라고 불러요.',
           tip: '✂️ “단”은 <b>끊는다</b>는 뜻이에요(차단, 단절). 열이 가는 길을 싹둑 끊으니까 → <b>단</b>열!',
           q: '보온병처럼 열이 오가지 못하게 막는 것을 무엇이라고 할까요?', a: ['단열', '전도', '대류'], hint: '열의 길을 싹둑 끊어요.' },
-        sum: '열이 오가는 길을 막는 것이 <b>단열</b>이에요. 따뜻한 것은 오래 따뜻하게, 차가운 것은 오래 차갑게 지켜 줘요.' }
+        sum: '열이 오가는 길을 막는 것이 <b>단열</b>이에요. 따뜻한 것은 오래 따뜻하게, 차가운 것은 오래 차갑게 지켜 줘요.' },
+      { title: '닿지 않아도 오는 열 (복사)', scenes: [9, 10, 11], activity: 5, types: ['shade', 'radq', 'rad'], quiz: 2,
+        why: { q: '가림판을 넣자 왜 손이 금세 서늘해졌을까요?',
+          a: ['난로에서 곧바로 오던 열이 막혀서', '가림판이 난로의 불을 약하게 해서', '가림판이 찬 기운을 내보내서'],
+          hint: '난로에서 나온 물결이 가림판을 만나면 어떻게 되었나요?', say: '난로의 열은 곧바로 와서, 사이를 가리면 막혀요.' },
+        promise: { what: '열이 사이에 있는 것을 거치지 않고 <b>곧바로</b> 옮겨 가는 것을 <b>복사</b>라고 불러요.',
+          tip: '🏹 “사”는 <b>쏜다</b>는 뜻이에요(발사, 반사). 해가 열을 곧장 <b>쏘아</b> 보내니까 → 복<b>사</b>! 종이를 베끼는 복사와는 소리만 같은 말이에요.',
+          q: '햇볕을 받으면 따뜻해져요. 해의 열이 곧바로 오는 이것은?', a: ['복사', '전도', '대류'], hint: '해가 열을 곧장 쏘아 보내요. “쏜다”는 뜻의 글자는?' },
+        sum: '해나 난로의 열은 <b>닿지 않아도 곧바로</b> 와요(<b>복사</b>). 사이를 가리면 덜 와요.' }
     ],
     scenes, activities, make,
-    practice: ['thermo', 'flow', 'meet', 'border', 'mat', 'conv', 'way', 'keep', 'insul', 'flow', 'border', 'way'],
-    test: ['thermo', 'tempq', 'flow', 'meet', 'border', 'mat', 'conv', 'way', 'keep', 'insul'],
+    practice: ['thermo', 'flow', 'meet', 'border', 'mat', 'conv', 'way', 'keep', 'insul', 'flow', 'border', 'way', 'shade', 'rad', 'radq'],
+    test: ['thermo', 'flow', 'meet', 'border', 'mat', 'conv', 'way', 'keep', 'shade', 'rad'],
     typeNames: {
       thermo: '온도계 눈금 읽기', tempq: '온도와 온도계', flow: '열이 옮겨 가는 방향', meet: '두 물체가 닿은 뒤의 온도',
       border: '버터가 녹는 순서 (전도)', mat: '열이 잘 가는 물질과 못 가는 물질', conv: '따뜻한 것은 위로, 찬 것은 아래로 (대류)',
-      way: '전도와 대류 가려내기', keep: '열을 막아 주는 물건 고르기', insul: '단열'
+      way: '전도와 대류 가려내기', keep: '열을 막아 주는 물건 고르기', insul: '단열',
+      shade: '곧바로 오는 열을 가리기 (복사)', rad: '복사로 온 열 고르기', radq: '닿지 않아도 오는 열 (복사)'
     }
   };
 })();
@@ -2057,7 +2252,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
     `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
-    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+    `<nav id="steps"></nav><div id="newc" hidden></div><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
   let extras = [];
 
@@ -2123,7 +2318,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   function watchReveal(box) {
     if (!window.MutationObserver) return;
     let armed = 0, target = null, changed = [], t = 0;
-    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    const arm = e => {
+      // 마우스로 끌어 놓으면 pointerup 바로 뒤에 click 이 또 온다. 그때 비우면 방금 바뀐 것을 잊어서 결과 글로 내려가지 못한다
+      if (e.type === 'click' && Date.now() - armed < 200) return;
+      armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = [];
+    };
     ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
     new MutationObserver(ms => {
       if (!armed || Date.now() - armed > 1500) return;
@@ -2159,7 +2358,16 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     });
     stopSpeak();
     (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    showNew();
     window.scrollTo(0, 0);
+  }
+  // 이미 통과한 단원에 나중에 개념이 더해지면, 다시 들어온 아이는 확인하기 화면이 열려서 새 이야기가 생긴 줄 모른다. 그때만 위에 한 줄로 알려 준다
+  function showNew() {
+    const box = $('#newc');
+    box.hidden = !C || !S.done || !S.cdone || S.cdone >= C.length || S.stage === 0;
+    if (box.hidden) return;
+    box.innerHTML = `<span>✨ 아직 안 본 이야기가 있어요<b>${C[S.cdone].title}</b></span><button class="big">보러 가기 ▶</button>`;
+    $('button', box).onclick = () => { S.ci = S.cdone; S.cs = 0; go(0); };
   }
 
   // 소리 내어 읽어 주기 (src/voice.js)
@@ -2618,6 +2826,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   }
 
   function runTest(resume) {
+    $('#newc').hidden = true;   // 확인하는 동안에는 한눈팔지 않게
     const plan = L.test, n = plan.length, keep = resume === true && S.test;
     let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
     const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();

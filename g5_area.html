@@ -162,6 +162,10 @@ table.vt tr.r td{border-top:4px solid #333}
 .acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
 .acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #warn{margin:10px 0 0}
+#newc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 16px;border-radius:18px;background:#fff6d6;font-size:18px;word-break:keep-all}
+#newc[hidden]{display:none}
+#newc b{display:block;font-size:20px}
+#newc button{padding:10px 20px;font-size:18px;margin-left:auto}
 
 .cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
@@ -718,7 +722,7 @@ const Voice = (function () {
   return api;
 })();
 
-//@ grade=5 | subject=수학 | order=250 | label=다각형의 둘레와 넓이 | sub=cm², m² | area=도형과 측정
+//@ grade=5 | subject=수학 | order=250 | label=다각형의 둘레와 넓이 | sub=cm², m², km² | area=도형과 측정
 // 5학년 · 다각형의 둘레와 넓이: 둘레, 1 cm², 1 m² = 10000 cm², 평행사변형·삼각형·사다리꼴·마름모의 넓이
 // 4학년 '사각형'(g4_quad1)에서 배운 평행사변형·마름모·사다리꼴의 모양을, 잘라 옮기고 두 개 붙여서 넓이로 잇는다
 (function () {
@@ -729,7 +733,7 @@ const Voice = (function () {
   const J = (n, a, b) => n + P(n, a, b);
   const HK = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? a : b);
   const KN = ['', '', '', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
-  const CM2 = 'cm²', M2 = 'm²';
+  const CM2 = 'cm²', M2 = 'm²', KM2 = 'km²';
   const svg = (W, H, s, attr = '') => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" ${attr}>${s}</svg>`;
 
   if (typeof document !== 'undefined' && document && document.head) {
@@ -970,6 +974,46 @@ const Voice = (function () {
         hint: '두 대각선으로 만든 직사각형(8 × 6)에 마름모가 <b>두 개</b> 들어가는 만큼이에요.' } }
   ];
 
+  // ── 1 km² ─────────────────────────────────────────
+  // 마을 지도: 가로 1 km, 세로 1 km. 한 칸(KC)은 100 m. n 이면 왼쪽 위에서 한 변 n칸인 정사각형을 칠한다
+  const KC = 28, KO = 24, KS = KC * 10, kt = (x, y, t, fs, col, w) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-size="${fs || 16}" font-weight="800" fill="${col || INK}" ${w ? 'stroke="#fff" stroke-width="5" paint-order="stroke"' : ''}>${t}</text>`;
+  function townMap(n, o) {
+    o = o || {};
+    const at = v => KO + v * KC;
+    let s = `<rect x="${KO}" y="${KO}" width="${KS}" height="${KS}" fill="#f1ecdd"/><rect x="${at(6)}" y="${at(1)}" width="${KC * 3}" height="${KC * 2}" rx="8" fill="#bfe0a6"/><clipPath id="ar-kmc"><rect x="${KO}" y="${KO}" width="${KS}" height="${KS}"/></clipPath><path clip-path="url(#ar-kmc)" d="M${at(-.2)} ${at(7.7)} Q${at(4)} ${at(6.2)} ${at(6)} ${at(8)} T${at(10.4)} ${at(8)}" fill="none" stroke="#9fd0ec" stroke-width="16"/>` +
+      `<path d="M${at(3)} ${at(0)} V${at(10)} M${at(0)} ${at(4)} H${at(10)} M${at(9.5)} ${at(0)} V${at(10)}" stroke="#fff" stroke-width="8"/>`;
+    [[.5, .5, '🏫'], [2, 1.5, '🏠'], [1, 2.8, '🏠'], [4.5, 1, '🏢'], [4.4, 2.9, '🏠'], [7, 1.7, '🌳'], [8.2, 2.4, '🌳'], [1.4, 5.3, '🏢'], [5, 5.2, '🏥'], [7.6, 5.4, '🏠'], [8.5, 6.5, '🏢'], [1.6, 9, '🏠'], [4.2, 9.1, '🌳'], [7.4, 9.4, '🏠']].forEach(([x, y, e]) => { s += `<text x="${f1(at(x))}" y="${f1(at(y) + 7)}" text-anchor="middle" font-size="20">${e}</text>`; });
+    for (let i = 1; i < 10; i++) s += `<path d="M${at(i)} ${KO} v${KS} M${KO} ${at(i)} h${KS}" stroke="#c9bfa9" stroke-width=".8"/>`;
+    s += `<rect x="${KO}" y="${KO}" width="${KS}" height="${KS}" fill="none" stroke="#a89f8c" stroke-width="2"/>`;
+    if (n) s += `<rect x="${KO}" y="${KO}" width="${f1(n * KC)}" height="${f1(n * KC)}" fill="${ACC}" fill-opacity=".3" stroke="${ACC}" stroke-width="4"/>`;
+    return s + (o.extra || '');
+  }
+  // 한 번 움직이고 멈추는 장면. 다 움직인 모습이 곧 vis
+  const kmScene = (ms, W, H, draw) => ({ vis: svg(W, H, draw(1), 'style="max-width:100%;height:auto"'), init(el) {
+    const v = el.querySelector('svg'); if (!v || R.still()) return;
+    v.innerHTML = draw(0); const t0 = performance.now();
+    (function f(t) { if (!v.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / ms)); v.innerHTML = draw(k); if (k < 1) requestAnimationFrame(f); })(t0);
+  } });
+  const seg = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+  scenes.push(
+    { say: `마을이나 도시는 1 m 타일로 재기에도 너무 넓어요. 그래서 <b>한 변이 1 km인 정사각형</b>으로 재요. 한 변만 걸어도 15분쯤 걸리는 큰 정사각형이에요!`,
+      ...kmScene(3800, 328, 330, k => { const n = 1 + 9 * seg(k, .15, .8); return townMap(n) + kt(KO + n * KC / 2, KO - 6, n > 9.99 ? '1 km' : `${Math.round(n) * 100} m`, 16, '#14675e') + (k > .82 ? kt(KO + KS / 2, KO + KS / 2 + 12, '한 변이 1 km', 28, '#14675e', 1) : '') + kt(KO + KS / 2, 324, '작은 칸 하나는 한 변 100 m', 15, '#776'); }) },
+    { say: `1 km = 1000 m라서 1 m 타일이 한 줄에 <b>1000개</b>씩 <b>1000줄</b> 들어가요. <span style="white-space:nowrap">1000 × 1000 = <b>1000000</b></span>(백만) 개예요!`,
+      ...kmScene(4200, 330, 300, k => { const a = seg(k, .08, .35), b = seg(k, .42, .78);
+        return `<rect x="70" y="34" width="200" height="200" fill="#fff6e6" stroke="${INK}" stroke-width="3"/><rect x="72" y="36" width="${f1(196 * a)}" height="${f1(12 + 184 * b)}" fill="${TILE}"/>` + kt(170, 24, '1 km = 1000 m', 16) + (a > .9 && b < .05 ? kt(170, 74, '한 줄에 1000개', 18, '#8a6a2a') : '') +
+          (b > .05 ? kt(170, 140, `1000개씩 ${Math.max(1, Math.round(b * 1000))}줄`, 20, '#8a5a10') : '') + (k > .82 ? kt(165, 270, '1000 × 1000 = 1000000개', 21, '#14675e') : ''); }),
+      check: { q: '한 변이 1 km인 정사각형 안에 1 m 타일은 몇 개 들어갈까요?', a: ['1000000개', '1000개', '10000개'], hint: '한 줄에 1000개만 있는 것이 아니에요. 그런 줄이 <b>몇 줄</b>이었나요?' } },
+    { say: `넓이의 단위는 재는 것의 크기에 맞춰 골라요. 공책은 <b>${CM2}</b>, 교실이나 운동장은 <b>${M2}</b>, 도시나 큰 섬은 <b>${KM2}</b>가 알맞아요.`,
+      ...kmScene(3600, 330, 190, k => svgCards(k)),
+      check: { q: '학교 운동장의 넓이를 나타내기에 가장 알맞은 단위는?', a: [M2, KM2, CM2], hint: '운동장은 걸어서 금세 가로질러 갈 수 있어요. 한 변을 걷는 데 15분이나 걸리는 정사각형으로 재면 어떨까요?' } }
+  );
+  function svgCards(k) {
+    return [['📒', '공책', CM2, '한 변 1 cm'], ['🏫', '교실, 운동장', M2, '한 변 1 m'], ['🏙️', '도시, 큰 섬', KM2, '한 변 1 km']].map(([e, n, u, d], i) => {
+      const a = seg(k, .05 + i * .3, .25 + i * .3), x = 55 + i * 110;
+      return `<g opacity="${a.toFixed(2)}"><rect x="${x - 50}" y="8" width="100" height="174" rx="14" fill="#fff" stroke="#d9d0c0" stroke-width="2.5"/><text x="${x}" y="${f1(66 - 14 * (1 - a))}" text-anchor="middle" font-size="42">${e}</text>${kt(x, 96, n, 15)}${kt(x, 134, u, 26, '#14675e')}${kt(x, 164, d, 15, '#776')}</g>`;
+    }).join('');
+  }
+
   // ── ② 만져 보기 ────────────────────────────────────
   // 끄는 손잡이. o: { min, max, val, label, unit, on(v) }
   function slider(box, o) {
@@ -1195,6 +1239,25 @@ const Voice = (function () {
     show();
   }
 
+  // 활동 6: 마을 지도 위에서 정사각형의 모서리를 끌어 한 변 1 km 까지 키우기
+  function playKm(el, update) {
+    let n = 1, drag = false;
+    el.innerHTML = `<style>@media (max-width:640px){#rd{min-height:102px}}</style><div class="ar-board" id="bd"></div><div class="ar-rd" id="rd"></div>`;
+    const bd = $('#bd', el);
+    const show = () => {
+      const c = KO + n * KC;
+      bd.innerHTML = svg(328, 328, townMap(n, { extra: kt(Math.max(56, KO + n * KC / 2), 17, n === 10 ? '1000 m = 1 km' : `${n * 100} m`, 17, '#14675e') + `<circle cx="${c}" cy="${c}" r="15" fill="${BLUE}" fill-opacity=".9" stroke="#fff" stroke-width="3"/>` }));
+      const m = n * 100;
+      $('#rd', el).innerHTML = `${m} × ${m} = <span class="num">${m * m} ${M2}</span>` + (n === 10 ? `<small style="color:${ACC}">🎉 한 변이 1 km인 정사각형이에요! 1 m 타일 1000000개</small>`
+        : n === 5 ? '<small>한 변은 1 km의 반인데, 큰 정사각형에는 이것이 <b>4개</b> 들어가요!</small>' : `<small>파란 동그라미를 끌어 더 키워 봐요</small>`);
+    };
+    const pos = e => { const r2 = bd.querySelector('svg').getBoundingClientRect(), k = 328 / r2.width; return [((e.clientX - r2.left) * k - KO) / KC, ((e.clientY - r2.top) * k - KO) / KC]; };
+    bd.onpointerdown = e => { const g = pos(e); if (Math.hypot(g[0] - n, g[1] - n) < 1.3) { drag = true; e.preventDefault(); try { bd.setPointerCapture(e.pointerId); } catch (x) {} } };
+    bd.onpointermove = e => { if (!drag) return; const g = pos(e), v = Math.max(1, Math.min(10, Math.round((g[0] + g[1]) / 2))); if (v !== n) { n = v; show(); } };
+    bd.onpointerup = bd.onpointercancel = () => { if (drag) update({ n }); drag = false; };   // 손을 뗀 크기만 할 일로 센다
+    show();
+  }
+
   const activities = [
     { title: '직사각형의 크기를 바꾸고, 개미와 함께 한 바퀴 걸어 둘레를 재 봐요', play: playPerim,
       missions: [
@@ -1225,16 +1288,22 @@ const Voice = (function () {
         { text: '삼각형 두 개로 평행사변형 만들기', test: s => s.tri },
         { text: '사다리꼴 두 개로 평행사변형 만들기', test: s => s.trap },
         { text: '마름모 조각으로 직사각형 채우기', test: s => s.rhom }
+      ] },
+    { title: '마을 지도에서 정사각형을 키워, 한 변이 1 km일 때의 넓이를 알아봐요', play: playKm,
+      missions: [
+        { text: `한 변 300 m: 몇 ${M2}?`, test: s => s.n === 3 },
+        { text: '한 변 500 m: 큰 정사각형의 반일까?', test: s => s.n === 5 },
+        { text: '한 변 <span style="white-space:nowrap">1 km(1000 m)까지</span> 키우기', test: s => s.n === 10 }
       ] }
   ];
 
   // ── ③ 풀기 / ④ 시험 ────────────────────────────────
   // 수 하나 쓰는 칸. unit: 'cm', 'cm²' 등
-  function numBox(el, lhs, unit, judge, tip) {
-    el.innerHTML = `<div class="ar-q">${lhs} <input class="ar-in" id="in" inputmode="numeric" aria-label="답"> ${unit}</div>` +
+  function numBox(el, lhs, unit, judge, tip, big) {   // big: 백만 자리 수를 쓰는 넓은 칸. 0을 더 쓴 것도 잘리지 않게 9자리까지
+    el.innerHTML = `<div class="ar-q">${lhs} <input class="ar-in" id="in"${big ? ' style="width:158px"' : ''} inputmode="numeric" aria-label="답"> ${unit}</div>` +
       `<p class="tip" id="pt">${tip || '&nbsp;'}</p><div class="center"><button class="big" id="ok">확인</button></div>`;
     const inp = $('#in', el);
-    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 7); };
+    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, big ? 9 : 7); };
     inp.onkeydown = e => { if (e.key === 'Enter') go(); };
     function go() { if (inp.value === '') { $('#pt', el).textContent = '답을 써 봐요.'; return; } judge(+inp.value); }
     $('#ok', el).onclick = go;
@@ -1255,6 +1324,34 @@ const Voice = (function () {
       custom: (el, submit) => numBox(el, '', unit, v => submit(...q.grade(v)))
     };
     return q;
+  }
+
+  // 알맞은 단위 고르기: [이름, 단위, 그림, 단계 3에서 보여 줄 넓이]
+  const UN = [
+    ['공책 표지', CM2, '📒'], ['우표 한 장', CM2, '✉️'], ['손바닥', CM2, '✋'], ['A4 종이', CM2, '📄', '약 624'], ['엽서', CM2, '💌', '약 155'],
+    ['교실 바닥', M2, '🏫'], ['학교 운동장', M2, '🏃'], ['농구장', M2, '🏀', '420'], ['배구장', M2, '🏐', '162'], ['축구장', M2, '⚽', '약 7000'],
+    ['우리나라', KM2, '🗺️'], ['도시 하나', KM2, '🏙️'], ['서울', KM2, '🌆', '약 605'], ['제주도', KM2, '🏝️', '약 1850'], ['울릉도', KM2, '⛰️', '약 73']
+  ];
+  function unitQ(lv) {
+    const by = u => R.pick(UN.filter(x => x[1] === u && (lv < 3 || x[3]))), all = R.shuffle(UN.filter(x => lv < 3 || x[3]));
+    let its = lv === 1 ? [by(M2), by(KM2)] : [by(CM2), by(M2), by(KM2)];
+    if (lv > 1) its[0] = all.find(x => x !== its[1] && x !== its[2]);   // 단위마다 하나씩이라고 짐작해서 맞히지 않게 한 칸은 아무것이나
+    its = R.shuffle(its);
+    const US = [CM2, M2, KM2], judge = g => {
+      const i = its.findIndex((x, j) => g[j] !== x[1]); if (i < 0) return [true];
+      const [nm, u] = its[i], big = US.indexOf(g[i]) > US.indexOf(u);
+      return [false, big ? 'big' : 'small', `“${nm}”의 단위를 다시 봐요. 고른 단위의 정사각형 하나는 한 변이 <b style="white-space:nowrap">${{ [CM2]: '1 cm', [M2]: '1 m', [KM2]: '1 km' }[g[i]]}</b>예요. ` + (big ? '그 정사각형이 재려는 것보다 훨씬 커요.' : '그 정사각형으로는 너무너무 많이 깔아야 해요.')];
+    };
+    return { type: 'kmUnit', judge, data: { its: its.map(x => x[1]), nm: its.map(x => x[0]) },
+      prompt: lv === 3 ? '□ 안에 들어갈 <b>넓이의 단위</b>를 골라 보세요.' : '넓이를 나타내기에 <b>가장 알맞은 단위</b>를 골라 보세요.',
+      solution: `손에 드는 것은 ${CM2}, 들어가서 걷는 곳은 ${M2}, 지도로 보는 넓은 땅은 ${KM2}가 알맞아요.<br>` + its.map(x => `${x[2]} ${x[0]}: <b>${lv === 3 ? x[3] + ' ' : ''}${x[1]}</b>`).join('<br>'),
+      custom(el, submit) {
+        el.innerHTML = its.map((x, i) => `<div class="ar-btns" data-r="${i}" style="align-items:center;margin:10px 0"><b style="min-width:128px;font-size:18px;text-align:center">${x[2]} ${x[0]}${lv === 3 ? `<br>${x[3]} □` : ''}</b>${US.map(u => `<button class="ghost small" data-u="${u}" style="min-width:54px;min-height:46px;font-size:18px">${u}</button>`).join('')}</div>`).join('') + '<p class="tip" id="pt">&nbsp;</p><div class="center"><button class="big" id="ok">확인</button></div>';
+        const g = its.map(() => ''); let locked = false;
+        el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { if (locked) return; const row = b.parentNode; g[+row.dataset.r] = b.dataset.u; row.querySelectorAll('[data-u]').forEach(z => z.classList.toggle('on', z === b)); $('#pt', el).innerHTML = '&nbsp;'; });
+        $('#ok', el).onclick = () => { if (g.some(u => !u)) { $('#pt', el).textContent = '줄마다 단위를 하나씩 골라요.'; return; } submit(...judge(g)); };
+        return { lock() { locked = true; $('#ok', el).disabled = true; } };
+      } };
   }
 
   function make(type, level) {
@@ -1397,6 +1494,41 @@ const Voice = (function () {
         };
         return q;
       }
+      case 'kmUnit': return unitQ(lv);
+      case 'kmConv': {
+        // 1: □ km² = □ m² · 2: 두 방향 · 3: km 와 m 가 섞인 직사각형
+        const ASK = R.int(0, 1), k = R.int(1, 9), MIL = 1000000;
+        let lhs, A, unit, wrongs, generic, sol, ask = '□ 안에 알맞은 수를 써 보세요.';
+        if (lv === 1 || (lv === 2 && ASK)) {
+          lhs = `${k} ${KM2} =`; unit = M2; A = k * MIL;
+          wrongs = [[k * 1000, 'thou', `1 ${KM2}에는 1 m 타일이 한 줄에 1000개, 그런 줄이 <b>1000줄</b> 있어요.`], [k * 10000, 'm2', `10000은 1 ${M2}를 ${CM2}로 바꿀 때 쓰는 수예요. 1 km는 몇 m인가요?`], [k * 100000, 'zero', '1000 × 1000에는 0이 모두 몇 개인지 다시 세어 봐요.'], [k * 10000000, 'zero', '0을 하나 더 썼어요. 1000 × 1000에는 0이 모두 몇 개인지 세어 봐요.']];
+          generic = `먼저 1 ${KM2}가 몇 ${M2}인지 떠올려요. 1000 × 1000을 해 봐요.`;
+          sol = `1 ${KM2} = 1000 × 1000 = <span style="white-space:nowrap">1000000 ${M2}</span><br>${k} ${KM2} = <b style="white-space:nowrap">${A} ${M2}</b>`;
+        } else if (lv === 2) {
+          lhs = `<span style="font-size:22px">${k * MIL} ${M2} =</span>`; unit = `<span style="font-size:22px">${KM2}</span>`; A = k;
+          wrongs = [[k * 1000, 'thou', `1000 ${M2}가 아니라 1000 × 1000 ${M2}가 모여야 1 ${KM2}예요.`], [k * 100, 'm2', `10000으로 나누었어요. 그것은 ${CM2}를 ${M2}로 바꿀 때예요.`], [k * 10, 'zero', '0의 개수를 다시 세어 봐요. 1000 × 1000에는 0이 몇 개인가요?']];
+          generic = `1 ${KM2}에 1 m 타일이 몇 개 들어가는지 먼저 떠올려요.`;
+          sol = `1000000 ${M2} = 1 ${KM2}<br><span style="white-space:nowrap">${k * MIL} ÷ 1000000 = <b>${k} ${KM2}</b></span>`;
+        } else if (ASK) {
+          const a = R.int(2, 9), b = R.int(2, 9); ask = `마을 땅이 직사각형 모양이에요. 넓이를 ${KM2}로 써 보세요.`;
+          lhs = `가로 ${a} km, 세로 ${b * 1000} m인 땅의 넓이 =`; unit = KM2; A = a * b;
+          wrongs = [[a * b * 1000, 'mix', `단위가 달라요. ${b * 1000} m는 몇 km인지 먼저 바꾸어요.`], [a + b, 'add', '넓이는 가로와 세로를 <b>곱해요</b>.'], [2 * (a + b), 'peri', '둘레를 구했어요. 넓이는 가로 × 세로예요.']];
+          generic = '두 길이의 단위를 km로 맞춘 뒤 가로 × 세로를 해요.';
+          sol = `${b * 1000} m = ${b} km → ${a} × ${b} = <b>${A} ${KM2}</b>`;
+        } else {
+          const a = R.int(2, 9), b = R.pick([200, 300, 400, 500, 600, 800]); ask = `숲이 직사각형 모양이에요. 넓이를 ${M2}로 써 보세요.`;
+          lhs = `가로 ${a} km, 세로 ${b} m인 숲의 넓이 =`; unit = M2; A = a * 1000 * b;
+          wrongs = [[a * b, 'mix', `단위가 달라요. ${a} km는 몇 m인지 먼저 바꾸어요.`], [a * 100 * b, 'hund', '1 km는 100 m가 아니에요. 1 km는 몇 m인가요?']];
+          generic = '두 길이의 단위를 m로 맞춘 뒤 가로 × 세로를 해요.';
+          sol = `${a} km = ${a * 1000} m → ${a * 1000} × ${b} = <b>${A} ${M2}</b>`;
+        }
+        const q = {
+          type, prompt: ask, solution: sol, data: { A, lhs },
+          grade(v) { if (v === A) return [true]; const w = wrongs.find(x => x[0] === v); return w ? [false, w[1], w[2]] : [false, 'calc', generic]; },
+          custom: (el, submit) => numBox(el, lhs, unit, v => submit(...q.grade(v)), '', A > 99999)
+        };
+        return q;
+      }
       case 'unitConv': {
         // 1: □ m² = □ cm² · 2: 두 방향 · 3: m 와 cm 가 섞인 직사각형
         let lhs, A, unit, wrongs, generic, sol;
@@ -1408,7 +1540,7 @@ const Voice = (function () {
           sol = `1 ${M2} = 100 × 100 = 10000 ${CM2} → ${k} ${M2} = ${k} × 10000 = <b>${A} ${CM2}</b>`;
         } else if (lv === 2) {
           const k = R.int(2, 30);
-          lhs = `${k * 10000} ${CM2} =`; unit = M2; A = k;
+          lhs = `<span style="font-size:22px">${k * 10000} ${CM2} =</span>`; unit = M2; A = k;
           wrongs = [[k * 100, 'hund', `10000 ${CM2}가 모여야 1 ${M2}예요. 100 ${CM2}가 아니에요.`], [k * 10, 'ten', `10000 ${CM2} = 1 ${M2}. ${k * 10000}에 10000이 몇 번 들어가는지 봐요.`]];
           generic = `10000 ${CM2}가 1 ${M2}예요. ${k * 10000}${P(k * 10000, '은', '는')} 10000의 몇 배일까요?`;
           sol = `10000 ${CM2} = 1 ${M2} → ${k * 10000} ÷ 10000 = <b>${k} ${M2}</b>`;
@@ -1614,12 +1746,14 @@ const Voice = (function () {
     }
     // rhomArea
     const d1 = 2 * R.int(2, lv === 1 ? 4 : 5), d2 = 2 * R.int(1, lv === 1 ? 3 : 4), A = d1 * d2 / 2, pts = rhomPts(d1, d2);
+    // 납작한 마름모는 안쪽에 두 길이를 적으면 글자가 겹친다. 세로 대각선의 길이는 꼭짓점 위에 적는다
+    const upLab = t => d2 <= 4 ? [d1 / 2, -0.35, t, 'middle', '', BLUE] : [d1 / 2 + 0.2, d2 * 0.25 + 0.2, t, 'start', '', BLUE];
     if (lv === 3) {
-      return areaQ(type, `넓이가 ${A} ${CM2}인 마름모예요. 대각선 □는 몇 cm일까요?`, figBox(fig({ w: d1, h: d2, pts, dash: [[0, d2 / 2, d1, d2 / 2, BLUE], [d1 / 2, 0, d1 / 2, d2, BLUE]], labels: [[d1 * 0.75, d2 / 2 - 0.3, cm(d1), 'middle', '', BLUE], [d1 / 2 + 0.2, d2 * 0.25 + 0.2, '□ cm', 'start', '', BLUE]] })), d2, 'cm',
+      return areaQ(type, `넓이가 ${A} ${CM2}인 마름모예요. 대각선 □는 몇 cm일까요?`, figBox(fig({ w: d1, h: d2, pts, dash: [[0, d2 / 2, d1, d2 / 2, BLUE], [d1 / 2, 0, d1 / 2, d2, BLUE]], labels: [[d1 * 0.75, d2 / 2 - 0.3, cm(d1), 'middle', '', BLUE], upLab('□ cm')] })), d2, 'cm',
         [[A / d1, 'noDouble', '÷ 2를 거꾸로 하지 않았어요. 먼저 넓이 × 2를 하고 다른 대각선으로 나누어요.'], [A - d1, 'sub', '넓이에서 대각선을 뺐어요. 곱하고 나눈 것을 거꾸로 해 봐요.']],
         `${d1} × □ ÷ 2 = ${A}. 먼저 ${A} × 2 = ${A * 2}${P(A * 2, '을', '를')} 구해 봐요.`, `한 대각선 × 다른 대각선 ÷ 2 = 넓이 → ${d1} × □ = ${A * 2} → □ = <b>${d2}</b>`);
     }
-    const labels = grid ? [] : [[d1 * 0.75, d2 / 2 - 0.3, cm(d1), 'middle', '', BLUE], [d1 / 2 + 0.2, d2 * 0.25 + 0.2, cm(d2), 'start', '', BLUE]];
+    const labels = grid ? [] : [[d1 * 0.75, d2 / 2 - 0.3, cm(d1), 'middle', '', BLUE], upLab(cm(d2))];
     return areaQ(type, `마름모의 넓이는 몇 ${CM2}일까요?${gn}`, figBox(fig({ w: d1, h: d2, grid, pts, dash: [[0, d2 / 2, d1, d2 / 2, BLUE], [d1 / 2, 0, d1 / 2, d2, BLUE]], labels })), A, CM2,
       [[d1 * d2, 'noHalf', '÷ 2를 빠뜨렸어요. 두 대각선으로 만든 직사각형에는 마름모가 <b>두 개</b> 들어가요.'], [d1 + d2, 'add', '대각선을 더했어요. 직사각형의 넓이처럼 곱한 뒤 반으로 나누어요.']],
       '두 대각선을 가로, 세로로 하는 직사각형을 떠올려요. 마름모는 그 직사각형의 반이에요.',
@@ -1667,15 +1801,24 @@ const Voice = (function () {
           hint: '초록 삼각형을 붙였을 때 무엇이 되었나요? 삼각형 몇 개가 들어 있었나요?', say: '두 개 붙이면 평행사변형, 그래서 반이에요.' },
         promise: { what: '사다리꼴에서 평행한 두 변을 밑변이라 하고, 위의 것을 <b>윗변</b>, 아래 것을 <b>아랫변</b>, 두 밑변 사이의 거리를 <b>높이</b>라고 해요.',
           tip: '🪜 사다리를 세우면 위 칸이 윗변, 아래 칸이 아랫변! 높이는 키처럼 두 칸 사이를 똑바로(직각으로) 잰 길이예요.',
-          q: '사다리꼴에서 두 밑변 사이를 직각으로 잰 거리를 무엇이라고 할까요?', a: ['높이', '윗변', '아랫변'], hint: '키처럼 똑바로 잰 길이예요.' } }
+          q: '사다리꼴에서 두 밑변 사이를 직각으로 잰 거리를 무엇이라고 할까요?', a: ['높이', '윗변', '아랫변'], hint: '키처럼 똑바로 잰 길이예요.' } },
+      { title: `마을을 재는 1 ${KM2}`, scenes: [11, 12, 13], activity: 5, types: ['kmConv', 'kmUnit'],
+        sum: `한 변이 1 km인 정사각형의 넓이는 <b>1 ${KM2}</b>. 1 m 타일이 1000 × 1000개 들어가서 1 ${KM2} = <b>1000000 ${M2}</b>. 도시나 섬처럼 넓은 땅에 써요.`,
+        why: { q: `1 ${KM2}는 왜 1000 ${M2}가 아니라 <b style="white-space:nowrap">1000000 ${M2}</b>일까요?`,
+          a: ['1 m 타일이 1000개씩 1000줄 들어가니까', '1 km가 1000 m라서 넓이도 1000배이니까', '큰 단위에는 0을 여섯 개 붙이기로 했으니까'],
+          hint: '지도에서 한 변을 1000 m까지 키웠을 때 어떤 곱셈이 나왔나요?', say: '한 줄에 1000개씩 1000줄, 그래서 백만 개예요.' },
+        promise: { what: `한 변이 1 km인 정사각형의 넓이를 <b>1 ${KM2}</b>라 쓰고 <b>1 제곱킬로미터</b>라고 읽어요.`,
+          tip: `📒 손에 들면 ${CM2}, 🏫 들어가서 걸으면 ${M2}, 🗺️ 지도로 봐야 하면 ${KM2}!`,
+          q: '도시의 넓이를 나타내기에 알맞은 단위는?', a: [KM2, M2, 'km'], hint: '도시는 지도로 봐요. 그리고 넓이의 단위에는 작은 2가 붙어요.' } }
     ],
     scenes, activities, make,
-    practice: ['perim', 'drawArea', 'unitConv', 'sameArea', 'paraArea', 'triArea', 'trapArea', 'rhomArea', 'friend', 'rectArea', 'sameArea'],
-    test: ['perim', 'rectArea', 'drawArea', 'unitConv', 'paraArea', 'findHeight', 'triArea', 'trapArea', 'rhomArea', 'friend'],
+    practice: ['perim', 'drawArea', 'unitConv', 'sameArea', 'paraArea', 'triArea', 'trapArea', 'rhomArea', 'friend', 'rectArea', 'sameArea', 'kmConv', 'kmUnit'],
+    test: ['perim', 'drawArea', 'unitConv', 'paraArea', 'findHeight', 'triArea', 'trapArea', 'rhomArea', 'kmConv', 'kmUnit'],
     typeNames: {
       perim: '도형의 둘레', rectArea: '직사각형·정사각형의 넓이', drawArea: '조건에 맞는 직사각형 그리기', unitConv: `${M2}와 ${CM2} 바꾸기`,
       paraArea: '평행사변형의 넓이', findHeight: '높이를 나타내는 선 찾기', triArea: '삼각형의 넓이', trapArea: '사다리꼴의 넓이',
-      rhomArea: '마름모의 넓이', sameArea: '넓이가 같은 도형 찾기 (밑변과 높이)', friend: '친구 풀이에서 틀린 곳 찾기'
+      rhomArea: '마름모의 넓이', sameArea: '넓이가 같은 도형 찾기 (밑변과 높이)', friend: '친구 풀이에서 틀린 곳 찾기',
+      kmConv: `${KM2}와 ${M2} 바꾸기`, kmUnit: '알맞은 넓이 단위 고르기'
     }
   };
 })();
@@ -1880,7 +2023,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
     `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
-    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+    `<nav id="steps"></nav><div id="newc" hidden></div><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
   let extras = [];
 
@@ -1946,7 +2089,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   function watchReveal(box) {
     if (!window.MutationObserver) return;
     let armed = 0, target = null, changed = [], t = 0;
-    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    const arm = e => {
+      // 마우스로 끌어 놓으면 pointerup 바로 뒤에 click 이 또 온다. 그때 비우면 방금 바뀐 것을 잊어서 결과 글로 내려가지 못한다
+      if (e.type === 'click' && Date.now() - armed < 200) return;
+      armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = [];
+    };
     ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
     new MutationObserver(ms => {
       if (!armed || Date.now() - armed > 1500) return;
@@ -1982,7 +2129,16 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     });
     stopSpeak();
     (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    showNew();
     window.scrollTo(0, 0);
+  }
+  // 이미 통과한 단원에 나중에 개념이 더해지면, 다시 들어온 아이는 확인하기 화면이 열려서 새 이야기가 생긴 줄 모른다. 그때만 위에 한 줄로 알려 준다
+  function showNew() {
+    const box = $('#newc');
+    box.hidden = !C || !S.done || !S.cdone || S.cdone >= C.length || S.stage === 0;
+    if (box.hidden) return;
+    box.innerHTML = `<span>✨ 아직 안 본 이야기가 있어요<b>${C[S.cdone].title}</b></span><button class="big">보러 가기 ▶</button>`;
+    $('button', box).onclick = () => { S.ci = S.cdone; S.cs = 0; go(0); };
   }
 
   // 소리 내어 읽어 주기 (src/voice.js)
@@ -2441,6 +2597,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   }
 
   function runTest(resume) {
+    $('#newc').hidden = true;   // 확인하는 동안에는 한눈팔지 않게
     const plan = L.test, n = plan.length, keep = resume === true && S.test;
     let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
     const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();

@@ -204,6 +204,34 @@ html.k-class .k-prev,html.k-class .k-next{width:100px;height:170px;border-radius
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* 별 받은 뒤 다음 놀이가 가장 큰 단추 (2026-12-22) */
 .k-btn.k-next{background:var(--c);color:#fff;font-size:1.15rem;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 5px 0 rgba(0,0,0,.22);flex-basis:100%;max-width:520px}
+
+/* 교실 방식의 가로 화면: 글자와 간격을 너비뿐 아니라 높이에도 맞춰(누르는 것은 88px 이상 그대로), 낮은 노트북(1366×768)이나 주소 줄이 있는 1920×1080 에서도
+   장면과 놀이가 내리지 않고 한 화면에 들어오게 한다. 재는 법: KM=class KH=768 tools/phone.sh 1366 kplay, 1920 은 KH=940 · 1080 */
+@media (min-width:641px) and (orientation:landscape){
+  html.k-class{--btn:clamp(88px,min(6.5vw,10vh),150px);font-size:clamp(22px,min(1.75vw,2.9vh),38px)}
+}
+@media (min-width:641px) and (orientation:landscape) and (max-height:1000px){
+  html.k-class #app{padding-top:6px}
+  html.k-class .k-dots{margin:0}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-vis svg{max-height:40vh}
+  html.k-class .k-q svg{max-height:28vh}
+}
+/* 틀린 뒤 힌트가 떠도 다시 고를 카드가 화면에 남게 */
+@media (min-width:641px) and (orientation:landscape) and (max-height:1100px){
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+  html.k-class .k-q:has(+ .k-hintvis:not(:empty)){zoom:.75}
+}
+/* 태블릿을 세워 쓸 때 */
+@media (min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  html.k-class{font-size:22px}
+  html.k-class #app{padding:6px 24px 110px}
+  html.k-class .k-nav{top:auto;align-items:flex-end;padding:14px 18px}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -678,17 +706,22 @@ window.YKor = (function () {
   const J = (j, cls) => `<span class="yk-j${cls ? ' ' + cls : ''}">${j}</span>`;
 
   // ----- 따라 쓰기 획 (0~100 칸, 쓰는 방향 순서대로). 획순이 확실한 글자만 둔다 -----
-  // 빼 둔 것: ㄹ ㅂ ㅈ ㅊ ㅌ ㅍ (가르치는 곳마다 획을 나누는 법이 조금씩 달라 확인이 필요함)
+  // ㄹ(ㄱ→ㅡ→ㄴ 3획) ㅂ(ㅣ→ㅣ→ㅡ→ㅡ 4획) ㅌ(ㅡ→ㅡ→ㄴ 3획) ㅍ(ㅡ→ㅣ→ㅣ→ㅡ 4획)은 찾아본 자료가 모두 같아 넣음(12-27, 근거 docs/review/y_kor6.md).
+  // 빼 둔 것: ㅈ ㅊ (첫 가로획을 왼쪽 삐침까지 한 번에 긋는 2획·3획과, 따로 긋는 3획·4획으로 자료가 갈리고 글자 모양도 달라진다)
   const ring = (() => { const p = []; for (let k = 0; k <= 36; k++) { const t = (-90 - k * 10) * Math.PI / 180; p.push([50 + 30 * Math.cos(t), 50 + 30 * Math.sin(t)]); } return p; })();   // 위에서 시작해 왼쪽으로(시계 반대 방향)
   const ST = {
     'ㄱ': [[[20, 22], [78, 22], [78, 82]]],
     'ㄴ': [[[24, 18], [24, 78], [82, 78]]],
     'ㄷ': [[[22, 22], [78, 22]], [[22, 22], [22, 78], [80, 78]]],
+    'ㄹ': [[[22, 18], [78, 18], [78, 48]], [[22, 48], [78, 48]], [[22, 48], [22, 80], [80, 80]]],
     'ㅁ': [[[22, 22], [22, 80]], [[22, 22], [78, 22], [78, 80]], [[22, 80], [78, 80]]],
+    'ㅂ': [[[24, 16], [24, 82]], [[76, 16], [76, 82]], [[24, 48], [76, 48]], [[24, 82], [76, 82]]],
     'ㅅ': [[[50, 16], [18, 84]], [[42, 44], [82, 84]]],
     'ㅇ': [ring],
     'ㅋ': [[[20, 22], [78, 22], [78, 82]], [[22, 52], [76, 52]]],
-    'ㅎ': [[[50, 10], [50, 24]], [[18, 32], [82, 32]], ring.map(p => [50 + (p[0] - 50) * 0.75, 64 + (p[1] - 50) * 0.75])],
+    'ㅌ': [[[22, 20], [78, 20]], [[22, 49], [76, 49]], [[22, 20], [22, 78], [80, 78]]],
+    'ㅍ': [[[16, 22], [84, 22]], [[36, 22], [36, 76]], [[64, 22], [64, 76]], [[12, 76], [88, 76]]],
+    'ㅎ': [[[35, 14], [65, 14]], [[18, 32], [82, 32]], ring.map(p => [50 + (p[0] - 50) * 0.75, 64 + (p[1] - 50) * 0.75])],
     'ㅣ': [[[50, 12], [50, 88]]],
     'ㅡ': [[[12, 50], [88, 50]]],
     'ㅏ': [[[40, 12], [40, 88]], [[40, 50], [70, 50]]],
@@ -741,7 +774,7 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
 .yk-tr .en{fill:#fff;stroke:#e5484d;stroke-width:2.2}
 .yk-tr .en.arm{animation:ykpulse 1s ease-in-out infinite}
 .yk-tr .st.pulse{animation:ykpulse .8s ease-in-out 3}
-.yk-tr .num{font-size:6px;font-weight:900;fill:#1f2a44;opacity:.4;text-anchor:middle;dominant-baseline:central}
+.yk-tr .num{font-size:6.5px;font-weight:900;fill:#1f2a44;opacity:.62;stroke:#fff;stroke-width:1.6;paint-order:stroke;stroke-linejoin:round;pointer-events:none;text-anchor:middle;dominant-baseline:central}
 @keyframes ykpulse{50%{stroke-width:5;r:8}}
 @media (max-width:640px){.yk-card{min-width:72px;min-height:96px;padding:6px}.yk-big{font-size:5rem}.yk-eq{font-size:1.9rem;gap:8px}}
 @media (max-width:640px) and (orientation:portrait){html:not(.k-class) .yk-cards{gap:8px}html:not(.k-class) .yk-card{min-height:80px}}
@@ -783,6 +816,7 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
   // ----- 손가락으로 따라 쓰기 -----
   // o = { done(), wrong(), hint(말), tone(kind) }. 돌려주는 것: { reveal() }
   // 초록 점에서 시작해 화살표를 따라 끌면 획이 칠해진다. 초록 점을 누르고 빨간 끝 점을 눌러도 된다(누르고 → 놓을 곳 누르기).
+  // 끝 점이 초록 점에 겹치는 획(한 바퀴 도는 ㅇ, 받아 쓰는 작은 획)은 그 자리를 두 번 누르면 된다. 누를 때 손가락이 조금 떨린 것(3칸 안)은 끌기로 보지 않는다.
   // 획의 끝에서 거꾸로 시작하거나, 다음 획부터 쓰면 틀린 것으로 센다. 선에서 벗어나는 것은 틀린 것으로 세지 않는다.
   let uid = 0;
   function trace(el, sts, o) {
@@ -802,12 +836,13 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
       `<defs><marker id="${id}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f2a44" fill-opacity=".5"/></marker></defs>` +
       '<path class="grid" d="M50 4V96M4 50H96"/>' +
       S.map(P => `<path class="gd" d="${path(P)}"/>`).join('') +
-      S.map((P, i) => `<text class="num" x="${f(P[0][0] - 6)}" y="${f(P[0][1] - 6)}">${i + 1}</text>`).join('') +
       S.map(() => '<path class="ink" d=""/>').join('') +
-      `<g class="cur"><path class="arw" marker-end="url(#${id})"/><circle class="en" r="4.5"/><circle class="st" r="6.5"/></g></svg></div>`;
+      `<g class="cur"><path class="arw" marker-end="url(#${id})"/><circle class="en" r="4.5"/><circle class="st" r="6.5"/></g>` +
+      S.map((P, i) => `<text class="num" x="${f(Math.max(4, P[0][0] - 8))}" y="${f(Math.max(4, P[0][1] - 7))}">${i + 1}</text>`).join('') + '</svg></div>';   // 숫자는 맨 위에: 초록 점에 가려지지 않게
     const svg = el.querySelector('svg'), inks = svg.querySelectorAll('.ink'), cur = svg.querySelector('.cur');
     const arw = cur.querySelector('.arw'), en = cur.querySelector('.en'), stc = cur.querySelector('.st');
-    let k = 0, prog = 0, on = false, armed = false, fin = false, sx = 0, sy = 0, lastHint = 0, anim = 0;
+    const R0 = 15;   // 점을 눌렀다고 보는 거리
+    let k = 0, prog = 0, on = false, armed = false, moved = false, fin = false, sx = 0, sy = 0, lastHint = 0, anim = 0;
     const show = () => {
       if (fin || k >= S.length) { cur.style.display = 'none'; return; }
       const P = S[k];
@@ -839,8 +874,8 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
     svg.addEventListener('pointerdown', e => {
       if (fin) return;
       e.preventDefault();
-      const p = pt(e), P = S[k], R0 = 15;
-      sx = p[0]; sy = p[1];
+      const p = pt(e), P = S[k];
+      sx = p[0]; sy = p[1]; moved = false;
       if (dist(p, P[prog]) < R0) { on = true; last = p; try { svg.setPointerCapture(e.pointerId); } catch (x) {} return; }
       if (armed && dist(p, P[P.length - 1]) < R0) { auto(); return; }
       const closed = dist(P[0], P[P.length - 1]) < 2 * R0;
@@ -868,15 +903,18 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
     svg.addEventListener('pointermove', e => {
       if (!on || fin) return;
       const p = pt(e), a = last || p, n = Math.max(1, Math.ceil(dist(a, p) / 2)), k0 = k;
-      last = p;
+      if (!moved && Math.hypot(p[0] - sx, p[1] - sy) < 3) return;
+      moved = true; last = p;
       for (let i = 1; i <= n; i++) if (!step([a[0] + (p[0] - a[0]) * i / n, a[1] + (p[1] - a[1]) * i / n])) break;
       if (on && k === k0 && !fin) show();
     });
-    const up = e => {
+    const up = () => {
       if (!on) return;
       on = false;
-      const p = pt(e);
-      if (prog === 0 && Math.hypot(p[0] - sx, p[1] - sy) < 4) { armed = true; show(); }   // 초록 점을 눌렀다 뗌 → 이제 끝 점을 누르면 된다
+      if (moved) return;
+      const p = [sx, sy], q = S[k][prog], z = S[k][S[k].length - 1];
+      if (armed && dist(p, z) < R0 && (dist(q, z) < R0 || dist(p, z) < dist(p, q))) { auto(); return; }   // 끝 점이 초록 점에 겹치는 짧은 획·이응: 두 번째 누름이 끝 점
+      armed = true; show();   // 초록 점을 눌렀다 뗌 → 이제 끝 점을 누르면 된다
     };
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', () => { on = false; });

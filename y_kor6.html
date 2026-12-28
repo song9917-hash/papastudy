@@ -204,6 +204,34 @@ html.k-class .k-prev,html.k-class .k-next{width:100px;height:170px;border-radius
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* 별 받은 뒤 다음 놀이가 가장 큰 단추 (2026-12-22) */
 .k-btn.k-next{background:var(--c);color:#fff;font-size:1.15rem;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 5px 0 rgba(0,0,0,.22);flex-basis:100%;max-width:520px}
+
+/* 교실 방식의 가로 화면: 글자와 간격을 너비뿐 아니라 높이에도 맞춰(누르는 것은 88px 이상 그대로), 낮은 노트북(1366×768)이나 주소 줄이 있는 1920×1080 에서도
+   장면과 놀이가 내리지 않고 한 화면에 들어오게 한다. 재는 법: KM=class KH=768 tools/phone.sh 1366 kplay, 1920 은 KH=940 · 1080 */
+@media (min-width:641px) and (orientation:landscape){
+  html.k-class{--btn:clamp(88px,min(6.5vw,10vh),150px);font-size:clamp(22px,min(1.75vw,2.9vh),38px)}
+}
+@media (min-width:641px) and (orientation:landscape) and (max-height:1000px){
+  html.k-class #app{padding-top:6px}
+  html.k-class .k-dots{margin:0}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-vis svg{max-height:40vh}
+  html.k-class .k-q svg{max-height:28vh}
+}
+/* 틀린 뒤 힌트가 떠도 다시 고를 카드가 화면에 남게 */
+@media (min-width:641px) and (orientation:landscape) and (max-height:1100px){
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+  html.k-class .k-q:has(+ .k-hintvis:not(:empty)){zoom:.75}
+}
+/* 태블릿을 세워 쓸 때 */
+@media (min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  html.k-class{font-size:22px}
+  html.k-class #app{padding:6px 24px 110px}
+  html.k-class .k-nav{top:auto;align-items:flex-end;padding:14px 18px}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -678,17 +706,22 @@ window.YKor = (function () {
   const J = (j, cls) => `<span class="yk-j${cls ? ' ' + cls : ''}">${j}</span>`;
 
   // ----- 따라 쓰기 획 (0~100 칸, 쓰는 방향 순서대로). 획순이 확실한 글자만 둔다 -----
-  // 빼 둔 것: ㄹ ㅂ ㅈ ㅊ ㅌ ㅍ (가르치는 곳마다 획을 나누는 법이 조금씩 달라 확인이 필요함)
+  // ㄹ(ㄱ→ㅡ→ㄴ 3획) ㅂ(ㅣ→ㅣ→ㅡ→ㅡ 4획) ㅌ(ㅡ→ㅡ→ㄴ 3획) ㅍ(ㅡ→ㅣ→ㅣ→ㅡ 4획)은 찾아본 자료가 모두 같아 넣음(12-27, 근거 docs/review/y_kor6.md).
+  // 빼 둔 것: ㅈ ㅊ (첫 가로획을 왼쪽 삐침까지 한 번에 긋는 2획·3획과, 따로 긋는 3획·4획으로 자료가 갈리고 글자 모양도 달라진다)
   const ring = (() => { const p = []; for (let k = 0; k <= 36; k++) { const t = (-90 - k * 10) * Math.PI / 180; p.push([50 + 30 * Math.cos(t), 50 + 30 * Math.sin(t)]); } return p; })();   // 위에서 시작해 왼쪽으로(시계 반대 방향)
   const ST = {
     'ㄱ': [[[20, 22], [78, 22], [78, 82]]],
     'ㄴ': [[[24, 18], [24, 78], [82, 78]]],
     'ㄷ': [[[22, 22], [78, 22]], [[22, 22], [22, 78], [80, 78]]],
+    'ㄹ': [[[22, 18], [78, 18], [78, 48]], [[22, 48], [78, 48]], [[22, 48], [22, 80], [80, 80]]],
     'ㅁ': [[[22, 22], [22, 80]], [[22, 22], [78, 22], [78, 80]], [[22, 80], [78, 80]]],
+    'ㅂ': [[[24, 16], [24, 82]], [[76, 16], [76, 82]], [[24, 48], [76, 48]], [[24, 82], [76, 82]]],
     'ㅅ': [[[50, 16], [18, 84]], [[42, 44], [82, 84]]],
     'ㅇ': [ring],
     'ㅋ': [[[20, 22], [78, 22], [78, 82]], [[22, 52], [76, 52]]],
-    'ㅎ': [[[50, 10], [50, 24]], [[18, 32], [82, 32]], ring.map(p => [50 + (p[0] - 50) * 0.75, 64 + (p[1] - 50) * 0.75])],
+    'ㅌ': [[[22, 20], [78, 20]], [[22, 49], [76, 49]], [[22, 20], [22, 78], [80, 78]]],
+    'ㅍ': [[[16, 22], [84, 22]], [[36, 22], [36, 76]], [[64, 22], [64, 76]], [[12, 76], [88, 76]]],
+    'ㅎ': [[[35, 14], [65, 14]], [[18, 32], [82, 32]], ring.map(p => [50 + (p[0] - 50) * 0.75, 64 + (p[1] - 50) * 0.75])],
     'ㅣ': [[[50, 12], [50, 88]]],
     'ㅡ': [[[12, 50], [88, 50]]],
     'ㅏ': [[[40, 12], [40, 88]], [[40, 50], [70, 50]]],
@@ -741,7 +774,7 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
 .yk-tr .en{fill:#fff;stroke:#e5484d;stroke-width:2.2}
 .yk-tr .en.arm{animation:ykpulse 1s ease-in-out infinite}
 .yk-tr .st.pulse{animation:ykpulse .8s ease-in-out 3}
-.yk-tr .num{font-size:6px;font-weight:900;fill:#1f2a44;opacity:.4;text-anchor:middle;dominant-baseline:central}
+.yk-tr .num{font-size:6.5px;font-weight:900;fill:#1f2a44;opacity:.62;stroke:#fff;stroke-width:1.6;paint-order:stroke;stroke-linejoin:round;pointer-events:none;text-anchor:middle;dominant-baseline:central}
 @keyframes ykpulse{50%{stroke-width:5;r:8}}
 @media (max-width:640px){.yk-card{min-width:72px;min-height:96px;padding:6px}.yk-big{font-size:5rem}.yk-eq{font-size:1.9rem;gap:8px}}
 @media (max-width:640px) and (orientation:portrait){html:not(.k-class) .yk-cards{gap:8px}html:not(.k-class) .yk-card{min-height:80px}}
@@ -783,6 +816,7 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
   // ----- 손가락으로 따라 쓰기 -----
   // o = { done(), wrong(), hint(말), tone(kind) }. 돌려주는 것: { reveal() }
   // 초록 점에서 시작해 화살표를 따라 끌면 획이 칠해진다. 초록 점을 누르고 빨간 끝 점을 눌러도 된다(누르고 → 놓을 곳 누르기).
+  // 끝 점이 초록 점에 겹치는 획(한 바퀴 도는 ㅇ, 받아 쓰는 작은 획)은 그 자리를 두 번 누르면 된다. 누를 때 손가락이 조금 떨린 것(3칸 안)은 끌기로 보지 않는다.
   // 획의 끝에서 거꾸로 시작하거나, 다음 획부터 쓰면 틀린 것으로 센다. 선에서 벗어나는 것은 틀린 것으로 세지 않는다.
   let uid = 0;
   function trace(el, sts, o) {
@@ -802,12 +836,13 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
       `<defs><marker id="${id}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f2a44" fill-opacity=".5"/></marker></defs>` +
       '<path class="grid" d="M50 4V96M4 50H96"/>' +
       S.map(P => `<path class="gd" d="${path(P)}"/>`).join('') +
-      S.map((P, i) => `<text class="num" x="${f(P[0][0] - 6)}" y="${f(P[0][1] - 6)}">${i + 1}</text>`).join('') +
       S.map(() => '<path class="ink" d=""/>').join('') +
-      `<g class="cur"><path class="arw" marker-end="url(#${id})"/><circle class="en" r="4.5"/><circle class="st" r="6.5"/></g></svg></div>`;
+      `<g class="cur"><path class="arw" marker-end="url(#${id})"/><circle class="en" r="4.5"/><circle class="st" r="6.5"/></g>` +
+      S.map((P, i) => `<text class="num" x="${f(Math.max(4, P[0][0] - 8))}" y="${f(Math.max(4, P[0][1] - 7))}">${i + 1}</text>`).join('') + '</svg></div>';   // 숫자는 맨 위에: 초록 점에 가려지지 않게
     const svg = el.querySelector('svg'), inks = svg.querySelectorAll('.ink'), cur = svg.querySelector('.cur');
     const arw = cur.querySelector('.arw'), en = cur.querySelector('.en'), stc = cur.querySelector('.st');
-    let k = 0, prog = 0, on = false, armed = false, fin = false, sx = 0, sy = 0, lastHint = 0, anim = 0;
+    const R0 = 15;   // 점을 눌렀다고 보는 거리
+    let k = 0, prog = 0, on = false, armed = false, moved = false, fin = false, sx = 0, sy = 0, lastHint = 0, anim = 0;
     const show = () => {
       if (fin || k >= S.length) { cur.style.display = 'none'; return; }
       const P = S[k];
@@ -839,8 +874,8 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
     svg.addEventListener('pointerdown', e => {
       if (fin) return;
       e.preventDefault();
-      const p = pt(e), P = S[k], R0 = 15;
-      sx = p[0]; sy = p[1];
+      const p = pt(e), P = S[k];
+      sx = p[0]; sy = p[1]; moved = false;
       if (dist(p, P[prog]) < R0) { on = true; last = p; try { svg.setPointerCapture(e.pointerId); } catch (x) {} return; }
       if (armed && dist(p, P[P.length - 1]) < R0) { auto(); return; }
       const closed = dist(P[0], P[P.length - 1]) < 2 * R0;
@@ -868,15 +903,18 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
     svg.addEventListener('pointermove', e => {
       if (!on || fin) return;
       const p = pt(e), a = last || p, n = Math.max(1, Math.ceil(dist(a, p) / 2)), k0 = k;
-      last = p;
+      if (!moved && Math.hypot(p[0] - sx, p[1] - sy) < 3) return;
+      moved = true; last = p;
       for (let i = 1; i <= n; i++) if (!step([a[0] + (p[0] - a[0]) * i / n, a[1] + (p[1] - a[1]) * i / n])) break;
       if (on && k === k0 && !fin) show();
     });
-    const up = e => {
+    const up = () => {
       if (!on) return;
       on = false;
-      const p = pt(e);
-      if (prog === 0 && Math.hypot(p[0] - sx, p[1] - sy) < 4) { armed = true; show(); }   // 초록 점을 눌렀다 뗌 → 이제 끝 점을 누르면 된다
+      if (moved) return;
+      const p = [sx, sy], q = S[k][prog], z = S[k][S[k].length - 1];
+      if (armed && dist(p, z) < R0 && (dist(q, z) < R0 || dist(p, z) < dist(p, q))) { auto(); return; }   // 끝 점이 초록 점에 겹치는 짧은 획·이응: 두 번째 누름이 끝 점
+      armed = true; show();   // 초록 점을 눌렀다 뗌 → 이제 끝 점을 누르면 된다
     };
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', () => { on = false; });
@@ -923,17 +961,18 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
 
 //@ grade=유치원 | subject=한글 | order=60 | label=손가락으로 따라 쓰기 | sub=위에서 아래로, 왼쪽에서 오른쪽으로 | area=쓰기 | lib=ykor
 // 한글나라 6. 손가락으로 획을 따라 그린다(custom). 쓰는 순서는 약속: 위에서 아래로, 왼쪽에서 오른쪽으로, 이응은 위에서 시작해 왼쪽으로 돈다.
-// 획순이 확실한 글자만 쓴다: ㄱ ㄴ ㄷ ㅁ ㅅ ㅇ ㅋ ㅎ, ㅏ ㅑ ㅓ ㅕ ㅗ ㅛ ㅜ ㅠ ㅡ ㅣ 와 이것들로 만든 받침 없는 글자. (ㄹ ㅂ ㅈ ㅊ ㅌ ㅍ 은 뺐다. src/lib/ykor.js)
+// 획순이 확실한 글자만 쓴다: ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ ㅋ ㅌ ㅍ ㅎ, ㅏ ㅑ ㅓ ㅕ ㅗ ㅛ ㅜ ㅠ ㅡ ㅣ 와 이것들로 만든 받침 없는 글자.
+// ㄹ ㅂ ㅌ ㅍ 은 획이 많아 6~7살만. ㅈ ㅊ 은 자료마다 획수가 갈려 뺐다(src/lib/ykor.js, 근거 docs/review/y_kor6.md).
 // 초록 점에서 시작해 화살표를 따라 끌거나, 초록 점을 누르고 빨간 끝 점을 눌러도 된다. 끝에서 거꾸로 시작하거나 다음 획부터 쓰면 다시 해 본다.
 (function () {
   const Y = window.YKor, jo = Y.jo;
   const name = ch => { const c = Y.cOf(ch), v = Y.vOf(ch); return c ? c.n : v ? v.s : ch; };
   const SETS = {
     v: { 4: 'ㅡㅣㅏㅗ', 5: 'ㅏㅓㅗㅜ', 6: 'ㅑㅕㅛㅠㅓㅜ' },
-    c: { 4: 'ㄱㄴㅇ', 5: 'ㄱㄴㄷㅅ', 6: 'ㄷㅁㅅㅋㅎ' },
-    s: { 4: ['이', '그', '으'], 5: ['가', '나', '고', '누', '소', '시'], 6: ['다', '도', '모', '너', '무', '하', '코', '서'] },
-    // 쓰는 순서 찾기: 4살은 한 획 글자의 시작점, 5살은 두 획, 6~7살은 세 획 글자의 획 순서
-    o: { 4: 'ㅡㅣㄱㄴ', 5: 'ㅏㅓㅗㅜㅅㄷㅋ', 6: ['ㅑ', 'ㅕ', 'ㅛ', 'ㅠ', 'ㅁ', 'ㅎ', '가', '고', '누'] }
+    c: { 4: 'ㄱㄴㅇ', 5: 'ㄱㄴㄷㅅ', 6: 'ㄷㅁㅅㅋㅎㄹㅂㅌㅍ' },
+    s: { 4: ['이', '그', '으'], 5: ['가', '나', '고', '누', '소', '시'], 6: ['다', '도', '모', '너', '무', '하', '코', '서', '라', '비', '토', '포'] },
+    // 쓰는 순서 찾기: 4살은 한 획 글자의 시작점, 5살은 두 획, 6~7살은 서너 획 글자의 획 순서
+    o: { 4: 'ㅡㅣㄱㄴ', 5: 'ㅏㅓㅗㅜㅅㄷㅋ', 6: ['ㅑ', 'ㅕ', 'ㅛ', 'ㅠ', 'ㅁ', 'ㅎ', '가', '고', '누', 'ㄹ', 'ㅂ', 'ㅌ', 'ㅍ'] }
   };
   const HINT = '초록 점에서 시작해서 화살표를 따라가요. 위에서 아래로, 왼쪽에서 오른쪽으로!';
   // 같은 놀이 안에서 같은 글자가 바로 다시 나오지 않게
@@ -948,6 +987,8 @@ html.k-class .yk-tr{width:min(60vh,720px);height:min(60vh,720px)}
 .yk6-three{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
 .yk6-three > div{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:900}
 html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
+.yk6-three.four > div{opacity:.45;transition:opacity .3s}.yk6-three.four > div.on{opacity:1}
+html .yk6-three.four .yk-tr{width:min(28vh,20vw,210px);height:min(28vh,20vw,210px)}
 .yk6-ar{display:flex;gap:30px;justify-content:center;font-size:3.2rem}
 .yk6-ar span{display:flex;flex-direction:column;align-items:center;font-size:.4em;font-weight:900;gap:4px}
 .yk6-ar b{font-size:2.5em;line-height:1;color:var(--c)}
@@ -960,8 +1001,19 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
 .yk6-cue{min-height:2.4em;display:flex;align-items:center;justify-content:center;gap:16px;font-weight:900;font-size:1.1rem}
 .yk6-cue span{display:flex;align-items:center;gap:4px}.yk6-cue b{font-size:1.8em;line-height:1}
 .yk6-cue:empty{visibility:hidden}
-@media (max-width:640px){html .yk6-three .yk-tr{width:28vw;height:28vw}html.k-class .yk-trw > .yk-tr{width:min(60vh,92vw);height:min(60vh,92vw)}}
+@media (min-width:641px){html.k-class .yk6-try .yk-tr{width:38vh;height:38vh}html.k-class .yk6-cue + .yk-trw .yk-tr{width:min(58vh,720px);height:min(58vh,720px)}}
+@media (max-width:640px){html .yk6-three .yk-tr{width:28vw;height:28vw}html .yk6-three.four{display:grid;grid-template-columns:auto auto;gap:6px 18px}html .yk6-three.four .yk-tr{width:min(33vw,17vh);height:min(33vw,17vh)}html.k-class .yk-trw > .yk-tr{width:min(60vh,92vw);height:min(60vh,92vw)}}
 </style>`);
+
+  // 획의 시작점이 같은 자리면(ㄷ·ㄹ·ㅁ·ㅌ) 순서 숫자가 겹쳐 못 읽는다: 뒤의 숫자를 앞 숫자 바로 아래로 내린다
+  function spread(nums, gap) {
+    const at = [];
+    nums.forEach(t => {
+      const x = +t.getAttribute('x'); let y = +t.getAttribute('y');
+      at.forEach(q => { if (Math.abs(q[0] - x) < gap && Math.abs(q[1] - y) < gap) y = q[1] + gap; });
+      t.setAttribute('y', y.toFixed(1)); at.push([x, y]);
+    });
+  }
 
   function tracer(kind) {
     return function (el, api) {
@@ -970,6 +1022,7 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
       const v = Y.trace(el.firstChild, Y.strokes(ch), {
         done() { api.done(true); }, wrong: api.wrong, hint: h => api.say(h), tone: api.tone
       });
+      spread(el.querySelectorAll('.num'), 6);
       api.ask(`<b>${nm}</b>${jo(nm, '을', '를')} 따라 써요. 초록 점에서 시작해요.`);   // 틀이 놀이 안내 뒤에 읽고, 🔊·R 이 다시 읽는다
       return { reveal() { v.reveal(); } };
     };
@@ -985,6 +1038,7 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
     const A = BOX(a), B = BOX(b);
     if (A.b <= B.t + 2) return ['위에 있는 획을 먼저 써요. 위에서 아래로!', 'd'];
     if (A.r <= B.l + 2) return ['왼쪽에 있는 획을 먼저 써요. 왼쪽에서 오른쪽으로!', 'r'];
+    if (A.t >= B.t && A.b < B.b) return ['맨 아래까지 내려가는 획은 나중에 써요. 그 위에 쓸 획이 남아 있어요.', 'd'];   // ㅌ: 가운데 획보다 니은 획을 먼저 고름
     if (A.t < B.t - 6) return ['더 위에서 시작하는 획을 먼저 써요. 위에서 아래로!', 'd'];
     return ['위에서 아래로, 왼쪽에서 오른쪽으로 써요.', 'dr'];
   }
@@ -993,10 +1047,11 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
     el.innerHTML = '<div class="yk6-cue"></div><div class="yk-trw"><svg class="yk-tr" viewBox="0 0 100 100" role="img" aria-label="쓰는 순서를 고르는 칸" style="cursor:default">' +
       '<path class="grid" d="M50 4V96M4 50H96"/>' + S.map(st => `<path class="gd" d="${P2(st)}"/>`).join('') +
       S.map(st => { const L = (LEN(st) + 1).toFixed(1); return `<path class="ink" d="${P2(st)}" stroke-dasharray="${L}" stroke-dashoffset="${L}"/>`; }).join('') +
-      S.map((st, i) => `<text class="yk6-n" x="${(st[0][0] - 7).toFixed(1)}" y="${(st[0][1] - 7).toFixed(1)}" style="visibility:hidden">${i + 1}</text>`).join('') +
+      S.map((st, i) => `<text class="yk6-n" x="${Math.max(4, st[0][0] - 9).toFixed(1)}" y="${(st[0][1] - 7).toFixed(1)}" style="visibility:hidden">${i + 1}</text>`).join('') +
       (dots ? R.shuffle([0, 1]).map(e => { const p = e ? S[0][S[0].length - 1] : S[0][0]; return `<circle class="yk6-dot" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="8"/>`; }).join('')
         : S.map((st, i) => [i, LEN(st)]).sort((x, y) => y[1] - x[1]).map(x => `<path class="yk6-hit" data-i="${x[0]}" d="${P2(S[x[0]])}"/>`).join('')) + '</svg></div>';
     const svg = el.querySelector('svg'), inks = svg.querySelectorAll('.ink'), nums = svg.querySelectorAll('.yk6-n'), cue = el.querySelector('.yk6-cue');
+    spread(nums, 9);
     let k = 0, over = false;
     const ink = (i, then) => {
       const p = inks[i]; p.style.transition = 'stroke-dashoffset .8s ease-in-out'; void p.getBoundingClientRect(); p.style.strokeDashoffset = '0';
@@ -1049,6 +1104,28 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
     };
   }
 
+  // 말이 끝난 뒤 글자마다 한 줄씩 읽으며 그 글자를 그린다(말과 그림이 어긋나지 않게)
+  function drawEach(el, ctx, list) {
+    const ds = el.querySelectorAll('.d'), still = { alive: () => false };
+    list.forEach((d, i) => Y.demo(ds[i], Y.strokes(d[0]), still, null, 0));   // 회색 길만 먼저 보인다
+    ctx.after(() => {
+      const done = ctx.wait();
+      let i = 0;
+      const next = () => {
+        if (!ctx.alive() || i >= list.length) { done(); return; }
+        const d = list[i], box = ds[i++];
+        let n = 2;   // 말과 그림이 둘 다 끝나야 다음 글자로
+        const both = () => { if (--n === 0) next(); };
+        box.parentNode.classList.add('on');
+        Y.demo(box, Y.strokes(d[0]), ctx, both, 100);
+        ctx.say(d[1], both);
+      };
+      next();
+    });
+  }
+  const MANY = [['ㄹ', '리을은 기역, 가운데 한 줄, 그리고 니은.'], ['ㅂ', '비읍은 기둥 둘을 먼저, 그다음 가로로 두 줄.'],
+    ['ㅌ', '티읕은 가로로 두 줄, 맨 나중에 니은.'], ['ㅍ', '피읖은 지붕, 기둥 둘, 맨 나중에 바닥.']];
+
   window.LESSON = {
     id: 'y_kor6', title: '손가락으로 따라 쓰기', land: '한글', color: '#d1477a', soft: '#fbe3ec',
     scenes: [
@@ -1061,23 +1138,7 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
         tip: '이응(ㅇ)은 위에서 시작해 시계 반대 방향(왼쪽)으로 돌려 써요. 아이가 다른 방향으로 그려도 혼내지 말고 “위에서 왼쪽으로 돌려 볼까?” 하고 다시 보여 주세요.',
         group: '다 같이 허공에 커다랗게 따라 써요. 기역! 아! 이응!',
         init(el, ctx) {
-          // 말이 끝난 뒤 글자마다 한 줄씩 읽으며 그 글자를 그린다(말과 그림이 어긋나지 않게)
-          const ds = el.querySelectorAll('.d'), still = { alive: () => false };
-          const DRAW = [['ㄱ', '기역은 오른쪽으로 쭉 가다가 아래로 꺾어요.'], ['ㅏ', '아는 위에서 아래로 내린 다음, 짧게 오른쪽으로.'], ['ㅇ', '이응은 위에서 시작해서 왼쪽으로 동그랗게 돌아요.']];
-          DRAW.forEach((d, i) => Y.demo(ds[i], Y.strokes(d[0]), still, null, 0));   // 회색 길만 먼저 보인다
-          ctx.after(() => {
-            const done = ctx.wait();
-            let i = 0;
-            const next = () => {
-              if (!ctx.alive() || i >= DRAW.length) { done(); return; }
-              const d = DRAW[i], box = ds[i++];
-              let n = 2;   // 말과 그림이 둘 다 끝나야 다음 글자로
-              const both = () => { if (--n === 0) next(); };
-              Y.demo(box, Y.strokes(d[0]), ctx, both, 100);
-              ctx.say(d[1], both);
-            };
-            next();
-          });
+          drawEach(el, ctx, [['ㄱ', '기역은 오른쪽으로 쭉 가다가 아래로 꺾어요.'], ['ㅏ', '아는 위에서 아래로 내린 다음, 짧게 오른쪽으로.'], ['ㅇ', '이응은 위에서 시작해서 왼쪽으로 동그랗게 돌아요.']]);
         } },
       { vis: '<div class="yk6-try"></div>',
         say: '이렇게 해요. <b>초록 점</b>에 손가락을 대고, 화살표를 따라 쭉 그어요. 끝까지 가면 색이 칠해져요. 해 볼까요?',
@@ -1090,7 +1151,12 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
             wrong() { ctx.say('초록 점에서 시작해요.'); }, hint: h => ctx.say(h), tone: ctx.tone
           });
           go();
-        } }
+        } },
+      { ages: [6], vis: '<div class="yk6-three four">' + MANY.map(d => `<div><div class="d"></div>${name(d[0])}</div>`).join('') + '</div>',
+        say: '획이 많은 글자도 쓰는 차례가 있어요. 하나씩 그려 볼게요.',
+        tip: '비읍은 세로 기둥 둘을 먼저, 티읕은 니은을 맨 나중에 써요. 아이가 자주 바꿔 쓰는 곳이에요. 지읒과 치읓은 자료마다 획을 나누는 법이 달라 이 단원에 넣지 않았어요. 학교에서 배우는 대로 알려 주세요.',
+        group: '다 같이 허공에 커다랗게 따라 써요. 비읍은 “기둥, 기둥, 한 줄, 두 줄!” 하고 외쳐요.',
+        init(el, ctx) { drawEach(el, ctx, MANY); } }
     ],
     plays: [
       { title: '모음 따라 쓰기', kind: 'custom', rounds: 3, hint: HINT,
@@ -1100,7 +1166,7 @@ html .yk6-three .yk-tr{width:min(30vh,27vw,230px);height:min(30vh,27vw,230px)}
         play: tracer('v') },
       { title: '자음 따라 쓰기', kind: 'custom', rounds: 3, hint: HINT,
         say: '자음 친구를 손가락으로 따라 써요.',
-        tip: '4살은 한 번에 쓰는 기역·니은·이응, 5살은 디귿·시옷도, 6~7살은 미음·키읔·히읗까지 나와요.',
+        tip: '4살은 한 번에 쓰는 기역·니은·이응, 5살은 디귿·시옷도, 6~7살은 리을·미음·비읍·키읔·티읕·피읖·히읗까지 나와요.',
         group: '다 같이 허공에 따라 쓰며 자음 이름을 외쳐요.',
         play: tracer('c') },
       { title: '글자 따라 쓰기', kind: 'custom', rounds: 3, hint: HINT,

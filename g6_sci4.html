@@ -162,6 +162,10 @@ table.vt tr.r td{border-top:4px solid #333}
 .acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
 .acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #warn{margin:10px 0 0}
+#newc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 16px;border-radius:18px;background:#fff6d6;font-size:18px;word-break:keep-all}
+#newc[hidden]{display:none}
+#newc b{display:block;font-size:20px}
+#newc button{padding:10px 20px;font-size:18px;margin-left:auto}
 
 .cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
@@ -1284,7 +1288,7 @@ const Voice = (function () {
   });
 })();
 
-//@ grade=6 | subject=과학 | order=40 | label=전기의 이용 | sub=불을 켜는 길, 직렬과 병렬, 전자석 | area=운동과 에너지 | lib=move,sci,phonetext
+//@ grade=6 | subject=과학 | order=40 | label=전기의 이용 | sub=불을 켜는 길, 직렬과 병렬, 전자석, 전지 잇기 | area=운동과 에너지 | lib=move,sci,phonetext
 // 6학년 과학: 전기의 이용 (무대: 전기 박사 고양이의 작업실)
 (function () {
   const C = window.CHILD;
@@ -1304,6 +1308,8 @@ const Voice = (function () {
     '.room{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0}' +
     '.room button{min-height:100px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:15px;font-weight:700;color:#333;cursor:pointer;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.3}' +
     '.room button .e{font-size:30px;line-height:1.1}.room button.fix{border-color:#2e9e6a;background:#e5f6ec}.room button.good{border-color:var(--accent);background:var(--soft)}' +
+    // 휴대폰: 카드를 낮게 놓아 계량기부터 카드 끝까지 한 화면에 들어오게 한다
+    '@media (max-width:640px){.room{gap:7px;margin:4px 0}.room button{min-height:80px;gap:2px;padding:4px;line-height:1.25;word-break:keep-all}.room button .e{font-size:25px}.room~.tip{margin:6px 0}}' +
     '.cb{touch-action:manipulation;cursor:pointer}' +
     '</style>';
   // 전기가 흐르는 길 위의 흰 점 (장면에도 쓰므로 모양을 그림 안에 넣는다). 설명 장면(.vis)에서는 6초쯤 흐른 뒤 점이 길 위에 놓인 채로 쉰다
@@ -1658,6 +1664,62 @@ const Voice = (function () {
     draw();
   }
 
+  // ===== 전지를 한 줄로 이으면 =====
+  // dirs: 칸마다 1 (+)극이 오른쪽 / -1 (+)극이 왼쪽 / 0 빈칸. 빈칸이 있거나 서로 맞서면 불이 켜지지 않는다. 돌려주는 값은 밝기(0·1·2)
+  const SLOT = 81;
+  const bright = dirs => dirs.some(d => !d) ? 0 : Math.abs(dirs.reduce((a, b) => a + b, 0));
+  function lampB(x, y, b, hide) {
+    let s = '';
+    if (!hide && b) s += `<circle cx="${x}" cy="${y}" r="${b > 1 ? 50 : 34}" fill="#fff59d" opacity="${b > 1 ? .85 : .5}"/>`;
+    if (!hide && b > 1) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; s += `<path d="M${f1(x + 34 * Math.cos(a))} ${f1(y + 34 * Math.sin(a))} L${f1(x + 48 * Math.cos(a))} ${f1(y + 48 * Math.sin(a))}" stroke="#f0a020" stroke-width="4" stroke-linecap="round"/>`; }
+    s += `<circle cx="${x}" cy="${y}" r="24" fill="${hide ? '#eef3f7' : b > 1 ? '#ffee58' : b ? '#fff6b0' : '#eef3f7'}" stroke="#7a8794" stroke-width="3"/>`;
+    return s + (hide ? T(x, y + 8, '?', 22, '#99a') : `<path d="M${x - 12} ${y + 6} l4 -12 l4 12 l4 -12 l4 12 l4 -12 l4 12" stroke="${b ? '#e08a24' : '#6b7480'}" stroke-width="3" fill="none"/>`);
+  }
+  // cx 를 가운데로 한 고리 하나: 위에 전구, 아래에 전지 칸. o: { hide 불빛 가리기, gap 전지 사이를 벌린 거리 }
+  function ring(cx, half, dirs, o) {
+    o = o || {};
+    const top = 62, bot = 190, g = o.gap || 0, rw = SLOT * dirs.length, x0 = cx - rw / 2, b = bright(dirs), sum = dirs.reduce((a, c) => a + c, 0);
+    const fwd = `M${x0 + rw} ${bot} H${cx + half} V${top} H${cx - half} V${bot} H${x0}`, back = `M${x0} ${bot} H${cx - half} V${top} H${cx + half} V${bot} H${x0 + rw}`;
+    let s = `<path d="${fwd}" fill="none" stroke="#c0392b" stroke-width="6" stroke-linejoin="round"/>`;
+    if (b && !o.hide) s += FL(sum > 0 ? fwd : back, b > 1 ? .5 : 1.2);
+    dirs.forEach((d, i) => { const x = x0 + i * SLOT + (i ? g : -g);
+      s += d ? batt(d > 0 ? x : x + 9, bot, 72, d > 0, true) : `<rect x="${x + 3}" y="${bot - 21}" width="${SLOT - 6}" height="42" rx="8" fill="#fff" stroke="#8a96a3" stroke-width="2.5" stroke-dasharray="6 5"/>` + T(x + SLOT / 2, bot + 5, '빈칸', 14, '#778'); });
+    return s + lampB(cx, top, b, o.hide);
+  }
+  // 왼쪽: 전지 두 개를 끼우는 판, 오른쪽: 견줄 전지 한 개짜리. arrow: 1 이면 전기가 오른쪽 끝에서 나와 왼쪽으로 돌아오게 하라는 화살표
+  const boardSvg = (dirs, o) => bg(360, 240, '#f6f9fc') + ring(122, 104, dirs, o) + `<path d="M244 12 V224" stroke="#c9d3dc" stroke-width="2" stroke-dasharray="5 6"/>` + ring(302, 48, [1], o && o.hide ? { hide: 1 } : {}) + T(302, 231, '전지 1개', 14, '#555') + T(122, 231, '전지 2개 칸', 14, '#555') +
+    (o && o.arrow ? `<path d="${o.arrow > 0 ? 'M178 106 H66 M78 95 L64 106 L78 117' : 'M66 106 H178 M166 95 L180 106 L166 117'}" fill="none" stroke="#2e9e6a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` + T(122, 134, '전기가 갈 쪽', 13, '#2e7d55') : '');
+  function battBoard(host, st, o, on, before) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = '<div class="sx"><div class="cb"></div></div><p class="tip">빈칸을 누르면 전지가 들어가고, 전지를 누르면 방향이 뒤집혀요.</p>';
+    host.appendChild(wrap);
+    const box = $('.cb', wrap); let locked = false;
+    const draw = () => { box.innerHTML = svg(360, 240, boardSvg(st.d, o)); };
+    svgTap(box, 360, 240, (x, y) => {
+      if (locked || y < 140 || x > 236 || (before && before())) return;
+      const i = x < 122 ? 0 : 1;
+      if (st.fix === i) { if (on) on('fix'); return; }
+      st.d[i] = st.d[i] ? -st.d[i] : 1; draw(); if (on) on('put');
+    });
+    draw();
+    return { st, draw, lock() { locked = true; } };
+  }
+  function playBatt(el, update) {
+    el.innerHTML = KSTYLE + XSTYLE;
+    const g = guess(el, '전지 두 개를 한 줄로 이으면, 전지 한 개일 때보다 전구가 어떨까요?', ['더 밝아요', '똑같아요', '더 어두워요']);
+    const S = { two: false, off: false, both: false }, st = { d: [0, 0] };
+    battBoard(el, st, null, () => {
+      const [a, b] = st.d, n = bright(st.d);
+      if (n === 2) { S.two = true; if (a < 0) S.both = true; g.reveal(0); }
+      if (a && b && !n) S.off = true;
+      fx.innerHTML = !a || !b ? '빈칸이 있어서 길이 끊겼어요. 전지를 하나 더 넣어 봐요.'
+        : n ? `💡 전지 1개짜리보다 <b>더 밝고</b>, 흰 점(전기)도 더 빨리 돌아요! 가운데에서 <b>다른 극</b>끼리 만났어요.${a < 0 ? ' 전기가 도는 쪽만 반대예요.' : ''}`
+          : `가운데에서 <b>${a > 0 ? '(+)극과 (+)극' : '(−)극과 (−)극'}</b>이 마주 봐요. 두 전지가 서로 반대로 밀어서 불이 켜지지 않아요.`;
+      update(Object.assign({}, S));
+    }, () => g.need(fx));
+    const fx = cheer(el);
+  }
+
   const activities = [
     { title: '전지, 전구, 전선을 이어 불을 켜 봐요.', play: playCirc,
       missions: [
@@ -1683,6 +1745,12 @@ const Voice = (function () {
       missions: [
         { text: '위험한 곳 4곳 모두 고치기', test: s => s.d >= 4 },
         { text: '전기가 새는 곳 4곳 모두 고치기', test: s => s.w >= 4 }
+      ] },
+    { title: '전지 두 개를 한 줄로 이어 전지 한 개와 견줘 봐요.', play: playBatt,
+      missions: [
+        { text: '전지 1개일 때보다 더 밝게 하기', test: s => s.two },
+        { text: '전지를 두 개 다 넣고도 불이 안 켜지게 하기', test: s => s.off },
+        { text: '두 전지를 모두 뒤집어도 켜지는지 보기', test: s => s.both }
       ] }
   ];
 
@@ -1868,7 +1936,35 @@ const Voice = (function () {
         const e = 1 - .3 * off - .15 * out - .15 * shut;
         return s + T(62, 220, '쓰는 전기', 14, '#8a5a10') + `<rect x="110" y="206" width="234" height="20" rx="10" fill="#e8edf2"/><rect x="110" y="206" width="${f1(234 * e)}" height="20" rx="10" fill="#f2a93a"/>`;
       }),
-      check: { q: '전기를 아끼는 방법은?', a: ['다 쓴 충전기를 뽑아요', '빈 방에 불을 켜 둬요', '냉장고 문을 열어 둬요'], hint: '쓰지 않는데 전기를 쓰는 것을 줄여요.' } }
+      check: { q: '전기를 아끼는 방법은?', a: ['다 쓴 충전기를 뽑아요', '빈 방에 불을 켜 둬요', '냉장고 문을 열어 둬요'], hint: '쓰지 않는데 전기를 쓰는 것을 줄여요.' } },
+    { say: '손전등을 열어 보니 전지가 <b>두 개</b>나 들어가요. 앞뒤로 <b>한 줄</b>로 넣어요. 왜 하나가 아니라 두 개를 넣을까요?',
+      // 전지 두 개가 차례로 손전등 속으로 들어가고 뚜껑이 닫힌 뒤 불빛이 나온다
+      ...once(5, 360, 200, t => {
+        const a = go(t, .4, 1.6), b = go(t, 1.8, 3), c = go(t, 3.2, 3.8), on = go(t, 4, 4.5);
+        let s = bg(360, 200, '#f6f9fc') + op(on, '<path d="M262 78 L352 40 V160 L262 122Z" fill="#fff59d"/>');
+        s += '<path d="M218 74 L254 60 V140 L218 126Z" fill="#7a8696"/><rect x="254" y="58" width="9" height="84" rx="3" fill="#dfe6ec" stroke="#8a96a3" stroke-width="2"/><rect x="46" y="74" width="172" height="52" rx="6" fill="#5b6675"/><rect x="50" y="80" width="166" height="40" rx="4" fill="#e9eef2"/>';
+        s += `<g transform="translate(${f1(-240 * (1 - a))} 0)">${batt(134, 100, 70, true)}</g><g transform="translate(${f1(-240 * (1 - b))} 0)">${batt(54, 100, 70, true)}</g>`;
+        s += `<rect x="${f1(30 - 40 * (1 - c))}" y="72" width="18" height="56" rx="5" fill="#434c59"/>`;
+        return s + op(go(t, 3, 3.4), T(132, 160, '앞뒤로 한 줄', 16, '#444'));
+      }) },
+    { say: '한 전지의 <b>(+)극</b>에 다음 전지의 <b>(−)극</b>을 이으면 전지 두 개가 <b>한 줄</b>이 돼요. 전구의 밝기는 어떻게 달라질까요? 불빛은 가려 두었어요.',
+      // 떨어져 있던 두 전지가 다가와 (+)극과 (−)극이 딱 만난다
+      ...once(3.6, 360, 236, t => {
+        const k = go(t, .8, 2), q = go(t, 2.3, 2.7);
+        return bg(360, 236, '#f6f9fc') + ring(180, 128, [1, 1], { hide: 1, gap: 22 * (1 - k) }) + op(q, '<circle cx="180" cy="190" r="34" fill="none" stroke="#e08a24" stroke-width="4"/>' + T(180, 142, '(+)극과 (−)극이 만나요', 15, '#a85f10'));
+      }),
+      check: { q: '전지 두 개를 한 줄로 이을 때, 왼쪽 전지의 (−)극에는 무엇을 이어야 할까요?', a: ['다른 전지의 (+)극', '다른 전지의 (−)극', '다른 전지의 옆면'], hint: '그림에서 동그라미 친 곳을 봐요. 같은 극끼리 만났나요, 다른 극끼리 만났나요?' } },
+    { say: '전지를 이을 때 지킬 것이 있어요. 전선만으로 두 극을 바로 이으면 <b>뜨거워져 위험</b>해요. 꼭 전구를 함께 이어요. 전지를 던지거나 불에 넣지도 않아요.',
+      // 전구 없이 이은 전지가 빨갛게 달아오르고, 불 곁의 전지에 금지 표시가 붙고, 전구를 함께 이은 회로에 동그라미가 붙는다
+      ...once(5.4, 360, 200, t => {
+        const X = [6, 124, 242], hot = go(t, .8, 1.8);
+        let s = bg(360, 200, '#f6f9fc') + X.map((x, i) => `<rect x="${x}" y="8" width="112" height="144" rx="12" fill="#fff" stroke="${i < 2 ? '#e8b3ac' : '#8fc9a0'}" stroke-width="2.5"/>`).join('');
+        s += part('M97 118 H108 V62 H16 V118 H27', go(t, .2, .8), '#c0392b', 5) + op(hot, '<rect x="22" y="98" width="82" height="40" rx="10" fill="#ff8a70"/><path d="M42 92 q-6 -9 0 -18 M62 92 q-6 -9 0 -18 M82 92 q-6 -9 0 -18" fill="none" stroke="#d9453a" stroke-width="3.5" stroke-linecap="round"/>') + batt(30, 118, 58, true) + op(go(t, 1.8, 2.1), NO(62, 34, 15));
+        s += `<text x="180" y="142" text-anchor="middle" font-size="40">🔥</text>` + `<g transform="translate(0 ${f1(-14 * (1 - go(t, 2.4, 3)))})">${batt(146, 86, 58, true)}</g>` + op(go(t, 3, 3.3), NO(180, 34, 15));
+        s += part('M333 124 H344 V70 H252 V124 H263', go(t, 3.7, 4.4), '#c0392b', 5) + batt(266, 124, 58, true) + `<circle cx="298" cy="70" r="16" fill="${t > 4.5 ? '#fff176' : '#eef3f7'}" stroke="#7a8794" stroke-width="3"/><path d="M290 74 l4 -9 l4 9 l4 -9 l4 9" stroke="${t > 4.5 ? '#e08a24' : '#6b7480'}" stroke-width="2.5" fill="none"/>` + op(go(t, 4.8, 5.1), '<circle cx="298" cy="32" r="13" fill="none" stroke="#2e9e6a" stroke-width="5"/>');
+        ['전선만 ✖', '불 가까이 ✖', '전구와 함께'].forEach((x, i) => { s += T(X[i] + 56, 178, x, 14, i < 2 ? '#b0332a' : '#2f8a48'); });
+        return s;
+      }) }
   ];
 
   // ===== 문제 =====
@@ -1920,9 +2016,23 @@ const Voice = (function () {
       { lv: [2], q: '콘센트 하나에 플러그를 너무 많이 꽂으면?', ok: '뜨거워져 불이 날 수 있어요', w: [['전기가 나눠져서 아껴져요', '많이 꽂으면 그만큼 전기가 한 전선으로 많이 흘러요.'], ['아무 일 없이 쓸 수 있어요', '활동에서 문어발 콘센트를 고쳤던 까닭을 떠올려요.']] },
       { lv: [2, 3], q: '쓰지 않는 전기 기구의 플러그를 뽑아 두는 까닭은?', ok: '꽂아만 두어도 전기가 조금씩 쓰여서', w: [['꽂아 두면 플러그가 금방 녹슬어서', '녹 때문이 아니에요. 계량기가 어떻게 되었나요?'], ['뽑아 두면 전기가 새로 생겨서', '전기가 새로 생기지는 않아요. 새는 전기를 막는 거예요.']] },
       { lv: [3], q: '냉장고 문을 자주, 오래 열어 두면?', ok: '다시 식히느라 전기를 더 써요', w: [['냉장고 안이 더 시원해져요', '문을 열면 차가운 공기가 빠져나가요.'], ['전기를 오히려 덜 써요', '빠져나간 찬 공기를 다시 만들어야 해요.']] }
+    ],
+    btq: [
+      { lv: [1], q: '전지 두 개를 다른 극끼리 한 줄로 이으면, 전지 한 개일 때보다 전구는?', ok: '더 밝아요', w: [['더 어두워요', '어두워진 것은 <b>전구</b>를 두 개 한 줄로 이었을 때예요. 이번에는 전지가 두 개예요.'], ['똑같아요', '활동에서 오른쪽 전지 1개짜리와 견줘 봤어요. 같았나요?']] },
+      { lv: [1], q: '전지 두 개를 한 줄로 이을 때, (+)극에 이어야 하는 것은?', ok: '다음 전지의 (−)극', w: [['다음 전지의 (+)극', '같은 극끼리 마주 이었을 때 불이 켜졌나요?'], ['다음 전지의 옆면', '전기는 전지의 두 극으로 드나들어요. 옆면은 극이 아니에요.']] },
+      { lv: [1, 2], q: '전지 두 개의 (+)극과 (+)극을 마주 대고 이었어요. 전구는?', ok: '켜지지 않아요', w: [['더 밝게 켜져요', '더 밝았던 것은 다른 극끼리 만났을 때예요.'], ['조금 어둡게 켜져요', '두 전지가 서로 반대로 밀었어요. 전기가 흐를 수 있었나요?']] },
+      { lv: [1, 2], q: '전지 한 개로 켠 전구를 더 밝게 하려면?', ok: '전지를 한 줄로 더 이어요', w: [['전구를 한 줄로 더 이어요', '전구를 두 개 한 줄로 이으면 더 어두워졌어요.'], ['전선을 긴 것으로 바꿔요', '전선이 길어져도 전기를 미는 전지는 그대로예요.']] },
+      { lv: [2, 3], q: '전지 두 개를 바르게 이어 켠 뒤, 두 전지를 <b>모두</b> 뒤집어 이으면 전구는?', ok: '똑같이 밝게 켜져요', w: [['불이 켜지지 않아요', '둘 다 뒤집으면 가운데에서 어떤 극끼리 만나는지 그려 봐요.'], ['더 어둡게 켜져요', '전지 두 개가 여전히 같은 쪽으로 밀어요.']],
+        sol: '둘 다 뒤집어도 가운데에서는 여전히 <b>다른 극</b>끼리 만나요. 두 전지가 함께 반대쪽으로 밀어서, 전기가 도는 방향만 바뀌고 밝기는 같아요.' },
+      { lv: [2, 3], q: '손전등에 새 전지 두 개를 넣었는데 켜지지 않아요. 가장 먼저 살펴볼 것은?', ok: '전지를 넣은 방향', w: [['전지가 너무 많은지', '전지 두 개를 바르게 이으면 오히려 더 밝아져요.'], ['전지가 너무 새것인지', '새 전지라서 안 켜지는 일은 없어요. 극을 살펴봐요.']] },
+      { lv: [2, 3], q: '전구 없이 전선만으로 전지의 두 극을 바로 이으면?', ok: '뜨거워져 위험해요', w: [['전기를 아낄 수 있어요', '전기가 한꺼번에 많이 흘러 전지가 금방 닳아요.'], ['아무 일도 안 생겨요', '전지가 빨갛게 그려졌던 장면을 떠올려요.']],
+        sol: '전구가 없으면 전기가 <b>한꺼번에 너무 많이</b> 흘러요. 전지와 전선이 뜨거워져서 델 수 있어요. 절대 해 보지 않아요.' },
+      { lv: [3], q: '리모컨에는 전지 두 개가 나란히, 서로 <b>반대 방향</b>으로 누워 있어요. 그런데도 잘 켜지는 까닭은?', ok: '쇠판이 (+)극과 (−)극을 이어 줘서', w: [['두 전지가 서로 반대로 밀어 줘서', '서로 반대로 밀면 전기가 흐르지 못해요. 두 전지 끝에 닿은 쇠판을 떠올려 봐요.'], ['리모컨은 전지 하나만 쓰는 거라서', '하나를 빼면 리모컨이 켜지지 않아요. 두 전지는 이어져 있어요.']],
+        sol: '나란히 누워 있어도 끝에 닿은 쇠판이 한 전지의 (+)극과 다른 전지의 (−)극을 이어 줘요. 길을 따라가 보면 <b>다른 극</b>끼리 한 줄로 이은 것과 같아요.' }
     ]
   };
   const SOL = {
+    btq: '전지를 <b>다른 극</b>끼리 한 줄로 이으면 두 전지가 같은 쪽으로 밀어서, 전지 한 개일 때보다 <b>밝아요</b>. <b>같은 극</b>끼리 마주 이으면 불이 켜지지 않아요. 전구 없이 전선만으로 잇는 것은 위험해요.',
     spq: '<b>직렬연결</b>: 길이 하나라서 전구가 하나일 때보다 어둡고, 하나를 빼면 모두 꺼져요. <b>병렬연결</b>: 전구마다 길이 따로 있어 하나일 때만큼 밝고, 하나를 빼도 다른 전구는 켜져 있어요.',
     emq: '전자석은 <b>전기가 흐를 때만</b> 자석이 돼요. 전지를 더 많이 한 줄로 잇거나 에나멜선을 더 많이 감으면 <b>세져요</b>. 전지 방향을 바꾸면 <b>N극과 S극이 바뀌어요</b>.',
     safeq: '젖은 손 ✗, 문어발 콘센트 ✗, 전선 잡아당기기 ✗. 쓰지 않는 플러그는 뽑고, 빈 방 불은 끄고, 냉장고 문은 빨리 닫아요.'
@@ -2028,6 +2138,45 @@ const Voice = (function () {
         const r = judge(b.st); submit(r.ok, 'em', r.msg);
       }) };
   }
+  // 전지 두 개를 끼워 회로 완성하기 (불빛은 가려 둔다)
+  function btQ(lv) {
+    let st, prompt, arrow = 0, dark = false;
+    if (lv === 1) { const f = R.int(0, 1), d = R.pick([1, -1]); st = { d: [0, 0], fix: f }; st.d[f] = d; if (R.int(0, 1)) st.d[1 - f] = -d; prompt = `${f ? '오른쪽' : '왼쪽'} 전지는 붙어 있어요. ${f ? '왼쪽' : '오른쪽'} 전지를 알맞게 넣어 전지 1개일 때보다 <b>더 밝게</b> 해 보세요.`; }
+    else if (lv === 2) { const d = R.pick([1, -1]); dark = R.int(0, 1) === 1; st = { d: dark ? R.pick([[d, d], [0, d], [d, 0]]) : R.pick([[d, -d], [0, d], [d, 0]]) }; prompt = dark ? '전지 <b>두 개를 모두</b> 넣고도 전구에 불이 <b>켜지지 않게</b> 해 보세요.' : '전지 1개일 때보다 전구가 <b>더 밝게</b> 켜지게 해 보세요.'; }
+    else { arrow = R.pick([1, -1]); st = { d: R.pick([[-arrow, -arrow], [arrow, -arrow], [-arrow, arrow], [0, 0]]) }; prompt = '전기가 <b>초록 화살표</b> 쪽으로 전구를 지나가면서, 전지 1개일 때보다 <b>더 밝게</b> 켜지게 해 보세요.'; }
+    const s0 = JSON.stringify(st), want = lv === 3 ? [arrow, arrow] : lv === 1 ? [st.d[st.fix], st.d[st.fix]] : dark ? [1, -1] : [1, 1];
+    const judge = d => {
+      const n = bright(d);
+      if (d.some(x => !x)) return { ok: false, msg: '빈칸이 있으면 길이 끊겨요. 전지 두 개를 모두 넣어요.' };
+      if (dark) return n ? { ok: false, msg: '지금은 가운데에서 <b>다른 극</b>끼리 만나서 불이 켜져요. 어떤 극끼리 마주 보면 꺼졌나요?' } : { ok: true };
+      if (!n) return { ok: false, msg: '가운데에서 <b>같은 극</b>끼리 마주 봐요. 두 전지가 서로 반대로 밀면 불이 켜질까요?' };
+      if (arrow && d[0] !== arrow) return { ok: false, msg: '밝게 켜지지만 전기가 화살표와 반대로 돌아요. 전기는 <b>(+)극</b>에서 나와요.' };
+      return { ok: true };
+    };
+    return { type: 'bt', prompt: prompt + ' <small>(불빛은 가려 두었어요.)</small>', judge, data: { st: JSON.parse(s0), arrow },
+      solution: (dark ? '같은 극끼리 마주 보게 넣으면 두 전지가 서로 반대로 밀어서 불이 켜지지 않아요.' : '가운데에서 <b>(+)극과 (−)극</b>이 만나게 넣어요. 두 전지가 같은 쪽으로 밀어서 더 밝아요.' + (arrow ? ' 전기는 (+)극에서 나와 전구를 지나 (−)극으로 돌아와요.' : '')) + '<div class="vis">' + svg(360, 240, boardSvg(want, { arrow }), 300) + '</div>',
+      custom: (el, submit) => withBtn(el, w => { w.innerHTML = KSTYLE + XSTYLE; const fx = document.createElement('p'); fx.className = 'tip'; const b = battBoard(w, JSON.parse(s0), { hide: 1, arrow }, k => { fx.innerHTML = k === 'fix' ? '이 전지는 붙어 있어요. 다른 쪽 칸을 눌러요.' : ''; }); w.appendChild(fx); return b; }, b => {
+        if (b.st.d.join() === JSON.parse(s0).d.join()) return '칸을 눌러 전지를 넣거나 뒤집어 봐요.';
+        const r = judge(b.st.d); submit(r.ok, 'bt', r.msg);
+      }) };
+  }
+  // 전지를 이은 그림 견주기
+  function btcQ(lv) {
+    const P = { R2: [1, 1], L2: [-1, -1], R1: [1], L1: [-1], pp: [1, -1], mm: [-1, 1], gap: [1, 0] };
+    const card = k => `<svg viewBox="14 30 212 188" width="190">${bg(240, 236, '#f6f9fc')}${ring(120, 98, P[k], { hide: 1 })}</svg>`;
+    const msg = { R1: '전지가 <b>하나</b>뿐인 것을 골랐어요. 전지를 바르게 하나 더 이으면 밝기가 어떻게 되었나요?', pp: '가운데에서 <b>(+)극끼리</b> 마주 보는 것을 골랐어요. 이때 불이 켜졌나요?', mm: '가운데에서 <b>(−)극끼리</b> 마주 보는 것을 골랐어요. 이때 불이 켜졌나요?', gap: '<b>빈칸</b>이 있는 것을 골랐어요. 길이 이어져 있나요?' };
+    msg.L1 = msg.R1;
+    const sol = '가운데에서 <b>다른 극</b>끼리 만난 전지 두 개는 전지 한 개보다 밝고, <b>같은 극</b>끼리 마주 보거나 빈칸이 있으면 켜지지 않아요.<div class="vis">' + svg(360, 240, boardSvg([1, 1]), 300) + '</div>';
+    if (lv < 3) {
+      const ok = R.pick(['R2', 'L2']), bad = lv === 1 ? [R.pick(['R1', 'L1']), R.pick(['pp', 'mm', 'gap'])] : [R.pick(['R1', 'L1'])].concat(R.shuffle(['pp', 'mm', 'gap']).slice(0, 2));
+      return wide(oneQ('btc', '전구가 <b>가장 밝게</b> 켜지는 것을 하나 골라 보세요. (불빛은 가려 두었어요.)', R.shuffle([ok].concat(bad)).map(k => ({ key: k, name: card(k), msg: msg[k] })), ok, sol));
+    }
+    const lit = R.int(0, 1) === 1, on = R.shuffle(['R2', 'L2', 'R1', 'L1']).slice(0, 2), off = R.shuffle(['pp', 'mm', 'gap']).slice(0, 2), want = lit ? on : off;
+    return wide(pickQ('btc', `전구에 불이 <b>${lit ? '켜지는' : '켜지지 않는'}</b> 것을 모두 골라 보세요. (불빛은 가려 두었어요.)`, R.shuffle(on.concat(off)).map(k => ({ key: k, name: card(k) })), want, sel => {
+      const b = sel.find(k => !want.includes(k));
+      return !b ? '하나 더 있어요. 가운데에서 만나는 극과 빈칸을 다시 살펴봐요.' : lit ? msg[b] : P[b].length === 1 ? '전지가 하나인 것을 골랐어요. 하나라도 길이 이어져 있으면 어떻게 되나요?' : '가운데에서 <b>다른 극</b>끼리 만난 것을 골랐어요. 이때 불이 켜졌나요?';
+    }, sol));
+  }
   const EMS = [
     ['전기가 흐를 때만 자석이 돼요', '⚡', 'e'], ['N극과 S극을 바꿀 수 있어요', '🔄', 'e'], ['자석의 세기를 바꿀 수 있어요', '💪', 'e'], ['고철을 들었다 내려놓는 기중기', '🏗️', 'e'], ['자기 부상 열차', '🚄', 'e'],
     ['전기 없이도 늘 자석이에요', '🧲', 'p'], ['N극과 S극이 정해져 있어요', '📌', 'p'], ['냉장고 문에 붙이는 자석', '🧊', 'p'], ['나침반 바늘', '🧭', 'p']
@@ -2042,11 +2191,13 @@ const Voice = (function () {
   function make(type, level) {
     const lv = level || 2;
     switch (type) {
-      case 'spq': case 'emq': case 'safeq': return bankQ(BANK, SOL, type, lv);
+      case 'spq': case 'emq': case 'safeq': case 'btq': return bankQ(BANK, SOL, type, lv);
       case 'light': return lightQ(lv);
       case 'wire': return wireQ(lv);
       case 'sp': return spQ(lv);
       case 'em': return emQ(lv);
+      case 'bt': return btQ(lv);
+      case 'btc': return btcQ(lv);
       case 'emsort': {
         const per = lv === 1 ? 2 : lv === 2 ? 3 : 4;
         const items = ['e', 'p'].flatMap(b => R.shuffle(EMS.filter(x => x[2] === b)).slice(0, per).map(([n, e], j) => ({ key: b + j, name: n, emo: e, bin: b, msg: `“<b>${n}</b>”: 스위치를 끄면 자석의 성질이 사라질까요, 그대로일까요?` })));
@@ -2096,14 +2247,24 @@ const Voice = (function () {
         why: { q: '왜 다 쓴 충전기를 뽑으면 전기를 아낄 수 있을까요?',
           a: ['꽂아만 두어도 전기가 조금 쓰여서', '충전기도 쉬어야 다시 힘이 나서', '꽂아 두면 충전기가 금방 녹슬어서'],
           hint: '충전기를 뽑았을 때 전기 계량기가 어떻게 되었나요?', say: '꽂아만 두어도 전기가 조금씩 쓰여서, 다 쓰면 뽑아요.' },
-        sum: '젖은 손, 문어발 콘센트, 전선 잡아당기기는 <b>위험</b>해요. 빈 방의 불, 다 쓴 충전기, 열어 둔 냉장고 문은 <b>전기 낭비</b>예요.' }
+        sum: '젖은 손, 문어발 콘센트, 전선 잡아당기기는 <b>위험</b>해요. 빈 방의 불, 다 쓴 충전기, 열어 둔 냉장고 문은 <b>전기 낭비</b>예요.' },
+      { title: '전지를 한 줄로 이으면', scenes: [13, 14, 15], activity: 4, types: ['bt', 'btq', 'btc'], quiz: 2,
+        why: { q: '왜 전지 두 개를 한 줄로 이으면 전구가 더 밝을까요?',
+          a: ['전기가 더 세게 흘러서', '전기가 갈 길이 두 갈래라서', '전구가 전지를 도와줘서'],
+          hint: '전지 1개짜리와 견주었을 때 <span style="white-space:nowrap">흰 점(전기)의</span> 빠르기가 어땠나요?', say: '두 전지가 같은 쪽으로 밀어 주니까 전기가 더 세게 흘러요.' },
+        promise: { what: '전지를 <b>다른 극</b>끼리 한 줄로 이은 것을 <b>전지의 직렬연결</b>이라고 해요.',
+          vis: svg(300, 80, bg(300, 80, '#f6f9fc') + batt(66, 40, 72, true, true) + batt(147, 40, 72, true, true)),
+          tip: '🚂 기차 칸을 이을 때처럼! 뒤 칸의 볼록한 <b>(+) 코</b>가 앞 칸의 납작한 <b>(−) 엉덩이</b>에 콕 닿아요.',
+          q: '전지를 직렬로 바르게 이은 것은?', a: ['(+)극과 (−)극이 만난 것', '(+)극과 (+)극이 만난 것', '(−)극과 (−)극이 만난 것'], hint: '코가 엉덩이에 콕! 코와 코가 부딪치면 안 돼요.' },
+        sum: '전지 두 개를 <b>다른 극끼리 한 줄로</b> 이으면 전지 한 개일 때보다 전구가 <b>더 밝아요</b>. 같은 극끼리 마주 이으면 켜지지 않아요.' }
     ],
     scenes, activities, make,
-    practice: ['light', 'wire', 'light', 'wire', 'sp', 'spq', 'sp', 'em', 'emsort', 'emq', 'safe', 'safeq', 'em'],
-    test: ['light', 'wire', 'sp', 'spq', 'em', 'emsort', 'emq', 'safe', 'safeq', 'wire'],
+    practice: ['light', 'wire', 'light', 'wire', 'sp', 'spq', 'sp', 'em', 'emsort', 'emq', 'safe', 'safeq', 'em', 'bt', 'btc', 'btq'],
+    test: ['light', 'wire', 'bt', 'btc', 'em', 'emsort', 'emq', 'safe', 'safeq', 'wire'],
     typeNames: {
       light: '불이 켜지는 회로 고르기', wire: '전선을 이어 불 켜기', sp: '직렬·병렬 연결 나누기', spq: '직렬연결과 병렬연결',
-      em: '전자석 조작하기', emsort: '영구 자석과 전자석 나누기', emq: '전자석의 성질과 쓰임', safe: '전기 안전·절약 나누기', safeq: '전기를 안전하게, 아껴 쓰기'
+      em: '전자석 조작하기', emsort: '영구 자석과 전자석 나누기', emq: '전자석의 성질과 쓰임', safe: '전기 안전·절약 나누기', safeq: '전기를 안전하게, 아껴 쓰기',
+      bt: '전지 두 개를 한 줄로 잇기', btc: '전지를 이은 회로의 밝기', btq: '전지의 직렬연결'
     }
   };
 })();
@@ -2308,7 +2469,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
     `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
-    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+    `<nav id="steps"></nav><div id="newc" hidden></div><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
   let extras = [];
 
@@ -2374,7 +2535,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   function watchReveal(box) {
     if (!window.MutationObserver) return;
     let armed = 0, target = null, changed = [], t = 0;
-    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    const arm = e => {
+      // 마우스로 끌어 놓으면 pointerup 바로 뒤에 click 이 또 온다. 그때 비우면 방금 바뀐 것을 잊어서 결과 글로 내려가지 못한다
+      if (e.type === 'click' && Date.now() - armed < 200) return;
+      armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = [];
+    };
     ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
     new MutationObserver(ms => {
       if (!armed || Date.now() - armed > 1500) return;
@@ -2410,7 +2575,16 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     });
     stopSpeak();
     (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    showNew();
     window.scrollTo(0, 0);
+  }
+  // 이미 통과한 단원에 나중에 개념이 더해지면, 다시 들어온 아이는 확인하기 화면이 열려서 새 이야기가 생긴 줄 모른다. 그때만 위에 한 줄로 알려 준다
+  function showNew() {
+    const box = $('#newc');
+    box.hidden = !C || !S.done || !S.cdone || S.cdone >= C.length || S.stage === 0;
+    if (box.hidden) return;
+    box.innerHTML = `<span>✨ 아직 안 본 이야기가 있어요<b>${C[S.cdone].title}</b></span><button class="big">보러 가기 ▶</button>`;
+    $('button', box).onclick = () => { S.ci = S.cdone; S.cs = 0; go(0); };
   }
 
   // 소리 내어 읽어 주기 (src/voice.js)
@@ -2869,6 +3043,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   }
 
   function runTest(resume) {
+    $('#newc').hidden = true;   // 확인하는 동안에는 한눈팔지 않게
     const plan = L.test, n = plan.length, keep = resume === true && S.test;
     let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
     const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();

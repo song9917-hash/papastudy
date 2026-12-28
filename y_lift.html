@@ -204,6 +204,34 @@ html.k-class .k-prev,html.k-class .k-next{width:100px;height:170px;border-radius
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* 별 받은 뒤 다음 놀이가 가장 큰 단추 (2026-12-22) */
 .k-btn.k-next{background:var(--c);color:#fff;font-size:1.15rem;box-shadow:inset -4px -4px 0 rgba(0,0,0,.18),0 5px 0 rgba(0,0,0,.22);flex-basis:100%;max-width:520px}
+
+/* 교실 방식의 가로 화면: 글자와 간격을 너비뿐 아니라 높이에도 맞춰(누르는 것은 88px 이상 그대로), 낮은 노트북(1366×768)이나 주소 줄이 있는 1920×1080 에서도
+   장면과 놀이가 내리지 않고 한 화면에 들어오게 한다. 재는 법: KM=class KH=768 tools/phone.sh 1366 kplay, 1920 은 KH=940 · 1080 */
+@media (min-width:641px) and (orientation:landscape){
+  html.k-class{--btn:clamp(88px,min(6.5vw,10vh),150px);font-size:clamp(22px,min(1.75vw,2.9vh),38px)}
+}
+@media (min-width:641px) and (orientation:landscape) and (max-height:1000px){
+  html.k-class #app{padding-top:6px}
+  html.k-class .k-dots{margin:0}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-vis svg{max-height:40vh}
+  html.k-class .k-q svg{max-height:28vh}
+}
+/* 틀린 뒤 힌트가 떠도 다시 고를 카드가 화면에 남게 */
+@media (min-width:641px) and (orientation:landscape) and (max-height:1100px){
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+  html.k-class .k-q:has(+ .k-hintvis:not(:empty)){zoom:.75}
+}
+/* 태블릿을 세워 쓸 때 */
+@media (min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  html.k-class{font-size:22px}
+  html.k-class #app{padding:6px 24px 110px}
+  html.k-class .k-nav{top:auto;align-items:flex-end;padding:14px 18px}
+  html.k-class .k-stage,html.k-class .k-scene,html.k-class .k-play,html.k-class .k-area{gap:10px}
+  html.k-class .k-vis{min-height:0}
+  html.k-class .k-hintvis{zoom:.75;padding:4px 14px}
+}
 </style></head><body><div id="app"></div>
 <script>
 // 공부방의 프로필(아이) 관리와 프로필별 저장소.
@@ -664,8 +692,8 @@ const Voice = (function () {
   ];
   const PAIRS = [
     [{ html: '<span class="ylf-big">🛗</span><small>엘리베이터 문</small>', say: '엘리베이터 문' }, { html: '<span class="ylf-big">🙅✋</span><small>손 대지 않아요</small>', say: '손 대지 않아요' }],
-    [{ html: ESI + '<span class="ylf-big">👣</span><small>에스컬레이터 발</small>', say: '에스컬레이터를 탈 때 발' }, { html: '<span class="ylf-big">🟨</span><small>노란 선 안에</small>', say: '노란 선 안에' }],
-    [{ html: ESI + '<span class="ylf-big">🖐️</span><small>에스컬레이터 손</small>', say: '에스컬레이터를 탈 때 손' }, { html: '<span class="ylf-big">✋</span><small>손잡이 꼭</small>', say: '손잡이 꼭' }],
+    [{ html: '<span class="ylf-2">' + ESI + '<span class="ylf-big">👣</span></span><small>에스컬레이터 발</small>', say: '에스컬레이터를 탈 때 발' }, { html: '<span class="ylf-big">🟨</span><small>노란 선 안에</small>', say: '노란 선 안에' }],
+    [{ html: '<span class="ylf-2">' + ESI + '<span class="ylf-big">🖐️</span></span><small>에스컬레이터 손</small>', say: '에스컬레이터를 탈 때 손' }, { html: '<span class="ylf-big">✋</span><small>손잡이 꼭</small>', say: '손잡이 꼭' }],
     [{ html: '<span class="ylf-big">👟〰️</span><small>풀린 신발 끈</small>', say: '신발 끈이 풀렸을 때' }, { html: '<span class="ylf-big">🎀</span><small>묶고 타요</small>', say: '어른과 묶고 타요' }],
     [{ html: '<span class="ylf-big">🔥</span><small>불이 났어요</small>', say: '불이 났을 때' }, { html: '<span class="ylf-big">🪜</span><small>계단으로</small>', say: '계단으로' }],
     [{ html: '<span class="ylf-big">🛗🐻⏸️</span><small>안에서 멈췄어요</small>', say: '엘리베이터 안에서 멈췄을 때' }, { html: '<span class="ylf-big">🔔</span><small>비상 단추</small>', say: '비상 단추를 누르고 기다려요' }]
@@ -673,10 +701,12 @@ const Voice = (function () {
 
   if (typeof document !== 'undefined') document.head.insertAdjacentHTML('beforeend', `<style>
 .ylf-ic{width:1.5em;height:1.5em;display:block;margin:0 auto;font-size:1.6rem}
+.ylf-2{display:inline-flex;align-items:center;gap:.15em}.ylf-2 .ylf-ic{margin:0}
 .ylf-q .ylf-ic{display:inline-block;width:1.1em;height:1.1em;font-size:1em;vertical-align:-.15em}
 .ylf-big{font-size:1.3em;line-height:1.1}
 .ylf-q{font-size:3rem;line-height:1.1;background:#fff;border-radius:30px;padding:8px 26px;box-shadow:0 5px 0 rgba(31,42,68,.12);white-space:nowrap}
 .ylf-svg{width:min(480px,92vw);height:auto;display:block;margin:0 auto}
+html.k-class .ylf-svg{max-height:38vh}
 .ylf-dl,.ylf-dr{transition:transform 1s ease-in-out}
 .ylf-door.open .ylf-dl{transform:translateX(-76px)}.ylf-door.open .ylf-dr{transform:translateX(76px)}
 .ylf-door.cycle .ylf-dl{animation:ylfdl 5s ease-in-out infinite}.ylf-door.cycle .ylf-dr{animation:ylfdr 5s ease-in-out infinite}

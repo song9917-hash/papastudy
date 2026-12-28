@@ -162,6 +162,10 @@ table.vt tr.r td{border-top:4px solid #333}
 .acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
 .acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #warn{margin:10px 0 0}
+#newc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 16px;border-radius:18px;background:#fff6d6;font-size:18px;word-break:keep-all}
+#newc[hidden]{display:none}
+#newc b{display:block;font-size:20px}
+#newc button{padding:10px 20px;font-size:18px;margin-left:auto}
 
 .cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
@@ -527,7 +531,7 @@ window.Papa = (function () {
 (function (localStorage) {
 var __P = Papa.need();
 window.CHILD = { id: 'k', name: Papa.label(__P) };
-window.NEXT = {"id": "g2_life3", "label": "우리 마을", "sub": "마을의 여러 곳과 하는 일, 함께 쓰는 곳의 약속, 이어서 일하는 사람들"};
+window.NEXT = {"id": "g2_life3", "label": "우리 마을", "sub": "마을의 여러 곳과 하는 일, 함께 쓰는 곳의 약속, 이어서 일하는 사람들, 누구나 편한 마을"};
 const R = {
   int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
   pick: a => a[Math.floor(Math.random() * a.length)],
@@ -718,6 +722,117 @@ const Voice = (function () {
   return api;
 })();
 
+// 장면(① 보기)을 움직이게 하는 작은 도구. 단원 머리말 lib= 에 move 를 적으면(다른 lib 보다 앞에) window.Move 로 쓴다.
+//
+// 원칙 셋
+//  1. 다 그려 놓은 그림(vis)이 곧 마지막 모습이다. Move 는 "거기까지 오는 길"만 보여 준다. 움직임이 안 되는 기기에서도, 움직임 줄이기를 켠 기기에서도 그림이 그대로 다 보인다.
+//  2. 움직임이 뜻을 보여야 한다. 조각이 붙어 낱말이 되고, 차례대로 말을 주고받고, 앞의 것이 바뀌어 뒤의 것이 되는 것. 뜻 없이 통통 튀거나 끝없이 도는 것은 넣지 않는다.
+//  3. 장면 하나에 6초를 넘기지 않는다. 끝나면 멈춘다. (화면의 "▶ 다시 보기"는 init 이 있으면 공통 틀이 단다)
+//
+// 쓰는 법: { vis: '…다 그린 모습…', init: el => { … Move.… }, say: '…' }
+//   요소를 적는 자리에는 선택자('.x'), 요소, 요소 배열을 쓸 수 있다. 시간은 모두 ms. 모든 함수는 "끝나는 때"를 돌려주어 다음 움직임의 at 으로 이어 쓴다.
+//   (한 요소에 같은 때 두 가지를 걸면 나중 것만 보인다. 기울인 요소는 움직이는 동안 기울기가 풀린다 → 감싼 요소를 움직인다)
+//   Move.show(el, 것, { at, gap, from, ms })   하나씩 나타나기. from: 'up'(기본) 'left' 'right' 'pop' 'fade'
+//   Move.talk(el, 말풍선들, { at, gap })        말을 주고받듯 한 사람씩 (gap 기본 1100)
+//   Move.fly(el, 것, 떠나는곳, { at, ms, keep }) '떠나는 곳' 요소 자리에서 제자리로 날아온다. keep: 1 이면 떠나기 전부터 그 자리에 보인다
+//   Move.glue(el, 조각들, { at, ms, gap })      떨어져 있던 조각들이 다가와 딱 붙는다 (gap: 벌어진 거리 px, 기본 34)
+//   Move.order(el, 블록들, 처음차례, { at, ms }) 처음차례대로 놓여 있다가 제자리로 옮겨 간다. 처음차례 [0, 2, 1] = 첫 자리에 0번, 둘째 자리에 2번, 셋째 자리에 1번
+//   Move.turn(el, 것, { at, before })           before(HTML)로 보이다가 제 모습으로 바뀐다 (go → went)
+//   Move.draw(el, SVG선들, { at, ms, gap })     선이 그어진다
+//   Move.mark(el, 것, { at, times })            잠깐 커졌다 돌아와 눈길을 끈다 (바뀐 글자, 정답이 되는 곳)
+//   Move.at(el, ms, fn)                         그때 fn. 장면을 떠났으면 부르지 않는다
+(function () {
+  const still = () => { try { return !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return true; } };
+  // common.css 의 .vis>*{animation:pop} 은 그림을 0.9배에서 키우며 연다. 그동안 자리를 재면 10%쯤 어긋나므로, Move 를 쓰는 장면에서는 끈다
+  const calm = el => [...(el.children || [])].forEach(c => { if (getComputedStyle(c).animationName === 'pop') c.style.animation = 'none'; });
+  const list = (el, x) => (typeof x === 'string' ? [...el.querySelectorAll(x)] : x && x.nodeType ? [x] : [...(x || [])]).filter(Boolean);
+  const FROM = { up: 'translateY(14px)', pop: 'scale(.6)', fade: 'none' };
+  // 기다리는 동안에는 첫 모습으로 있다가(backwards) 끝나면 손을 뗀다 → 남는 것이 없다
+  const go = (n, frames, at, ms, easing) => n.animate(frames, { delay: at, duration: ms, easing: easing || 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+  // 글자 줄(inline) 요소는 transform 이 먹지 않는다
+  const box = n => { if (!(n instanceof SVGElement) && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block'; return n; };
+  const mid = n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+
+  // 자리를 잴 때는 이미 걸어 둔 움직임(작게 시작하는 카드 등)이 없는 셈 치고 "다 그린 모습"의 자리를 잰다
+  function rest(el, fn) {
+    const as = el.getAnimations ? el.getAnimations({ subtree: true }).filter(a => a.effect && a.effect.updateTiming).map(a => [a.effect, a.effect.getTiming()]) : [];
+    as.forEach(([e, t]) => e.updateTiming({ fill: 'none', delay: t.delay + 1e7 }));
+    try { return fn(); } finally { as.forEach(([e, t]) => e.updateTiming({ fill: t.fill, delay: t.delay })); }
+  }
+
+  function show(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, gap = o.gap == null ? 380 : o.gap, ms = o.ms || 380;
+    if (still()) return at + Math.max(0, ns.length - 1) * gap + ms;
+    ns.forEach(box);
+    // 옆에서 올 때는 그림 칸 안에서 출발한다 (좁은 화면의 끝 카드가 화면 밖으로 나가 옆으로 밀리지 않게)
+    const side = { left: -1, right: 1 }[o.from], V = side && el.getBoundingClientRect && el.getBoundingClientRect();
+    const room = side ? rest(el, () => ns.map(n => { const r = n.getBoundingClientRect(); return n.ownerSVGElement ? 28 : Math.max(0, Math.min(28, side > 0 ? V.right - r.right : r.left - V.left)); })) : [];
+    ns.forEach((n, i) => go(n, [{ opacity: 0, transform: side ? `translateX(${side * room[i]}px)` : FROM[o.from || 'up'] }, { opacity: 1, transform: 'none' }], at + i * gap, ms));
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  const talk = (el, x, o) => show(el, x, Object.assign({ gap: 1100, from: 'pop' }, o));
+  function fly(el, x, from, o) {
+    o = o || {}; calm(el); const ns = list(el, x), f = list(el, from)[0], at = o.at || 0, ms = o.ms || 700;
+    if (!still() && f) ns.forEach(n => {
+      box(n); const [a, b] = rest(el, () => [mid(f), mid(n)]), k = b[2] ? Math.max(.4, Math.min(2.5, a[2] / b[2])) : 1, t = `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${k})`;
+      go(n, [{ transform: t }, { transform: 'none' }], at, ms, 'cubic-bezier(.4,0,.2,1)');
+      if (!o.keep && at) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at, fill: 'none' });
+    });
+    return at + ms;
+  }
+  function glue(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 600, g = o.gap || 34, m = (ns.length - 1) / 2;
+    if (!still()) ns.forEach((n, i) => go(box(n), [{ transform: `translateX(${(i - m) * g}px)` }, { transform: `translateX(${(m - i) * 2}px)`, offset: .8 }, { transform: 'none' }], at, ms, 'ease-in'));
+    return at + ms;
+  }
+  function order(el, x, first, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at == null ? 1100 : o.at, ms = o.ms || 900;
+    if (!still() && ns.length === first.length) {
+      // 처음차례대로 실제로 놓아 보고 자리를 잰 뒤 되돌린다 (폭이 다른 블록·줄바꿈도 맞는다)
+      const p = ns[0].parentNode, end = rest(el, () => ns.map(mid)), marks = ns.map(n => { const c = document.createComment(''); p.insertBefore(c, n); return c; });
+      first.forEach((k, i) => p.insertBefore(ns[k], marks[i])); const beg = rest(el, () => ns.map(mid));
+      ns.forEach((n, i) => { p.insertBefore(n, marks[i]); marks[i].remove(); });
+      ns.forEach((n, i) => { const dx = beg[i][0] - end[i][0], dy = beg[i][1] - end[i][1]; box(n);
+        if (Math.abs(dx) + Math.abs(dy) > 1) go(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx / 2}px,${dy / 2 - (dx > 0 ? 26 : -26)}px)`, offset: .5 }, { transform: 'none' }], at, ms, 'ease-in-out'); });
+    }
+    return at + ms;
+  }
+  function turn(el, x, o) {
+    o = o || {}; calm(el); const at = o.at == null ? 1100 : o.at, ms = 520;
+    if (!still()) list(el, x).forEach(n => {
+      box(n); if (getComputedStyle(n).position === 'static') n.style.position = 'relative';
+      // 제 모습을 감싸 숨겨 두고(자리는 그대로) 앞 모습을 그 위에 얹었다가, 반쯤 돌았을 때 바꾼다
+      const s = document.createElement('span'), g = document.createElement('span');
+      s.style.display = 'inline-block'; while (n.firstChild) s.appendChild(n.firstChild);
+      g.setAttribute('aria-hidden', 'true'); g.innerHTML = o.before || '';
+      g.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;opacity:0;background:inherit;border-radius:inherit';
+      n.append(s, g);
+      const swap = { duration: at + ms / 2 };
+      s.animate([{ opacity: 0 }, { opacity: 0 }], swap); g.animate([{ opacity: 1 }, { opacity: 1 }], swap);
+      n.animate([{ transform: 'none' }, { transform: 'scaleX(0)' }, { transform: 'none' }], { delay: at, duration: ms, easing: 'ease-in-out' });
+      setTimeout(() => { g.remove(); while (s.firstChild) n.insertBefore(s.firstChild, s); s.remove(); }, at + ms + 300);   // 감쌌던 것을 풀어 처음 그대로
+    });
+    return at + ms;
+  }
+  function draw(el, x, o) {
+    o = o || {}; calm(el); const ns = list(el, x), at = o.at || 0, ms = o.ms || 700, gap = o.gap == null ? ms : o.gap;
+    if (!still()) ns.forEach((n, i) => { let L = 0; try { L = n.getTotalLength(); } catch (e) {} if (!L) return;
+      if (getComputedStyle(n).strokeDasharray !== 'none') { go(n, [{ opacity: 0 }, { opacity: 1 }], at + i * gap, ms); return; }   // 점선은 긋는 대신 나타난다
+      const old = n.style.strokeDasharray; n.style.strokeDasharray = L + ' ' + L;
+      go(n, [{ strokeDashoffset: L, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], at + i * gap, ms, 'ease-in-out').onfinish = () => { n.style.strokeDasharray = old; };
+      if (at + i * gap) n.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at + i * gap });   // 둥근 끝이 점으로 먼저 보이지 않게
+      setTimeout(() => { n.style.strokeDasharray = old; }, at + i * gap + ms + 400); });
+    return at + Math.max(0, ns.length - 1) * gap + ms;
+  }
+  function mark(el, x, o) {
+    o = o || {}; calm(el); const at = o.at || 0, t = o.times || 1;
+    if (!still()) list(el, x).forEach(n => box(n).animate([{ transform: 'none' }, { transform: 'scale(1.22)' }, { transform: 'none' }], { delay: at, duration: 480, iterations: t, easing: 'ease-in-out' }));
+    return at + 480 * t;
+  }
+  const at = (el, ms, fn) => { if (still()) fn(); else setTimeout(() => { if (el.isConnected) fn(); }, ms); return ms; };
+  window.Move = { show, talk, fly, glue, order, turn, draw, mark, at, still };
+})();
+
 // 1·2학년 단원(g1_*, g2_*)이 함께 쓰는 작은 도구. 단원 머리말에 | lib=young 을 적으면 빌드가 단원 앞에 넣어 준다.
 // window.YoungLib 하나만 내놓는다. 단원은 맨 위에서 쓰는 것만 꺼낸다:
 //   const { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film } = window.YoungLib;
@@ -820,7 +935,7 @@ const Voice = (function () {
   window.YoungLib = { CSS, keypad, frame, J, P, NATIVE, ADN, SINO, say, film };
 })();
 
-//@ grade=2 | subject=생활 | order=20 | label=자연과 함께 | sub=반려동물 돌보기, 미세먼지 알림, 자연에서 지킬 것 | area=슬기로운 생활 | lib=young
+//@ grade=2 | subject=생활 | order=20 | label=자연과 함께 | sub=반려동물 돌보기, 미세먼지 알림, 자연에서 지킬 것, 계절과 생활 | area=슬기로운 생활 | lib=move,young
 // 2학년 생활(슬기로운 생활) · 자연과 함께 — 교과서 주제 「자연」
 // 겹침: 모르는 개를 만났을 때는 유치원 y_dog, 동물이 사는 곳은 y_animal1·2, 날씨와 옷은 y_weather 로 보낸다(설계서 3절).
 //       여기서는 ① 함께 사는 반려동물을 날마다 돌보는 까닭 ② 미세먼지 알림 읽고 준비하기 ③ 자연에서 지킬 것만 다룬다.
@@ -833,6 +948,9 @@ const Voice = (function () {
 //    "호흡량 증가로 미세먼지 흡입이 우려되는 격렬한 외부활동 줄이기", 외출 후 손·발·눈·코를 씻기.
 //  · 산책 때 반려견 배설물 치우기·목줄: 농림축산식품부 '반려동물 펫티켓'. 숲에서 꽃·나뭇가지 꺾지 않기, 야생동물 먹이 주지 않기,
 //    쓰레기 되가져가기: 국립공원 탐방 예절로 널리 알리는 것만 썼다.
+// 계절이 바뀌면 생활도 바뀌어요(2슬03-02·2바03-02, 2026-12-27 더함): 옷 고르기는 y_weather, 물놀이·빙판길 안전은 y_summer·y_winter, 계절이 생기는 까닭은 sangsik1 이 맡는다.
+//   활동: 손잡이를 돌리면 저절로 바뀌는 것(자연)과, 아이가 눌러 바꿔 줘야 하는 것(사람이 하는 일·놀이)을 손으로 가른다. 무대는 지어낸 들 마을이다(밭에서 기르는 것 기준. 가게에는 다른 철 과일도 있다).
+//   무더위·태풍·강추위 준비는 기상청 자연재난 행동요령에 있는 것만. 근거 주소는 docs/review/g2_life2.md.
 // 반려동물은 아이를 탓하지 않는다: 빠뜨리면 동물이 "기다려요"라고만 하고, 돌보기는 "가족이 함께" 나눈다고 말한다.
 (function () {
   const { CSS, J, P, say, film } = window.YoungLib;
@@ -900,6 +1018,34 @@ const Voice = (function () {
 .l2-ch{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800}
 .l2-ch .ic{font-size:30px;line-height:1}
 .vis:has(> .l2-q){min-height:0;margin:4px 0}
+.l2-sort .it button.on.n{border-color:#1a8a4e;background:#dcf3e4}
+.l2-sort .it button.on.p{border-color:#e08a2e;background:#fdebd3}
+.l2-key{display:flex;gap:8px;justify-content:center;margin:0 auto 8px;font-size:17px;font-weight:800}
+.l2-key span{padding:3px 12px;border-radius:12px;background:#dcf3e4}
+.l2-key span+span{background:#fdebd3}
+.l2-vil{max-width:460px;margin:0 auto}
+.l2-vil svg{display:block;width:100%;height:auto}
+.l2-knr{display:grid;grid-template-columns:116px 1fr;gap:10px;align-items:center;max-width:460px;margin:6px auto 0}
+.l2-kn{width:116px;height:116px;padding:0;border:0;border-radius:50%;background:transparent;cursor:grab;touch-action:none}
+.l2-kn svg{display:block;pointer-events:none}
+.l2-knr .l2-msg{margin:0;text-align:left;font-size:17px;line-height:1.45}
+.l2-pp{max-width:460px;margin:6px auto 0;padding:6px;border-radius:14px;background:#fdf3e4}
+.l2-pp .hd{font-size:16px;font-weight:800;margin:0 2px 4px}
+.l2-pp .rw{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.l2-pp .rw+.rw{margin-top:5px}
+.l2-pp button{min-width:0;min-height:58px;padding:2px 0;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:16px;font-weight:800;line-height:1.2;cursor:pointer;touch-action:manipulation;font-family:inherit;color:#2b2b2b;letter-spacing:-.5px}
+.l2-pp button .ic{display:block;font-size:24px;line-height:1.15}
+.l2-pp button.on{border-color:#e08a2e;background:#fdebd3}
+.l2-ws{display:grid;gap:8px;max-width:440px;margin:0 auto}
+.l2-ws .wc{min-width:0;min-height:112px;padding:5px 3px;border:3px solid #e5ddd0;border-radius:16px;background:#fff;font-size:17px;font-weight:800;font-family:inherit;color:#2b2b2b;text-align:center;display:grid;justify-items:center;align-content:start;gap:2px}
+.l2-ws button.wc{cursor:pointer;touch-action:manipulation}
+.l2-ws .wc.hot{border-color:var(--accent);background:var(--soft)}
+.l2-ws .wc .in{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;min-height:32px;font-size:26px;line-height:1.15}
+.l2-its{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:440px;margin:8px auto 0}
+.l2-its button{min-height:54px;padding:3px 6px;border:3px solid #e5ddd0;border-radius:14px;background:#fff;font-size:16px;font-weight:800;line-height:1.2;text-align:left;display:flex;gap:6px;align-items:center;cursor:pointer;touch-action:manipulation;font-family:inherit;color:#2b2b2b;word-break:keep-all}
+.l2-its button .ic{font-size:26px;line-height:1;flex:none}
+.l2-its button.on{border-color:var(--accent);background:var(--soft)}
+.l2-its .all{grid-column:1/-1;text-align:center;font-size:17px;font-weight:700;color:#7a6a50;padding:12px 0}
 @media (max-width:480px){.l2-room{grid-template-columns:repeat(4,1fr);gap:4px;padding:6px}.l2-spot .ic{font-size:30px}.l2-acts button{min-width:80px}.l2-lv button{min-width:64px}}
 </style>`;
 
@@ -958,6 +1104,120 @@ const Voice = (function () {
   ];
   const FLOWERS = ['🌷', '🌼', '🌸', '🌻', '🌷', '🌼'];
 
+  // ── 계절과 생활 ──────────────────────────────────────
+  // 움직이는 장면 도구(g1_life2 와 같다): ez 0→1, at 놓기, em 이모지, tx 글자, reel 한 번 보여 주고 멈추는 그림, pal 발끝이 (0,0)인 사람
+  const ez = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const at = (x, y, h, k = 1, r = 0, o = 1) => o <= 0 || k <= 0 ? '' : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)}) scale(${k.toFixed(3)})" opacity="${o.toFixed(2)}">${h}</g>`;
+  const em = (e, fs = 40) => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}">${e}</text>`;
+  const tx = (w, fs = 16, c = '#4a4036') => `<text y="${(fs * .36).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${c}">${w}</text>`;
+  const reel = (W, H, T, label, draw) => ({ vis: ST + `<svg class="l2-rl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}" style="width:100%;max-width:${Math.round(W * 1.3)}px;height:auto;display:block">${draw(T)}</svg>`, init: el => {
+    const v = el.querySelector('.l2-rl'); if (!v || window.Move.still()) return;
+    v.style.animation = 'none'; v.innerHTML = draw(0); const t0 = performance.now();
+    (function f() { if (!v.isConnected) return; const t = Math.min(T, performance.now() - t0); v.innerHTML = draw(t); if (t < T) requestAnimationFrame(f); })();
+  } });
+  const pal = (face, c, la = 12, ra = 12) => `<g stroke-linecap="round" fill="none"><path d="M-6 -20 V-3 M6 -20 V-3" stroke="#5a6478" stroke-width="8"/><path d="M-11 -42 V-24" stroke="${c}" stroke-width="7" transform="rotate(${la} -11 -42)"/><path d="M11 -42 V-24" stroke="${c}" stroke-width="7" transform="rotate(${-ra} 11 -42)"/></g><rect x="-14" y="-48" width="28" height="31" rx="9" fill="${c}"/><g transform="translate(0 -64)">${em(face, 34)}</g>`;
+  const SEA = ['봄', '여름', '가을', '겨울'];
+  const WORK = [['🧺', '나물 캐기'], ['🍉', '수박 따기'], ['🌾', '벼 거두기'], ['🧹', '눈 쓸기']];
+  const PLAY = [['🌸', '꽃구경'], ['💦', '물놀이'], ['🍁', '낙엽 놀이'], ['⛄', '눈사람']];
+  const NOW = ['날이 <b>따뜻해지고</b> 꽃이 피었어요.', '날이 <b>아주 더워지고</b> 잎이 무성해요.', '날이 <b>선선해지고</b> 잎이 빨갛게 물들었어요.', '날이 <b>추워지고</b> 눈이 쌓였어요.'];
+  // [일][계절] 까닭. 대각선이 어울리는 때
+  const WSAY = [
+    ['언 땅이 녹아 어린 나물이 돋았어요. 캐서 <b>나물 반찬</b>을 먹어요.', '봄에 돋은 어린 나물이 벌써 <b>크게 자랐어요</b>.', '봄에 돋는 어린 나물이 <b>안 보여요</b>.', '땅이 <b>꽁꽁 얼어서</b> 캘 수 없어요.'],
+    ['수박밭에 이제 <b>싹이 났어요</b>.', '뜨거운 볕에 수박이 익었어요. 따서 <b>시원한 수박</b>을 먹어요.', '밭의 수박은 여름에 <b>다 땄어요</b>.', '수박밭이 <b>눈에 덮였어요</b>.'],
+    ['논에 아직 벼가 <b>없어요</b>.', '벼가 아직 <b>초록색</b>이에요. 더 익어야 해요.', '벼가 노랗게 익었어요. 거두어 <b>햅쌀밥</b>을 먹어요.', '벼는 가을에 <b>다 거두었어요</b>.'],
+    ['눈이 다 녹았어요. <b>쓸 눈이 없어요</b>.', '이렇게 더운 날에는 <b>눈이 안 와요</b>.', '떨어진 것은 눈이 아니라 <b>나뭇잎</b>이에요.', '눈이 쌓여 길이 미끄러워요. 쓸고 나서 <b>따끈한 국</b>을 먹어요.']
+  ];
+  const PSAY = [
+    ['따뜻해서 꽃이 활짝 피었어요. <b>꽃구경</b>을 해요.', '봄꽃은 지고 <b>잎만 무성해요</b>.', '나무에 꽃은 없고 <b>빨간 잎</b>이 있어요.', '가지에 꽃도 잎도 <b>없어요</b>.'],
+    ['물이 아직 <b>차가워요</b>. 덜덜!', '날이 더워서 물이 <b>시원해요</b>. 어른과 함께 놀아요.', '날이 선선해서 물이 <b>차가워요</b>. 덜덜!', '너무 추워요! 물이 <b>꽁꽁 얼었어요</b>.'],
+    ['이제 새잎이 나요. <b>떨어진 잎이 없어요</b>.', '잎이 아직 나무에 <b>붙어 있어요</b>.', '떨어진 잎이 수북해요. <b>낙엽</b>을 날리며 놀아요.', '떨어진 잎이 <b>눈에 덮였어요</b>.'],
+    ['눈이 다 녹았어요. <b>뭉칠 눈이 없어요</b>.', '더운 날에는 <b>눈이 안 와요</b>.', '아직 <b>눈이 안 왔어요</b>.', '눈이 쌓였어요. 굴려서 <b>눈사람</b>을 만들어요.']
+  ];
+  const leaf = (x, y, c, r) => `<path d="M0 -6 Q6 0 0 6 Q-6 0 0 -6Z" fill="${c}" transform="translate(${x} ${y}) rotate(${r})"/>`;
+  const tree = q => `<path d="M52 158 Q55 128 52 104 M52 128 L34 104 M53 122 L72 98 M52 108 L44 86 M52 108 L62 82" stroke="#7a5534" stroke-width="7" stroke-linecap="round" fill="none"/>` + (
+    q === 0 ? [[30, 92, 19], [52, 74, 23], [75, 90, 19], [52, 98, 17]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="#ffc2d6"/>`).join('') + [[24, 88], [36, 100], [44, 68], [58, 62], [62, 82], [78, 84], [70, 98], [50, 90]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="3.200" fill="#fff"/><circle cx="${c[0]}" cy="${c[1]}" r="1.200" fill="#f06fa6"/>`).join('')
+    : q === 1 ? [[26, 94, 23], [52, 70, 28], [79, 92, 23], [52, 98, 22]].map((c, i) => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${i % 2 ? '#3f9a45' : '#358a3c'}"/>`).join('')
+    : q === 2 ? [[30, 92, 19], [52, 74, 22], [75, 90, 19]].map((c, i) => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${['#e8742c', '#d9482f', '#f0a22e'][i]}"/>`).join('') + [[22, 160, '#d9482f', 30], [38, 166, '#f0a22e', 80], [66, 162, '#e8742c', 120], [82, 168, '#d9482f', 10], [54, 170, '#f0a22e', 60], [92, 118, '#e8742c', 40]].map(c => leaf(...c)).join('')
+    : '<path d="M30 101 L38 109 M44 84 L46 92 M62 80 L60 89 M74 96 L66 105" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M36 160 Q52 150 68 160Z" fill="#fff"/>');
+  // 마을 (340×196). q 계절, o.work·o.play 사람들이 하는 일(번호, 없으면 사람 없음)
+  function vil(q, o = {}) {
+    const sky = ['#cfeafb', '#9fdcff', '#d6e9f5', '#dbe4ee'][q], gr = ['#b9dc8c', '#8cc765', '#d8c07a', '#eaf0f6'][q], w = o.work, p = o.play, wo = w === q, po = p === q;
+    let h = `<rect width="340" height="196" rx="14" fill="${sky}"/><path d="M0 104 Q60 70 130 92 T260 84 T340 96 V140 H0Z" fill="${['#a5cf86', '#6fb35b', '#d99a55', '#d3dee8'][q]}"/><path d="M0 116 H340 V182 Q340 196 326 196 H14 Q0 196 0 182Z" fill="${gr}"/>`;
+    h += q === 3 ? '<ellipse cx="250" cy="26" rx="34" ry="12" fill="#b9c5d1"/><ellipse cx="140" cy="22" rx="30" ry="10" fill="#c4cfda"/>' : `<circle cx="292" cy="28" r="${q === 1 ? 19 : 14}" fill="#ffd04a"/>` + (q === 1 ? [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M292 3 V-3" stroke="#ffb52e" stroke-width="4" stroke-linecap="round" transform="rotate(${a} 292 28) translate(0 2)"/>`).join('') : '');
+    // 논(왼쪽)과 수박밭(오른쪽)
+    h += `<path d="M112 108 H184 L192 134 H104Z" fill="${['#a98a5f', '#6fae4e', '#e8bf4a', '#fff'][q]}" stroke="#8f7a55" stroke-width="2"/>`;
+    for (let i = 0; i < 12; i++) { const x = 114 + (i % 6) * 13.500, y = 118 + Math.floor(i / 6) * 12; h += q === 0 ? (i < 6 ? `<path d="M${x - 4} ${y + 4} h9" stroke="#8a6c44" stroke-width="2.500"/>` : '') : q === 1 ? `<path d="M${x} ${y} l-3 -9 M${x} ${y} v-10 M${x} ${y} l3 -9" stroke="#2f7d35" stroke-width="2"/>` : q === 2 ? (wo && i % 6 > 2 ? `<path d="M${x} ${y} v-3" stroke="#b58a26" stroke-width="3"/>` : `<path d="M${x} ${y} v-9 q1 -4 5 -2" stroke="#b07d12" stroke-width="2.400" fill="none"/>`) : `<path d="M${x} ${y} v-3" stroke="#c9b88f" stroke-width="3"/>`; }
+    h += `<path d="M200 108 H262 L270 134 H196Z" fill="${['#b0905f', '#8a6a3f', '#b0905f', '#fff'][q]}" stroke="#8f7a55" stroke-width="2"/>`;
+    h += q === 0 ? [210, 230, 250, 220, 242].map((x, i) => `<path d="M${x} ${i < 3 ? 120 : 130} v-4 q-4 -1 -5 -4 q5 0 5 3 q0 -4 5 -4 q-1 4 -5 5" stroke="#3f9a45" stroke-width="1.600" fill="#6fc06a"/>`).join('')
+      : q === 1 ? '<path d="M202 124 Q218 112 232 124 T266 122" stroke="#3f9a45" stroke-width="3" fill="none"/>' + [[212, 125], [234, 127], [254, 124]].slice(0, wo ? 1 : 3).map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="9" ry="7.500" fill="#2f8a3a"/><path d="M${x - 4} ${y - 6} q-3 6 0 12 M${x + 4} ${y - 6} q3 6 0 12 M${x} ${y - 7} v14" stroke="#17501f" stroke-width="1.700" fill="none"/>`).join('')
+      : q === 2 ? '<path d="M206 126 Q220 117 232 126 T260 124" stroke="#9a7a3a" stroke-width="2.500" fill="none"/>' : '';
+    // 집과 평상
+    h += `<rect x="280" y="86" width="52" height="44" fill="#fbf1dc" stroke="#c9ad7c" stroke-width="2"/><path d="M272 90 L306 62 L340 90Z" fill="#b5623e"/>${q === 3 ? '<path d="M272 90 L306 62 L340 90 L333 91 L306 72 L280 91Z" fill="#fff"/>' : ''}<rect x="288" y="98" width="14" height="14" rx="2" fill="${q === 3 ? '#ffe08a' : '#bfe4fb'}" stroke="#a8763e" stroke-width="2"/><rect x="312" y="100" width="14" height="30" fill="#a8763e"/>`;
+    h += `<path d="M284 162 V178 M328 162 V178" stroke="#8f6a3c" stroke-width="5"/><rect x="276" y="154" width="60" height="9" rx="3" fill="#c98f4e"/>`;
+    if (wo) h += at(306, 143, em(['🥗', '🍉', '🍚', '🍲'][q], 27)) + (q === 3 ? '<path d="M299 126 q-4 -5 0 -9 M311 126 q-4 -5 0 -9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>' : '');
+    h += tree(q);
+    const cold = q === 3 ? '🥶' : '', bad = cold || (q === 1 ? '🥵' : '😅'), ask = (x, y) => at(x, y, '<circle r="10" fill="#fff" stroke="#d9a400" stroke-width="2"/>' + tx('?', 16, '#b06f00'));
+    if (w != null) h += (w === 3 && wo ? '<path d="M96 188 Q108 170 122 188Z" fill="#fff" stroke="#c9d5df" stroke-width="2"/><path d="M150 180 H236 V190 H150Z" fill="#d9c7a3"/>' : '') + at(142, 190, pal(wo ? ['👨', '👩', '👴', '👧'][w] : bad, ['#5b8fc9', '#d1697a', '#6f9a5a', '#c9792f'][w], w === 3 ? 40 : 60, 12), .74) + at(118, 173, em(WORK[w][0], w === 3 ? 30 : 25), 1, w === 3 ? 8 : 0, wo || w === 0 || w === 3 ? 1 : .3) + (wo ? '' : ask(167, 142));
+    if (p != null) {
+      if (p === 1) h += `<ellipse cx="228" cy="178" rx="32" ry="13" fill="${q === 3 ? '#eaf6fd' : '#4aa8e0'}" stroke="#f06f5a" stroke-width="5"/>` + (q === 3 ? '<path d="M210 178 l12 -4 l6 6 l14 -5" stroke="#9cc6de" stroke-width="2" fill="none"/>' + at(228, 178, em('🧊', 17)) : '');
+      h += p === 1 && q !== 3 ? at(228, 184, `<rect x="-13" y="-38" width="26" height="24" rx="9" fill="#ffd9b8"/><rect x="-13" y="-27" width="26" height="13" fill="#e0567a"/><g transform="translate(0 -52)">${em(po ? '😆' : '🥶', 32)}</g>`, .78) + `<path d="M198 180 A32 13 0 0 0 258 180" fill="none" stroke="#f06f5a" stroke-width="5"/>` + (po ? at(200, 160, em('💦', 20)) + at(256, 160, em('💦', 20)) : '')
+        : at(p === 3 && po ? 206 : p === 1 ? 262 : 226, p === 1 ? 168 : 190, pal(po ? '😆' : bad, ['#8a5cc7', '#e0567a', '#2f9d8f', '#3f7fd6'][p], po ? 160 : 12, po ? 160 : 12), .74);
+      if (po && p === 0) h += [[196, 150], [206, 172], [250, 146], [256, 170], [214, 128], [98, 150]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.500" fill="#ff9fc0"/>`).join('');
+      if (po && p === 2) h += [[196, 146, '#d9482f', 20], [204, 164, '#f0a22e', 80], [250, 142, '#e8742c', 50], [258, 162, '#d9482f', 100], [212, 186, '#e8742c', 60], [246, 188, '#f0a22e', 20], [262, 186, '#d9482f', 90]].map(([x, y, c, r]) => `<g transform="translate(${x} ${y}) scale(1.5)">${leaf(0, 0, c, r)}</g>`).join('');
+      if (po && p === 3) h += at(244, 168, em('⛄', 40));
+      if (!po) h += ask(p === 1 ? (q === 3 ? 240 : 256) : 252, 140);
+    }
+    if (q === 3) h += [[18, 30], [60, 48], [104, 30], [128, 60], [176, 44], [214, 62], [240, 50], [20, 74], [92, 78], [322, 52], [160, 78], [268, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff"/>`).join('');
+    return h;
+  }
+  // 8: 계절마다 날씨와 나무가 먼저 바뀌고(저절로), 그다음 사람들이 하는 일이 바뀐다
+  const sc8 = reel(344, 264, 6700, '봄에는 나물을 캐고 꽃구경, 여름에는 수박을 따고 물놀이, 가을에는 벼를 거두고 낙엽 놀이, 겨울에는 눈을 쓸고 눈사람을 만들어요', t => SEA.map((n, i) => {
+    const s = 200 + i * 1600, a = ez(t, s, s + 350), b = t >= s + 800;
+    return at(i % 2 * 174, Math.floor(i / 2) * 133, `<rect width="170" height="128" rx="12" fill="#f3efe6"/>`) + at(i % 2 * 174, Math.floor(i / 2) * 133 + 24, `<g transform="scale(.5)">${vil(i, b ? { work: i, play: i } : {})}</g>`, 1, 0, a) + at(i % 2 * 174 + 85, Math.floor(i / 2) * 133 + 12, tx(n, 17), 1, 0, a);
+  }).join(''));
+  const winSvg = (x, y, open) => `<rect x="${x}" y="${y}" width="34" height="34" rx="2" fill="${open ? '#5d7387' : '#bfe4fb'}" stroke="#a8763e" stroke-width="4"/>` + (open ? `<path d="M${x} ${y} L${x - 14} ${y + 5} V${y + 39} L${x} ${y + 34}Z M${x + 34} ${y} L${x + 48} ${y + 5} V${y + 39} L${x + 34} ${y + 34}Z" fill="#bfe4fb" stroke="#a8763e" stroke-width="3" stroke-linejoin="round"/>` : `<path d="M${x + 17} ${y} V${y + 34}" stroke="#a8763e" stroke-width="4"/>`);
+  // 9: 무더위 — 볕에서 땀 흘리던 아이가 그늘로 가서 물을 마신다 / 태풍 — 창문을 닫고 자전거를 들여놓자 비바람이 분다
+  const sc9 = reel(344, 196, 7400, '무더위에는 그늘에서 물을 마셔요. 태풍이 오기 전에는 창문을 닫고 자전거를 집 안에 들여놓아요', t => {
+    const go = ez(t, 900, 2000), cool = t > 2100, shut = t > 4000, inn = ez(t, 4400, 5500), storm = ez(t, 5500, 6200), sway = storm * 9 + (t < 7400 ? storm * 5 * Math.sin(t / 110) : 0);
+    return `<defs><clipPath id="l2-hc"><rect width="169" height="164" rx="14"/></clipPath><clipPath id="l2-tc"><rect x="175" width="169" height="164" rx="14"/></clipPath></defs><g clip-path="url(#l2-hc)"><rect width="169" height="164" fill="#ffe9b0"/><path d="M0 130 H169 V164 H0Z" fill="#c9d784"/><circle cx="34" cy="32" r="20" fill="#ff9f2e"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M34 5 V-1" stroke="#ff9f2e" stroke-width="5" stroke-linecap="round" transform="rotate(${a} 34 32)"/>`).join('')}<ellipse cx="124" cy="142" rx="42" ry="9" fill="#8fa858"/><path d="M134 142 V84" stroke="#7a5534" stroke-width="11" stroke-linecap="round"/><circle cx="112" cy="66" r="25" fill="#358a3c"/><circle cx="140" cy="54" r="29" fill="#3f9a45"/><circle cx="154" cy="76" r="22" fill="#358a3c"/>` +
+      at(44 + 58 * go, 150, pal(cool ? '😊' : '🥵', '#e0567a', 12, cool ? 125 : 12), .88) + (cool ? at(124, 106, '<path d="M-8 -10 H8 L6 11 H-6Z" fill="#fff" stroke="#5b8fc9" stroke-width="2"/><path d="M-7 -4 H7 L5.500 9.500 H-5.500Z" fill="#4aa8e0"/>') : '') + `</g>` + at(84, 182, tx('무더위', 17)) +
+      `<g clip-path="url(#l2-tc)"><rect x="175" width="169" height="164" fill="#b9c6d2"/><rect x="175" width="169" height="164" fill="#64788b" opacity="${(storm * .75).toFixed(2)}"/><path d="M175 134 H344 V164 H175Z" fill="#a8b98a"/><rect x="252" y="62" width="82" height="78" fill="#fbf1dc" stroke="#c9ad7c" stroke-width="2"/><path d="M242 66 L293 26 L344 66Z" fill="#b5623e"/>` + winSvg(272, 78, !shut) + `<rect x="314" y="102" width="16" height="38" fill="#a8763e"/>` +
+      `<g transform="rotate(${(-sway).toFixed(1)} 196 140)"><path d="M196 140 V92" stroke="#7a5534" stroke-width="7" stroke-linecap="round"/><circle cx="196" cy="80" r="18" fill="#4d9150"/></g>` + at(232 + 84 * inn, 138, em('🚲', 34), 1 - .55 * inn, 0, 1 - ez(t, 5100, 5500)) +
+      [[182, 26], [196, 58], [214, 100], [186, 116], [234, 40], [240, 118], [330, 22]].map(([x, y], i) => `<path d="M${x + 14} ${y - 8} L${x} ${y + 10}" stroke="#e9f4fb" stroke-width="3" stroke-linecap="round" opacity="${storm.toFixed(2)}"/>` + (i < 3 ? `<path d="M${x + 4} ${y + 2} q12 -8 24 0 t22 -2" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity="${(storm * .9).toFixed(2)}"/>` : '')).join('') + `</g>` + at(260, 182, tx('태풍', 17));
+  });
+  // 헌 옷으로 감싼 수도
+  const pipe = (k, ice) => `<path d="M0 0 V-52 Q0 -64 14 -64 Q28 -64 28 -52 V-46" fill="none" stroke="#8b99a5" stroke-width="11"/><path d="M-9 -74 H11" stroke="#8b99a5" stroke-width="7" stroke-linecap="round"/><path d="M0 -74 V-62" stroke="#8b99a5" stroke-width="7"/>` + (ice > 0 ? `<path d="M22 -46 L25 -30 L29 -46 M30 -46 L32 -36 L35 -46" fill="#bfe6fb" stroke="#7cc0ea" stroke-width="1.500" opacity="${ice.toFixed(2)}"/>` : '') +
+    (k > 0 ? `<g opacity="${k.toFixed(2)}"><path d="M-13 -4 Q-16 -30 -12 -52 Q0 -58 12 -52 Q16 -30 13 -4Z" fill="#d1697a" stroke="#9c4454" stroke-width="2"/><path d="M-13 -18 L13 -14 M-14 -34 L14 -30" stroke="#f4c6cd" stroke-width="5"/><path d="M-15 -26 H15" stroke="#7a5534" stroke-width="3.500"/></g>` : '');
+  // 10: 강추위 — 수도를 헌 옷으로 감싸고, 여럿이 집 앞 눈을 쓸어 길을 낸다
+  const sc10 = reel(344, 196, 6600, '강추위가 오면 수도를 헌 옷으로 감싸고, 집 앞에 쌓인 눈을 함께 쓸어요', t => {
+    const wrap = ez(t, 1200, 2300), sw = ez(t, 3000, 6000), m = t > 3000 && t < 6000 ? Math.sin(t / 130) * 14 : 0;
+    return `<defs><clipPath id="l2-pc"><rect width="169" height="164" rx="14"/></clipPath><clipPath id="l2-sc"><rect x="175" width="169" height="164" rx="14"/></clipPath></defs><g clip-path="url(#l2-pc)"><rect width="169" height="164" fill="#dbe4ee"/><path d="M0 134 H169 V164 H0Z" fill="#f1f6fa"/>` + at(108, 142, pipe(wrap, 1 - wrap), 1.25) + at(52, 154, pal(t > 1100 && t < 2400 ? '😮' : wrap > .9 ? '😊' : '🥶', '#5b8fc9', 12, t > 1000 ? 100 : 12), .95) + `</g>` + at(84, 182, tx('수도 감싸기', 17)) +
+      `<g clip-path="url(#l2-sc)"><rect x="175" width="169" height="164" fill="#dbe4ee"/><rect x="262" y="42" width="76" height="66" fill="#fbf1dc" stroke="#c9ad7c" stroke-width="2"/><path d="M250 46 L300 12 L350 46Z" fill="#fff" stroke="#c9d5df" stroke-width="2"/><rect x="290" y="70" width="20" height="38" fill="#a8763e"/><path d="M175 108 H344 V164 H175Z" fill="#f1f6fa"/><path d="M290 108 H310 L${(310 + 16 * sw).toFixed(1)} ${(108 + 56 * sw).toFixed(1)} H${(290 - 30 * sw).toFixed(1)}Z" fill="#c9b48c"/>${sw > .3 ? `<path d="M326 158 Q336 ${(158 - 24 * sw).toFixed(1)} 348 158Z" fill="#eef4f9" stroke="#c9d5df" stroke-width="2"/>` : ''}` +
+      at(212, 156, pal('👴', '#6f9a5a', 12, 70), .85) + at(238, 140, em('🧹', 32), 1, m) + at(262, 158, pal('👧', '#e08a2e', 12, 70), .72) + at(284, 148, em('🧹', 25), 1, -m) + `</g>` + at(260, 182, tx('눈 쓸기', 17));
+  });
+  // 날씨 소식과 준비. [그림, 준비, 날씨, 잘못 놓았을 때 물음]
+  const ICO = { win: `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true"><rect x="6" y="6" width="36" height="36" rx="3" fill="#bfe4fb" stroke="#a8763e" stroke-width="5"/><path d="M24 6 V42" stroke="#a8763e" stroke-width="5"/><rect x="20" y="20" width="8" height="10" rx="2" fill="#ffd04a" stroke="#7a5534" stroke-width="2"/></svg>`,
+    sea: `<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true"><path d="M3 38 V26 Q10 8 24 12 Q15 16 22 24 Q32 32 45 24 V38Z" fill="#4aa8e0"/><path d="M8 40 L40 8" stroke="#d93b2b" stroke-width="6" stroke-linecap="round"/></svg>`,
+    pipe: `<svg viewBox="-20 -84 64 86" width="26" height="30" aria-hidden="true">${pipe(1, 0)}</svg>` };
+  const WEA = { hot: ['🥵', '무더위'], typ: ['🌀', '태풍'], cold: ['🥶', '강추위'] };
+  const PREP = [
+    ['💧', '물을 자주 마셔요', 'hot', '땀을 많이 흘리면 물을 채워야 해요. 땀이 뻘뻘 나는 날은 언제일까요?'],
+    ['🌳', '그늘에서 쉬어요', 'hot', '그늘은 뜨거운 햇볕을 가려 줘요. 햇볕이 가장 뜨거운 날은 언제일까요?'],
+    ['👒', '모자로 햇볕을 가려요', 'hot', '햇볕이 머리 위로 뜨겁게 내리쬐는 날은 언제일까요?'],
+    [ICO.win, '창문이 안 흔들리게 잠가요', 'typ', '창문이 덜컹덜컹 흔들릴 만큼 바람이 센 날은 언제일까요?'],
+    ['🚲', '날아갈 물건을 들여놔요', 'typ', '물건이 날아갈 만큼 바람이 센 날은 언제일까요?'],
+    [ICO.sea, '파도 높은 바닷가에 안 가요', 'typ', '비바람이 불어 파도가 아주 높아지는 날은 언제일까요?'],
+    [ICO.pipe, '수도를 헌 옷으로 감싸요', 'cold', '따뜻하게 감싸지 않으면 물이 꽁꽁 어는 날은 언제일까요?'],
+    ['🧹', '집 앞 눈을 쓸어요', 'cold', '눈이 녹지 않고 쌓이는 날은 언제일까요?'],
+    ['🧊', '언 길을 천천히 걸어요', 'cold', '길이 꽁꽁 어는 날은 언제일까요?']
+  ];
+  // 저절로 바뀐 것(n) / 사람이 한 일(p). 짝(PAIRS)은 3단계에서 함께 나온다: 같은 눈, 같은 잎이라도 다르다
+  const WHO = [
+    ['🌸', '벚꽃이 피었어요', 'n'], ['🍁', '나뭇잎이 빨갛게 물들었어요', 'n'], ['❄️', '눈이 펑펑 내렸어요', 'n'], ['☀️', '날이 아주 더워졌어요', 'n'], ['🧊', '냇물이 꽁꽁 얼었어요', 'n'], ['🍂', '나뭇잎이 떨어졌어요', 'n'], ['🌿', '새싹이 돋았어요', 'n'], ['🌀', '비바람이 세게 불었어요', 'n'],
+    ['🧹', '집 앞 눈을 쓸었어요', 'p'], ['🍧', '빙수를 만들었어요', 'p'], ['⛄', '눈사람을 만들었어요', 'p'], ['🌾', '익은 벼를 거두었어요', 'p'], ['🧣', '목도리를 둘렀어요', 'p'], ['🛏️', '두꺼운 이불을 꺼냈어요', 'p'], ['🧺', '봄나물을 캤어요', 'p'], ['🧹', '떨어진 잎을 쓸었어요', 'p'], [ICO.pipe, '수도를 헌 옷으로 감쌌어요', 'p'], [ICO.win, '창문을 꼭 잠갔어요', 'p']
+  ];
+  const PAIRS = [[2, 8], [2, 10], [5, 15], [4, 16], [7, 17]];
+
   // ── ① 장면 ──────────────────────────────────────────
   const scenes = [
     { vis: ST + `<div class="l2"><div class="l2-col"><span class="l2-e">🐶</span><span class="l2-w">강아지</span></div><div class="l2-col"><span class="l2-e">🐱</span><span class="l2-w">고양이</span></div><div class="l2-col"><span class="l2-e">🐹</span><span class="l2-w">햄스터</span></div><div class="l2-col"><span class="l2-e">🐟</span><span class="l2-w">물고기</span></div></div>`,
@@ -1001,7 +1261,15 @@ const Voice = (function () {
       say: '공원과 숲은 <b>모두 함께</b> 쓰는 곳이에요. 꽃과 나무, 다람쥐와 새도 그곳에서 살아요.' },
     { vis: ST + `<div class="l2"><div class="l2-col"><span class="l2-e">🧺</span><span class="l2-w">소풍 끝!</span></div><span class="l2-e" style="font-size:30px">➜</span><div class="l2-col"><span class="l2-e">🛍️</span><span class="l2-w">쓰레기는 가방에</span></div></div>`,
       say: '꽃은 꺾지 않고 <b>눈으로</b> 봐요. 가져온 쓰레기는 <b>다시 가져가요</b>.',
-      check: { q: '소풍 뒤 과자 봉지는 어떻게 할까요?', a: ['가방에 담아 가져가요', '풀숲에 숨겨 둬요', '나무 밑에 놓아요'] } }
+      check: { q: '소풍 뒤 과자 봉지는 어떻게 할까요?', a: ['가방에 담아 가져가요', '풀숲에 숨겨 둬요', '나무 밑에 놓아요'] } },
+    { ...sc8,
+      say: '같은 마을인데 계절마다 달라요. <b>날씨와 나무</b>가 바뀌면, <b>사람들이 하는 일</b>도 바뀌어요.' },
+    { ...sc9,
+      say: '여름에는 아주 더운 <b>무더위</b>와 비바람이 센 <b>태풍</b>이 와요. 날씨 소식을 듣고 미리 준비해요.',
+      check: { q: '태풍이 온대요. 마당에 둔 가벼운 물건은 어떻게 할까요?', a: ['집 안에 들여놔요', '마당에 그대로 둬요'], hint: '바람이 아주 세게 불면 가벼운 물건은 어떻게 될까요?' } },
+    { ...sc10,
+      say: '겨울에는 아주 추운 <b>강추위</b>가 와요. 수도가 얼지 않게 헌 옷으로 감싸고, 집 앞 눈을 함께 쓸어요.',
+      check: { q: '겨울에 수도를 헌 옷으로 왜 감쌀까요?', a: ['물이 얼지 않게 하려고', '수도를 예쁘게 꾸미려고'], hint: '아주 추운 날, 냇물은 어떻게 되나요?' } }
   ];
 
   // ── ② 활동 ──────────────────────────────────────────
@@ -1149,6 +1417,44 @@ const Voice = (function () {
         { text: '‘한 송이씩 꺾어요’로 다녀가게 하고 꽃이 어떻게 되는지 보기', test: s => s.pick },
         { text: '‘눈으로만 봐요’로 다녀가게 하고 견주기', test: s => s.look },
         { text: '꽃도 그대로, 쓰레기도 없는 공원 만들기', test: s => s.clean }
+      ] },
+    { title: '계절 손잡이를 돌려 봐요. 저절로 바뀌는 것과, 사람들이 바꿔야 하는 것을 찾아요.',
+      play(el, update) {
+        let q = 0, w = 0, p = 0, drag = false;
+        const seen = new Set([0]), fit = { w: new Set(), p: new Set() }; let odd = false;
+        const btn = (k, L) => L.map(([ic, n], i) => `<button type="button" data-k="${k}" data-i="${i}" aria-pressed="false"><span class="ic">${ic}</span>${n}</button>`).join('');
+        el.innerHTML = ST + `<div class="l2-vil"><svg viewBox="0 0 340 196" role="img"></svg></div><div class="l2-knr"><button type="button" class="l2-kn"></button><div class="l2-msg" aria-live="polite">손잡이를 돌려 여름으로 가 봐요.</div></div>` +
+          `<div class="l2-pp"><div class="hd">🙋 사람들이 무엇을 할까요? 눌러서 바꿔 줘요.</div><div class="rw">${btn('w', WORK)}</div><div class="rw">${btn('p', PLAY)}</div></div>`;
+        const svg = el.querySelector('.l2-vil svg'), kn = el.querySelector('.l2-kn'), msg = el.querySelector('.l2-msg');
+        const draw = () => {
+          svg.innerHTML = vil(q, { work: w, play: p }); svg.setAttribute('aria-label', `${SEA[q]} 마을. 사람들은 ${WORK[w][1]}, 아이는 ${PLAY[p][1]}`);
+          kn.innerHTML = `<svg viewBox="0 0 116 116" width="116" height="116" aria-hidden="true"><circle cx="58" cy="58" r="56" fill="#efe6d6"/>` + SEA.map((n, i) => { const a = i * 90 * Math.PI / 180, x = 58 + 37 * Math.sin(a), y = 58 - 41 * Math.cos(a); return at(x, y, (i === q ? '<rect x="-19" y="-12" width="38" height="24" rx="12" fill="#6f9a1a"/>' : '') + tx(n, 16, i === q ? '#fff' : '#6a6050')); }).join('') +
+            `<g transform="rotate(${q * 90} 58 58)"><circle cx="58" cy="58" r="20" fill="#fff" stroke="#6f9a1a" stroke-width="4"/><path d="M58 42 L66 56 H50Z" fill="#6f9a1a"/></g></svg>`;
+          kn.setAttribute('aria-label', `계절 손잡이, 지금은 ${SEA[q]}. 누르면 다음 계절`);
+          el.querySelectorAll('.l2-pp button').forEach(b => { const on = (b.dataset.k === 'w' ? w : p) === +b.dataset.i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        };
+        const tell = () => update({ seen: seen.size, odd, both: [1, 3].every(i => fit.w.has(i) && fit.p.has(i)) });
+        const turn = n => {
+          if (n === q) return; q = n; seen.add(q); draw();
+          const off = w !== q || p !== q;
+          msg.innerHTML = `🌱 <b>${SEA[q]}</b>! ${NOW[q]}${off ? ' 사람들은 아직 그대로예요.' : ''}`; say(msg.textContent); tell();
+        };
+        const aim = e => { const r = kn.getBoundingClientRect(), a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI; if (Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) > 16) turn((Math.round(a / 90) + 4) % 4); };
+        kn.onpointerdown = e => { drag = true; try { kn.setPointerCapture(e.pointerId); } catch (x) {} aim(e); };
+        kn.onpointermove = e => { if (drag) aim(e); };
+        kn.onpointerup = kn.onpointercancel = () => { drag = false; };
+        kn.onclick = e => { if (e.detail === 0) turn((q + 1) % 4); };   // 글자판(엔터)으로도 돌릴 수 있게
+        el.querySelectorAll('.l2-pp button').forEach(b => { b.onclick = () => {
+          const i = +b.dataset.i, wk = b.dataset.k === 'w'; if (wk) w = i; else p = i;
+          if (i === q) (wk ? fit.w : fit.p).add(q); else odd = true;
+          draw(); msg.innerHTML = `${i === q ? '😊' : '🤔'} ${(wk ? WSAY : PSAY)[i][q]}`; say(msg.textContent); tell();
+        }; });
+        draw();
+      },
+      missions: [
+        { text: '네 계절을 모두 돌며 저절로 바뀌는 것 보기', test: s => s.seen >= 4 },
+        { text: '계절에 안 맞는 일을 시켜 보고 까닭 알기', test: s => s.odd },
+        { text: '여름과 겨울에 알맞은 일과 놀이 찾아 주기', test: s => s.both }
       ] }
   ];
 
@@ -1329,6 +1635,55 @@ const Voice = (function () {
         return { type, prompt: s.q, speak: s.q + o.tail, choices: o.choices, noShuffle: true,
           solution: `${s.q}<br>→ <b>${s.ok[0]} ${s.ok[1]}</b>. 자연과 길은 모두 함께 쓰는 곳이라, 다음 사람과 동물을 생각해요.` };
       }
+      case 'who': {   // 저절로 바뀐 것 🌱 / 사람이 한 일 🙋 나누기
+        const n = LVx + 1, pair = LVx === 3 ? R.pick(PAIRS) : [], ok = i => !pair.includes(i), kinds = k => R.shuffle(WHO.map((x, i) => i).filter(i => WHO[i][2] === k && ok(i)));
+        const need = pair.length ? pair.slice() : [kinds('n')[0], kinds('p')[0]], more = R.shuffle(kinds('n').concat(kinds('p')).filter(i => !need.includes(i))).slice(0, n - 2);
+        const items = R.shuffle(need.concat(more)).map(i => WHO[i]);
+        return { type, ans: items.map(k => k[2]).join(''), data: { set: items.map(k => k[1]).sort() },
+          prompt: '계절이 바뀌었어요. <b>저절로</b> 바뀐 것은 🌱, <b>사람이</b> 한 일은 🙋를 눌러요.',
+          speak: '계절이 바뀌었어요. 저절로 바뀐 것은 새싹, 사람이 한 일은 사람 그림을 눌러요. ' + items.map(k => k[1]).join(', ') + '.',
+          solution: ST + `<div class="l2-sort">${items.map(k => `<div class="it"><span class="ic">${k[0]}</span><span class="tx">${k[1]}</span><b>${k[2] === 'n' ? '🌱 저절로' : '🙋 사람이'}</b></div>`).join('')}</div>날씨와 나무는 저절로 바뀌고, 사람들은 그 날씨에 맞춰 <b>하는 일을 바꿔요</b>.`,
+          custom(el, submit) {
+            const got = items.map(() => '');
+            el.innerHTML = ST + `<div class="l2-key"><span>🌱 저절로</span><span>🙋 사람이</span></div><div class="l2-sort">${items.map((k, i) => `<div class="it"><span class="ic">${k[0]}</span><span class="tx">${k[1]}</span><button type="button" class="n" data-i="${i}" data-v="n" aria-label="저절로 바뀌었어요">🌱</button><button type="button" class="p" data-i="${i}" data-v="p" aria-label="사람이 했어요">🙋</button></div>`).join('')}</div>` +
+              `<div class="l2-ok"><button type="button" class="big l2-go" disabled>확인</button></div>`;
+            const go = el.querySelector('.l2-go');
+            el.querySelectorAll('.l2-sort button').forEach(b => { b.onclick = () => { const i = +b.dataset.i; got[i] = b.dataset.v; el.querySelectorAll(`.l2-sort button[data-i="${i}"]`).forEach(x => x.classList.toggle('on', x === b)); go.disabled = got.some(v => !v); }; });
+            go.onclick = () => {
+              const k = items.find((x, i) => x[2] !== got[i]);
+              if (!k) return submit(true, 'ok');
+              submit(false, k[2] === 'n' ? 'self' : 'people', `‘${k[1]}’를 다시 봐요. ${k[2] === 'n' ? '<b>누가 해 주지 않아도</b> 그렇게 될까요?' : '아무도 없이 <b>가만히 두면</b> 그렇게 될까요?'}`);
+            };
+            return { lock() { el.querySelectorAll('button').forEach(x => { x.disabled = true; }); } };
+          } };
+      }
+      case 'ready': {   // 날씨 소식에 맞는 준비 놓기
+        const ks = Object.keys(WEA), ws = LVx === 1 ? ks.filter(k => k !== R.pick(ks)).slice(0, 2) : ks, of = k => R.shuffle(PREP.filter(x => x[2] === k));
+        const first = ws.map(k => of(k)[0]), more = LVx === 3 ? R.shuffle(PREP.filter(x => !first.includes(x))).slice(0, 2) : [], items = R.shuffle(first.concat(more)), inOrder = PREP.filter(x => items.includes(x));
+        const cols = `grid-template-columns:repeat(${ws.length},1fr)`, wc = (k, inner, tag) => `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="wc" data-w="${k}"><span style="font-size:34px;line-height:1.1">${WEA[k][0]}</span>${WEA[k][1]}<span class="in">${inner}</span></${tag}>`;
+        return { type, ans: items.map(x => x[2]).join(','), data: { ws, set: inOrder.map(x => x[1]) },
+          prompt: '날씨 소식을 들었어요. 어떤 날의 <b>준비</b>일까요? 준비를 누르고, 날씨를 눌러요.', speak: '날씨 소식을 들었어요. 어떤 날의 준비일까요? 준비를 누르고, 날씨를 눌러요. ' + items.map(x => x[1]).join(', ') + '.',
+          solution: ST + `<div class="l2-sort">${inOrder.map(x => `<div class="it"><span class="ic">${x[0]}</span><span class="tx">${x[1]}</span><b>${WEA[x[2]].join(' ')}</b></div>`).join('')}</div>무더위에는 <b>햇볕과 땀</b>, 태풍에는 <b>센 비바람</b>, 강추위에는 <b>얼음과 눈</b>을 생각해요.`,
+          custom(el, submit) {
+            const to = items.map(() => ''); let pick = -1;
+            el.innerHTML = ST + `<div class="l2-ws" style="${cols}">${ws.map(k => wc(k, '', 'button')).join('')}</div><div class="l2-its"></div><div class="l2-ok"><button type="button" class="big l2-go" disabled>확인</button></div>`;
+            const its = el.querySelector('.l2-its'), cs = [...el.querySelectorAll('.wc')], go = el.querySelector('.l2-go');
+            const draw = () => {
+              its.innerHTML = items.map((x, i) => to[i] ? '' : `<button type="button" data-i="${i}" class="${pick === i ? 'on' : ''}"><span class="ic">${x[0]}</span>${x[1]}</button>`).join('') || '<div class="all">다 놓았어요. 날씨를 누르면 다시 꺼낼 수 있어요.</div>';
+              its.querySelectorAll('button').forEach(b => { b.onclick = () => { pick = pick === +b.dataset.i ? -1 : +b.dataset.i; draw(); }; });
+              cs.forEach(c => { c.classList.toggle('hot', pick >= 0); c.querySelector('.in').innerHTML = items.map((x, i) => to[i] === c.dataset.w ? `<span>${x[0]}</span>` : '').join(''); });
+              go.disabled = to.some(v => !v);
+            };
+            cs.forEach(c => { c.onclick = () => { if (pick >= 0) { to[pick] = c.dataset.w; pick = -1; } else { const i = to.lastIndexOf(c.dataset.w); if (i >= 0) to[i] = ''; } draw(); }; });
+            go.onclick = () => {
+              const i = items.findIndex((x, j) => x[2] !== to[j]);
+              if (i < 0) return submit(true, 'ok');
+              submit(false, 'when', `‘${items[i][1]}’를 다시 봐요. ${items[i][3]}`);
+            };
+            draw();
+            return { lock() { el.querySelectorAll('button').forEach(x => { x.disabled = true; }); } };
+          } };
+      }
     }
   }
 
@@ -1352,12 +1707,16 @@ const Voice = (function () {
       { title: '자연은 모두 함께 써요', scenes: [6, 7], activity: 2, types: ['keep', 'trash'],
         sum: '꽃은 <b>눈으로</b> 보고, 쓰레기는 <b>다시 가져가요</b>. 자연은 다음 사람과 동물도 함께 쓰는 곳이에요.',
         why: { q: '왜 공원의 꽃을 한 송이도 꺾지 않을까요?', a: ['여럿이 꺾으면 다 없어져서', '꺾은 꽃은 향기가 안 나서', '꽃을 꺾으면 손이 아파서'],
-          hint: '사람들이 한 송이씩 꺾고 다녀간 뒤, 공원에 꽃이 몇 송이 남았나요?', say: '여럿이 한 송이씩 꺾으면 꽃이 다 없어져요.' } }
+          hint: '사람들이 한 송이씩 꺾고 다녀간 뒤, 공원에 꽃이 몇 송이 남았나요?', say: '여럿이 한 송이씩 꺾으면 꽃이 다 없어져요.' } },
+      { title: '계절이 바뀌면 생활도 바뀌어요', scenes: [8, 9, 10], activity: 3, types: ['who', 'ready'],
+        sum: '계절이 바뀌면 <b>날씨</b>가 저절로 바뀌고, 사람들은 거기에 맞춰 <b>하는 일</b>을 바꿔요. 무더위, 태풍, 강추위는 미리 준비해요.<br>👨‍👩‍👧 같이 해 봐요: 떨어진 나뭇잎으로 얼굴을 만들어 봐요.',
+        why: { q: '왜 여름과 겨울에 하는 일이 다를까요?', a: ['날씨가 서로 달라서', '원래 그렇게 정해서', '달력 숫자가 달라서'],
+          hint: '겨울 마을에서 물놀이를 시켰을 때, 물은 어떻게 되어 있었나요?', say: '날씨가 달라서 사람들이 하는 일도 달라져요.' } }
     ],
     scenes, activities, make,
-    practice: ['need', 'care', 'level', 'dust', 'level', 'keep', 'trash', 'care', 'dust', 'keep'],
-    test: ['need', 'care', 'level', 'dust', 'keep', 'trash', 'care', 'level', 'dust', 'keep'],
-    typeNames: { need: '반려동물이 바라는 것 알기', care: '반려동물 돌보기', level: '미세먼지 알림 읽기', dust: '알림에 맞게 준비하기', keep: '자연에서 해도 되는 일 나누기', trash: '자연에서 이럴 땐' }
+    practice: ['need', 'care', 'level', 'dust', 'keep', 'trash', 'who', 'ready', 'dust', 'who'],
+    test: ['need', 'care', 'level', 'dust', 'keep', 'trash', 'who', 'ready', 'level', 'ready'],
+    typeNames: { need: '반려동물이 바라는 것 알기', care: '반려동물 돌보기', level: '미세먼지 알림 읽기', dust: '알림에 맞게 준비하기', keep: '자연에서 해도 되는 일 나누기', trash: '자연에서 이럴 땐', who: '저절로 바뀐 것과 사람이 한 일', ready: '무더위·태풍·강추위 준비' }
   };
 })();
 
@@ -1561,7 +1920,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
     `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
-    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+    `<nav id="steps"></nav><div id="newc" hidden></div><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
   let extras = [];
 
@@ -1627,7 +1986,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   function watchReveal(box) {
     if (!window.MutationObserver) return;
     let armed = 0, target = null, changed = [], t = 0;
-    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    const arm = e => {
+      // 마우스로 끌어 놓으면 pointerup 바로 뒤에 click 이 또 온다. 그때 비우면 방금 바뀐 것을 잊어서 결과 글로 내려가지 못한다
+      if (e.type === 'click' && Date.now() - armed < 200) return;
+      armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = [];
+    };
     ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
     new MutationObserver(ms => {
       if (!armed || Date.now() - armed > 1500) return;
@@ -1663,7 +2026,16 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     });
     stopSpeak();
     (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    showNew();
     window.scrollTo(0, 0);
+  }
+  // 이미 통과한 단원에 나중에 개념이 더해지면, 다시 들어온 아이는 확인하기 화면이 열려서 새 이야기가 생긴 줄 모른다. 그때만 위에 한 줄로 알려 준다
+  function showNew() {
+    const box = $('#newc');
+    box.hidden = !C || !S.done || !S.cdone || S.cdone >= C.length || S.stage === 0;
+    if (box.hidden) return;
+    box.innerHTML = `<span>✨ 아직 안 본 이야기가 있어요<b>${C[S.cdone].title}</b></span><button class="big">보러 가기 ▶</button>`;
+    $('button', box).onclick = () => { S.ci = S.cdone; S.cs = 0; go(0); };
   }
 
   // 소리 내어 읽어 주기 (src/voice.js)
@@ -2122,6 +2494,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   }
 
   function runTest(resume) {
+    $('#newc').hidden = true;   // 확인하는 동안에는 한눈팔지 않게
     const plan = L.test, n = plan.length, keep = resume === true && S.test;
     let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
     const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();

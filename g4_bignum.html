@@ -162,6 +162,10 @@ table.vt tr.r td{border-top:4px solid #333}
 .acts button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 16px;font-size:17px;font-weight:800;color:#665;cursor:pointer}
 .acts button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #warn{margin:10px 0 0}
+#newc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 16px;border-radius:18px;background:#fff6d6;font-size:18px;word-break:keep-all}
+#newc[hidden]{display:none}
+#newc b{display:block;font-size:20px}
+#newc button{padding:10px 20px;font-size:18px;margin-left:auto}
 
 .cstrip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .cstrip button{border:2px solid #e5ddd0;background:#fff;border-radius:999px;padding:6px 14px;font-size:16px;font-weight:800;color:#665;cursor:pointer}
@@ -1049,6 +1053,7 @@ const Voice = (function () {
       init: async el => {
         const box = stage(el), end = blocksSvg(10, true) + `<div class="bn-big bn-fit">🐿️ 1000이 10개 → <b>10000</b> = <b>만</b>!</div><div class="bn-sub">9999보다 1 큰 수도 10000이에요.</div>`;
         hold(box, end);
+        if (R.still()) { box.innerHTML = end; return; }   // 움직임을 줄인 기기에서는 끝 그림만
         for (let k = 1; k <= 10; k++) {
           if (!el.isConnected) return;
           box.innerHTML = blocksSvg(k, false) + `<div class="bn-big bn-fit">🐿️ 1000이 ${k}개 → <b>${fmt(k * 1000)}</b> (${readKo(k * 1000)})</div>`;
@@ -1061,7 +1066,7 @@ const Voice = (function () {
       init: async el => {
         const box = stage(el), pic = k => pv(pow10(k), { groups: 3, hi: [k] }) + `<div class="bn-big">${fmt(pow10(k))} · <b>${placeName(k)}</b>${k ? '' : '의 자리'}</div>`;
         hold(box, pic(0), pic(8));
-        for (let k = 0; k <= 8; k++) {
+        for (let k = R.still() ? 8 : 0; k <= 8; k++) {
           if (!el.isConnected) return;
           box.innerHTML = pic(k);
           if (k < 8) await wait(1150);
@@ -1076,7 +1081,7 @@ const Voice = (function () {
           `<div class="bn-sub">${k ? `만에서 10배를 <b>${TIMES[k]} 번</b>` : '여기서 출발!'}${k === 4 ? ' = 만의 <b>만 배</b>' : ''}</div>`;
         hold(box, pic(0), pic(4));
         for (const last of R.twice(el)) {
-          for (let k = 0; k <= 4; k++) {
+          for (let k = R.still() ? 4 : 0; k <= 4; k++) {
             if (!el.isConnected) return;
             box.innerHTML = pic(k);
             if (k === 4 && last) return;
@@ -1091,7 +1096,7 @@ const Voice = (function () {
           `<div class="bn-big bn-fit">${nm.slice(0, k + 1).map((x, i) => i === k ? `<b>${x}</b>` : x).join(' → ')}</div>`;
         hold(box, pic(0), pic(4));
         for (const last of R.twice(el)) {
-          for (let k = 0; k <= 4; k++) {
+          for (let k = R.still() ? 4 : 0; k <= 4; k++) {
             if (!el.isConnected) return;
             box.innerHTML = pic(k);
             if (k === 4 && last) return;
@@ -1123,7 +1128,7 @@ const Voice = (function () {
         ];
         const pic = ([h, c]) => h + `<div class="bn-big" style="font-size:24px">${c}</div>`;
         hold(box, ...steps.map(pic));
-        for (const [h, c, ms] of steps) {
+        for (const [h, c, ms] of R.still() ? steps.slice(-1) : steps) {
           if (!el.isConnected) return;
           box.innerHTML = pic([h, c]);
           if (ms) await wait(ms);
@@ -1134,6 +1139,7 @@ const Voice = (function () {
         const box = stage(el), s = '52370000', eq = t => `<span style="white-space:nowrap">= ${t}</span>`;
         const end = pv(s, { groups: 2, vals: true, hi: [7] }) + `<div class="bn-big"><b>5</b>는 천만의 자리 → <b>5천만</b> ${eq('50000000')}</div><div class="bn-sub">50000000 + 2000000 + 300000 + 70000</div>`;
         hold(box, end);
+        if (R.still()) { box.innerHTML = end; return; }
         box.innerHTML = pv(s, { groups: 2 }) + '<div class="bn-big">숫자마다 어떤 값일까요?</div>';
         await wait(1500);
         for (const p of [7, 6, 5, 4]) {
@@ -2123,7 +2129,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     `<div class="ttl"><div class="who">${own}${L.subject || "수학"}</div><h1>${L.title}</h1></div>` +
     `<div class="hbtn"><span id="stars" title="개념을 이해할 때마다 별이 늘어요"></span><button class="ghost small" id="snd" title="소리 켜기/끄기"></button><button class="ghost small" id="auto" title="저절로 읽어 주기 켜기/끄기 (🔊 단추는 언제나 읽어 줘요)" hidden></button><button class="ghost small" id="rec">기록 보기</button></div></header>` +
     `<div id="warn" class="fb hint" hidden>⚠️ 지금은 기록이 저장되지 않고 있어요. 공부는 계속할 수 있어요.</div>` +
-    `<nav id="steps"></nav><main id="main"></main><div id="modal" hidden></div>`;
+    `<nav id="steps"></nav><div id="newc" hidden></div><main id="main"></main><div id="modal" hidden></div>`;
   const main = $('#main'), steps = $('#steps'), modal = $('#modal');
   let extras = [];
 
@@ -2189,7 +2195,11 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   function watchReveal(box) {
     if (!window.MutationObserver) return;
     let armed = 0, target = null, changed = [], t = 0;
-    const arm = e => { armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = []; };
+    const arm = e => {
+      // 마우스로 끌어 놓으면 pointerup 바로 뒤에 click 이 또 온다. 그때 비우면 방금 바뀐 것을 잊어서 결과 글로 내려가지 못한다
+      if (e.type === 'click' && Date.now() - armed < 200) return;
+      armed = Date.now(); target = e.target && e.target.nodeType === 1 ? e.target : null; changed = [];
+    };
     ['pointerup', 'click', 'input', 'change', 'keyup'].forEach(ev => box.addEventListener(ev, arm, true));
     new MutationObserver(ms => {
       if (!armed || Date.now() - armed > 1500) return;
@@ -2225,7 +2235,16 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
     });
     stopSpeak();
     (L.review ? [viewPractice] : C ? [viewLearn, viewPractice, viewTest] : [viewIntro, viewPlay, viewPractice, viewTest])[S.stage]();
+    showNew();
     window.scrollTo(0, 0);
+  }
+  // 이미 통과한 단원에 나중에 개념이 더해지면, 다시 들어온 아이는 확인하기 화면이 열려서 새 이야기가 생긴 줄 모른다. 그때만 위에 한 줄로 알려 준다
+  function showNew() {
+    const box = $('#newc');
+    box.hidden = !C || !S.done || !S.cdone || S.cdone >= C.length || S.stage === 0;
+    if (box.hidden) return;
+    box.innerHTML = `<span>✨ 아직 안 본 이야기가 있어요<b>${C[S.cdone].title}</b></span><button class="big">보러 가기 ▶</button>`;
+    $('button', box).onclick = () => { S.ci = S.cdone; S.cs = 0; go(0); };
   }
 
   // 소리 내어 읽어 주기 (src/voice.js)
@@ -2684,6 +2703,7 @@ if (/[?&]selftest=1/.test(location.search)) (function () {
   }
 
   function runTest(resume) {
+    $('#newc').hidden = true;   // 확인하는 동안에는 한눈팔지 않게
     const plan = L.test, n = plan.length, keep = resume === true && S.test;
     let i = keep ? S.test.i : 0, score = keep ? S.test.score : 0;
     const wrong = keep ? S.test.wrong.slice() : [], began = keep ? S.test.t0 : Date.now();
